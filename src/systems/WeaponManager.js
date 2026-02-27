@@ -132,6 +132,8 @@ export class WeaponManager {
     b.setScale(opts.scale || 0.08);
     b.body.enable = true;
     b.setVelocity(vx, vy);
+    b.setRotation(Math.atan2(vy, vx));
+    spawnMuzzleFlash(this.scene, x, y);
     b.body.setSize(b.width * 0.4, b.height * 0.6);
 
     if (opts.tint) b.setTint(opts.tint);
@@ -212,4 +214,13 @@ export class WeaponManager {
     if (this.weaponBullets) this.weaponBullets.destroy(true);
     if (this.aoeGraphics) this.aoeGraphics.destroy();
   }
+}
+
+function spawnMuzzleFlash(scene, x, y, radius = 14) {
+  const g = scene.add.graphics().setDepth(30);
+  g.fillStyle(0xffffff, 0.85);
+  g.fillCircle(x, y, radius);
+  scene.time.delayedCall(60, () => {
+    if (g && g.scene) g.destroy();
+  });
 }
