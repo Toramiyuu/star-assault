@@ -8,7 +8,8 @@ function clamp(v, min, max) {
 }
 
 export function createPlayer(scene) {
-  scene.player = scene.physics.add.image(GAME.WIDTH / 2, 1600, "player");
+  scene.player = scene.physics.add.image(GAME.WIDTH / 2, 1600, 'cp_player');
+  scene.player.setTint(0xdddddd);  // Silver-white hero tint (not 0xffffff — avoids fully white wash)
   scene.player.setScale(PLAYER_SCALE).setCollideWorldBounds(true).setDepth(10);
   scene.player.body.setSize(
     scene.player.width * 0.6,
@@ -16,7 +17,7 @@ export function createPlayer(scene) {
   );
   scene.exhaustFrame = 0;
   scene.exhaustTimer = 0;
-  scene.exhaust = scene.add.image(GAME.WIDTH / 2, 1645, "exhaust_0");
+  scene.exhaust = scene.add.image(GAME.WIDTH / 2, 1645, 'cp_player_exh_0');
   scene.exhaust.setScale(PLAYER_SCALE * 0.8).setDepth(9);
 }
 
@@ -25,11 +26,63 @@ export function updateExhaust(scene, delta) {
   if (scene.exhaustTimer > 50) {
     scene.exhaustTimer = 0;
     scene.exhaustFrame = (scene.exhaustFrame + 1) % 10;
-    scene.exhaust.setTexture(`exhaust_${scene.exhaustFrame}`);
+    scene.exhaust.setTexture(`cp_player_exh_${scene.exhaustFrame}`);
   }
   // Exhaust always below the ship (ship stays upright)
   scene.exhaust.setPosition(scene.player.x, scene.player.y + 45);
   scene.exhaust.setRotation(0);
+}
+
+export function updatePlayerDamageState(scene) {
+  const maxHP   = scene.playerMaxHP || 5;
+  const hpRatio = (scene.hp || 0) / maxHP;
+
+  if (hpRatio < 0.5) {
+    // --- Flicker tween: alpha pulses 1.0 -> 0.4 -> 1.0 every ~300ms ---
+    if (!scene._flickerTween) {
+      scene._flickerTween = scene.tweens.add({
+        targets:  scene.player,
+        alpha:    0.4,
+        duration: 150,
+        yoyo:     true,
+        repeat:   -1,
+        ease:     'Linear',
+      });
+    }
+
+    // --- Lazy-init smoke emitter below 50% HP ---
+    if (!scene._smokeEmitter) {
+      scene._smokeEmitter = scene.add.particles(
+        scene.player.x, scene.player.y,
+        'cp_player_exh_0',   // Use exhaust sprite as smoke particle texture
+        {
+          speed:     { min: 20, max: 60 },
+          scale:     { start: 0.04, end: 0 },
+          alpha:     { start: 0.55, end: 0 },
+          tint:      0x888888,
+          lifespan:  500,
+          quantity:  2,
+          frequency: 80,
+        }
+      ).setDepth(9);
+    }
+  } else {
+    // HP recovered above 50% — stop flicker and destroy smoke
+    if (scene._flickerTween) {
+      scene._flickerTween.stop();
+      scene._flickerTween = null;
+      scene.player.setAlpha(1);
+    }
+    if (scene._smokeEmitter) {
+      scene._smokeEmitter.destroy();
+      scene._smokeEmitter = null;
+    }
+  }
+
+  if (scene._smokeEmitter) {
+    // Position smoke at engine rear (below player center)
+    scene._smokeEmitter.setPosition(scene.player.x, scene.player.y + 45);
+  }
 }
 
 export function handleInput(scene, delta) {
@@ -62,6 +115,21 @@ export function handleInput(scene, delta) {
   }
   scene.player.x = clamp(scene.player.x, 40, GAME.WIDTH - 40);
   scene.player.y = clamp(scene.player.y, 40, GAME.HEIGHT - 40);
+
+  // --- Player tilt/bank ---
+  const BANK_MAX   = 12 * (Math.PI / 180);   // 12 degrees max
+  const BANK_SPEED = 6;                       // radians per second interpolation
+
+  let targetBank = 0;
+  if (kbX !== 0) {
+    targetBank = BANK_MAX * Math.sign(kbX);
+  } else if (scene.touchTarget) {
+    const dxTouch = scene.touchTarget.x - scene.player.x;
+    if (Math.abs(dxTouch) > 10) targetBank = BANK_MAX * Math.sign(dxTouch);
+  }
+  const currentBank = scene.player.rotation;
+  const bankDelta   = (targetBank - currentBank) * Math.min(1, BANK_SPEED * delta / 1000);
+  scene.player.setRotation(currentBank + bankDelta);
 }
 
 export function firePlayerBullet(scene) {
@@ -155,6 +223,15 @@ export function playerDeath(scene) {
   scene.player.setVisible(false);
   scene.player.body.enable = false;
   scene.exhaust.setVisible(false);
+  if (scene._flickerTween) {
+    scene._flickerTween.stop();
+    scene._flickerTween = null;
+    scene.player.setAlpha(1);
+  }
+  if (scene._smokeEmitter) {
+    scene._smokeEmitter.destroy();
+    scene._smokeEmitter = null;
+  }
   scene.audio.stopMusic();
   scene.scoreManager.waveReached = scene.waveManager.currentWave;
   scene.explosions.play(

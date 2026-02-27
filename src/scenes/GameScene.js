@@ -12,6 +12,7 @@ import { createSeededRandom } from "../systems/SeededRandom.js";
 import {
   createPlayer,
   updateExhaust,
+  updatePlayerDamageState,
   handleInput,
   playerDeath,
   getClosestEnemy,
@@ -438,6 +439,7 @@ export class GameScene extends Scene {
     this.bg.update(delta);
     handleInput(this, delta);
     updateExhaust(this, delta);
+    updatePlayerDamageState(this);
     this.updateAimAngle();
 
     if (!this.cutscenePlaying) {
