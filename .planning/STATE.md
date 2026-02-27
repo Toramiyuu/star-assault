@@ -50,6 +50,7 @@ Progress: [█████░░░░░] 50%
 | Phase 03 P03 | 7 | 2 tasks | 2 files |
 | Phase 03.1-visual-asset-utilization P01 | 3 | 1 tasks | 1 files |
 | Phase 03.1-visual-asset-utilization P04 | 8 | 2 tasks | 3 files |
+| Phase 03.1-visual-asset-utilization P03 | 4 | 1 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -78,6 +79,9 @@ Progress: [█████░░░░░] 50%
 - [Phase 03.1-01]: Damaged sprite suffix _dmg (not _damaged) used for all craftpix faction ships to match downstream plan conventions
 - [Phase 03.1-04]: setRotation-after-setVelocity pattern: Math.atan2(vy, vx) immediately after setVelocity covers all player weapons in spawnBullet(); Math.PI/2 for straight-down fallback enemy bullets
 - [Phase 03.1-04]: muzzle-flash-helper pattern: module-level spawnMuzzleFlash() using scene.add.graphics() + fillCircle + delayedCall(60, destroy) — no texture asset required, guard (g && g.scene) prevents scene teardown errors
+- [Phase 03.1-03]: Silver tint uses 0xdddddd not 0xffffff — avoids fully white wash, preserves texture detail while making ship visually distinct from cyan enemies
+- [Phase 03.1-03]: Smoke particle texture reuses cp_player_exh_0 (already loaded) — no new texture asset required
+- [Phase 03.1-03]: Bank angle is on scene.player.rotation only — aimAngle untouched so no weapon aiming regressions
 
 ### Roadmap Evolution
 
@@ -97,5 +101,5 @@ Progress: [█████░░░░░] 50%
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 03.1-04-PLAN.md — projectile rotation + muzzle flash: all player bullets rotate via Math.atan2(vy,vx) in WeaponManager.spawnBullet(); all enemy bullets rotate in fireEnemyBullet/fireDiveSpread/fireAimedBullet; white 14px muzzle flash (60ms) on every player shot (commits 832fccc, 86035f9).
+Stopped at: Completed 03.1-03-PLAN.md — player ship visual identity: cp_player texture + 0xdddddd silver tint, 12-degree banking tilt in handleInput(), cp_player_exh_* exhaust, low-HP flicker tween + grey smoke particles via updatePlayerDamageState() (commit f0c6a66).
 Resume file: None
