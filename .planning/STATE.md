@@ -97,5 +97,5 @@ Progress: [█████░░░░░] 50%
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 03.1-01-PLAN.md — craftpix faction asset preload: all cp_ufo/cp_pir/cp_enem/cp_player keys (60+ textures) registered in Phaser TextureManager; old enemy_01..06, _damaged, craftpix_enemy_expl_*, craftpix_enemy_frag_*, exhaust_0..9 removed (commit b3fc90e). Phase 03.1 plan 01 complete — plans 02-05 can now reference all craftpix keys.
+Stopped at: Completed 03.1-04-PLAN.md — projectile rotation + muzzle flash: all player bullets rotate via Math.atan2(vy,vx) in WeaponManager.spawnBullet(); all enemy bullets rotate in fireEnemyBullet/fireDiveSpread/fireAimedBullet; white 14px muzzle flash (60ms) on every player shot (commits 832fccc, 86035f9).
 Resume file: None
