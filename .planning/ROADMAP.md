@@ -85,12 +85,16 @@ Plans:
 
 ### Phase 03.1: Visual Asset Utilization (INSERTED)
 
-**Goal:** [Urgent work - to be planned]
+**Goal:** Every on-screen entity is visually unambiguous — player ship is the distinct silver hero, enemies display faction-specific craftpix sprites with matching death FX, all projectiles rotate to face their travel direction, and all ships have living engine exhaust effects
 **Depends on:** Phase 3
-**Plans:** 0 plans
+**Requirements:** CONTEXT-player-ship, CONTEXT-enemy-faction, CONTEXT-weapon-directionality, CONTEXT-engine-exhaust
+**Plans:** 4 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 03.1 to break down)
+- [ ] 03.1-01-PLAN.md — Load all craftpix faction assets into PreloadScene; remove old generic enemy keys
+- [ ] 03.1-02-PLAN.md — Wire craftpix enemy sprites, per-faction exhaust, damaged swap, and faction-routed death explosions
+- [ ] 03.1-03-PLAN.md — Player ship: silver tint, tilt/bank, craftpix exhaust keys, low-HP smoke particles
+- [ ] 03.1-04-PLAN.md — Weapon directionality: bullet rotation on all projectiles; muzzle flash at gun barrel
 
 ### Phase 4: Floating Text + Combat Polish
 **Goal**: Kill events, critical hits, and level-ups are punctuated with satisfying text and animation feedback — the game communicates its rewards clearly
