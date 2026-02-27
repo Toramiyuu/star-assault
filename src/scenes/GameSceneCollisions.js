@@ -147,8 +147,25 @@ function onEnemyBulletHitPlayer(scene, bullet) {
 
 function onEnemyHitPlayer(scene, enemy) {
   if (!enemy.active) return;
-  scene.explosions.play(enemy.x, enemy.y, "enemy_explosion", 9, 0.12);
+  // Exhaust cleanup before destruction
+  const exh = enemy.getData('exhaustSprite');
+  if (exh) exh.destroy();
+  const faction = enemy.getData('faction') || 'ufo';
+  const { FACTION_EXPL_MAP } = _getFactionExplMap();
+  const explCfg = FACTION_EXPL_MAP[faction] || FACTION_EXPL_MAP.ufo;
+  scene.explosions.play(enemy.x, enemy.y, explCfg.prefix, explCfg.frames, 0.12);
   enemy.destroy();
   scene.waveManager.onEnemyRemoved();
   scene.damagePlayer();
+}
+
+// Inline faction explosion config to avoid circular import with CombatUtils
+function _getFactionExplMap() {
+  return {
+    FACTION_EXPL_MAP: {
+      ufo:    { prefix: 'cp_ufo_expl',  frames: 8 },
+      pirate: { prefix: 'cp_pir_expl',  frames: 7 },
+      enemy:  { prefix: 'cp_enem_expl', frames: 8 },
+    },
+  };
 }

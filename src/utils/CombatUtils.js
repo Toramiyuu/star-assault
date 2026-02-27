@@ -10,6 +10,15 @@
  * doesn't cause visual stacking/flickering.
  */
 
+// Per-faction explosion and fragment config — used by killEnemy()
+// frames = number of animation frames loaded (0-indexed keys)
+// frags  = number of distinct fragment sprites (1-indexed keys)
+const FACTION_EXPL = {
+  ufo:    { prefix: 'cp_ufo_expl',  frames: 8, fragPrefix: 'cp_ufo_frag',  frags: 4 },
+  pirate: { prefix: 'cp_pir_expl',  frames: 7, fragPrefix: 'cp_pir_frag',  frags: 4 },
+  enemy:  { prefix: 'cp_enem_expl', frames: 8, fragPrefix: 'cp_enem_frag', frags: 4 },
+};
+
 /**
  * Kill an enemy and fire all associated side-effects.
  * Safe to call from any weapon — double-call guard prevents issues
@@ -31,14 +40,20 @@ export function killEnemy(scene, enemy) {
   const enemyType = enemy.getData('enemyType') || 'grunt';
   const isElite = enemy.getData('isElite') || false;
   const bomberState = enemy.getData('bomberState');
+  const faction = enemy.getData('faction') || 'ufo';
 
-  // 4. Explosion + audio — craftpix 8-frame set, scale by enemy type
+  // 3b. Exhaust cleanup — destroy before enemy.destroy() (Rule 2 correctness)
+  const exh = enemy.getData('exhaustSprite');
+  if (exh) exh.destroy();
+
+  // 4. Explosion + audio — faction-routed craftpix frames
+  const explCfg = FACTION_EXPL[faction] || FACTION_EXPL.ufo;
   const explScale = _getExplosionScale(enemyType, isElite);
-  scene.explosions.play(x, y, 'craftpix_enemy_expl', 8, explScale);
+  scene.explosions.play(x, y, explCfg.prefix, explCfg.frames, explScale);
   scene.audio.playEnemyExplosion();
 
-  // Fragment scatter — 4 craftpix fragments radiate outward, fade + shrink
-  _spawnFragments(scene, x, y, isElite ? 1.4 : 1.0);
+  // Fragment scatter — faction-specific fragments radiate outward, fade + shrink
+  _spawnFragments(scene, x, y, isElite ? 1.4 : 1.0, explCfg.fragPrefix, explCfg.frags);
 
   // 5. Camera shake
   scene.cameras.main.shake(80, 0.003);
@@ -103,7 +118,7 @@ function _getExplosionScale(enemyType, isElite) {
 }
 
 /**
- * Scatter 4 craftpix fragment sprites radially from the kill position.
+ * Scatter craftpix fragment sprites radially from the kill position.
  * Fragments fade and shrink to zero, then are destroyed.
  * Math.random() is intentional here — fragments are purely cosmetic.
  *
@@ -111,14 +126,16 @@ function _getExplosionScale(enemyType, isElite) {
  * @param {number} x
  * @param {number} y
  * @param {number} scaleMultiplier - 1.0 for normal, 1.4 for elite
+ * @param {string} fragPrefix - e.g. 'cp_ufo_frag', 'cp_pir_frag', 'cp_enem_frag'
+ * @param {number} fragCount  - number of distinct fragment sprites (1-indexed)
  */
-function _spawnFragments(scene, x, y, scaleMultiplier) {
+function _spawnFragments(scene, x, y, scaleMultiplier, fragPrefix = 'cp_ufo_frag', fragCount = 4) {
   const count = 4;
   for (let i = 0; i < count; i++) {
-    const fragIndex = (i % 4) + 1;  // 1 through 4
+    const fragIndex = (i % fragCount) + 1;  // 1-indexed
     const angle = (Math.PI * 2 / count) * i + (Math.random() - 0.5) * 0.5;
     const speed = 80 + Math.random() * 60;
-    const frag = scene.add.image(x, y, `craftpix_enemy_frag_${fragIndex}`)
+    const frag = scene.add.image(x, y, `${fragPrefix}_${fragIndex}`)
       .setScale(scaleMultiplier * (0.3 + Math.random() * 0.2))
       .setDepth(25)
       .setAlpha(1);

@@ -94,6 +94,7 @@ export class WaveManager {
   }
 
   update(time, delta) {
+    this._lastDelta = delta; // stored so updateEnemy() can use it for exhaust timing
     if (!this.waveActive || this.scene.isGameOver) return;
 
     const config = this.getWaveConfig();
@@ -144,12 +145,16 @@ export class WaveManager {
     if (!typeDef) return;
 
     const { x, y } = this.getEdgeSpawnPosition();
-    const sprite =
+    const spriteKey =
       typeDef.sprites[Math.floor(this.random() * typeDef.sprites.length)];
 
-    const enemy = this.scene.enemies.create(x, y, sprite);
+    const enemy = this.scene.enemies.create(x, y, spriteKey);
     let scale = ENEMY_SCALES[enemyTypeName] || DEFAULT_ENEMY_SCALE;
     enemy.body.setSize(enemy.width * 0.6, enemy.height * 0.6);
+
+    // Store faction metadata for exhaust, damaged swap, and explosion routing
+    enemy.setData('spriteKey', spriteKey);
+    enemy.setData('faction', typeDef.faction || 'ufo');
 
     const hpMult = config.hpMultiplier || 1;
     let hpValue = Math.round(typeDef.hp * hpMult);
@@ -222,6 +227,18 @@ export class WaveManager {
       enemy.setData("bomberState", "approach"); // approach -> telegraph -> detonate
       enemy.setData("telegraphStart", 0);
     }
+
+    // Exhaust sprite — positioned at ship rear, cycles faction frames
+    const faction = typeDef.faction || 'ufo';
+    const frameCount = (faction === 'ufo') ? 7 : 10;
+    const exhSprite = this.scene.add.image(x, y, `cp_${faction}_exh_0`)
+      .setDepth(8).setAlpha(0.85);
+    const exhScale = isElite ? 0.15 : 0.12;
+    exhSprite.setScale(exhScale);
+    enemy.setData('exhaustSprite', exhSprite);
+    enemy.setData('exhaustFrame', 0);
+    enemy.setData('exhaustTimer', 0);
+    enemy.setData('exhaustFrameCount', frameCount);
   }
 
   pickEnemyType(enemies) {
@@ -287,17 +304,19 @@ export class WaveManager {
     const angle = Math.atan2(dy, dx);
     const elapsed = time - enemy.getData("spawnTime");
 
-    // Damaged sprite swap below 50% HP
+    // Damaged sprite swap below 50% HP — use _dmg suffix, re-apply elite tint
     const hp = enemy.getData("hp");
     const maxHP = enemy.getData("maxHP");
     if (hp < maxHP * 0.5 && !enemy.getData("damaged")) {
-      const key = enemy.texture.key;
-      if (this.scene.textures.exists(key + '_damaged')) {
-        // Preserve exact display size — _damaged PNGs may have different pixel dimensions
+      const baseKey = enemy.getData('spriteKey') || enemy.texture.key;
+      const dmgKey = baseKey + '_dmg';
+      if (this.scene.textures.exists(dmgKey)) {
         const savedW = enemy.displayWidth;
         const savedH = enemy.displayHeight;
-        enemy.setTexture(key + '_damaged');
+        enemy.setTexture(dmgKey);
         enemy.setDisplaySize(savedW, savedH);
+        // Re-apply elite tint — setTexture() resets visual state
+        if (enemy.getData('isElite')) enemy.setTint(0xffd700);
         enemy.setData("damaged", true);
       }
     }
@@ -400,6 +419,27 @@ export class WaveManager {
     // Rotate sprite to face movement direction
     enemy.setRotation(angle + Math.PI / 2);
 
+    // Exhaust update — position at ship rear, cycle frames every 60ms
+    const exh = enemy.getData('exhaustSprite');
+    if (exh && exh.active) {
+      const rear = 30; // px behind ship center
+      exh.setPosition(
+        enemy.x - Math.cos(enemy.rotation - Math.PI / 2) * rear,
+        enemy.y - Math.sin(enemy.rotation - Math.PI / 2) * rear,
+      );
+      exh.setRotation(enemy.rotation);
+
+      let exhTimer = (enemy.getData('exhaustTimer') || 0) + (this._lastDelta || 16);
+      if (exhTimer > 60) {
+        exhTimer = 0;
+        const fc = enemy.getData('exhaustFrameCount') || 10;
+        const nextFrame = ((enemy.getData('exhaustFrame') || 0) + 1) % fc;
+        exh.setTexture(`cp_${enemy.getData('faction')}_exh_${nextFrame}`);
+        enemy.setData('exhaustFrame', nextFrame);
+      }
+      enemy.setData('exhaustTimer', exhTimer);
+    }
+
     // Firing logic — only fire when reasonably on-screen
     const onScreen =
       enemy.x > -40 &&
@@ -431,6 +471,8 @@ export class WaveManager {
       enemy.y < -margin ||
       enemy.y > GAME.HEIGHT + margin
     ) {
+      const marginExh = enemy.getData('exhaustSprite');
+      if (marginExh) marginExh.destroy();
       enemy.destroy();
     }
   }
@@ -441,8 +483,10 @@ export class WaveManager {
     const y = enemy.y;
     const radius = 180;
 
-    // Destroy the bomber
-    scene.explosions.play(x, y, 'enemy_explosion', 9, 0.15);
+    // Destroy the bomber — clean up exhaust sprite first
+    const bomberExh = enemy.getData('exhaustSprite');
+    if (bomberExh) { bomberExh.destroy(); enemy.setData('exhaustSprite', null); }
+    scene.explosions.play(x, y, 'cp_enem_expl', 8, 0.15);
     enemy.destroy();
     this.onEnemyRemoved();
 

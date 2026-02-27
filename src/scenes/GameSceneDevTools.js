@@ -30,8 +30,12 @@ export function handleDevKey(scene, name) {
 }
 
 export function skipToBoss(scene) {
-  // Clear all enemies and bullets
-  scene.enemies.getChildren().forEach((e) => e.destroy());
+  // Clear all enemies and bullets — destroy exhaust sprites to prevent leaks
+  scene.enemies.getChildren().forEach((e) => {
+    const exh = e.getData?.('exhaustSprite');
+    if (exh) exh.destroy();
+    e.destroy();
+  });
   scene.enemyBullets.getChildren().forEach((b) => {
     b.setActive(false).setVisible(false);
     b.body.enable = false;
@@ -52,8 +56,12 @@ export function skipToBoss(scene) {
 }
 
 export function skipToNextWave(scene) {
-  // Clear all enemies and bullets
-  scene.enemies.getChildren().forEach((e) => e.destroy());
+  // Clear all enemies and bullets — destroy exhaust sprites to prevent leaks
+  scene.enemies.getChildren().forEach((e) => {
+    const exh = e.getData?.('exhaustSprite');
+    if (exh) exh.destroy();
+    e.destroy();
+  });
   scene.enemyBullets.getChildren().forEach((b) => {
     b.setActive(false).setVisible(false);
     b.body.enable = false;
@@ -65,6 +73,8 @@ export function skipToNextWave(scene) {
 export function killAllEnemies(scene) {
   scene.enemies.getChildren().forEach((e) => {
     if (e.active) {
+      const exh = e.getData?.('exhaustSprite');
+      if (exh) exh.destroy();
       scene.explosions.play(e.x, e.y, "enemy_explosion", 9, 0.12);
       e.destroy();
     }

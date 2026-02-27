@@ -194,6 +194,8 @@ export class WeaponManager {
       let hp = e.getData('hp') - damage;
       e.setData('hp', hp);
       if (hp <= 0) {
+        const exh = e.getData?.('exhaustSprite');
+        if (exh) exh.destroy();
         this.scene.explosions.play(e.x, e.y, 'enemy_explosion', 9, 0.12);
         this.scene.audio.playEnemyExplosion();
         const enemyType = e.getData('enemyType') || 'grunt';
