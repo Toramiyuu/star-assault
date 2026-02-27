@@ -88,7 +88,7 @@ Plans:
 **Goal:** Every on-screen entity is visually unambiguous — player ship is the distinct silver hero, enemies display faction-specific craftpix sprites with matching death FX, all projectiles rotate to face their travel direction, and all ships have living engine exhaust effects
 **Depends on:** Phase 3
 **Requirements:** CONTEXT-player-ship, CONTEXT-enemy-faction, CONTEXT-weapon-directionality, CONTEXT-engine-exhaust
-**Plans:** 4 plans
+**Plans:** 2/4 plans executed
 
 Plans:
 - [ ] 03.1-01-PLAN.md — Load all craftpix faction assets into PreloadScene; remove old generic enemy keys

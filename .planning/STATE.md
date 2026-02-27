@@ -48,6 +48,8 @@ Progress: [█████░░░░░] 50%
 | Phase 03 P01 | 8 | 2 tasks | 5 files |
 | Phase 03 P02 | 8 | 2 tasks | 3 files |
 | Phase 03 P03 | 7 | 2 tasks | 2 files |
+| Phase 03.1-visual-asset-utilization P01 | 3 | 1 tasks | 1 files |
+| Phase 03.1-visual-asset-utilization P04 | 8 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -72,6 +74,10 @@ Progress: [█████░░░░░] 50%
 - [Phase 03]: killEnemy() extracted to CombatUtils.js as canonical kill side-effect chain for all weapons — TwinLaser and bomb kills were bypassing kill streak, XP orbs, and ground drops — centralization fixes this and prevents future weapons from having the same bug
 - [Phase 03]: flashEnemy() timer-gate pattern: _flashTimer data key on enemy cancels pending restore before each new flash — prevents stacking at high fire rates — Rapid fire (TwinLaser 100ms ticks) would cause flash stacking without gate; previous inline delayedCall approach couldn't cancel itself
 - [Phase 03]: drawEnemyHealthBars dirty-flag: frame-level anyChanged scan chosen over per-enemy Graphics objects — single shared Graphics cannot do partial clears — STATE.md blocker resolved: per-frame redraw eliminated when no HP changes; TwinLaser 100ms ticks still trigger redraws for real-time drain (CMBT-02)
+- [Phase 03.1-01]: UFO exhaust is 1-indexed on disk (001-007); loaded with offset, keys remain 0-indexed (cp_ufo_exh_0..6)
+- [Phase 03.1-01]: Damaged sprite suffix _dmg (not _damaged) used for all craftpix faction ships to match downstream plan conventions
+- [Phase 03.1-04]: setRotation-after-setVelocity pattern: Math.atan2(vy, vx) immediately after setVelocity covers all player weapons in spawnBullet(); Math.PI/2 for straight-down fallback enemy bullets
+- [Phase 03.1-04]: muzzle-flash-helper pattern: module-level spawnMuzzleFlash() using scene.add.graphics() + fillCircle + delayedCall(60, destroy) — no texture asset required, guard (g && g.scene) prevents scene teardown errors
 
 ### Roadmap Evolution
 
@@ -91,5 +97,5 @@ Progress: [█████░░░░░] 50%
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 02-02-PLAN.md — GroundDropManager sprite migration: sprite-based drops (add.image), sinusoidal bob, urgency flicker, collect burst, EliteShard sparkles, MAG crash fix, all floating text removed (commit c3bd2b2). Phase 02-drop-icons COMPLETE. Phase 3 is next.
+Stopped at: Completed 03.1-01-PLAN.md — craftpix faction asset preload: all cp_ufo/cp_pir/cp_enem/cp_player keys (60+ textures) registered in Phaser TextureManager; old enemy_01..06, _damaged, craftpix_enemy_expl_*, craftpix_enemy_frag_*, exhaust_0..9 removed (commit b3fc90e). Phase 03.1 plan 01 complete — plans 02-05 can now reference all craftpix keys.
 Resume file: None
