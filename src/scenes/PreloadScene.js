@@ -38,9 +38,6 @@ export class PreloadScene extends Scene {
     });
 
     this.load.image("player", "assets/ships/player.png");
-    for (let i = 0; i <= 9; i++) {
-      this.load.image(`exhaust_${i}`, `assets/ships/exhaust_${i}.png`);
-    }
     for (let i = 1; i <= 7; i++) {
       this.load.image(
         `player_explosion_${i}`,
@@ -51,14 +48,6 @@ export class PreloadScene extends Scene {
       this.load.image(`player_bullet_${i}`, `assets/ships/bullet_${i}.png`);
     }
 
-    for (let i = 1; i <= 6; i++) {
-      const id = String(i).padStart(2, "0");
-      this.load.image(`enemy_${id}`, `assets/enemies/enemy_${id}.png`);
-      this.load.image(
-        `enemy_${id}_damaged`,
-        `assets/enemies/enemy_${id}_damaged.png`,
-      );
-    }
     for (let i = 1; i <= 4; i++) {
       this.load.image(`enemy_bullet_${i}`, `assets/enemies/bullet_${i}.png`);
     }
@@ -69,22 +58,74 @@ export class PreloadScene extends Scene {
       );
     }
 
-    // Craftpix enemy explosion (8 frames, 1-indexed source files)
-    for (let i = 0; i < 8; i++) {
-      const frameNum = String(i + 1).padStart(3, '0');  // '001' through '008'
-      this.load.image(
-        `craftpix_enemy_expl_${i}`,
-        'assets/craftpix-981156-space-shooter-game-kit/Enemy-spaceship-game-sprites/PNG/Ship_Effects_Sprites/Explosion_' + frameNum + '.png'
-      );
+    // === CRAFTPIX FACTION ASSETS (Phase 03.1) ===
+    const CP  = 'assets/craftpix-981156-space-shooter-game-kit/';
+    const UFO = CP + 'Ufo-spaceship-game-sprites/PNG/';
+    const PIR = CP + 'Pirate-spaceship-game-sprites/PNG/';
+    const ENM = CP + 'Enemy-spaceship-game-sprites/PNG/';
+    const SPC = CP + 'Spaceship-2d-game-sprites/PNG/';
+
+    // Player ship + exhaust (Spaceship set, Ship_01 LVL_1, 10 exhaust frames 0-indexed)
+    this.load.image('cp_player', SPC + 'Ship_01/Ship_LVL_1.png');
+    for (let i = 0; i < 10; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`cp_player_exh_${i}`, SPC + 'Ship_Effects/Exhaust/Exhaust_1_' + n + '.png');
     }
 
-    // Craftpix enemy ship fragments (4 sprites)
-    for (let i = 1; i <= 4; i++) {
-      this.load.image(
-        `craftpix_enemy_frag_${i}`,
-        'assets/craftpix-981156-space-shooter-game-kit/Enemy-spaceship-game-sprites/PNG/Ship_Effects/Ship_Fragment_' + i + '.png'
-      );
+    // UFO faction — grunt tier (2 ship variants, 7-frame exhaust 1-indexed, 8-frame explosion, 4 fragments)
+    for (let i = 1; i <= 2; i++) {
+      const id = String(i).padStart(2, '0');
+      this.load.image(`cp_ufo_ship_0${i}`,     UFO + `Ships/Ship_${id}.png`);
+      this.load.image(`cp_ufo_ship_0${i}_dmg`, UFO + `Ships/Damaged_Ship_${id}.png`);
     }
+    for (let i = 0; i < 7; i++) {
+      const n = String(i + 1).padStart(3, '0');
+      this.load.image(`cp_ufo_exh_${i}`, UFO + `Ship_Effects_Sprites/Exhaust_1_${n}.png`);
+    }
+    for (let i = 0; i < 8; i++) {
+      const n = String(i + 1).padStart(3, '0');
+      this.load.image(`cp_ufo_expl_${i}`, UFO + `Ship_Effects_Sprites/Explosion_${n}.png`);
+    }
+    for (let i = 1; i <= 4; i++) {
+      this.load.image(`cp_ufo_frag_${i}`, UFO + `Ship_Effects/Ship_Fragment_${i}.png`);
+    }
+
+    // Pirate faction — zigzagger + diver tier (4 ship variants, 10-frame exhaust 0-indexed, 7-frame explosion, 4 fragments)
+    for (let i = 1; i <= 4; i++) {
+      const id = String(i).padStart(2, '0');
+      this.load.image(`cp_pir_ship_0${i}`,     PIR + `Ships/Ship_${id}.png`);
+      this.load.image(`cp_pir_ship_0${i}_dmg`, PIR + `Ships/Damaged_Ship_${id}.png`);
+    }
+    for (let i = 0; i < 10; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`cp_pir_exh_${i}`, PIR + `Ship_Effects_Sprites/Exhaust_1_${n}.png`);
+    }
+    for (let i = 0; i < 7; i++) {
+      const n = String(i + 1).padStart(3, '0');
+      this.load.image(`cp_pir_expl_${i}`, PIR + `Ship_Effects_Sprites/Explosion_${n}.png`);
+    }
+    for (let i = 1; i <= 4; i++) {
+      this.load.image(`cp_pir_frag_${i}`, PIR + `Ship_Effects/Ship_Fragment_${i}.png`);
+    }
+
+    // Enemy military faction — formation_leader + bomber tier (4 ship variants, 10-frame exhaust 0-indexed, 8-frame explosion, 4 fragments)
+    for (let i = 1; i <= 4; i++) {
+      const id = String(i).padStart(2, '0');
+      this.load.image(`cp_enem_ship_0${i}`,     ENM + `Ships/Ship_${id}.png`);
+      this.load.image(`cp_enem_ship_0${i}_dmg`, ENM + `Ships/Damaged_Ship_${id}.png`);
+    }
+    for (let i = 0; i < 10; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`cp_enem_exh_${i}`, ENM + `Ship_Effects_Sprites/Exhaust_1_${n}.png`);
+    }
+    for (let i = 0; i < 8; i++) {
+      const n = String(i + 1).padStart(3, '0');
+      this.load.image(`cp_enem_expl_${i}`, ENM + `Ship_Effects_Sprites/Explosion_${n}.png`);
+    }
+    for (let i = 1; i <= 4; i++) {
+      this.load.image(`cp_enem_frag_${i}`, ENM + `Ship_Effects/Ship_Fragment_${i}.png`);
+    }
+    // === END CRAFTPIX FACTION ASSETS ===
 
     for (let i = 1; i <= 3; i++) {
       const id = String(i).padStart(2, "0");
