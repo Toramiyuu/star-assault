@@ -1,28 +1,32 @@
 // Enemy type base stats for horde-survival mode
 export const ENEMY_TYPES = {
   grunt: {
-    sprites: ['enemy_01', 'enemy_02'],
+    faction: 'ufo',
+    sprites: ['cp_ufo_ship_01', 'cp_ufo_ship_02'],
     speed: 90,
     hp: 10,
     fireRate: 3000,
     tint: null,
   },
   zigzagger: {
-    sprites: ['enemy_03'],
+    faction: 'pirate',
+    sprites: ['cp_pir_ship_01', 'cp_pir_ship_02'],
     speed: 110,
     hp: 15,
     fireRate: 5000,
     tint: 0x00ffff,
   },
   diver: {
-    sprites: ['enemy_04'],
+    faction: 'pirate',
+    sprites: ['cp_pir_ship_03', 'cp_pir_ship_04'],
     speed: 200,
     hp: 18,
     fireRate: 9999,
     tint: 0xff4444,
   },
   formation_leader: {
-    sprites: ['enemy_05'],
+    faction: 'enemy',
+    sprites: ['cp_enem_ship_01', 'cp_enem_ship_02'],
     speed: 70,
     hp: 30,
     fireRate: 4500,
@@ -30,7 +34,8 @@ export const ENEMY_TYPES = {
     shield: 2,
   },
   bomber: {
-    sprites: ['enemy_06'],
+    faction: 'enemy',
+    sprites: ['cp_enem_ship_03', 'cp_enem_ship_04'],
     speed: 60,
     hp: 40,
     fireRate: 9999,
