@@ -51,6 +51,7 @@ Progress: [█████░░░░░] 50%
 | Phase 03.1-visual-asset-utilization P01 | 3 | 1 tasks | 1 files |
 | Phase 03.1-visual-asset-utilization P04 | 8 | 2 tasks | 3 files |
 | Phase 03.1-visual-asset-utilization P03 | 4 | 1 tasks | 2 files |
+| Phase 03.1-visual-asset-utilization P02 | 12 | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -82,6 +83,9 @@ Progress: [█████░░░░░] 50%
 - [Phase 03.1-03]: Silver tint uses 0xdddddd not 0xffffff — avoids fully white wash, preserves texture detail while making ship visually distinct from cyan enemies
 - [Phase 03.1-03]: Smoke particle texture reuses cp_player_exh_0 (already loaded) — no new texture asset required
 - [Phase 03.1-03]: Bank angle is on scene.player.rotation only — aimAngle untouched so no weapon aiming regressions
+- [Phase 03.1-02]: FACTION_EXPL routing table pattern: getData('faction') -> module-level const lookup -> explosions.play(prefix, frames) — keeps killEnemy() faction-agnostic
+- [Phase 03.1-02]: Exhaust sprite pattern: spawn with enemy, store as exhaustSprite data, per-frame update via _lastDelta on WaveManager; destroy in ALL kill paths including devtools/death-nova/TwinLaser
+- [Phase 03.1-02]: _lastDelta stored on WaveManager.update() so updateEnemy() has access to delta without signature change
 
 ### Roadmap Evolution
 
@@ -101,5 +105,5 @@ Progress: [█████░░░░░] 50%
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 03.1-03-PLAN.md — player ship visual identity: cp_player texture + 0xdddddd silver tint, 12-degree banking tilt in handleInput(), cp_player_exh_* exhaust, low-HP flicker tween + grey smoke particles via updatePlayerDamageState() (commit f0c6a66).
+Stopped at: Completed 03.1-02-PLAN.md — faction sprites, exhaust FX, per-faction deaths: all enemies show craftpix ships, exhaust cycles at rear, _dmg swap below 50% HP, FACTION_EXPL routing, exhaust cleanup in all 7 kill paths (commits 95896f8, f82934c).
 Resume file: None
