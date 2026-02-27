@@ -200,8 +200,10 @@ export class GameScene extends Scene {
         Math.cos(angle) * ENEMIES.BULLET_SPEED,
         Math.sin(angle) * ENEMIES.BULLET_SPEED,
       );
+      b.setRotation(angle);
     } else {
       b.setVelocityY(ENEMIES.BULLET_SPEED);
+      b.setRotation(Math.PI / 2);
     }
     b.body.setSize(b.width * 0.5, b.height * 0.5);
     b.update = function () {

@@ -17,6 +17,7 @@ export function fireDiveSpread(scene, enemy) {
     b.body.enable = true;
     const angle = baseAngle + i * 0.3;
     b.setVelocity(Math.cos(angle) * 260, Math.sin(angle) * 260);
+    b.setRotation(angle);
     b.body.setSize(b.width * 0.5, b.height * 0.5);
     b.update = function () {
       if (
@@ -44,6 +45,7 @@ export function fireAimedBullet(scene, enemy) {
   b.body.enable = true;
   const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
   b.setVelocity(Math.cos(angle) * 220, Math.sin(angle) * 220);
+  b.setRotation(angle);
   b.body.setSize(b.width * 0.5, b.height * 0.5);
   b.update = function () {
     if (
