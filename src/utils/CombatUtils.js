@@ -64,7 +64,7 @@ export function killEnemy(scene, enemy) {
   scene.score = scene.scoreManager.score;
 
   // 7. Floating score text
-  scene.showFloatingText(x, y - 30, `+${pts}`, '#ffffff');
+  scene.showFloatingText(x, y - 30, `+${pts}`, '#ff9900');
 
   // 8. Kill streak
   scene.killStreak = (scene.killStreak || 0) + 1;

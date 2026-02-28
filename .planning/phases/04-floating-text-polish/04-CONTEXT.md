@@ -20,6 +20,7 @@ Kill events and critical hits display floating damage numbers; level-up upgrade 
 - Elite enemy kills: **gold** color (any size — Claude's discretion)
 - Value shown: actual damage dealt (player's power stat), not HP remaining on enemy
 - Spawn position: Claude's discretion — positioned relative to enemy center
+- **Color system context:** Score point text (`+pts`) already uses orange `#ff9900` (matches XP orbs). Damage numbers must stay white/yellow/gold to remain visually distinct from score text.
 
 ### Floating text motion
 - Direction: **straight up** — no horizontal drift
