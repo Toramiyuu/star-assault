@@ -51,6 +51,7 @@ export function killEnemy(scene, enemy) {
   const explScale = _getExplosionScale(enemyType, isElite);
   scene.explosions.play(x, y, explCfg.prefix, explCfg.frames, explScale);
   scene.audio?.playEnemyDeath(enemyType);
+  scene.voice?.fireChatter('enemy_death');
 
   // Fragment scatter — faction-specific fragments radiate outward, fade + shrink
   _spawnFragments(scene, x, y, isElite ? 1.4 : 1.0, explCfg.fragPrefix, explCfg.frags);
@@ -66,8 +67,11 @@ export function killEnemy(scene, enemy) {
   // 7. Floating score text
   scene.showFloatingText(x, y - 30, `+${pts}`, '#ff9900');
 
-  // 8. Kill streak
+  // 8. Kill streak + milestone voice chatter every 5 kills
   scene.killStreak = (scene.killStreak || 0) + 1;
+  if (scene.killStreak % 5 === 0) {
+    scene.voice?.fireChatter('kill_streak');
+  }
 
   // 9. XP orb
   if (scene.xpManager) {

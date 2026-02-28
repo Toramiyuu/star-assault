@@ -220,6 +220,7 @@ export function triggerVictory(scene) {
 
 export function playerDeath(scene) {
   scene.isGameOver = true;
+  scene.voice?.fireChatter('player_killed');
   scene.player.setVisible(false);
   scene.player.body.enable = false;
   scene.exhaust.setVisible(false);

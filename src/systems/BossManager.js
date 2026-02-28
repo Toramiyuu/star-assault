@@ -19,8 +19,16 @@ export class BossManager {
   }
 
   spawn(bossKey, hp, instant) {
-    // Switch to epic boss music
+    // Switch to epic boss music and fire entry voice chatter
     this.scene.audio.setMusicPhase('boss');
+    this.scene.voice?.fireChatter('boss_entry');
+
+    // Reset HP threshold voice flags
+    this._voiced75 = false;
+    this._voiced50 = false;
+    this._voicedRegen = false;
+    this._voicedP2Entry = false;
+    this._voicedP2_25 = false;
 
     if (bossKey === "boss_aax") {
       this.aaxBoss = new AAXBoss(this.scene, this.random, this);
@@ -159,6 +167,17 @@ export class BossManager {
     this.hp--;
 
     const ratio = this.hp / this.maxHP;
+
+    // HP threshold voice chatter — one-shot flags prevent re-firing
+    if (!this._voiced75 && ratio <= 0.75) {
+      this._voiced75 = true;
+      scene.voice?.fireChatter('boss_75');
+    }
+    if (!this._voiced50 && ratio <= 0.50) {
+      this._voiced50 = true;
+      scene.voice?.fireChatter('boss_50');
+    }
+
     if (ratio <= 0.33 && this.phase < 3) {
       this.phase = 3;
       scene.cameras.main.shake(300, 0.01);
@@ -188,6 +207,9 @@ export class BossManager {
     if (this.fireTimer) this.fireTimer.destroy();
     const pts = scene.scoreManager.addBossKill(scene.waveManager.currentWave);
     scene.score = scene.scoreManager.score;
+    // Death chatter + victory music — fire before scene transitions
+    scene.voice?.fireChatter('boss_death');
+    scene.audio.playVictoryMusic();
     scene.explosions.play(
       this.sprite.x,
       this.sprite.y,

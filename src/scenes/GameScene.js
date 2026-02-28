@@ -25,6 +25,7 @@ import { UpgradeManager } from "../systems/UpgradeManager.js";
 import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
 import { FloatingTextManager } from "../ui/FloatingTextManager.js";
+import { VoiceManager } from "../systems/VoiceManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -69,6 +70,7 @@ export class GameScene extends Scene {
 
     this.audio = new AudioManager();
     this.audio.init(this);
+    this.voice = new VoiceManager(this, this.audio);
     this.bg = new ScrollingBackground(this);
     this.explosions = new Explosions(this);
     this.hud = new HUD(this);
@@ -287,6 +289,7 @@ export class GameScene extends Scene {
     this.hp--;
     this.waveManager.markDamageTaken();
     this.audio.playPlayerHit();
+    this.voice?.fireChatter('player_hit');
     this.cameras.main.shake(180, 0.004);
 
     // Red edge vignette
@@ -421,6 +424,7 @@ export class GameScene extends Scene {
       window.removeEventListener("keyup", this._onDevKeyUp);
     }
     if (this.floatingText) this.floatingText.reset();
+    this.voice?.destroy();
   }
 
   updateAimAngle() {

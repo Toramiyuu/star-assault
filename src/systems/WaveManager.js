@@ -83,6 +83,9 @@ export class WaveManager {
       onComplete: () => announce.destroy(),
     });
 
+    // Wave start voice chatter
+    this.scene.voice?.fireChatter('wave_start');
+
     // Spawn boss if boss wave
     if (config.boss) {
       this.scene.time.delayedCall(1500, () => {
@@ -113,6 +116,7 @@ export class WaveManager {
         );
       }
       this.scene.audio.playWaveComplete();
+      this.scene.voice?.fireChatter('wave_clear');
       this.startNextWave();
       return;
     }
@@ -226,6 +230,7 @@ export class WaveManager {
     if (enemyTypeName === "bomber") {
       enemy.setData("bomberState", "approach"); // approach -> telegraph -> detonate
       enemy.setData("telegraphStart", 0);
+      this.scene.voice?.fireChatter('bomber_spawn');
     }
 
     // Exhaust sprite — positioned at ship rear, cycles faction frames

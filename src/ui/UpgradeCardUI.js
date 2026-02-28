@@ -87,6 +87,10 @@ export class UpgradeCardUI {
     cardData.forEach((data, i) => {
       const card = this._createCard(GAME.WIDTH / 2, firstCardY + i * (CARD_H + CARD_GAP), data, i);
       this.cards.push(card);
+      // Ship computer announces each upgrade card name — queue cap handles rapid level-ups
+      if (!data.isHeal && data.upgrade?.name) {
+        this.scene.voice?.announceUpgrade(data.upgrade.name);
+      }
     });
   }
 
