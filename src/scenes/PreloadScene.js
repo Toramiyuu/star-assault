@@ -125,6 +125,12 @@ export class PreloadScene extends Scene {
     for (let i = 1; i <= 4; i++) {
       this.load.image(`cp_enem_frag_${i}`, ENM + `Ship_Effects/Ship_Fragment_${i}.png`);
     }
+    // Boss_01 Shot effects — used for muzzle flash animation (8 frames)
+    const BOSS_FX_PATH = CP + 'Boss-spaceship-game-sprites/PNG/Boss_01/Effects_Sprites/';
+    for (let i = 1; i <= 8; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`cp_shot_${i}`, BOSS_FX_PATH + `Shot_${n}.png`);
+    }
     // === END CRAFTPIX FACTION ASSETS ===
 
     for (let i = 1; i <= 3; i++) {
