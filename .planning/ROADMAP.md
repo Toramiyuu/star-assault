@@ -122,4 +122,4 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 | 1.1. HUD Layout Rethink | 2/2 | Complete    | 2026-02-27 |
 | 2. Ground Drop Icon System | 0/2 | Not started | - |
 | 3. Weapon Visual Feedback | 0/3 | Not started | - |
-| 4. Floating Text + Combat Polish | 0/3 | Not started | - |
+| 4. Floating Text + Combat Polish | 2/3 | In Progress|  |

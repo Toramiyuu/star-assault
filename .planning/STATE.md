@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 4 of 7 (Floating Text + Combat Polish — IN PROGRESS)
-Plan: 1 of 3 in current phase — Plan 04-00 complete (Puppeteer smoke test scaffold)
-Status: Phase 4 IN PROGRESS — smoke test scaffold done (commit 8e589b2); 04-01 and 04-02 pending
-Last activity: 2026-02-28 — Completed plan 04-00: Puppeteer smoke test at tests/smoke/game-loads.test.js (commit 8e589b2)
+Plan: 2 of 3 in current phase — Plans 04-00 and 04-01 complete
+Status: Phase 4 IN PROGRESS — smoke test scaffold done (commit 8e589b2); FloatingTextManager pool done (commits 434286d, c093bbf); 04-02 pending
+Last activity: 2026-02-28 — Completed plan 04-01: FloatingTextManager 8-slot pool replacing unbounded add.text() calls (commits 434286d, c093bbf)
 
 Progress: [██████░░░░] 60%
 
@@ -66,6 +66,7 @@ Progress: [██████░░░░] 60%
 | Phase 03.1-visual-asset-utilization P03 | 4 | 1 tasks | 2 files |
 | Phase 03.1-visual-asset-utilization P02 | 12 | 2 tasks | 7 files |
 | Phase 04-floating-text-polish P00 | 2 | 1 tasks | 1 files |
+| Phase 04-floating-text-polish P01 | 10 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -101,6 +102,9 @@ Progress: [██████░░░░] 60%
 - [Phase 03.1-02]: Exhaust sprite pattern: spawn with enemy, store as exhaustSprite data, per-frame update via _lastDelta on WaveManager; destroy in ALL kill paths including devtools/death-nova/TwinLaser
 - [Phase 03.1-02]: _lastDelta stored on WaveManager.update() so updateEnemy() has access to delta without signature change
 - [Phase 04-00]: Smoke test uses plain ES module script (no jest/vitest/mocha) — matches project type:module and avoids test framework dependency
+- [Phase 04-01]: FloatingTextManager pool of 8: pre-allocated at scene create, never dynamically created during gameplay — eliminates unbounded add.text() calls at high fire rates (TwinLaser 100ms ticks)
+- [Phase 04-01]: Strict spawn rules: kill events always show number (white/yellow/gold), non-kill crit shows yellow, non-kill non-crit shows nothing — POL-02 satisfied
+- [Phase 04-01]: CRIT! showFloatingText removed: the yellow scaled damage number is the crit signal, removing redundant orange CRIT! text reduces visual noise
 
 ### Roadmap Evolution
 
@@ -114,11 +118,11 @@ Progress: [██████░░░░] 60%
 ### Blockers/Concerns
 
 - Phase 3: Per-frame Graphics.clear() redraw in hot paths (XP orbs, enemy HP bars, HUD bars) must be addressed in the phase that first touches each system — do not defer
-- Phase 4: Bitmap font asset pipeline (Hiero/Shoebox -> Phaser loadBitmapFont in Vite) unvalidated — spike required before implementation; pooled add.text() is fallback
+- Phase 4: Bitmap font asset pipeline (Hiero/Shoebox -> Phaser loadBitmapFont in Vite) unvalidated — spike required before implementation; pooled add.text() is fallback. (RESOLVED in 04-01: pooled add.text() chosen as implementation — no BitmapFont pipeline needed)
 - Phase 3: WarpStrike has confirmed bug (teleports player into enemy cluster with no invulnerability) — out of UX overhaul scope but flag if encountered during weapon work
 
 ## Session Continuity
 
 Last session: 2026-02-28
-Stopped at: Completed 04-00-PLAN.md — Puppeteer smoke test scaffold: tests/smoke/game-loads.test.js created, ES module, CI-compatible exit codes (commit 8e589b2).
+Stopped at: Completed 04-01-PLAN.md — FloatingTextManager pool (8 slots) wired into GameScene and GameSceneCollisions; inline add.text() damage block removed; POL-02 satisfied (commits 434286d, c093bbf).
 Resume file: None
