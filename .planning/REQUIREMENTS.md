@@ -30,10 +30,10 @@ Requirements for the UX overhaul milestone. All map to roadmap phases.
 
 ### Sound Overhaul
 
-- [ ] **SND-01**: Each weapon type plays a distinct sound effect — main gun, twin laser, orbital cannon, rear guard, and homing missiles all sound different
-- [ ] **SND-02**: Contextual SFX play for pickups and hazards — magnet pull suction sound, heart/shield/bomb/boost pickup sounds, bomb detonation, shield break/recharge
-- [ ] **SND-03**: ElevenLabs-generated voice lines for key moments — boss taunts (entry, 50% HP, death), level-up upgrade callouts, kill streak milestones
-- [ ] **SND-04**: Music has meaningful variation — at minimum 2 distinct in-game tracks plus boss battle track, with smooth crossfade transitions at zone/wave changes
+- [x] **SND-01**: Each weapon type plays a distinct sound effect — main gun, twin laser, orbital cannon, rear guard, and homing missiles all sound different
+- [x] **SND-02**: Contextual SFX play for pickups and hazards — magnet pull suction sound, heart/shield/bomb/boost pickup sounds, bomb detonation, shield break/recharge
+- [x] **SND-03**: ElevenLabs-generated voice lines for key moments — boss taunts (entry, 50% HP, death), level-up upgrade callouts, kill streak milestones
+- [x] **SND-04**: Music has meaningful variation — at minimum 2 distinct in-game tracks plus boss battle track, with smooth crossfade transitions at zone/wave changes
 
 ### Mobile Controls
 

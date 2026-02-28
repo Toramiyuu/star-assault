@@ -22,10 +22,10 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 
 ## Current Position
 
-Phase: 4 of 7 (Floating Text + Combat Polish — COMPLETE)
-Plan: 3 of 3 in current phase — All plans 04-00, 04-01, 04-02 complete
-Status: Phase 4 COMPLETE — smoke test scaffold done; FloatingTextManager pool done; card slide + muzzle flash fix done
-Last activity: 2026-02-28 — Completed plan 04-02: card bottom-slide animation + muzzle flash fix (commits d06a94a, 008f969)
+Phase: 5 of 7 (Sound Overhaul — IN PROGRESS)
+Plan: 1 of 5 in current phase — Plan 05-00 complete
+Status: Phase 5 plan 00 COMPLETE — audio smoke test scaffold done; 4 plans remaining (05-01 through 05-04)
+Last activity: 2026-02-28 — Completed plan 05-00: Phase 5 audio smoke test scaffold (commit 36f4d46)
 
 Progress: [██████░░░░] 60%
 
@@ -68,6 +68,7 @@ Progress: [██████░░░░] 60%
 | Phase 04-floating-text-polish P00 | 2 | 1 tasks | 1 files |
 | Phase 04-floating-text-polish P01 | 10 | 2 tasks | 3 files |
 | Phase 04-floating-text-polish P02 | 2 | 2 tasks | 3 files |
+| Phase 05-sound-overhaul P00 | 4 | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -108,6 +109,8 @@ Progress: [██████░░░░] 60%
 - [Phase 04-01]: CRIT! showFloatingText removed: the yellow scaled damage number is the crit signal, removing redundant orange CRIT! text reduces visual noise
 - [Phase 04-floating-text-polish]: Card entrance spawns at (x, GAME.HEIGHT+CARD_H/2), y-slide 250ms/80ms stagger/Back.easeOut; exit targets GAME.HEIGHT+CARD_H/2 with Quad.easeIn
 - [Phase 04-floating-text-polish]: Muzzle flash barrel-tip offset: normalize vx/vy, offset 30px, rotate image to match angle; 8-frame Shot sprite over 80ms via delayedCall chain; len<1 guard prevents NaN
+- [Phase 05-00]: window.__GAME__ (not window.game): main.js assigns game to window.__GAME__ — smoke test uses correct property
+- [Phase 05-00]: Pre-implementation warn-not-fail smoke test pattern: audio-sfx.test.js warns on missing Phase 5 methods rather than failing — test stays green as implementation scaffold
 
 ### Roadmap Evolution
 
@@ -127,5 +130,5 @@ Progress: [██████░░░░] 60%
 ## Session Continuity
 
 Last session: 2026-02-28
-Stopped at: Completed 04-02-PLAN.md — card bottom-slide animation + muzzle flash fix (commits d06a94a, 008f969). Phase 04 all 3 plans complete.
+Stopped at: Completed 05-00-PLAN.md — Phase 5 audio smoke test scaffold (commit 36f4d46). Phase 05 plan 00 complete.
 Resume file: None
