@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 
 ## Current Position
 
-Phase: 5 of 7 (Sound Overhaul — IN PROGRESS)
-Plan: 4 of 5 in current phase — Plans 05-00, 05-01, 05-02, 05-03 complete
-Status: Phase 5 plan 03 COMPLETE — VoiceManager built + all chatter trigger points wired; 1 plan remaining (05-04)
-Last activity: 2026-02-28 — Completed plan 05-03: VoiceManager + 9 chatter trigger points wired (commits 953e026, 276d09b)
+Phase: 5 of 7 (Sound Overhaul — COMPLETE)
+Plan: 5 of 5 in current phase — Plans 05-00, 05-01, 05-02, 05-03, 05-04 complete
+Status: Phase 5 COMPLETE — PauseMenu built, volume sliders wired, HUD pause button live
+Last activity: 2026-02-28 — Completed plan 05-04: PauseMenu + HUD pause button + GameScene integration (commit e5c431b)
 
-Progress: [██████░░░░] 60%
+Progress: [███████░░░] 70%
 
 ## Performance Metrics
 
@@ -73,6 +73,7 @@ Progress: [██████░░░░] 60%
 | Phase 05-sound-overhaul P02 | 4 | 2 tasks | 12 files |
 | Phase 05-sound-overhaul P03 | 5 | 2 tasks | 8 files |
 | Phase 05-sound-overhaul P03 | 5 | 2 tasks | 8 files |
+| Phase 05-sound-overhaul P04 | 2 | 1 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -122,6 +123,8 @@ Progress: [██████░░░░] 60%
 - [Phase 05-03]: ALWAYS_FIRE set bypasses cooldown but still updates _lastChatterTime to prevent same-wave spam
 - [Phase 05-03]: Computer voice does NOT duck music — ship computer is ambient tone; duckMusic only called for enemy radio chatter
 - [Phase 05-03]: announceUpgrade() discards oldest queue entry when full — most recent level-up is most relevant
+- [Phase 05-04]: PauseMenu uses in-canvas Phaser overlay (not separate scene) — consistent with UpgradeCardUI; pause button is Phaser image in HUD constructor at depth 150
+- [Phase 05-04]: Slider drag uses global scene input pointermove (not zone-local) so fast pointer movements beyond zone bounds still update slider; scene.time NOT paused during pause menu — music crossfade tweens must keep running
 
 ### Roadmap Evolution
 
@@ -141,5 +144,5 @@ Progress: [██████░░░░] 60%
 ## Session Continuity
 
 Last session: 2026-02-28
-Stopped at: Completed 05-03-PLAN.md — VoiceManager build + all chatter trigger point wiring (commits 953e026, 276d09b). Phase 05 plan 03 complete.
+Stopped at: Completed 05-04-PLAN.md — PauseMenu build + HUD pause button wiring + GameScene integration (commit e5c431b). Phase 05 COMPLETE.
 Resume file: None

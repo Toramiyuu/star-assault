@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 2: Ground Drop Icon System** - Six drop types get distinct visual icons via generateTexture(); text labels eliminated
 - [ ] **Phase 3: Weapon Visual Feedback** - Hit flash, health bar drain tug, death particle bursts, sustained laser glow, AoE kill logic consolidated
 - [x] **Phase 4: Floating Text + Combat Polish** - FloatingTextManager pool, level-up card slide-in animation, damage numbers on kill/crit events (completed 2026-02-28)
-- [ ] **Phase 5: Sound Overhaul** - Weapon-specific SFX, contextual pickup/event sounds, ElevenLabs voice lines (boss taunts, level-up callouts), music variation with crossfade
+- [x] **Phase 5: Sound Overhaul** - Weapon-specific SFX, contextual pickup/event sounds, ElevenLabs voice lines (boss taunts, level-up callouts), music variation with crossfade (completed 2026-02-28)
 - [ ] **Phase 6: Mobile Controls** - Survivor.io-style visible virtual joystick (touch anywhere, ring appears at origin), auto-detect desktop vs mobile
 
 ## Phase Details
@@ -154,5 +154,5 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6
 | 2. Ground Drop Icon System | 0/2 | Not started | - |
 | 3. Weapon Visual Feedback | 0/3 | Not started | - |
 | 4. Floating Text + Combat Polish | 3/3 | Complete    | 2026-02-28 |
-| 5. Sound Overhaul | 4/5 | In Progress|  |
+| 5. Sound Overhaul | 5/5 | Complete   | 2026-02-28 |
 | 6. Mobile Controls | 0/TBD | Not started | - |
