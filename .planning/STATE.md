@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 
 ## Current Position
 
-Phase: 2 of 4 (Ground Drop Icon System — COMPLETE)
-Plan: 2 of 2 in current phase — Plan 02-02 complete (GroundDropManager sprite migration)
-Status: Phase 2 COMPLETE — sprite-based drops with bob/flicker/collect-burst/sparkle (commit c3bd2b2)
-Last activity: 2026-02-27 — Completed plan 02-02: GroundDropManager fully rewritten with sprite-based drops, MAG crash fix, collect burst animation (commit c3bd2b2)
+Phase: 4 of 7 (Floating Text + Combat Polish — IN PROGRESS)
+Plan: 1 of 3 in current phase — Plan 04-00 complete (Puppeteer smoke test scaffold)
+Status: Phase 4 IN PROGRESS — smoke test scaffold done (commit 8e589b2); 04-01 and 04-02 pending
+Last activity: 2026-02-28 — Completed plan 04-00: Puppeteer smoke test at tests/smoke/game-loads.test.js (commit 8e589b2)
 
-Progress: [█████░░░░░] 50%
+Progress: [██████░░░░] 60%
 
 ## Performance Metrics
 
@@ -65,6 +65,7 @@ Progress: [█████░░░░░] 50%
 | Phase 03.1-visual-asset-utilization P04 | 8 | 2 tasks | 3 files |
 | Phase 03.1-visual-asset-utilization P03 | 4 | 1 tasks | 2 files |
 | Phase 03.1-visual-asset-utilization P02 | 12 | 2 tasks | 7 files |
+| Phase 04-floating-text-polish P00 | 2 | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -99,6 +100,7 @@ Progress: [█████░░░░░] 50%
 - [Phase 03.1-02]: FACTION_EXPL routing table pattern: getData('faction') -> module-level const lookup -> explosions.play(prefix, frames) — keeps killEnemy() faction-agnostic
 - [Phase 03.1-02]: Exhaust sprite pattern: spawn with enemy, store as exhaustSprite data, per-frame update via _lastDelta on WaveManager; destroy in ALL kill paths including devtools/death-nova/TwinLaser
 - [Phase 03.1-02]: _lastDelta stored on WaveManager.update() so updateEnemy() has access to delta without signature change
+- [Phase 04-00]: Smoke test uses plain ES module script (no jest/vitest/mocha) — matches project type:module and avoids test framework dependency
 
 ### Roadmap Evolution
 
@@ -117,6 +119,6 @@ Progress: [█████░░░░░] 50%
 
 ## Session Continuity
 
-Last session: 2026-02-27
-Stopped at: Completed 03.1-02-PLAN.md — faction sprites, exhaust FX, per-faction deaths: all enemies show craftpix ships, exhaust cycles at rear, _dmg swap below 50% HP, FACTION_EXPL routing, exhaust cleanup in all 7 kill paths (commits 95896f8, f82934c).
+Last session: 2026-02-28
+Stopped at: Completed 04-00-PLAN.md — Puppeteer smoke test scaffold: tests/smoke/game-loads.test.js created, ES module, CI-compatible exit codes (commit 8e589b2).
 Resume file: None

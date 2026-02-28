@@ -22,8 +22,8 @@ Requirements for the UX overhaul milestone. All map to roadmap phases.
 
 ### Polish
 
-- [ ] **POL-01**: Level-up upgrade cards slide in from the bottom of the screen with a bounce easing animation
-- [ ] **POL-02**: Floating damage numbers appear on kill and critical hit events (not on every laser tick)
+- [x] **POL-01**: Level-up upgrade cards slide in from the bottom of the screen with a bounce easing animation
+- [x] **POL-02**: Floating damage numbers appear on kill and critical hit events (not on every laser tick)
 - [x] **POL-03**: The twin laser shows a sustained glow/highlight on the enemy currently being targeted by the beam
 
 ## v2 Requirements
@@ -68,8 +68,8 @@ Deferred to future milestones. Not in current roadmap.
 | CMBT-03 | Phase 3 — Weapon Visual Feedback | Complete |
 | CMBT-04 | Phase 3 — Weapon Visual Feedback | Complete |
 | POL-03 | Phase 3 — Weapon Visual Feedback | Complete |
-| POL-01 | Phase 4 — Floating Text + Combat Polish | Pending |
-| POL-02 | Phase 4 — Floating Text + Combat Polish | Pending |
+| POL-01 | Phase 4 — Floating Text + Combat Polish | Complete |
+| POL-02 | Phase 4 — Floating Text + Combat Polish | Complete |
 
 **Coverage:**
 - v1 requirements: 10 total
