@@ -114,7 +114,7 @@ export class UpgradeCardUI {
       : upgrade.description;
     const maxLevel = isHeal ? 1 : upgrade.maxLevel;
 
-    const container = scene.add.container(GAME.WIDTH + CARD_W, y).setDepth(350);
+    const container = scene.add.container(x, GAME.HEIGHT + CARD_H / 2).setDepth(350);
 
     // ── Background ─────────────────────────────────────────────────
     const bg = scene.add.graphics();
@@ -237,7 +237,7 @@ export class UpgradeCardUI {
       this._onCardSelected(container, data);
     });
 
-    scene.tweens.add({ targets: container, x, duration: 380, delay: index * 90, ease: 'Back.easeOut' });
+    scene.tweens.add({ targets: container, y, duration: 250, delay: index * 80, ease: 'Back.easeOut' });
 
     if (rarity === 'GOLD') {
       scene.tweens.add({ targets: bg, alpha: { from: 0.80, to: 1.0 }, duration: 700, yoyo: true, repeat: -1 });
@@ -318,7 +318,14 @@ export class UpgradeCardUI {
     const scene = this.scene;
     scene.tweens.add({ targets: selectedContainer, scaleX: 1.07, scaleY: 1.07, duration: 160 });
     this.cards.forEach(({ container }) => {
-      if (container !== selectedContainer) scene.tweens.add({ targets: container, alpha: 0, duration: 160 });
+      if (container !== selectedContainer) {
+        scene.tweens.add({
+          targets: container,
+          y: GAME.HEIGHT + CARD_H / 2,
+          duration: 200,
+          ease: 'Quad.easeIn',
+        });
+      }
     });
     scene.time.paused = false;
     scene.time.delayedCall(300, () => {
