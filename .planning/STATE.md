@@ -22,10 +22,10 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 
 ## Current Position
 
-Phase: 4 of 7 (Floating Text + Combat Polish — IN PROGRESS)
-Plan: 2 of 3 in current phase — Plans 04-00 and 04-01 complete
-Status: Phase 4 IN PROGRESS — smoke test scaffold done (commit 8e589b2); FloatingTextManager pool done (commits 434286d, c093bbf); 04-02 pending
-Last activity: 2026-02-28 — Completed plan 04-01: FloatingTextManager 8-slot pool replacing unbounded add.text() calls (commits 434286d, c093bbf)
+Phase: 4 of 7 (Floating Text + Combat Polish — COMPLETE)
+Plan: 3 of 3 in current phase — All plans 04-00, 04-01, 04-02 complete
+Status: Phase 4 COMPLETE — smoke test scaffold done; FloatingTextManager pool done; card slide + muzzle flash fix done
+Last activity: 2026-02-28 — Completed plan 04-02: card bottom-slide animation + muzzle flash fix (commits d06a94a, 008f969)
 
 Progress: [██████░░░░] 60%
 
@@ -67,6 +67,7 @@ Progress: [██████░░░░] 60%
 | Phase 03.1-visual-asset-utilization P02 | 12 | 2 tasks | 7 files |
 | Phase 04-floating-text-polish P00 | 2 | 1 tasks | 1 files |
 | Phase 04-floating-text-polish P01 | 10 | 2 tasks | 3 files |
+| Phase 04-floating-text-polish P02 | 2 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -105,6 +106,8 @@ Progress: [██████░░░░] 60%
 - [Phase 04-01]: FloatingTextManager pool of 8: pre-allocated at scene create, never dynamically created during gameplay — eliminates unbounded add.text() calls at high fire rates (TwinLaser 100ms ticks)
 - [Phase 04-01]: Strict spawn rules: kill events always show number (white/yellow/gold), non-kill crit shows yellow, non-kill non-crit shows nothing — POL-02 satisfied
 - [Phase 04-01]: CRIT! showFloatingText removed: the yellow scaled damage number is the crit signal, removing redundant orange CRIT! text reduces visual noise
+- [Phase 04-floating-text-polish]: Card entrance spawns at (x, GAME.HEIGHT+CARD_H/2), y-slide 250ms/80ms stagger/Back.easeOut; exit targets GAME.HEIGHT+CARD_H/2 with Quad.easeIn
+- [Phase 04-floating-text-polish]: Muzzle flash barrel-tip offset: normalize vx/vy, offset 30px, rotate image to match angle; 8-frame Shot sprite over 80ms via delayedCall chain; len<1 guard prevents NaN
 
 ### Roadmap Evolution
 
@@ -124,5 +127,5 @@ Progress: [██████░░░░] 60%
 ## Session Continuity
 
 Last session: 2026-02-28
-Stopped at: Completed 04-01-PLAN.md — FloatingTextManager pool (8 slots) wired into GameScene and GameSceneCollisions; inline add.text() damage block removed; POL-02 satisfied (commits 434286d, c093bbf).
+Stopped at: Completed 04-02-PLAN.md — card bottom-slide animation + muzzle flash fix (commits d06a94a, 008f969). Phase 04 all 3 plans complete.
 Resume file: None

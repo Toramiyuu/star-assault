@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: HUD Foundations + XP Orb Clarity** - Orange XP orbs replace invisible green ones; stat bar removed from live HUD; HUD fill bars animate via proxy objects (gap-01 closed) (completed 2026-02-26)
 - [ ] **Phase 2: Ground Drop Icon System** - Six drop types get distinct visual icons via generateTexture(); text labels eliminated
 - [ ] **Phase 3: Weapon Visual Feedback** - Hit flash, health bar drain tug, death particle bursts, sustained laser glow, AoE kill logic consolidated
-- [ ] **Phase 4: Floating Text + Combat Polish** - FloatingTextManager pool, level-up card slide-in animation, damage numbers on kill/crit events
+- [x] **Phase 4: Floating Text + Combat Polish** - FloatingTextManager pool, level-up card slide-in animation, damage numbers on kill/crit events (completed 2026-02-28)
 
 ## Phase Details
 
@@ -122,4 +122,4 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 | 1.1. HUD Layout Rethink | 2/2 | Complete    | 2026-02-27 |
 | 2. Ground Drop Icon System | 0/2 | Not started | - |
 | 3. Weapon Visual Feedback | 0/3 | Not started | - |
-| 4. Floating Text + Combat Polish | 2/3 | In Progress|  |
+| 4. Floating Text + Combat Polish | 3/3 | Complete   | 2026-02-28 |
