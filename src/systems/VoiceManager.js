@@ -97,7 +97,7 @@ export class VoiceManager {
   constructor(scene, audioManager) {
     this._scene = scene;
     this._audio = audioManager;
-    this._lastChatterTime = 0;
+    this._lastChatterTimes = {}; // per-context cooldown timestamps
     this._computerQueue = [];
     this._computerPlaying = false;
     this._currentChatterSound = null;
@@ -121,19 +121,21 @@ export class VoiceManager {
 
     const now = this._scene.time.now;
 
-    // Cooldown check — ALWAYS_FIRE bypasses the gate, but we still update the
-    // timestamp afterwards to prevent rapid re-fire of mandatory events within
-    // the same wave.
+    // Per-context cooldown — each context has its own 20s window so that
+    // enemy_death firing constantly doesn't block bomber_spawn or kill_streak.
+    // ALWAYS_FIRE contexts bypass the gate but still record their timestamp to
+    // prevent the same event from hammering in quick succession.
     if (!ALWAYS_FIRE.has(context)) {
-      if (now - this._lastChatterTime < CHATTER_COOLDOWN_MS) return;
+      const last = this._lastChatterTimes[context] ?? 0;
+      if (now - last < CHATTER_COOLDOWN_MS) return;
     }
 
     // Pick a random line from the pool
     const idx = Math.floor(Math.random() * pool.length);
     const key = pool[idx];
 
-    // Update cooldown timestamp
-    this._lastChatterTime = now;
+    // Record this fire time per-context
+    this._lastChatterTimes[context] = now;
 
     // Graceful degradation — skip silently if file not yet generated
     if (!this._scene.cache.audio.exists(key)) return;
@@ -200,12 +202,13 @@ export class VoiceManager {
   _applyRadioChain(snd) {
     try {
       const ctx        = this._scene.sound.context;
-      const masterMute = this._scene.sound.masterMuteNode;
       const muteNode   = snd.muteNode;
-      if (!ctx || !masterMute || !muteNode) return null;
+      const volumeNode = snd.volumeNode;
+      if (!ctx || !muteNode || !volumeNode) return null;
 
-      // Intercept Phaser's default routing
-      muteNode.disconnect(masterMute);
+      // Phaser 4 graph: source → muteNode → volumeNode → [panners] → destination
+      // Intercept between muteNode and volumeNode — always present regardless of panner config
+      muteNode.disconnect(volumeNode);
 
       // ── Telephone bandpass (300 Hz – 3.4 kHz) ─────────────────────────────
       const hp = ctx.createBiquadFilter();
@@ -225,12 +228,12 @@ export class VoiceManager {
       const boost = ctx.createGain();
       boost.gain.value = 2.2;
 
-      // Wire voice: muteNode → hp → lp → shaper → boost → masterMuteNode
+      // Wire voice: muteNode → hp → lp → shaper → boost → volumeNode
       muteNode.connect(hp);
       hp.connect(lp);
       lp.connect(shaper);
       shaper.connect(boost);
-      boost.connect(masterMute);
+      boost.connect(volumeNode);
 
       // ── Static noise (looping band-limited hiss) ───────────────────────────
       const bufLen    = Math.ceil(ctx.sampleRate * 3); // 3s loop
@@ -265,7 +268,7 @@ export class VoiceManager {
           lp.disconnect();
           shaper.disconnect();
           boost.disconnect();
-          muteNode.connect(masterMute); // restore Phaser's default routing
+          muteNode.connect(volumeNode); // restore Phaser's default routing
         } catch { /* already torn down */ }
       };
     } catch {
