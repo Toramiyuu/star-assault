@@ -101,6 +101,7 @@ export class VoiceManager {
     this._computerQueue = [];
     this._computerPlaying = false;
     this._currentChatterSound = null;
+    this._radioCleanup = null;
   }
 
   /**
@@ -140,6 +141,7 @@ export class VoiceManager {
     // Stop any currently playing chatter (enemy radio is pre-emptible)
     if (this._currentChatterSound) {
       try {
+        this._cleanupRadio();
         this._currentChatterSound.stop();
         this._currentChatterSound.destroy();
       } catch {
@@ -152,7 +154,7 @@ export class VoiceManager {
   }
 
   /**
-   * Internal chatter playback with music ducking.
+   * Internal chatter playback with music ducking and radio filter chain.
    * @param {string} key
    */
   _playChatter(key) {
@@ -160,6 +162,7 @@ export class VoiceManager {
     const snd = this._scene.sound.add(key, { volume: this._audio._voiceVolume ?? 1.0 });
     this._currentChatterSound = snd;
     snd.once('complete', () => {
+      this._cleanupRadio();
       snd.destroy();
       if (this._currentChatterSound === snd) {
         this._currentChatterSound = null;
@@ -167,6 +170,123 @@ export class VoiceManager {
       this._audio.restoreMusic(500);
     });
     snd.play();
+    // Apply telephone radio chain after play() so Phaser's muteNode exists
+    this._radioCleanup = this._applyRadioChain(snd);
+  }
+
+  /**
+   * Tear down the radio filter chain and restore Phaser's default routing.
+   * Safe to call multiple times.
+   */
+  _cleanupRadio() {
+    if (this._radioCleanup) {
+      this._radioCleanup();
+      this._radioCleanup = null;
+    }
+  }
+
+  /**
+   * Insert a telephone-radio filter chain between snd.muteNode and
+   * masterMuteNode. Chain: highpass(300Hz) → lowpass(3400Hz) → tanh
+   * waveshaper → boost gain, with a looping band-limited noise source mixed
+   * in for static texture.
+   *
+   * Falls back to unfiltered playback silently if the Web Audio graph is not
+   * accessible (HTML5 audio fallback or older Phaser build).
+   *
+   * @param {Phaser.Sound.WebAudioSound} snd
+   * @returns {Function|null} cleanup fn, or null on failure
+   */
+  _applyRadioChain(snd) {
+    try {
+      const ctx        = this._scene.sound.context;
+      const masterMute = this._scene.sound.masterMuteNode;
+      const muteNode   = snd.muteNode;
+      if (!ctx || !masterMute || !muteNode) return null;
+
+      // Intercept Phaser's default routing
+      muteNode.disconnect(masterMute);
+
+      // ── Telephone bandpass (300 Hz – 3.4 kHz) ─────────────────────────────
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 300;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 3400;
+
+      // ── Soft saturation via tanh waveshaper ────────────────────────────────
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = this._makeDistortionCurve(22);
+      shaper.oversample = '2x';
+
+      // ── Output boost to compensate for filter energy loss ─────────────────
+      const boost = ctx.createGain();
+      boost.gain.value = 2.2;
+
+      // Wire voice: muteNode → hp → lp → shaper → boost → masterMuteNode
+      muteNode.connect(hp);
+      hp.connect(lp);
+      lp.connect(shaper);
+      shaper.connect(boost);
+      boost.connect(masterMute);
+
+      // ── Static noise (looping band-limited hiss) ───────────────────────────
+      const bufLen    = Math.ceil(ctx.sampleRate * 3); // 3s loop
+      const noiseBuf  = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+      const noiseData = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) noiseData[i] = Math.random() * 2 - 1;
+
+      const noiseSource = ctx.createBufferSource();
+      noiseSource.buffer = noiseBuf;
+      noiseSource.loop   = true;
+
+      const noiseHP = ctx.createBiquadFilter();
+      noiseHP.type = 'highpass';
+      noiseHP.frequency.value = 1200; // mid-high crackle only
+
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.value = 0.06; // subtle texture, not distraction
+
+      noiseSource.connect(noiseHP);
+      noiseHP.connect(noiseGain);
+      noiseGain.connect(boost); // mix into the filtered voice output
+      noiseSource.start();
+
+      return () => {
+        try {
+          noiseSource.stop();
+          noiseSource.disconnect();
+          noiseHP.disconnect();
+          noiseGain.disconnect();
+          muteNode.disconnect(hp);
+          hp.disconnect();
+          lp.disconnect();
+          shaper.disconnect();
+          boost.disconnect();
+          muteNode.connect(masterMute); // restore Phaser's default routing
+        } catch { /* already torn down */ }
+      };
+    } catch {
+      return null; // graceful fallback — audio plays without radio effect
+    }
+  }
+
+  /**
+   * Tanh soft-clipping curve for the WaveShaperNode.
+   * @param {number} amount - saturation intensity (higher = more distortion)
+   * @returns {Float32Array}
+   */
+  _makeDistortionCurve(amount) {
+    const n    = 256;
+    const curve = new Float32Array(n);
+    const norm  = Math.tanh(amount);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      curve[i] = Math.tanh(amount * x) / norm;
+    }
+    return curve;
   }
 
   /**
@@ -232,6 +352,7 @@ export class VoiceManager {
    * Call from GameScene shutdown.
    */
   destroy() {
+    this._cleanupRadio();
     if (this._currentChatterSound) {
       try {
         this._currentChatterSound.stop();
