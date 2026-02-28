@@ -58,6 +58,19 @@ Kill events and critical hits display floating damage numbers; level-up upgrade 
 
 </specifics>
 
+<fixes>
+## Bug Fixes Bundled Into This Phase
+
+### Muzzle flash — two issues to resolve together
+
+**Issue 1 — Wrong position:** `spawnMuzzleFlash(scene, x, y)` uses the bullet spawn position which is the ship center, not the barrel tip. Fix: offset the flash position along the velocity vector — `(x + vx_norm * ~30, y + vy_norm * ~30)`.
+
+**Issue 2 — Round circle looks bad:** The current graphics circle should be replaced with the craftpix `Boss_01/Effects_Sprites/Shot_001–008` sprite sequence (8 frames). Load as `cp_shot_1..8` in PreloadScene, spawn as a `scene.add.image`, rotate to match bullet angle (`Math.atan2(vy, vx)`), animate through all 8 frames over ~80ms then destroy. This is a directional, animated muzzle flash — not a static blob.
+
+The rear-fire weapon (RearGuard) fires downward so `vy` is positive — the offset and rotation math handles this correctly as long as it uses the actual velocity vector.
+
+</fixes>
+
 <deferred>
 ## Deferred Ideas
 
