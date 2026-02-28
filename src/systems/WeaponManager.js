@@ -219,32 +219,24 @@ export class WeaponManager {
 }
 
 function spawnMuzzleFlash(scene, x, y, vx = 0, vy = -1) {
-  // Guard: near-zero velocity produces NaN coordinates
   const len = Math.sqrt(vx * vx + vy * vy);
   if (len < 1) return;
 
-  // Barrel tip = ~30px along velocity direction from bullet spawn position
+  // Position flash at barrel tip — 20px along velocity direction
   const nx = vx / len;
   const ny = vy / len;
-  const fx = x + nx * 30;
-  const fy = y + ny * 30;
+  const fx = x + nx * 20;
+  const fy = y + ny * 20;
 
-  const angle = Math.atan2(vy, vx);
-  const FRAME_DUR = 10; // 80ms total / 8 frames = 10ms each
+  const g = scene.add.graphics().setDepth(30);
+  // Bright white core with yellow glow
+  g.fillStyle(0xffff88, 0.7);
+  g.fillCircle(fx, fy, 10);
+  g.fillStyle(0xffffff, 1.0);
+  g.fillCircle(fx, fy, 5);
 
-  const img = scene.add.image(fx, fy, 'cp_shot_1')
-    .setRotation(angle)
-    .setScale(0.5)
-    .setDepth(30);
-
-  // Step through frames 2-8 via delayedCall chain
-  for (let frame = 2; frame <= 8; frame++) {
-    scene.time.delayedCall(FRAME_DUR * (frame - 1), () => {
-      if (img && img.scene) img.setTexture(`cp_shot_${frame}`);
-    });
-  }
-  // Destroy after last frame
-  scene.time.delayedCall(FRAME_DUR * 8, () => {
-    if (img && img.scene) img.destroy();
+  scene.tweens.add({
+    targets: g, alpha: 0, duration: 80, ease: 'Quad.easeOut',
+    onComplete: () => g.destroy(),
   });
 }

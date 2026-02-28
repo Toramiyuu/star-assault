@@ -191,19 +191,32 @@ export class UpgradeCardUI {
       container.add(statText);
     }
 
-    // Level / NEW
+    // Level pips — inline below stat
     const levelY = statY + 68;
-    if (!isHeal) {
-      const levelStr = isLvlUp
-        ? Array.from({ length: maxLevel }, (_, i) => i < curLevel ? '◆' : '◇').join(' ')
-        : 'NEW';
+    if (!isHeal && isLvlUp) {
+      const levelStr = Array.from({ length: maxLevel }, (_, i) => i < curLevel ? '◆' : '◇').join(' ');
       const levelText = scene.add.text(CONTENT_X, levelY, levelStr, {
         fontFamily: 'Arial Black, Arial',
-        fontSize:   isLvlUp ? '24px' : '22px',
-        color:      isLvlUp ? rarityCSS : '#FF9A3C',
+        fontSize:   '24px',
+        color:      rarityCSS,
         fontStyle:  'bold',
       }).setOrigin(0, 0);
       container.add(levelText);
+    }
+
+    // NEW badge — top-right corner of card body, never overlaps content
+    if (!isHeal && !isLvlUp) {
+      const badgeX = CARD_W / 2 - 16;
+      const badgeY = -CARD_H / 2 + BAND_H + 14;
+      const newText = scene.add.text(badgeX, badgeY, 'NEW', {
+        fontFamily: 'Arial Black, Arial',
+        fontSize:   '20px',
+        color:      '#FF9A3C',
+        fontStyle:  'bold',
+        stroke:     '#000000',
+        strokeThickness: 3,
+      }).setOrigin(1, 0);
+      container.add(newText);
     }
 
     // Description — anchored to bottom, much bigger font
