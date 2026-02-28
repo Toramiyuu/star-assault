@@ -56,31 +56,31 @@ export class TwinLaser extends WeaponSubsystem {
       { x: player.x - perpCos * 25, y: player.y - perpSin * 25 },
     ];
 
-    // Damage regular enemies in beam path
+    // Damage regular enemies in beam path.
+    // Hit detection uses player center with combined halfWidth (halfW + offset) so enemies
+    // aimed at directly are not missed by the dead zone between the two visual beam lines.
+    const hitHalfW = halfW + 25;
     this.scene.enemies.getChildren().forEach((e) => {
       if (!e.active) return;
-      for (const o of beamOrigins) {
-        if (this._inBeam(o.x, o.y, e.x, e.y, aimCos, aimSin, halfW)) {
-          let hp = e.getData('hp') - tickDamage;
-          e.setData('hp', hp);
+      if (this._inBeam(player.x, player.y, e.x, e.y, aimCos, aimSin, hitHalfW)) {
+        let hp = e.getData('hp') - tickDamage;
+        e.setData('hp', hp);
 
-          // Hit flash — cyan tint, timer-gated so rapid ticks don't stack
-          flashEnemy(this.scene, e, 0x88eeff, 40);
+        // Hit flash — cyan tint, timer-gated so rapid ticks don't stack
+        flashEnemy(this.scene, e, 0x88eeff, 40);
 
-          if (hp <= 0) {
-            // Kill linger: store position for ~100ms glow in drawEffects, then fire killEnemy
-            this._lingerTarget = { x: e.x, y: e.y, endTime: this.scene.time.now + 100 };
-            const capturedE = e;
-            this.scene.time.delayedCall(100, () => {
-              killEnemy(this.scene, capturedE);
-              if (this._lingerTarget && this._lingerTarget.endTime <= this.scene.time.now + 10) {
-                this._lingerTarget = null;
-              }
-            });
-            // Mark HP 0 to prevent re-processing on next tick
-            e.setData('hp', 0);
-          }
-          break;
+        if (hp <= 0) {
+          // Kill linger: store position for ~100ms glow in drawEffects, then fire killEnemy
+          this._lingerTarget = { x: e.x, y: e.y, endTime: this.scene.time.now + 100 };
+          const capturedE = e;
+          this.scene.time.delayedCall(100, () => {
+            killEnemy(this.scene, capturedE);
+            if (this._lingerTarget && this._lingerTarget.endTime <= this.scene.time.now + 10) {
+              this._lingerTarget = null;
+            }
+          });
+          // Mark HP 0 to prevent re-processing on next tick
+          e.setData('hp', 0);
         }
       }
     });

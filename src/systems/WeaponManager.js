@@ -69,8 +69,8 @@ export class WeaponManager {
     weapon.onCreate();
     this.weapons.set(id, weapon);
 
-    // Handle main gun overrides
-    if (id === 'P01' || id === 'R02') {
+    // Handle main gun overrides — only PhotonDevastator fully replaces main gun
+    if (id === 'R02') {
       this.mainGunOverride = id;
     }
     if (id === 'B01') {
@@ -132,7 +132,8 @@ export class WeaponManager {
     b.setScale(opts.scale || 0.08);
     b.body.enable = true;
     b.setVelocity(vx, vy);
-    b.setRotation(Math.atan2(vy, vx));
+    // +π/2 offset: bullet sprites are drawn pointing UP (not right), so compensate
+    b.setRotation(Math.atan2(vy, vx) + Math.PI / 2);
     spawnMuzzleFlash(this.scene, x, y, vx, vy);
     b.body.setSize(b.width * 0.4, b.height * 0.6);
 
