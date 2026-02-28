@@ -1,166 +1,414 @@
-import { ProceduralMusic } from './ProceduralMusic.js';
+/**
+ * AudioManager.js — Phase 5 audio manager
+ *
+ * Replaces all Web Audio oscillator synthesis and ProceduralMusic with
+ * Phaser file-based audio. Handles:
+ *  - Polyphony-limited SFX via this.sound.play()
+ *  - Looping music with 3s crossfade (tween proxy pattern — avoids Pitfall 7)
+ *  - Three volume channels: SFX, Music, Voice (for PauseMenu wiring in Plan 04)
+ *  - Backward-compat shims for existing call sites (playShoot, playEnemyExplosion, etc.)
+ */
+
+// Zone-to-music track mapping (6 background zones → 3 intensity tiers)
+const ZONE_MUSIC = {
+  0: 'music_early_zone',
+  1: 'music_early_zone',
+  2: 'music_mid_zone',
+  3: 'music_mid_zone',
+  4: 'music_intense_zone',
+  5: 'music_intense_zone',
+};
+
+// Per-key polyphony limits — prevents audio blur at high fire rates
+const MAX_SIMULTANEOUS = {
+  weapon_main_gun: 3,
+  weapon_twin_laser: 1,
+  xp_collect: 4,
+  hit_impact: 5,
+};
 
 export class AudioManager {
-    constructor() {
-        this.scene = null;
-        this.enabled = true;
-        this.ctx = null;
-        this.masterGain = null;
-        this.proceduralMusic = new ProceduralMusic();
+  constructor() {
+    // Volume channels (0–1) — used by PauseMenu sliders (Plan 04)
+    this._sfxVolume = 1.0;
+    this._musicVolume = 1.0;
+    this._voiceVolume = 1.0;
+
+    // Internal state
+    this._scene = null;
+    this._currentTrack = null;
+    this._currentMusicKey = null;
+    this._twinLaserHum = null; // single persistent looping instance
+  }
+
+  /**
+   * Call from GameScene.create() — pass `this` (the scene).
+   * Loads stored volume prefs and starts music immediately.
+   */
+  init(scene) {
+    this._scene = scene;
+
+    // Load localStorage volume preferences
+    try {
+      const sfxV = parseFloat(localStorage.getItem('sa_sfx_vol'));
+      const musV = parseFloat(localStorage.getItem('sa_music_vol'));
+      const voiV = parseFloat(localStorage.getItem('sa_voice_vol'));
+      if (!isNaN(sfxV)) this._sfxVolume = sfxV;
+      if (!isNaN(musV)) this._musicVolume = musV;
+      if (!isNaN(voiV)) this._voiceVolume = voiV;
+    } catch {
+      // localStorage unavailable — use defaults
     }
 
-    /** Call from GameScene.create() — pass `this` (the scene). */
-    init(scene) {
-        this.scene = scene;
-        this.hasSFX = scene.cache.audio.exists("sfx_shoot");
+    // Clean up when scene shuts down
+    scene.events.once('shutdown', () => {
+      this.stopAllMusic();
+      if (this._twinLaserHum?.isPlaying) this._twinLaserHum.stop();
+    });
 
-        // Always create Web Audio context (for procedural music + SFX fallback)
-        if (!this.ctx) {
-            try {
-                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-                this.masterGain = this.ctx.createGain();
-                this.masterGain.gain.value = 0.3;
-                this.masterGain.connect(this.ctx.destination);
-            } catch {
-                this.enabled = false;
-            }
-        }
+    // Start music immediately — playMusic() guards against missing cache keys
+    this.startMusic();
+  }
 
-        if (this.ctx) {
-            this.proceduralMusic.init(this.ctx);
-        }
+  /**
+   * Web Audio autoplay gate shim — kept for compatibility.
+   * Since we no longer use a raw AudioContext, attempt to resume
+   * the Phaser sound manager's underlying context if available.
+   */
+  resume() {
+    try {
+      const ctx = this._scene?.sound?.context;
+      if (ctx && ctx.state === 'suspended') ctx.resume();
+    } catch {
+      // no-op
+    }
+  }
+
+  // ── Core SFX engine ──────────────────────────────────────────────────────────
+
+  /**
+   * Play a named SFX with polyphony limiting.
+   * Gracefully skips if key not in cache (files not yet generated).
+   */
+  playSFX(key, volume = 0.7) {
+    if (!this._scene) return;
+    if (!this._scene.cache.audio.exists(key)) return;
+    const max = MAX_SIMULTANEOUS[key] ?? 5;
+    const active = this._scene.sound.getAll(key).filter(s => s.isPlaying).length;
+    if (active >= max) return;
+    this._scene.sound.play(key, { volume: volume * this._sfxVolume });
+  }
+
+  // ── Weapon SFX methods ───────────────────────────────────────────────────────
+
+  playWeaponMainGun() {
+    this.playSFX('weapon_main_gun', 0.45);
+  }
+
+  playWeaponOrbitalCannon() {
+    this.playSFX('weapon_orbital_cannon', 0.65);
+  }
+
+  playWeaponRearGuard() {
+    this.playSFX('weapon_rear_guard', 0.4);
+  }
+
+  playWeaponHoming() {
+    this.playSFX('weapon_homing', 0.6);
+  }
+
+  /**
+   * Start TwinLaser hum loop — single persistent instance, no duplicates.
+   */
+  startTwinLaserHum() {
+    if (!this._scene) return;
+    if (this._twinLaserHum?.isPlaying) return;
+    if (!this._scene.cache.audio.exists('weapon_twin_laser')) return;
+    this._twinLaserHum = this._scene.sound.add('weapon_twin_laser', {
+      loop: true,
+      volume: 0.35 * this._sfxVolume,
+    });
+    this._twinLaserHum.play();
+  }
+
+  /**
+   * Stop TwinLaser hum loop.
+   */
+  stopTwinLaserHum() {
+    if (this._twinLaserHum?.isPlaying) this._twinLaserHum.stop();
+  }
+
+  // ── Pickup SFX ───────────────────────────────────────────────────────────────
+
+  /**
+   * Play pickup SFX for the given drop type.
+   * Magnet additionally plays the activate sound.
+   */
+  playPickup(type) {
+    const MAP = {
+      heart: 'pickup_heart',
+      shield: 'pickup_shield',
+      bomb: 'pickup_bomb',
+      magnet: 'pickup_magnet',
+      boost: 'pickup_boost',
+      elite_shard: 'pickup_elite_shard',
+    };
+    this.playSFX(MAP[type] ?? 'pickup_boost', 0.65);
+    if (type === 'magnet') this.playSFX('magnet_activate', 0.55);
+  }
+
+  // ── Hit + death SFX ──────────────────────────────────────────────────────────
+
+  playHitImpact() {
+    this.playSFX('hit_impact', 0.45);
+  }
+
+  /**
+   * Play the correct death SFX for the given enemy type string.
+   */
+  playEnemyDeath(type) {
+    const MAP = {
+      grunt: 'death_grunt',
+      zigzagger: 'death_zigzagger',
+      diver: 'death_diver',
+      formation_leader: 'death_leader',
+      bomber: 'death_bomber',
+    };
+    this.playSFX(MAP[type] ?? 'death_grunt', 0.6);
+  }
+
+  playEnemyBulletFire() {
+    this.playSFX('enemy_bullet_fire', 0.3);
+  }
+
+  /**
+   * Bomb detonation — brief music duck then massive boom SFX.
+   */
+  playBombDetonate() {
+    this.duckMusic(0.2, 100);
+    this.playSFX('bomb_detonate', 1.0);
+  }
+
+  playXPCollect() {
+    this.playSFX('xp_collect', 0.3);
+  }
+
+  playZoneStinger() {
+    this.playSFX('zone_stinger', 0.7);
+  }
+
+  // ── Music system ─────────────────────────────────────────────────────────────
+
+  /**
+   * Start early-zone music with fade-in. Called automatically from init().
+   * Skips gracefully if file not yet in cache.
+   */
+  startMusic() {
+    this.playMusic('music_early_zone', 2000);
+  }
+
+  /**
+   * Trigger music zone change — looks up zone index in ZONE_MUSIC map.
+   * No-op if already playing the correct tier.
+   */
+  setMusicZone(zoneIndex) {
+    const key = ZONE_MUSIC[zoneIndex] ?? 'music_early_zone';
+    if (key !== this._currentMusicKey) {
+      this.playMusic(key, 3000);
+    }
+  }
+
+  playBossMusic() {
+    this.playMusic('music_boss_battle', 2000);
+  }
+
+  playVictoryMusic() {
+    this.playMusic('music_victory', 2000);
+  }
+
+  /**
+   * Backward-compat shim — maps old music phase strings to the new system.
+   * Keeps WaveManager's existing setMusicPhase() calls working.
+   */
+  setMusicPhase(phase) {
+    if (phase === 'boss') {
+      this.playBossMusic();
+    } else if (phase === 'combat') {
+      // Only upgrade to mid-zone if we're still in early tier
+      if (this._currentMusicKey === 'music_early_zone' || !this._currentMusicKey) {
+        this.setMusicZone(2);
+      }
+    }
+    // 'cruise' → no-op (early_zone is already playing)
+  }
+
+  /**
+   * Core crossfade engine — fades old track out and new track in.
+   * Uses tween proxy pattern to avoid Pitfall 7 (Phaser tween target property restrictions).
+   *
+   * @param {string} key     - Phaser audio cache key
+   * @param {number} fadeMs  - crossfade duration in milliseconds
+   */
+  playMusic(key, fadeMs = 3000) {
+    if (!this._scene) return;
+    if (!this._scene.cache.audio.exists(key)) {
+      console.warn(`AudioManager: music key "${key}" not in cache — drop ${key.replace('music_', '')}.mp3 into assets/audio/music/`);
+      return;
     }
 
-    resume() {
-        if (this.ctx && this.ctx.state === "suspended") {
-            this.ctx.resume();
-        }
+    // Fade out old track
+    if (this._currentTrack) {
+      const old = this._currentTrack;
+      const outProxy = { vol: old.volume };
+      this._scene.tweens.add({
+        targets: outProxy,
+        vol: 0,
+        duration: fadeMs,
+        onUpdate: () => old.setVolume(outProxy.vol),
+        onComplete: () => { old.stop(); old.destroy(); },
+      });
     }
 
-    // ── Play helpers (Phaser audio) ───────────────────────────────
-    _play(key, volume = 0.5) {
-        if (!this.enabled || !this.scene) return;
-        if (this.hasSFX && this.scene.cache.audio.exists(key)) {
-            this.scene.sound.play(key, { volume });
-        }
-    }
+    // Start new track at volume 0, fade in
+    const track = this._scene.sound.add(key, { loop: true, volume: 0 });
+    track.play();
+    const inProxy = { vol: 0 };
+    this._scene.tweens.add({
+      targets: inProxy,
+      vol: this._musicVolume,
+      duration: fadeMs,
+      onUpdate: () => track.setVolume(inProxy.vol),
+    });
 
-    playShoot() {
-        if (this.hasSFX) return this._play("sfx_shoot", 0.35);
-        this._tone(880, 0.08, "square", 0.1);
-        this._tone(440, 0.05, "sawtooth", 0.05);
-    }
+    this._currentTrack = track;
+    this._currentMusicKey = key;
+  }
 
-    playEnemyExplosion() {
-        if (this.hasSFX) return this._play("sfx_enemy_explosion", 0.5);
-        this._noise(0.3, 0.2);
-        this._tone(120, 0.3, "sine", 0.15);
-    }
+  /**
+   * Temporarily duck music volume (e.g. during bomb detonation or voice lines).
+   * @param {number} duckTo    - target volume (0–1)
+   * @param {number} durationMs
+   */
+  duckMusic(duckTo = 0.4, durationMs = 200) {
+    if (!this._currentTrack) return;
+    const track = this._currentTrack;
+    const proxy = { vol: track.volume };
+    this._scene.tweens.add({
+      targets: proxy,
+      vol: duckTo * this._musicVolume,
+      duration: durationMs,
+      onUpdate: () => track.setVolume(proxy.vol),
+    });
+  }
 
-    playPlayerHit() {
-        if (this.hasSFX) return this._play("sfx_player_hit", 0.6);
-        this._tone(200, 0.2, "sawtooth", 0.25);
-        this._tone(100, 0.3, "sine", 0.2);
-    }
+  /**
+   * Restore music volume after a duck.
+   * @param {number} durationMs
+   */
+  restoreMusic(durationMs = 500) {
+    if (!this._currentTrack) return;
+    const track = this._currentTrack;
+    const proxy = { vol: track.volume };
+    this._scene.tweens.add({
+      targets: proxy,
+      vol: this._musicVolume,
+      duration: durationMs,
+      onUpdate: () => track.setVolume(proxy.vol),
+    });
+  }
 
-    playBossExplosion() {
-        if (this.hasSFX) return this._play("sfx_boss_explosion", 0.7);
-        this._noise(0.8, 0.3);
-        this._tone(80, 0.5, "sine", 0.25);
-        this._tone(60, 0.8, "sine", 0.2);
+  /**
+   * Stop and destroy the current music track.
+   */
+  stopAllMusic() {
+    if (this._currentTrack) {
+      this._currentTrack.stop();
+      this._currentTrack.destroy();
+      this._currentTrack = null;
+      this._currentMusicKey = null;
     }
+  }
 
-    playShieldHit() {
-        // Metallic ping — shield absorbs hit
-        this._tone(600, 0.08, "sine", 0.15);
-        this._tone(1200, 0.06, "square", 0.08);
-    }
+  // ── Volume setters (called by PauseMenu — Plan 04) ───────────────────────────
 
-    playShieldBreak() {
-        // Glass shatter — descending noise + tone
-        this._noise(0.25, 0.2);
-        this._tone(800, 0.1, "sawtooth", 0.15);
-        this._tone(400, 0.15, "sawtooth", 0.1);
-    }
+  setSFXVolume(v) {
+    this._sfxVolume = v;
+  }
 
-    playShieldRecharge() {
-        // Rising chime — shield pip restored
-        this._tone(440, 0.08, "sine", 0.1);
-        setTimeout(() => this._tone(660, 0.08, "sine", 0.1), 60);
-        setTimeout(() => this._tone(880, 0.12, "sine", 0.12), 120);
-    }
+  setMusicVolume(v) {
+    this._musicVolume = v;
+    if (this._currentTrack) this._currentTrack.setVolume(v);
+  }
 
-    playPowerUp() {
-        if (this.hasSFX) return this._play("sfx_powerup", 0.5);
-        this._tone(523, 0.1, "sine", 0.2);
-        setTimeout(() => this._tone(659, 0.1, "sine", 0.2), 80);
-        setTimeout(() => this._tone(784, 0.15, "sine", 0.2), 160);
-    }
+  setVoiceVolume(v) {
+    this._voiceVolume = v;
+  }
 
-    playWaveComplete() {
-        if (this.hasSFX) return this._play("sfx_wave_complete", 0.5);
-        this._tone(440, 0.15, "sine", 0.15);
-        setTimeout(() => this._tone(554, 0.15, "sine", 0.15), 120);
-        setTimeout(() => this._tone(659, 0.15, "sine", 0.15), 240);
-        setTimeout(() => this._tone(880, 0.3, "sine", 0.2), 360);
-    }
+  // ── Backward-compat shims ────────────────────────────────────────────────────
+  // Keep existing call sites working until Plan 04 cleanup.
 
-    playBossLaughEntry() {
-        this._play("sfx_boss_laugh_entry", 0.7);
-    }
+  /** @deprecated Use playWeaponMainGun() */
+  playShoot() {
+    this.playWeaponMainGun();
+  }
 
-    playBossLaughAngry() {
-        this._play("sfx_boss_laugh_angry", 0.8);
-    }
+  /** @deprecated Use playSFX('shield_hit') directly */
+  playShieldHit() {
+    this.playSFX('shield_hit', 0.55);
+  }
 
-    playBossDeathScream() {
-        this._play("sfx_boss_death_scream", 0.8);
-    }
+  /** @deprecated Use playSFX('shield_break') directly */
+  playShieldBreak() {
+    this.playSFX('shield_break', 0.7);
+  }
 
-    // ── Music ─────────────────────────────────────────────────────
-    startMusic() {
-        if (!this.enabled) return;
-        this.proceduralMusic.start('cruise');
-    }
+  /** @deprecated Use playSFX('shield_recharge') directly */
+  playShieldRecharge() {
+    this.playSFX('shield_recharge', 0.5);
+  }
 
-    /** Crossfade to a new music phase: 'cruise', 'combat', or 'boss' */
-    setMusicPhase(phase) {
-        if (!this.enabled) return;
-        this.proceduralMusic.transition(phase);
-    }
+  /** @deprecated Use playEnemyDeath(type) for type-specific death SFX */
+  playEnemyExplosion() {
+    this.playSFX('death_grunt', 0.5);
+  }
 
-    stopMusic() {
-        this.proceduralMusic.stop();
-    }
+  /** @deprecated Use playSFX('hit_impact') directly */
+  playPlayerHit() {
+    this.playSFX('hit_impact', 0.6);
+  }
 
-    // ── Web Audio fallback (oscillator / noise) ───────────────────
-    _tone(freq, duration, type = "square", vol = 0.2) {
-        if (!this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = type;
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(this.masterGain);
-        osc.start();
-        osc.stop(this.ctx.currentTime + duration);
-    }
+  /** @deprecated Use playEnemyDeath('bomber') directly */
+  playBossExplosion() {
+    this.playSFX('death_bomber', 0.8);
+  }
 
-    _noise(duration, vol = 0.15) {
-        if (!this.ctx) return;
-        const bufferSize = this.ctx.sampleRate * duration;
-        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-        const source = this.ctx.createBufferSource();
-        source.buffer = buffer;
-        const gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
-        source.connect(gain);
-        gain.connect(this.masterGain);
-        source.start();
-    }
+  /** @deprecated Use playPickup(type) for type-specific pickup SFX */
+  playPowerUp() {
+    this.playSFX('pickup_boost', 0.6);
+  }
+
+  /** @deprecated Handled by VoiceManager wave_clear trigger */
+  playWaveComplete() {
+    // no-op — VoiceManager handles wave clear chatter
+  }
+
+  /** @deprecated Replaced by VoiceManager */
+  playBossLaughEntry() {
+    // no-op — VoiceManager handles boss entry voice
+  }
+
+  /** @deprecated Replaced by VoiceManager */
+  playBossLaughAngry() {
+    // no-op — VoiceManager handles boss angry voice
+  }
+
+  /** @deprecated Replaced by VoiceManager */
+  playBossDeathScream() {
+    // no-op — VoiceManager handles boss death voice
+  }
+
+  // Legacy music stopMusic alias
+  stopMusic() {
+    this.stopAllMusic();
+  }
 }
