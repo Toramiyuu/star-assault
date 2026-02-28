@@ -122,7 +122,14 @@ Plans:
   2. Magnet pickup plays a suction-pull sound; heart/shield/bomb/boost pickups each have a distinct sound cue
   3. At least one ElevenLabs voice line fires on boss entry; level-up card display announces upgrade type
   4. At least 2 distinct in-game music tracks exist with smooth crossfade between waves/zones; boss battle plays a dedicated track
-**Plans**: TBD (requires /gsd:plan-phase 05)
+**Plans**: 5 plans
+
+Plans:
+- [ ] 05-00-PLAN.md — Wave 0: Puppeteer audio smoke test scaffold (audio-sfx.test.js)
+- [ ] 05-01-PLAN.md — Asset generation scripts: ElevenLabs SFX+TTS pipeline + ffmpeg radio filter
+- [ ] 05-02-PLAN.md — AudioManager rewrite: Phaser music player + polyphony SFX + wire all weapon/pickup/death/zone call sites
+- [ ] 05-03-PLAN.md — VoiceManager: two-layer voice system + wire all chatter triggers (parallel with 05-02)
+- [ ] 05-04-PLAN.md — PauseMenu overlay: 3 volume sliders + localStorage persistence + human audio QA checkpoint
 
 ### Phase 6: Mobile Controls
 **Goal**: Players on mobile can control the ship with their thumb from any position on screen — the control scheme matches Survivor.io's virtual joystick UX
