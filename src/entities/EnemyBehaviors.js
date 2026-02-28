@@ -31,6 +31,7 @@ export function fireDiveSpread(scene, enemy) {
       }
     };
   }
+  scene.audio?.playEnemyBulletFire();
 }
 
 /**
@@ -58,6 +59,7 @@ export function fireAimedBullet(scene, enemy) {
       this.body.enable = false;
     }
   };
+  scene.audio?.playEnemyBulletFire();
 }
 
 /**
@@ -74,6 +76,7 @@ export function fireFormationLeaderBurst(scene, enemy, time) {
         Math.hypot(e.x - enemy.x, e.y - enemy.y) < 150,
     );
   scene.fireEnemyBullet(enemy);
+  scene.audio?.playEnemyBulletFire();
   // Cap at 1 extra leader firing in sync
   const maxExtra = 1;
   for (let i = 0; i < Math.min(leaders.length, maxExtra); i++) {

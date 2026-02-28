@@ -62,6 +62,6 @@ export class MainGun extends WeaponSubsystem {
       }
     }
 
-    this.scene.audio.playShoot();
+    this.scene.audio?.playWeaponMainGun();
   }
 }

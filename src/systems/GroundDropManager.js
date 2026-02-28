@@ -225,6 +225,9 @@ export class GroundDropManager {
   _collectDrop(drop) {
     const scene = this.scene;
 
+    // Play pickup SFX — handles all 6 drop types + magnet activation via AudioManager mapping
+    scene.audio?.playPickup(drop.type);
+
     switch (drop.type) {
       case 'heart': {
         scene.hp = Math.min(scene.hp + 1, scene.playerMaxHP);
@@ -401,6 +404,9 @@ export class GroundDropManager {
 
   _playBombDrama(x, y) {
     const scene = this.scene;
+
+    // Audio: brief duck then massive boom
+    scene.audio?.playBombDetonate();
 
     // 1. Slow-mo: timeScale 0.2 for 300ms, then restore
     scene.time.timeScale = 0.2;

@@ -60,9 +60,11 @@ export class TwinLaser extends WeaponSubsystem {
     // Hit detection uses player center with combined halfWidth (halfW + offset) so enemies
     // aimed at directly are not missed by the dead zone between the two visual beam lines.
     const hitHalfW = halfW + 25;
+    let anyHit = false;
     this.scene.enemies.getChildren().forEach((e) => {
       if (!e.active) return;
       if (this._inBeam(player.x, player.y, e.x, e.y, aimCos, aimSin, hitHalfW)) {
+        anyHit = true;
         let hp = e.getData('hp') - tickDamage;
         e.setData('hp', hp);
 
@@ -91,11 +93,19 @@ export class TwinLaser extends WeaponSubsystem {
       const bs = boss.aaxBoss.sprite;
       for (const o of beamOrigins) {
         if (this._inBeam(o.x, o.y, bs.x, bs.y, aimCos, aimSin, halfW + 40)) {
+          anyHit = true;
           boss.aaxBoss.hp -= tickDamage;
           if (boss.aaxBoss.hp <= 0) boss.aaxBoss.defeat();
           break;
         }
       }
+    }
+
+    // Manage hum loop — play when beam has targets, stop when beam is clear
+    if (anyHit) {
+      this.scene.audio?.startTwinLaserHum();
+    } else {
+      this.scene.audio?.stopTwinLaserHum();
     }
   }
 

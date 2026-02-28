@@ -24,6 +24,8 @@ export class SeekerDrone extends WeaponSubsystem {
       const offsetX = missileCount === 2 ? (i === 0 ? -20 : 20) : 0;
       this.spawnHomingMissile(px + offsetX, py);
     }
+
+    this.scene.audio?.playWeaponHoming();
   }
 
   spawnHomingMissile(x, y) {

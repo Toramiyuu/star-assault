@@ -42,6 +42,15 @@ export class ScrollingBackground {
         this.currentZone = zone;
         this.speedMultiplier = zone.speed;
 
+        // Trigger music zone transition and zone stinger
+        const zoneIndex = ZONES.indexOf(zone);
+        if (this.scene?.audio?.setMusicZone) {
+            this.scene.audio.setMusicZone(zoneIndex);
+        }
+        if (this.scene?.audio?.playZoneStinger) {
+            this.scene.audio.playZoneStinger();
+        }
+
         const layers = [this.base1, this.base2, this.stars1, this.stars2];
 
         // Flash + crossfade for dramatic zone transition

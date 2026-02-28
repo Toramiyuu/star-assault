@@ -90,6 +90,7 @@ export class XPManager {
       const dist = Math.sqrt(dx * dx + dy * dy);
 
       if (dist < COLLECT_DISTANCE) {
+        this.scene.audio?.playXPCollect();
         this.addXP(orb.xp);
         this.orbs.splice(i, 1);
         continue;

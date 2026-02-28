@@ -109,6 +109,8 @@ export class OrbitalCannon extends WeaponSubsystem {
         onComplete: () => flash.destroy(),
       });
     }
+
+    this.scene.audio?.playWeaponOrbitalCannon();
   }
 
   onDestroy() {

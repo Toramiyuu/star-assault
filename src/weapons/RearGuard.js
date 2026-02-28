@@ -57,5 +57,7 @@ export class RearGuard extends WeaponSubsystem {
         );
       }
     }
+
+    this.scene.audio?.playWeaponRearGuard();
   }
 }

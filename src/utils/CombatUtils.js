@@ -50,7 +50,7 @@ export function killEnemy(scene, enemy) {
   const explCfg = FACTION_EXPL[faction] || FACTION_EXPL.ufo;
   const explScale = _getExplosionScale(enemyType, isElite);
   scene.explosions.play(x, y, explCfg.prefix, explCfg.frames, explScale);
-  scene.audio.playEnemyExplosion();
+  scene.audio?.playEnemyDeath(enemyType);
 
   // Fragment scatter — faction-specific fragments radiate outward, fade + shrink
   _spawnFragments(scene, x, y, isElite ? 1.4 : 1.0, explCfg.fragPrefix, explCfg.frags);
