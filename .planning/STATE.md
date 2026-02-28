@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 5 of 7 (Sound Overhaul — IN PROGRESS)
-Plan: 1 of 5 in current phase — Plan 05-00 complete
-Status: Phase 5 plan 00 COMPLETE — audio smoke test scaffold done; 4 plans remaining (05-01 through 05-04)
-Last activity: 2026-02-28 — Completed plan 05-00: Phase 5 audio smoke test scaffold (commit 36f4d46)
+Plan: 2 of 5 in current phase — Plans 05-00 and 05-01 complete
+Status: Phase 5 plan 01 COMPLETE — generate-sfx-phase5.js + apply-radio-filter.js done; 3 plans remaining (05-02 through 05-04)
+Last activity: 2026-02-28 — Completed plan 05-01: ElevenLabs SFX/TTS generation + ffmpeg radio filter scripts (commits bcec03f, d00bb91)
 
 Progress: [██████░░░░] 60%
 
@@ -69,6 +69,7 @@ Progress: [██████░░░░] 60%
 | Phase 04-floating-text-polish P01 | 10 | 2 tasks | 3 files |
 | Phase 04-floating-text-polish P02 | 2 | 2 tasks | 3 files |
 | Phase 05-sound-overhaul P00 | 4 | 1 tasks | 1 files |
+| Phase 05-sound-overhaul P01 | 7 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -111,6 +112,9 @@ Progress: [██████░░░░] 60%
 - [Phase 04-floating-text-polish]: Muzzle flash barrel-tip offset: normalize vx/vy, offset 30px, rotate image to match angle; 8-frame Shot sprite over 80ms via delayedCall chain; len<1 guard prevents NaN
 - [Phase 05-00]: window.__GAME__ (not window.game): main.js assigns game to window.__GAME__ — smoke test uses correct property
 - [Phase 05-00]: Pre-implementation warn-not-fail smoke test pattern: audio-sfx.test.js warns on missing Phase 5 methods rather than failing — test stays green as implementation scaffold
+- [Phase 05-sound-overhaul]: SFX output: assets/audio/sfx/ (Vite viteStaticCopy from assets/, not public/)
+- [Phase 05-sound-overhaul]: 18 voice IDs: Rachel (ship computer), Clyde (boss), 16-voice chatter pool across 103 lines
+- [Phase 05-sound-overhaul]: computer_*.mp3 skip radio filter; chatter files get bandpass+exciter crackle via ffmpeg
 
 ### Roadmap Evolution
 
@@ -130,5 +134,5 @@ Progress: [██████░░░░] 60%
 ## Session Continuity
 
 Last session: 2026-02-28
-Stopped at: Completed 05-00-PLAN.md — Phase 5 audio smoke test scaffold (commit 36f4d46). Phase 05 plan 00 complete.
+Stopped at: Completed 05-01-PLAN.md — generate-sfx-phase5.js + apply-radio-filter.js (commits bcec03f, d00bb91). Phase 05 plan 01 complete.
 Resume file: None
