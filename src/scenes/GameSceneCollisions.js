@@ -95,12 +95,13 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     }
   }
 
-  // Crit floating text
-  if (isCrit) {
-    scene.showFloatingText(enemy.x, enemy.y - 50, 'CRIT!', '#ff8c00');
-  }
-
   if (hp <= 0) {
+    // Kill: always show a damage number (white, yellow crit, or gold elite)
+    if (scene.floatingText) {
+      const isElite = enemy.getData('isElite');
+      const type = isElite ? 'elite' : (isCrit ? 'crit' : 'kill');
+      scene.floatingText.spawn(enemy.x, enemy.y, `-${Math.round(damage)}`, type);
+    }
     killEnemy(scene, enemy);
   } else {
     // Hit flash: white for normal, red for elite (signals tankier); crit gets orange follow-up
@@ -120,17 +121,10 @@ function onBulletHitEnemy(scene, bullet, enemy) {
         }
       });
     }
-    // Damage number
-    const dmgColor = isCrit ? '#ff8c00' : '#ffffff';
-    const dmgSize = isCrit ? '40px' : '28px';
-    const t = scene.add.text(enemy.x, enemy.y - 40, Math.round(damage).toString(), {
-      fontFamily: 'Arial', fontSize: dmgSize, color: dmgColor,
-      fontStyle: 'bold', stroke: '#000000', strokeThickness: 2,
-    }).setOrigin(0.5).setDepth(200);
-    scene.tweens.add({
-      targets: t, y: t.y - 50, alpha: 0, duration: 600,
-      onComplete: () => t.destroy(),
-    });
+    // Non-kill crit: show yellow crit number only (non-crit hits produce NO floating number)
+    if (scene.floatingText && isCrit) {
+      scene.floatingText.spawn(enemy.x, enemy.y, `-${Math.round(damage)}`, 'crit');
+    }
     // Knockback — push enemy 10px away from bullet
     const kbAngle = Math.atan2(enemy.y - bullet.y, enemy.x - bullet.x);
     enemy.x += Math.cos(kbAngle) * 10;

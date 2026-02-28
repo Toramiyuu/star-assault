@@ -24,6 +24,7 @@ import { XPManager } from "../systems/XPManager.js";
 import { UpgradeManager } from "../systems/UpgradeManager.js";
 import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
+import { FloatingTextManager } from "../ui/FloatingTextManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -81,6 +82,8 @@ export class GameScene extends Scene {
     this.powerups = new PowerUpManager(this, this.random);
     this.waveManager = new WaveManager(this, this.random);
     this.groundDrops = new GroundDropManager(this, this.random);
+
+    this.floatingText = new FloatingTextManager(this);
 
     this.setupInput();
     setupCollisions(this);
@@ -417,6 +420,7 @@ export class GameScene extends Scene {
       window.removeEventListener("keydown", this._onDevKeyDown);
       window.removeEventListener("keyup", this._onDevKeyUp);
     }
+    if (this.floatingText) this.floatingText.reset();
   }
 
   updateAimAngle() {
