@@ -16,6 +16,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 2: Ground Drop Icon System** - Six drop types get distinct visual icons via generateTexture(); text labels eliminated
 - [ ] **Phase 3: Weapon Visual Feedback** - Hit flash, health bar drain tug, death particle bursts, sustained laser glow, AoE kill logic consolidated
 - [x] **Phase 4: Floating Text + Combat Polish** - FloatingTextManager pool, level-up card slide-in animation, damage numbers on kill/crit events (completed 2026-02-28)
+- [ ] **Phase 5: Sound Overhaul** - Weapon-specific SFX, contextual pickup/event sounds, ElevenLabs voice lines (boss taunts, level-up callouts), music variation with crossfade
+- [ ] **Phase 6: Mobile Controls** - Survivor.io-style visible virtual joystick (touch anywhere, ring appears at origin), auto-detect desktop vs mobile
 
 ## Phase Details
 
@@ -111,10 +113,32 @@ Plans:
 - [ ] 04-01-PLAN.md — Build FloatingTextManager (8-slot pooled add.text); wire kill/crit damage numbers in GameSceneCollisions; remove unbounded inline add.text block (POL-02)
 - [ ] 04-02-PLAN.md — Card slide-in from bottom with Back.easeOut stagger + exit slide-down (POL-01); fix muzzle flash position + animated Shot sprite sequence
 
+### Phase 5: Sound Overhaul
+**Goal**: Every weapon, pickup, and key moment has a distinct, satisfying sound — the game communicates through audio as clearly as it does visually
+**Depends on**: Phase 4
+**Requirements**: SND-01, SND-02, SND-03, SND-04
+**Success Criteria** (what must be TRUE):
+  1. Main gun, twin laser, orbital cannon, rear guard, and homing missiles each play a distinct fire sound
+  2. Magnet pickup plays a suction-pull sound; heart/shield/bomb/boost pickups each have a distinct sound cue
+  3. At least one ElevenLabs voice line fires on boss entry; level-up card display announces upgrade type
+  4. At least 2 distinct in-game music tracks exist with smooth crossfade between waves/zones; boss battle plays a dedicated track
+**Plans**: TBD (requires /gsd:plan-phase 05)
+
+### Phase 6: Mobile Controls
+**Goal**: Players on mobile can control the ship with their thumb from any position on screen — the control scheme matches Survivor.io's virtual joystick UX
+**Depends on**: Phase 4
+**Requirements**: MOB-01, MOB-02
+**Success Criteria** (what must be TRUE):
+  1. Touching anywhere on the mobile screen (not just the ship) creates a visible joystick ring at that touch point
+  2. Moving the finger within the joystick range moves the ship proportionally — full deflection = max speed
+  3. On desktop, the existing mouse-follow control is unchanged
+  4. Control scheme auto-detects — no manual toggle in settings required
+**Plans**: TBD (requires /gsd:plan-phase 06)
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
+Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -122,4 +146,6 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 | 1.1. HUD Layout Rethink | 2/2 | Complete    | 2026-02-27 |
 | 2. Ground Drop Icon System | 0/2 | Not started | - |
 | 3. Weapon Visual Feedback | 0/3 | Not started | - |
-| 4. Floating Text + Combat Polish | 3/3 | Complete   | 2026-02-28 |
+| 4. Floating Text + Combat Polish | 3/3 | Complete    | 2026-02-28 |
+| 5. Sound Overhaul | 0/TBD | Not started | - |
+| 6. Mobile Controls | 0/TBD | Not started | - |
