@@ -104,9 +104,10 @@ Plans:
   1. Floating damage numbers appear when an enemy dies or a critical hit lands — no floating numbers appear on routine laser ticks or non-critical hits
   2. Level-up upgrade cards animate in from the bottom of the screen with a bounce easing — cards do not appear instantly/statically
   3. No more than 8 floating text objects are visible simultaneously — excess events are queued or discarded, never creating unreadable stacks
-**Plans**: 2 plans
+**Plans**: 3 plans
 
 Plans:
+- [ ] 04-00-PLAN.md — Wave 0: scaffold Puppeteer smoke test (game loads, canvas renders, no JS errors) for Nyquist compliance
 - [ ] 04-01-PLAN.md — Build FloatingTextManager (8-slot pooled add.text); wire kill/crit damage numbers in GameSceneCollisions; remove unbounded inline add.text block (POL-02)
 - [ ] 04-02-PLAN.md — Card slide-in from bottom with Back.easeOut stagger + exit slide-down (POL-01); fix muzzle flash position + animated Shot sprite sequence
 
@@ -121,4 +122,4 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 | 1.1. HUD Layout Rethink | 2/2 | Complete    | 2026-02-27 |
 | 2. Ground Drop Icon System | 0/2 | Not started | - |
 | 3. Weapon Visual Feedback | 0/3 | Not started | - |
-| 4. Floating Text + Combat Polish | 0/2 | Not started | - |
+| 4. Floating Text + Combat Polish | 0/3 | Not started | - |
