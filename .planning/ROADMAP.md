@@ -154,5 +154,5 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6
 | 2. Ground Drop Icon System | 0/2 | Not started | - |
 | 3. Weapon Visual Feedback | 0/3 | Not started | - |
 | 4. Floating Text + Combat Polish | 3/3 | Complete    | 2026-02-28 |
-| 5. Sound Overhaul | 1/5 | In Progress|  |
+| 5. Sound Overhaul | 3/5 | In Progress|  |
 | 6. Mobile Controls | 0/TBD | Not started | - |

@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 5 of 7 (Sound Overhaul — IN PROGRESS)
-Plan: 2 of 5 in current phase — Plans 05-00 and 05-01 complete
-Status: Phase 5 plan 01 COMPLETE — generate-sfx-phase5.js + apply-radio-filter.js done; 3 plans remaining (05-02 through 05-04)
-Last activity: 2026-02-28 — Completed plan 05-01: ElevenLabs SFX/TTS generation + ffmpeg radio filter scripts (commits bcec03f, d00bb91)
+Plan: 3 of 5 in current phase — Plans 05-00, 05-01, 05-02 complete
+Status: Phase 5 plan 02 COMPLETE — AudioManager rewrite + full audio call-site wiring done; 2 plans remaining (05-03 through 05-04)
+Last activity: 2026-02-28 — Completed plan 05-02: AudioManager rewrite + wired all weapon/pickup/death/zone audio call sites (commits 3966d8f, 660924d)
 
 Progress: [██████░░░░] 60%
 
@@ -70,6 +70,7 @@ Progress: [██████░░░░] 60%
 | Phase 04-floating-text-polish P02 | 2 | 2 tasks | 3 files |
 | Phase 05-sound-overhaul P00 | 4 | 1 tasks | 1 files |
 | Phase 05-sound-overhaul P01 | 7 | 2 tasks | 3 files |
+| Phase 05-sound-overhaul P02 | 4 | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -115,6 +116,7 @@ Progress: [██████░░░░] 60%
 - [Phase 05-sound-overhaul]: SFX output: assets/audio/sfx/ (Vite viteStaticCopy from assets/, not public/)
 - [Phase 05-sound-overhaul]: 18 voice IDs: Rachel (ship computer), Clyde (boss), 16-voice chatter pool across 103 lines
 - [Phase 05-sound-overhaul]: computer_*.mp3 skip radio filter; chatter files get bandpass+exciter crackle via ffmpeg
+- [Phase 05-sound-overhaul]: AudioManager starts music at end of init(); TwinLaser hum via anyHit bool; optional chaining on all audio call sites; backward-compat shims kept for Plan 04
 
 ### Roadmap Evolution
 
@@ -134,5 +136,5 @@ Progress: [██████░░░░] 60%
 ## Session Continuity
 
 Last session: 2026-02-28
-Stopped at: Completed 05-01-PLAN.md — generate-sfx-phase5.js + apply-radio-filter.js (commits bcec03f, d00bb91). Phase 05 plan 01 complete.
+Stopped at: Completed 05-02-PLAN.md — AudioManager rewrite + full audio call-site wiring (commits 3966d8f, 660924d). Phase 05 plan 02 complete.
 Resume file: None
