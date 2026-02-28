@@ -26,6 +26,7 @@ import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
 import { FloatingTextManager } from "../ui/FloatingTextManager.js";
 import { VoiceManager } from "../systems/VoiceManager.js";
+import { PauseMenu } from "../ui/PauseMenu.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -70,6 +71,10 @@ export class GameScene extends Scene {
 
     this.audio = new AudioManager();
     this.audio.init(this);
+    // Load persisted volume preferences (AudioManager.init() also does this, but call
+    // here ensures volumes are set before PauseMenu reads them for initial slider positions)
+    PauseMenu.loadFromLocalStorage(this.audio);
+    this.pauseMenu = new PauseMenu(this, this.audio);
     this.voice = new VoiceManager(this, this.audio);
     this.bg = new ScrollingBackground(this);
     this.explosions = new Explosions(this);
@@ -425,6 +430,7 @@ export class GameScene extends Scene {
     }
     if (this.floatingText) this.floatingText.reset();
     this.voice?.destroy();
+    this.pauseMenu = null;
   }
 
   updateAimAngle() {
