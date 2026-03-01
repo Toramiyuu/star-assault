@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 7 of 7 (Wave Pacing & Scoring Rebalance — IN PROGRESS)
-Plan: 2 of 7 in current phase — Plan 07-01 complete (WaveManager state machine + 12-wave arc)
-Status: Phase 7 IN PROGRESS — Wave structure foundation committed (bc9b9bd, 3561134)
-Last activity: 2026-03-01 — Completed plan 07-01: WaveManager state machine + 12-wave arc
+Plan: 3 of 7 in current phase — Plan 07-02 complete (3-shot spread, XP rebalance, damage cap)
+Status: Phase 7 IN PROGRESS — Core gun/XP/cap changes committed (de2fd47, 55cbb6b)
+Last activity: 2026-03-01 — Completed plan 07-02: 3-shot spread + XP thresholds + damage cap
 
 Progress: [████████░░] 78%
 
@@ -76,6 +76,7 @@ Progress: [████████░░] 78%
 | Phase 05-sound-overhaul P04 | 2 | 1 tasks | 3 files |
 | Phase 07-wave-pacing-scoring-rebalance P00 | 10 | 3 tasks | 3 files |
 | Phase 07 P01 | 5 | 2 tasks | 4 files |
+| Phase 07-wave-pacing-scoring-rebalance P02 | 3 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -132,6 +133,9 @@ Progress: [████████░░] 78%
 - [Phase 07]: WaveManager rewritten as 8-state machine: IDLE/ANNOUNCE/ACTIVE/ESCALATE/CLEAR/BOSS_ENTRY/BOSS_ACTIVE/VICTORY
 - [Phase 07]: 12-wave arc: boss waves at 4/8/12; all normal waves duration=75s; crescendo at 50s halves spawnInterval
 - [Phase 07]: ScrollingBackground.setTheme() called with area group key (1/2/3) not per-wave number; setArea() plan spec not matched to actual API
+- [Phase 07-02]: 3-shot spread: always-on fan spread from wave 1; playerSpread default 0; spreadFraction=(i/(totalShots-1)-0.5) for even arc distribution
+- [Phase 07-02]: Damage cap: PLAYER.DAMAGE_CAP=60 enforced in PlayerStats._apply() after all flat+percent modifiers; single enforcement point
+- [Phase 07-02]: XP thresholds: 120/180/250+ tiered formula calibrated for 75s waves at 20-30 enemy density; ~1 level/wave early, 2-3 mid/late
 
 ### Roadmap Evolution
 
@@ -152,5 +156,5 @@ Progress: [████████░░] 78%
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 07-01-PLAN.md — WaveManager state machine + 12-wave arc + HUD wave timer (commits bc9b9bd, 3561134). Ready for 07-02.
+Stopped at: Completed 07-02-PLAN.md — 3-shot spread, XP rebalance (120/180/250+), damage cap PLAYER.DAMAGE_CAP=60 (commits de2fd47, 55cbb6b). Ready for 07-03.
 Resume file: None
