@@ -47,190 +47,172 @@ export const ENEMY_TYPES = {
   },
 };
 
-// Wave configs: minAlive = minimum enemies on screen, spawnInterval = ms between spawns,
-// duration = ms before next wave (0 = until boss defeated), enemies = weighted pool
+// ── Phase 7 wave structure constants ─────────────────────────────────────────
+export const WAVE_COUNT = 12;
+export const BOSS_WAVES = [4, 8, 12];
+export const CRESCENDO_START_MS = 50000;       // 50s into 75s wave
+export const CRESCENDO_SPAWN_MULTIPLIER = 0.5; // halve the spawnInterval at crescendo
+export const CLEAR_PAUSE_MS = 2500;            // between-wave pause duration
+export const ANNOUNCE_DURATION_MS = 2000;      // Wave X text display time
+
+// ── 12-wave arc config ────────────────────────────────────────────────────────
+// Normal wave shape:
+//   waveNum, duration (always 75000), spawnInterval, minAlive,
+//   enemies (weighted pool), hpMultiplier, contactRusherRatio
+//
+// Boss wave shape:
+//   waveNum, boss (key string), duration: 0, enemies: []
+
 export const WAVE_CONFIGS = [
-  // Wave 1: Grunts only — gentler
+  // ── Wave 1: Grunts only ───────────────────────────────────────────────────
   {
-    minAlive: 2, spawnInterval: 3500, duration: 22000,
-    enemies: [{ type: 'grunt', weight: 1 }],
-  },
-  // Wave 2: Grunts + Zigzaggers — gentler
-  {
-    minAlive: 3, spawnInterval: 3000, duration: 22000,
-    enemies: [{ type: 'grunt', weight: 2 }, { type: 'zigzagger', weight: 1 }],
-  },
-  // Wave 3: Grunts + Zigzaggers + Divers — gentler
-  {
-    minAlive: 5, spawnInterval: 2500, duration: 25000,
+    waveNum: 1,
+    duration: 75000,
+    spawnInterval: 3500,
+    minAlive: 3,
+    hpMultiplier: 1.0,
+    contactRusherRatio: 0.0,
     enemies: [
-      { type: 'grunt', weight: 2 },
-      { type: 'zigzagger', weight: 2 },
-      { type: 'diver', weight: 1 },
+      { type: 'grunt', weight: 1 },
     ],
   },
-  // Wave 4: All standard types — gentler
+  // ── Wave 2: Grunts — 10% rushers ──────────────────────────────────────────
   {
-    minAlive: 8, spawnInterval: 2000, duration: 25000,
+    waveNum: 2,
+    duration: 75000,
+    spawnInterval: 3200,
+    minAlive: 4,
+    hpMultiplier: 1.1,
+    contactRusherRatio: 0.1,
     enemies: [
-      { type: 'grunt', weight: 2 },
-      { type: 'zigzagger', weight: 2 },
-      { type: 'diver', weight: 1 },
-      { type: 'formation_leader', weight: 1 },
+      { type: 'grunt', weight: 1 },
     ],
   },
-  // Wave 5: + Bombers
+  // ── Wave 3: + Zigzaggers ──────────────────────────────────────────────────
   {
-    minAlive: 12, spawnInterval: 1500, duration: 28000,
+    waveNum: 3,
+    duration: 75000,
+    spawnInterval: 2800,
+    minAlive: 5,
+    hpMultiplier: 1.2,
+    contactRusherRatio: 0.15,
     enemies: [
-      { type: 'grunt', weight: 2 },
+      { type: 'grunt', weight: 3 },
       { type: 'zigzagger', weight: 2 },
-      { type: 'diver', weight: 2 },
-      { type: 'formation_leader', weight: 1 },
-      { type: 'bomber', weight: 1 },
     ],
   },
-  // Wave 6: All types heavy
+  // ── Wave 4: boss_01 (Area Boss 1) ─────────────────────────────────────────
   {
-    minAlive: 14, spawnInterval: 1200, duration: 28000,
+    waveNum: 4,
+    boss: 'boss_01',
+    duration: 0,
+    enemies: [],
+  },
+  // ── Wave 5: + Divers ──────────────────────────────────────────────────────
+  {
+    waveNum: 5,
+    duration: 75000,
+    spawnInterval: 2500,
+    minAlive: 7,
+    hpMultiplier: 1.4,
+    contactRusherRatio: 0.15,
     enemies: [
       { type: 'grunt', weight: 3 },
       { type: 'zigzagger', weight: 2 },
       { type: 'diver', weight: 2 },
-      { type: 'formation_leader', weight: 1 },
-      { type: 'bomber', weight: 1 },
     ],
   },
-  // Wave 7: Formation Leaders in pairs
+  // ── Wave 6: + Formation Leaders ───────────────────────────────────────────
   {
-    minAlive: 16, spawnInterval: 1000, duration: 30000,
+    waveNum: 6,
+    duration: 75000,
+    spawnInterval: 2200,
+    minAlive: 9,
+    hpMultiplier: 1.6,
+    contactRusherRatio: 0.2,
     enemies: [
-      { type: 'grunt', weight: 1 },
-      { type: 'zigzagger', weight: 1 },
-      { type: 'diver', weight: 3 },
-      { type: 'formation_leader', weight: 2 },
-      { type: 'bomber', weight: 1 },
-    ],
-  },
-  // Wave 8: Elites more frequent
-  {
-    minAlive: 18, spawnInterval: 900, duration: 30000,
-    enemies: [
-      { type: 'grunt', weight: 2 },
+      { type: 'grunt', weight: 3 },
       { type: 'zigzagger', weight: 2 },
       { type: 'diver', weight: 2 },
-      { type: 'formation_leader', weight: 3 },
-      { type: 'bomber', weight: 1 },
-    ],
-  },
-  // Wave 9: Pre-boss barrage
-  {
-    minAlive: 20, spawnInterval: 700, duration: 30000,
-    enemies: [
-      { type: 'grunt', weight: 2 },
-      { type: 'zigzagger', weight: 3 },
-      { type: 'diver', weight: 3 },
       { type: 'formation_leader', weight: 2 },
-      { type: 'bomber', weight: 1 },
     ],
   },
-  // Wave 10: AAX Boss + continuous grunt harassment
+  // ── Wave 7: + Bombers — all 5 types ──────────────────────────────────────
   {
-    boss: 'boss_aax', bossHP: 2000,
-    minAlive: 5, spawnInterval: 2000, duration: 0,
-    enemies: [{ type: 'grunt', weight: 1 }],
-  },
-  // Wave 11
-  {
-    minAlive: 18, spawnInterval: 800, duration: 28000,
-    hpMultiplier: 1.2,
+    waveNum: 7,
+    duration: 75000,
+    spawnInterval: 2000,
+    minAlive: 12,
+    hpMultiplier: 1.8,
+    contactRusherRatio: 0.2,
     enemies: [
       { type: 'grunt', weight: 2 },
       { type: 'zigzagger', weight: 2 },
       { type: 'diver', weight: 2 },
       { type: 'formation_leader', weight: 2 },
-      { type: 'bomber', weight: 1 },
-    ],
-  },
-  // Wave 12
-  {
-    minAlive: 20, spawnInterval: 700, duration: 28000,
-    hpMultiplier: 1.3,
-    enemies: [
-      { type: 'grunt', weight: 1 },
-      { type: 'zigzagger', weight: 2 },
-      { type: 'diver', weight: 3 },
-      { type: 'formation_leader', weight: 2 },
-      { type: 'bomber', weight: 1 },
-    ],
-  },
-  // Wave 13
-  {
-    minAlive: 22, spawnInterval: 700, duration: 30000,
-    hpMultiplier: 1.4,
-    enemies: [
-      { type: 'grunt', weight: 2 },
-      { type: 'zigzagger', weight: 2 },
-      { type: 'diver', weight: 3 },
-      { type: 'formation_leader', weight: 3 },
-      { type: 'bomber', weight: 1 },
-    ],
-  },
-  // Wave 14
-  {
-    minAlive: 24, spawnInterval: 600, duration: 30000,
-    hpMultiplier: 1.5,
-    enemies: [
-      { type: 'diver', weight: 3 },
-      { type: 'formation_leader', weight: 3 },
-      { type: 'zigzagger', weight: 2 },
-      { type: 'grunt', weight: 1 },
       { type: 'bomber', weight: 2 },
     ],
   },
-  // Wave 15: Boss + harassment
+  // ── Wave 8: boss_02 (Area Boss 2) ─────────────────────────────────────────
   {
-    boss: 'boss_aax', bossHP: 3500,
-    minAlive: 8, spawnInterval: 1500, duration: 0,
-    enemies: [
-      { type: 'grunt', weight: 2 },
-      { type: 'zigzagger', weight: 1 },
-    ],
+    waveNum: 8,
+    boss: 'boss_02',
+    duration: 0,
+    enemies: [],
   },
-];
-
-export function generateEscalationConfig(waveNum) {
-  const scale = 1 + (waveNum - 15) * 0.1;
-  const minAlive = Math.min(20 + Math.floor((waveNum - 15) * 0.5), 30);
-  const spawnInterval = Math.max(400, Math.floor(800 / scale));
-
-  // Every 5th wave is a boss wave
-  if (waveNum % 5 === 0) {
-    return {
-      boss: 'boss_aax',
-      bossHP: 600 + (waveNum - 10) * 40,
-      minAlive: 8,
-      spawnInterval: 1500,
-      duration: 0,
-      enemies: [
-        { type: 'grunt', weight: 2 },
-        { type: 'zigzagger', weight: 1 },
-      ],
-      hpMultiplier: scale,
-    };
-  }
-
-  return {
-    minAlive,
-    spawnInterval,
-    duration: 30000,
-    hpMultiplier: scale,
+  // ── Wave 9: Leader + Bomber heavy ─────────────────────────────────────────
+  {
+    waveNum: 9,
+    duration: 75000,
+    spawnInterval: 1800,
+    minAlive: 15,
+    hpMultiplier: 2.0,
+    contactRusherRatio: 0.25,
     enemies: [
       { type: 'grunt', weight: 2 },
       { type: 'zigzagger', weight: 2 },
-      { type: 'diver', weight: 3 },
-      { type: 'formation_leader', weight: 2 },
-      { type: 'bomber', weight: 1 },
+      { type: 'diver', weight: 2 },
+      { type: 'formation_leader', weight: 3 },
+      { type: 'bomber', weight: 3 },
     ],
-  };
-}
+  },
+  // ── Wave 10: Leader + Bomber heavy ────────────────────────────────────────
+  {
+    waveNum: 10,
+    duration: 75000,
+    spawnInterval: 1600,
+    minAlive: 18,
+    hpMultiplier: 2.1,
+    contactRusherRatio: 0.25,
+    enemies: [
+      { type: 'grunt', weight: 2 },
+      { type: 'zigzagger', weight: 2 },
+      { type: 'diver', weight: 2 },
+      { type: 'formation_leader', weight: 3 },
+      { type: 'bomber', weight: 3 },
+    ],
+  },
+  // ── Wave 11: Max density ──────────────────────────────────────────────────
+  {
+    waveNum: 11,
+    duration: 75000,
+    spawnInterval: 1400,
+    minAlive: 22,
+    hpMultiplier: 2.2,
+    contactRusherRatio: 0.3,
+    enemies: [
+      { type: 'grunt', weight: 2 },
+      { type: 'zigzagger', weight: 2 },
+      { type: 'diver', weight: 2 },
+      { type: 'formation_leader', weight: 3 },
+      { type: 'bomber', weight: 3 },
+    ],
+  },
+  // ── Wave 12: boss_aax (Final Boss Alex) ───────────────────────────────────
+  {
+    waveNum: 12,
+    boss: 'boss_aax',
+    duration: 0,
+    enemies: [],
+  },
+];
