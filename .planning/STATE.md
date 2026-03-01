@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 7 of 7 (Wave Pacing & Scoring Rebalance — IN PROGRESS)
-Plan: 7 of 7 in current phase — Plan 07-06 complete (streak scoring, letter grade, ResultsScene rewrite)
-Status: Phase 7 IN PROGRESS — Scoring system complete (SCORE-01/02/03), ResultsScene rebuilt (f9097b0, 41e3456)
-Last activity: 2026-03-01 — Completed plan 07-06: streak multiplier, letter grade, craftpix results panel, See you tomorrow!
+Plan: 7 of 7 in current phase — Plan 07-07 complete (upgrade balance redesign, DAMAGE_CAP enforcement, AoE weights)
+Status: Phase 7 COMPLETE — All 7 plans done; upgrade cards redesigned (6562215, f75d53e)
+Last activity: 2026-03-01 — Completed plan 07-07: P06 nerfed, R05 multiplier capped, AoE weight override system, DAMAGE_CAP guard in UpgradeManager
 
 Progress: [█████████░] 88%
 
@@ -79,6 +79,7 @@ Progress: [█████████░] 88%
 | Phase 07-wave-pacing-scoring-rebalance P02 | 3 | 2 tasks | 5 files |
 | Phase 07 P03 | 8 | 2 tasks | 6 files |
 | Phase 07-wave-pacing-scoring-rebalance P06 | 3 | 2 tasks | 5 files |
+| Phase 07-wave-pacing-scoring-rebalance P07 | 5 | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -144,6 +145,9 @@ Progress: [█████████░] 88%
 - [Phase 07-06]: getLetterGrade() returns plain string to match smoke test; getLetterGradeObj() returns {grade,color} for ResultsScene display
 - [Phase 07-06]: ResultsScene: 'See you tomorrow\!' replaces ALL retry buttons (FiGGYZ World daily play model); tap anywhere -> MenuScene only
 - [Phase 07-06]: Streak multiplier read before kill-counter increment in killEnemy() — multiplier applies to the streak at time of kill
+- [Phase 07-07]: P06 (Dark Matter Core): damage 10/20/35 -> 5/10/15; fire rate 0.5/1.0/1.5 -> 0.3/0.6/1.0 — prevents single-card near-cap violation and I-win stacking
+- [Phase 07-07]: R05 (Singularity Engine) L3 dmgMultiplier 2.5->2.0 in card data to match PLAYER.DMG_MULT_CAP; UpgradeManager clamps via Math.min(rawMult, multCap)
+- [Phase 07-07]: AoE card per-card weight override: u.weight field added to B03/B07/P03/R01; UpgradeManager drawCards uses u.weight??rarity_weight for surgical AoE boosting at density
 
 ### Roadmap Evolution
 
@@ -164,5 +168,5 @@ Progress: [█████████░] 88%
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 07-06-PLAN.md — ScoreManager streak multiplier + letter grade, ResultsScene craftpix panel + See you tomorrow, HUD setScore (commits f9097b0, 41e3456). Ready for 07-07.
+Stopped at: Completed 07-07-PLAN.md — upgrade balance redesign: P06 nerfed, R05 multiplier capped at 2.0, AoE per-card weight system (B03/B07/P03/R01), DAMAGE_CAP defense-in-depth in UpgradeManager (commits 6562215, f75d53e). Phase 7 COMPLETE.
 Resume file: None
