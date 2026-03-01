@@ -1,11 +1,12 @@
 import { GAME } from '../config/constants.js';
 
+const CENTER_Y = GAME.HEIGHT / 2;  // 960 — image anchor for the two-copy scroll loop
+
 /**
  * Area configuration — maps area keys to craftpix texture keys.
  *
  * Normal areas (waves 1-3=1, 5-7=2, 9-11=3) use distinct base maps.
  * Boss variants (boss_1/2/3) all use Map_04 base with different tints.
- * Overlay layers scroll at independent speeds for parallax depth.
  */
 const AREA_CONFIGS = {
   1: { // waves 1-3
@@ -13,7 +14,7 @@ const AREA_CONFIGS = {
     overlay_bg: 'cp_vbg_1_bg',
     overlay_planets: 'cp_vbg_1_planets',
     overlay_stars: 'cp_vbg_1_stars',
-    baseTint: 0xFFFFFF,   // natural colors
+    baseTint: 0xFFFFFF,
   },
   2: { // waves 5-7
     base: 'cp_map_2_base',
@@ -29,59 +30,60 @@ const AREA_CONFIGS = {
     overlay_stars: 'cp_vbg_3_stars',
     baseTint: 0xFFFFFF,
   },
-  // Boss wave variants — all use Map_04 base, distinguished by tint
   'boss_1': { // wave 4
     base: 'cp_map_4_base',
     overlay_bg: 'cp_vbg_1_bg',
     overlay_planets: 'cp_vbg_1_planets',
     overlay_stars: 'cp_vbg_1_stars',
-    baseTint: 0xCCDDFF,   // cold blue-grey
+    baseTint: 0xCCDDFF,
   },
   'boss_2': { // wave 8
     base: 'cp_map_4_base',
     overlay_bg: 'cp_vbg_2_bg',
     overlay_planets: 'cp_vbg_2_planets',
     overlay_stars: 'cp_vbg_2_stars',
-    baseTint: 0x8888FF,   // blue-shifted cold
+    baseTint: 0x8888FF,
   },
   'boss_3': { // wave 12 (Alex)
     base: 'cp_map_4_base',
     overlay_bg: 'cp_vbg_3_bg',
     overlay_planets: 'cp_vbg_3_planets',
     overlay_stars: 'cp_vbg_3_stars',
-    baseTint: 0xFF3300,   // dark red — Alex's arena
+    baseTint: 0xFF3300,
   },
 };
 
-// Scroll speeds in px per frame (at 60fps) per layer index [base, bg, planets, stars]
+// Scroll speeds in px per frame (at 60fps). Base layer slowest, stars fastest.
 const SCROLL_SPEEDS = [0.3, 0.6, 1.0, 1.5];
 
-// Craftpix map images are 1080x3000 — wrap at this height
-const MAP_HEIGHT = 3000;
+// Negative depths keep all background layers behind game objects.
+// Enemies default to depth 0, player is depth 10, HUD is depth 50+.
+const DEPTHS = [-4, -3, -2, -1];
 
 export class ScrollingBackground {
   constructor(scene) {
     this.scene = scene;
-    this._layers = [];       // active layer objects: { img, y, speed }
+    this._layers = [];       // active layer objects: { img1, img2, y1, y2, speed }
     this._nextLayers = [];   // incoming layers during crossfade
     this._currentArea = null;
     this._isCrossfading = false;
 
-    // Start with area 1 immediately
     this._create(1);
   }
 
   /**
-   * Create the initial set of layers for an area (no crossfade).
+   * Build a set of 4 layer objects for the given area.
+   * Each layer has two images stacked vertically for seamless infinite scrolling.
+   *
+   * img1 starts at CENTER_Y (y=960), covering the visible canvas (0–1920).
+   * img2 starts at CENTER_Y - GAME.HEIGHT (y=-960), one canvas-height above.
+   * Both scroll downward; when one passes CENTER_Y + GAME.HEIGHT it jumps back up.
+   *
    * @param {number|string} areaKey
+   * @param {number} alpha  Initial alpha (0 for crossfade incoming layers)
    */
-  _create(areaKey) {
+  _createLayers(areaKey, alpha = 1) {
     const config = AREA_CONFIGS[areaKey];
-    if (!config) {
-      console.warn(`[ScrollingBackground] Unknown areaKey: ${areaKey}`);
-      return;
-    }
-
     const keys = [
       config.base,
       config.overlay_bg,
@@ -89,54 +91,67 @@ export class ScrollingBackground {
       config.overlay_stars,
     ];
 
-    this._layers = keys.map((key, i) => {
-      // Check texture exists — gracefully skip if not loaded
-      if (!this.scene.textures.exists(key)) {
-        console.warn(`[ScrollingBackground] Texture not found: ${key}`);
-      }
-      const img = this.scene.add.image(GAME.WIDTH / 2, 0, key)
-        .setOrigin(0.5, 0)
-        .setDepth(i)
-        .setAlpha(1);
-      // Scale to fit game width — craftpix images are 1080px wide so scale = 1 normally
-      const tw = this.scene.textures.exists(key)
-        ? this.scene.textures.get(key).source[0].width
-        : GAME.WIDTH;
-      if (tw > 0 && tw !== GAME.WIDTH) {
-        img.setScale(GAME.WIDTH / tw);
-      }
-      // Apply tint to base layer only
-      if (i === 0) img.setTint(config.baseTint);
-      return { img, y: 0, speed: SCROLL_SPEEDS[i] };
-    });
+    return keys.map((key, i) => {
+      const make = (y) => {
+        if (!this.scene.textures.exists(key)) {
+          console.warn(`[ScrollingBackground] Texture not found: ${key}`);
+        }
+        const img = this.scene.add.image(GAME.WIDTH / 2, y, key)
+          .setDisplaySize(GAME.WIDTH, GAME.HEIGHT)
+          .setDepth(DEPTHS[i])
+          .setAlpha(alpha)
+          .setTint(i === 0 ? config.baseTint : 0xFFFFFF);
+        return img;
+      };
 
+      return {
+        img1: make(CENTER_Y),
+        img2: make(CENTER_Y - GAME.HEIGHT),
+        y1: CENTER_Y,
+        y2: CENTER_Y - GAME.HEIGHT,
+        speed: SCROLL_SPEEDS[i],
+      };
+    });
+  }
+
+  /**
+   * Create initial layers for the given area with no crossfade.
+   */
+  _create(areaKey) {
+    const config = AREA_CONFIGS[areaKey];
+    if (!config) {
+      console.warn(`[ScrollingBackground] Unknown areaKey: ${areaKey}`);
+      return;
+    }
+    this._layers = this._createLayers(areaKey, 1);
     this._currentArea = areaKey;
   }
 
   /**
-   * Per-frame update — scroll all active layers downward (camera moving up = content moving down).
-   * @param {number} delta  Frame delta in ms from Phaser update()
+   * Per-frame scroll update. Both copies advance downward; when a copy scrolls
+   * past the bottom of the canvas-height window it jumps back above the other.
    */
   update(delta) {
-    const dt = delta / 16.67; // normalize to 60fps
-    for (const layer of this._layers) {
-      layer.y += layer.speed * dt;
-      if (layer.y > MAP_HEIGHT) layer.y -= MAP_HEIGHT;
-      layer.img.y = layer.y;
-    }
-    // Also scroll incoming layers during crossfade so they don't jump
-    for (const layer of this._nextLayers) {
-      layer.y += layer.speed * dt;
-      if (layer.y > MAP_HEIGHT) layer.y -= MAP_HEIGHT;
-      layer.img.y = layer.y;
-    }
+    const dt = delta / 16.67;
+    const scrollSet = (layers) => {
+      for (const layer of layers) {
+        layer.y1 += layer.speed * dt;
+        layer.y2 += layer.speed * dt;
+        // Wrap point: once a copy's center passes one canvas-height below CENTER_Y,
+        // teleport it one full canvas-height × 2 back above (seamless two-copy loop).
+        if (layer.y1 > CENTER_Y + GAME.HEIGHT) layer.y1 -= GAME.HEIGHT * 2;
+        if (layer.y2 > CENTER_Y + GAME.HEIGHT) layer.y2 -= GAME.HEIGHT * 2;
+        layer.img1.y = layer.y1;
+        layer.img2.y = layer.y2;
+      }
+    };
+    scrollSet(this._layers);
+    if (this._isCrossfading) scrollSet(this._nextLayers);
   }
 
   /**
    * Transition to a new area with a 1-second crossfade.
-   * Compatible with WaveManager which calls setTheme(areaKey).
-   *
-   * @param {number|string} areaKey  1, 2, 3, 'boss_1', 'boss_2', 'boss_3'
+   * Compatible with WaveManager which calls both setTheme() and setArea().
    */
   setTheme(areaKey) {
     if (areaKey === this._currentArea || this._isCrossfading) return;
@@ -147,73 +162,56 @@ export class ScrollingBackground {
     this._startCrossfade(areaKey);
   }
 
-  /**
-   * Alias for setTheme — use this for future code if preferred.
-   */
+  /** Alias for setTheme. */
   setArea(areaKey) {
     this.setTheme(areaKey);
   }
 
-  /**
-   * Start a 1-second crossfade to the new area.
-   * Creates incoming layers at alpha=0, fades them in while fading out current layers.
-   * @param {string|number} newAreaKey
-   */
   _startCrossfade(newAreaKey) {
     const config = AREA_CONFIGS[newAreaKey];
     if (!config) return;
 
     this._isCrossfading = true;
 
-    const keys = [
-      config.base,
-      config.overlay_bg,
-      config.overlay_planets,
-      config.overlay_stars,
-    ];
+    // Create incoming layers at alpha=0
+    this._nextLayers = this._createLayers(newAreaKey, 0);
 
-    // Create incoming layers at alpha=0, same depth as outgoing
-    this._nextLayers = keys.map((key, i) => {
-      const img = this.scene.add.image(GAME.WIDTH / 2, 0, key)
-        .setOrigin(0.5, 0)
-        .setDepth(i)
-        .setAlpha(0);
-      const tw = this.scene.textures.exists(key)
-        ? this.scene.textures.get(key).source[0].width
-        : GAME.WIDTH;
-      if (tw > 0 && tw !== GAME.WIDTH) {
-        img.setScale(GAME.WIDTH / tw);
+    // Sync scroll positions so incoming layers don't jump
+    this._nextLayers.forEach((nl, i) => {
+      const cur = this._layers[i];
+      if (cur) {
+        nl.y1 = cur.y1;
+        nl.y2 = cur.y2;
+        nl.img1.y = nl.y1;
+        nl.img2.y = nl.y2;
       }
-      if (i === 0) img.setTint(config.baseTint);
-      // Sync scroll position with outgoing layer
-      const y = this._layers[i]?.y ?? 0;
-      return { img, y, speed: SCROLL_SPEEDS[i] };
     });
 
-    // Fade out current layers
-    this._layers.forEach(layer => {
+    // Fade out current
+    this._layers.forEach(l => {
       this.scene.tweens.add({
-        targets: layer.img,
+        targets: [l.img1, l.img2],
         alpha: 0,
         duration: 1000,
         ease: 'Linear',
       });
     });
 
-    // Fade in next layers
-    this._nextLayers.forEach(layer => {
+    // Fade in incoming
+    this._nextLayers.forEach(l => {
       this.scene.tweens.add({
-        targets: layer.img,
+        targets: [l.img1, l.img2],
         alpha: 1,
         duration: 1000,
         ease: 'Linear',
       });
     });
 
-    // After 1000ms: destroy outgoing, promote incoming to current
+    // Swap after fade completes
     this.scene.time.delayedCall(1000, () => {
       this._layers.forEach(l => {
-        if (l.img?.scene) l.img.destroy();
+        if (l.img1?.scene) l.img1.destroy();
+        if (l.img2?.scene) l.img2.destroy();
       });
       this._layers = this._nextLayers;
       this._nextLayers = [];
