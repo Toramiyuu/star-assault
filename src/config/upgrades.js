@@ -84,11 +84,13 @@ export const UPGRADES = [
     id: 'Gn01', name: 'Dual Burner', rarity: 'GREEN', type: 'passive',
     isPercent: false, maxLevel: 3,
     levels: [
-      { label: '+1 Spread (2 shots)', values: { playerSpread: 1 } },
-      { label: '+2 Spread (3 shots)', values: { playerSpread: 2 } },
-      { label: '+3 Spread (4 shots)', values: { playerSpread: 3 } },
+      { label: '+1 Bullet (4-shot salvo)', values: { playerSpread: 1 } },
+      { label: '+2 Bullets (5-shot salvo)', values: { playerSpread: 2 } },
+      { label: '+3 Bullets (6-shot salvo)', values: { playerSpread: 3 } },
     ],
-    description: 'Side nozzles fire additional parallel shots.',
+    // NOTE: spread_shot powerup is deprecated — base gun always fires 3-shot fan spread.
+    // playerSpread values are cumulative totals: additional shots added on top of the 3-shot base.
+    description: 'Additional nozzles extend your 3-shot fan salvo with extra spread bullets.',
   },
   {
     id: 'Gn02', name: 'Overcharged Cell', rarity: 'GREEN', type: 'passive',
@@ -115,8 +117,8 @@ export const UPGRADES = [
     isPercent: false, maxLevel: 3,
     levels: [
       { label: '+1 Shield', values: { playerShield: 1 } },
-      { label: '+2 Shield', values: { playerShield: 2 } },
-      { label: '+3 Shield', values: { playerShield: 3 } },
+      { label: '+2 Shield', values: { playerShield: 3 } },
+      { label: '+3 Shield', values: { playerShield: 6 } },
     ],
     description: 'Small energy barrier absorbs hits before hull damage.',
   },

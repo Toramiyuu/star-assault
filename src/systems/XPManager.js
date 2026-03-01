@@ -23,9 +23,11 @@ export class XPManager {
   }
 
   getThreshold() {
-    // Grows with level: 50 XP for level 0→1, +20 per subsequent level
-    // Level  0: 50,  5: 150,  10: 250,  20: 450
-    return 50 + this.level * 20;
+    // Calibrated for 20-30 enemy density at 75s waves
+    // Target: ~1 level per wave early-game, 2-3 per wave mid/late
+    if (this.level < 5) return 120;           // Levels 1-5: 120 XP each
+    if (this.level < 10) return 180;          // Levels 6-10: 180 XP each
+    return 250 + (this.level - 10) * 30;      // Levels 11+: graceful slow (250, 280, 310...)
   }
 
   getXPForEnemy(enemyType) {
