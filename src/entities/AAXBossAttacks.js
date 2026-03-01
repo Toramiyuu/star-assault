@@ -20,6 +20,130 @@ function spawnBullet(boss, x, y, angle, speed, scale, tint) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Phase 1 rhythm cycle — 8-second repeating sequence:
+//   0-2500ms  : Laser Cross
+//   2500-3000 : gap
+//   3000-3800 : Mouth Spread x2 (400ms apart)
+//   3800-5000 : gap
+//   5000-5800 : Dive telegraph requested
+//   5800-8000 : Dive execution (managed by _updateDive in AAXBoss.js)
+//   8000ms    : reset
+// ---------------------------------------------------------------------------
+export function updateAttackCycleP1(boss, delta) {
+  if (boss._isPhase2 || boss.hornModeActive) return;
+  boss._rhythmTimer = (boss._rhythmTimer || 0) + delta;
+  const t = boss._rhythmTimer;
+
+  if (t < 2500) {
+    if (!boss._laserFired) {
+      boss._laserFired = true;
+      fireLasers(boss);
+    }
+  } else if (t < 3000) {
+    boss._laserFired = false;
+  } else if (t < 3800) {
+    if (!boss._mouthFired1) {
+      boss._mouthFired1 = true;
+      fireMouthSpread(boss);
+    }
+    if (t > 3400 && !boss._mouthFired2) {
+      boss._mouthFired2 = true;
+      fireMouthSpread(boss);
+    }
+  } else if (t < 5000) {
+    boss._mouthFired1 = false;
+    boss._mouthFired2 = false;
+  } else if (t < 5800) {
+    if (!boss._diveTelegraphed) {
+      boss._diveTelegraphed = true;
+      boss._rhythmDiveRequested = true;
+    }
+  } else if (t < 8000) {
+    // dive executing — driven by _updateDive
+  } else {
+    // reset cycle
+    boss._rhythmTimer = 0;
+    boss._laserFired = false;
+    boss._mouthFired1 = false;
+    boss._mouthFired2 = false;
+    boss._diveTelegraphed = false;
+    boss._diveStarted = false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2 rhythm cycle — faster version of Phase 1 + additions:
+//   Laser at 1800ms (not 2500), Spiral Burst every 5000ms,
+//   Scream Blast every 3rd cycle, Horn Beam every cycle.
+// ---------------------------------------------------------------------------
+export function updateAttackCycleP2(boss, delta) {
+  if (!boss._isPhase2) return;
+  boss._rhythmTimer = (boss._rhythmTimer || 0) + delta;
+  boss._p2SpiralTimer = (boss._p2SpiralTimer || 0) + delta;
+  boss._p2ScreamTimer = (boss._p2ScreamTimer || 0) + delta;
+  const t = boss._rhythmTimer;
+
+  // Laser fires faster in Phase 2
+  if (t < 1800) {
+    if (!boss._laserFired) {
+      boss._laserFired = true;
+      fireLasers(boss);
+    }
+  } else if (t < 2100) {
+    boss._laserFired = false;
+  } else if (t < 2900) {
+    // Mouth Spread x2
+    if (!boss._mouthFired1) {
+      boss._mouthFired1 = true;
+      fireMouthSpread(boss);
+    }
+    if (t > 2400 && !boss._mouthFired2) {
+      boss._mouthFired2 = true;
+      fireMouthSpread(boss);
+    }
+    // Horn Beam fires at start of mouth window
+    if (!boss._hornBeamFired) {
+      boss._hornBeamFired = true;
+      fireHornBeam(boss);
+    }
+  } else if (t < 3700) {
+    boss._mouthFired1 = false;
+    boss._mouthFired2 = false;
+    boss._hornBeamFired = false;
+  } else if (t < 4500) {
+    // Dive telegraph
+    if (!boss._diveTelegraphed) {
+      boss._diveTelegraphed = true;
+      boss._rhythmDiveRequested = true;
+    }
+  } else if (t < 6200) {
+    // dive executing
+  } else {
+    // reset cycle
+    boss._rhythmTimer = 0;
+    boss._laserFired = false;
+    boss._mouthFired1 = false;
+    boss._mouthFired2 = false;
+    boss._diveTelegraphed = false;
+    boss._diveStarted = false;
+    boss._hornBeamFired = false;
+    boss._p2CycleCount = (boss._p2CycleCount || 0) + 1;
+  }
+
+  // Spiral Burst every 5000ms independently
+  if (boss._p2SpiralTimer > 5000) {
+    boss._p2SpiralTimer = 0;
+    fireSpiralBurst(boss);
+  }
+
+  // Scream Blast every 3 cycles
+  if (boss._p2ScreamTimer > 15000) {
+    boss._p2ScreamTimer = 0;
+    fireScreamBlast(boss);
+  }
+}
+
 export function fireLasers(boss) {
   if (!boss.sprite?.active) return;
   boss.pauseMovement();
@@ -142,4 +266,24 @@ export function fireScreamBlast(boss) {
     spawnBullet(boss, cx, cy, (i / 16) * Math.PI * 2, 350, 0.4, 0xff0000);
   }
   boss.scene.cameras.main.shake(150, 0.008);
+}
+
+// Phase 2 only — two converging slow bullet streams from horn tips
+export function fireHornBeam(boss) {
+  if (!boss.sprite?.active) return;
+  const scene = boss.scene;
+  const hornL = { x: boss.sprite.x - 80, y: boss.sprite.y + 60 };
+  const hornR = { x: boss.sprite.x + 80, y: boss.sprite.y + 60 };
+
+  for (let i = 0; i < 5; i++) {
+    scene.time.delayedCall(i * 150, () => {
+      if (!boss.sprite?.active) return;
+      // Left horn converges slightly right of center
+      const angleL = Math.atan2(GAME.HEIGHT * 0.85 - hornL.y, 540 + 80 - hornL.x);
+      spawnBullet(boss, hornL.x, hornL.y, angleL, 280, 0.35, 0xaa00ff);
+      // Right horn converges slightly left of center
+      const angleR = Math.atan2(GAME.HEIGHT * 0.85 - hornR.y, 540 - 80 - hornR.x);
+      spawnBullet(boss, hornR.x, hornR.y, angleR, 280, 0.35, 0xaa00ff);
+    });
+  }
 }

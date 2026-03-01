@@ -4,6 +4,8 @@ import {
   fireMouthSpread,
   fireSpiralBurst,
   fireScreamBlast,
+  updateAttackCycleP1,
+  updateAttackCycleP2,
 } from "./AAXBossAttacks.js";
 import { triggerHornModeTransition, defeatBoss } from "./AAXBossHornMode.js";
 import { buildHUD, redrawHUDFill } from "./AAXBossHUD.js";
@@ -47,6 +49,21 @@ export class AAXBoss {
     this.lastScreamTime = -10000;
     this.activeLasers = [];
     this.spiralAngle = 0;
+
+    // Rhythm-cycle state (Phase 1 / Phase 2 attack sequencing)
+    this._rhythmTimer = 0;
+    this._laserFired = false;
+    this._mouthFired1 = false;
+    this._mouthFired2 = false;
+    this._diveTelegraphed = false;
+    this._diveStarted = false;
+    this._rhythmDiveRequested = false;
+    this._hornModeTriggered = false;
+    this._isPhase2 = false;
+    this._hornBeamFired = false;
+    this._p2SpiralTimer = 0;
+    this._p2ScreamTimer = 0;
+    this._p2CycleCount = 0;
 
     this.movementPauseCount = 0;
     this.pauseTimeAccumulator = 0;
@@ -146,27 +163,21 @@ export class AAXBoss {
     if (!this.entryComplete || this.cutsceneActive) return;
     this._updateDive(time, delta);
 
-    const spd = this.phase >= 4 ? 1.4 : 1.0;
-
     if (this.diveState !== 'none') return;
 
-    const laserInterval = this.phase >= 3 ? 2500 : this.phase >= 2 ? 3000 : 3500;
-    if (time - this.lastLaserTime > laserInterval / spd) {
-      this.lastLaserTime = time;
-      fireLasers(this);
-      if (this.phase >= 4)
+    // Phase 4 (Horn Mode) — legacy independent timer attacks
+    if (this.hornModeActive) {
+      const spd = 1.4;
+      if (time - this.lastLaserTime > 2500 / spd) {
+        this.lastLaserTime = time;
+        fireLasers(this);
         this.scene.time.delayedCall(280, () => {
           if (this.active) fireLasers(this);
         });
-    }
-
-    if (
-      this.phase >= 2 &&
-      time - this.lastMouthTime > (this.phase >= 3 ? 2000 : 2800) / spd
-    ) {
-      this.lastMouthTime = time;
-      fireMouthSpread(this);
-      if (this.phase >= 4) {
+      }
+      if (time - this.lastMouthTime > 2000 / spd) {
+        this.lastMouthTime = time;
+        fireMouthSpread(this);
         this.scene.time.delayedCall(400, () => {
           if (this.active) fireMouthSpread(this);
         });
@@ -174,16 +185,22 @@ export class AAXBoss {
           if (this.active) fireMouthSpread(this);
         });
       }
+      if (time - this.lastSpiralTime > 1500 / spd) {
+        this.lastSpiralTime = time;
+        fireSpiralBurst(this);
+      }
+      if (time - this.lastScreamTime > 4000 / spd) {
+        this.lastScreamTime = time;
+        fireScreamBlast(this);
+      }
+      return;
     }
 
-    if (this.phase >= 3 && time - this.lastSpiralTime > 1500 / spd) {
-      this.lastSpiralTime = time;
-      fireSpiralBurst(this);
-    }
-
-    if (this.phase >= 4 && time - this.lastScreamTime > 4000 / spd) {
-      this.lastScreamTime = time;
-      fireScreamBlast(this);
+    // Phase 1 / Phase 2 — choreographed rhythm cycles
+    if (this._isPhase2) {
+      updateAttackCycleP2(this, delta);
+    } else {
+      updateAttackCycleP1(this, delta);
     }
   }
 
@@ -242,18 +259,29 @@ export class AAXBoss {
     this.sprite.setPosition(newX, bobY);
   }
 
+  _startDiveWarning() {
+    this.diveState = 'warning';
+    this.diveTimer = 0;
+    this.pauseMovement();
+    if (this.sprite?.active) {
+      this.diveStartX = this.sprite.x;
+      this.diveStartY = this.sprite.y;
+    }
+  }
+
   _updateDive(time, delta) {
     if (this.diveState === 'none') {
-      if (this.phase < 2 || this.cutsceneActive) return;
-      const interval = this.phase >= 4 ? 5000 : this.phase >= 3 ? 6000 : 8000;
-      if (time - this.lastDiveTime > interval) {
-        this.diveState = 'warning';
-        this.diveTimer = 0;
-        this.pauseMovement();
-        if (this.sprite?.active) {
-          this.diveStartX = this.sprite.x;
-          this.diveStartY = this.sprite.y;
+      if (this.cutsceneActive) return;
+      if (this.hornModeActive) {
+        // Horn Mode uses legacy interval-driven dives
+        const interval = 5000;
+        if (time - this.lastDiveTime > interval) {
+          this._startDiveWarning();
         }
+      } else if (this._rhythmDiveRequested) {
+        // Rhythm cycle requested a dive
+        this._rhythmDiveRequested = false;
+        this._startDiveWarning();
       }
       return;
     }
@@ -263,16 +291,21 @@ export class AAXBoss {
     switch (this.diveState) {
       case 'warning':
         if (this.sprite?.active) {
-          const shakeX = (this.random() - 0.5) * 6;
-          const shakeY = (this.random() - 0.5) * 6;
+          const shakeX = (this.random() - 0.5) * 8;
+          const shakeY = (this.random() - 0.5) * 8;
           this.sprite.setPosition(this.diveStartX + shakeX, this.diveStartY + shakeY);
-          if (Math.floor(this.diveTimer / 100) % 2 === 0) {
-            this.sprite.setTint(0xff8800);
+          // Rapid alpha + tint flash: 80ms intervals for high-visibility telegraph
+          const flashCycle = Math.floor(this.diveTimer / 80) % 2;
+          if (flashCycle === 0) {
+            this.sprite.setTint(0xff4400);
+            this.sprite.setAlpha(1.0);
           } else {
             this.sprite.clearTint();
+            this.sprite.setAlpha(0.4);
           }
         }
-        if (this.diveTimer >= 500) {
+        if (this.diveTimer >= 800) {
+          if (this.sprite?.active) this.sprite.setAlpha(1.0);
           this.diveTimer = 0;
           this.diveState = 'tracking';
           if (this.sprite?.active) this.sprite.clearTint();
@@ -363,9 +396,10 @@ export class AAXBoss {
   }
 
   _checkPhase() {
-    if (this.cutsceneActive || this.hornModeActive) return;
+    if (this.cutsceneActive || this.hornModeActive || this._hornModeTriggered) return;
     const ratio = this.hp / this.maxHP;
     if (ratio <= 0.25) {
+      this._hornModeTriggered = true;
       triggerHornModeTransition(this);
       return;
     }
