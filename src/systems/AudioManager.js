@@ -182,10 +182,9 @@ export class AudioManager {
   }
 
   /**
-   * Bomb detonation — brief music duck then massive boom SFX.
+   * Bomb detonation — massive boom SFX.
    */
   playBombDetonate() {
-    this.duckMusic(0.2, 100);
     this.playSFX('bomb_detonate', 1.0);
   }
 
