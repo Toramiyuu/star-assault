@@ -166,4 +166,101 @@ export class HUD {
         if (this.bossBarFill) { this.bossBarFill.destroy(); this.bossBarFill = null; }
         if (this.bossLabel)   { this.bossLabel.destroy();   this.bossLabel   = null; }
     }
+
+    // ── Wave timer progress bar ───────────────────────────────────────────────
+    // Lazy-initialised in-canvas bar below boss bar area.
+    // Color: cyan (0s) -> yellow (50s) -> orange (75s)
+
+    setWaveTimer(elapsed, duration) {
+        if (!elapsed || !duration || elapsed <= 0) return;
+
+        const BAR_W = 320;
+        const BAR_H = 8;
+        const BAR_X = (GAME.WIDTH - BAR_W) / 2;
+        const BAR_Y = 100; // below boss bar at BOSS_BAR_Y=60+28=88, small gap
+
+        // Lazy init
+        if (!this._waveTimerBg) {
+            this._waveTimerBg   = this.scene.add.graphics().setDepth(100).setScrollFactor(0);
+            this._waveTimerFill = this.scene.add.graphics().setDepth(101).setScrollFactor(0);
+        }
+
+        this._waveTimerBg.setVisible(true);
+        this._waveTimerFill.setVisible(true);
+
+        // Background
+        this._waveTimerBg.clear();
+        this._waveTimerBg.fillStyle(0x222222, 0.7);
+        this._waveTimerBg.fillRect(BAR_X, BAR_Y, BAR_W, BAR_H);
+
+        // Fill — color interpolated: cyan->yellow at 50s, yellow->orange at 75s
+        const ratio = Math.min(elapsed / duration, 1);
+        const fillW = BAR_W * ratio;
+        const fillColor = this._waveTimerColor(elapsed, duration);
+
+        this._waveTimerFill.clear();
+        this._waveTimerFill.fillStyle(fillColor, 1);
+        this._waveTimerFill.fillRect(BAR_X, BAR_Y, fillW, BAR_H);
+    }
+
+    hideWaveTimer() {
+        if (this._waveTimerBg)   this._waveTimerBg.setVisible(false);
+        if (this._waveTimerFill) this._waveTimerFill.setVisible(false);
+    }
+
+    _waveTimerColor(elapsed, duration) {
+        // 0->50s: cyan (0x00FFFF) -> yellow (0xFFFF00)
+        // 50s->75s: yellow (0xFFFF00) -> orange (0xFF6600)
+        const CRESCENDO = 50000;
+        if (elapsed <= CRESCENDO) {
+            const t = elapsed / CRESCENDO;
+            // cyan: r=0,g=255,b=255 -> yellow: r=255,g=255,b=0
+            const r = Math.round(255 * t);
+            const g = 255;
+            const b = Math.round(255 * (1 - t));
+            return (r << 16) | (g << 8) | b;
+        } else {
+            const t = (elapsed - CRESCENDO) / (duration - CRESCENDO);
+            // yellow: r=255,g=255,b=0 -> orange: r=255,g=102,b=0
+            const r = 255;
+            const g = Math.round(255 - 153 * t); // 255->102
+            const b = 0;
+            return (r << 16) | (g << 8) | b;
+        }
+    }
+
+    // ── Wave announce text ────────────────────────────────────────────────────
+    // Brief "WAVE N" or "BOSS WAVE" label at a fixed in-canvas position.
+
+    setWaveAnnounce(waveNum) {
+        // Reuse a pooled text object (create once, reset alpha each call)
+        if (!this._waveAnnounceText) {
+            this._waveAnnounceText = this.scene.add.text(
+                GAME.WIDTH / 2, 140,
+                '',
+                {
+                    fontFamily: 'Arial',
+                    fontSize: '40px',
+                    color: '#ffffff',
+                    fontStyle: 'bold',
+                    stroke: '#000000',
+                    strokeThickness: 4,
+                },
+            ).setOrigin(0.5).setDepth(102).setScrollFactor(0).setAlpha(0);
+        }
+
+        this._waveAnnounceText.setText(`WAVE ${waveNum}`);
+        this._waveAnnounceText.setAlpha(1);
+
+        // Stop any running tween on it
+        this.scene.tweens.killTweensOf(this._waveAnnounceText);
+
+        // Fade out over announce duration
+        this.scene.tweens.add({
+            targets: this._waveAnnounceText,
+            alpha: 0,
+            duration: 2000,
+            delay: 500,
+        });
+    }
 }

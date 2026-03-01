@@ -50,7 +50,7 @@ export function skipToBoss(scene) {
     scene.boss.sprite = null;
     scene.hud.hideBossHP();
   }
-  scene.waveManager.currentWave = 9; // Will increment to 10 in startNextWave
+  scene.waveManager.currentWave = 3; // Will increment to 4 (boss_01) in startNextWave
   scene.waveManager.waveActive = false;
   scene.waveManager.startNextWave();
 }

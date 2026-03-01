@@ -1,10 +1,31 @@
 import { GAME, SCORING } from "../config/constants.js";
-import { WAVE_CONFIGS, ENEMY_TYPES, generateEscalationConfig } from "../config/waves.js";
+import {
+  WAVE_CONFIGS,
+  ENEMY_TYPES,
+  WAVE_COUNT,
+  BOSS_WAVES,
+  CRESCENDO_START_MS,
+  CRESCENDO_SPAWN_MULTIPLIER,
+  CLEAR_PAUSE_MS,
+  ANNOUNCE_DURATION_MS,
+} from "../config/waves.js";
 import {
   fireAimedBullet,
   fireFormationLeaderBurst,
   fireDiveSpread,
 } from "../entities/EnemyBehaviors.js";
+
+// ── State machine states ──────────────────────────────────────────────────────
+export const WaveState = {
+  IDLE:        'IDLE',
+  ANNOUNCE:    'ANNOUNCE',
+  ACTIVE:      'ACTIVE',
+  ESCALATE:    'ESCALATE',
+  CLEAR:       'CLEAR',
+  BOSS_ENTRY:  'BOSS_ENTRY',
+  BOSS_ACTIVE: 'BOSS_ACTIVE',
+  VICTORY:     'VICTORY',
+};
 
 const ENEMY_SCALES = {
   grunt: 0.08,
@@ -22,108 +43,269 @@ export class WaveManager {
   constructor(scene, random) {
     this.scene = scene;
     this.random = random;
-    this.currentWave = 0;
-    this.waveActive = false;
-    this.waveDamageTaken = false;
+
+    // State machine
+    this.state = WaveState.IDLE;
+    this.currentWave = 0; // 1-indexed; 0 = not started
+
+    // Timing accumulators
     this.waveElapsed = 0;
+    this.clearElapsed = 0;
+    this.announceElapsed = 0;
     this.spawnElapsed = 0;
+
+    // Spawn state
+    this._currentSpawnInterval = 4000;
+    this._inCrescendo = false;
+    this._clearingScreen = false;
+
+    // Misc
+    this._lastDelta = 16;
+    this.waveDamageTaken = false;
+
+    // Back-compat: waveActive — DevTools and other code check this flag
+    this.waveActive = false;
   }
 
-  getWaveConfig() {
-    if (this.currentWave <= WAVE_CONFIGS.length) {
-      return WAVE_CONFIGS[this.currentWave - 1];
-    }
-    return generateEscalationConfig(this.currentWave);
-  }
+  // ── Public API ─────────────────────────────────────────────────────────────
 
   startNextWave() {
     this.currentWave++;
     this.waveDamageTaken = false;
-    this.waveActive = true;
-    this.waveElapsed = 0;
-    this.spawnElapsed = 0;
 
-    const config = this.getWaveConfig();
-    this.scene.hud.setWave(this.currentWave);
-
-    // Update music phase based on wave progression
-    if (!config.boss) {
-      this.scene.audio.setMusicPhase(this.currentWave <= 3 ? 'cruise' : 'combat');
+    if (this.currentWave > WAVE_COUNT) {
+      this._enterVictory();
+      return;
     }
 
-    // Update background theme
-    if (this.scene.bg?.setTheme) {
-      this.scene.bg.setTheme(this.currentWave);
-    }
-
-    // Wave announcement — positioned near top, fades out after 2s
-    const isBoss = !!config.boss;
-    const announce = this.scene.add
-      .text(
-        GAME.WIDTH / 2,
-        200,
-        isBoss ? "BOSS INCOMING" : `WAVE ${this.currentWave}`,
-        {
-          fontFamily: "Arial",
-          fontSize: isBoss ? "72px" : "64px",
-          color: isBoss ? "#ff4444" : "#ffffff",
-          fontStyle: "bold",
-          stroke: "#000000",
-          strokeThickness: 5,
-        },
-      )
-      .setOrigin(0.5)
-      .setDepth(200);
-
-    this.scene.tweens.add({
-      targets: announce,
-      alpha: 0,
-      y: announce.y - 60,
-      duration: 2000,
-      onComplete: () => announce.destroy(),
-    });
-
-    // Wave start voice chatter
-    this.scene.voice?.fireChatter('wave_start');
-
-    // Spawn boss if boss wave
-    if (config.boss) {
-      this.scene.time.delayedCall(1500, () => {
-        if (!this.scene.isGameOver) {
-          this.scene.spawnBoss(config.boss, config.bossHP);
-        }
-      });
+    if (BOSS_WAVES.includes(this.currentWave)) {
+      this._enterBossEntry();
+    } else {
+      this._enterAnnounce();
     }
   }
 
   update(time, delta) {
-    this._lastDelta = delta; // stored so updateEnemy() can use it for exhaust timing
-    if (!this.waveActive || this.scene.isGameOver) return;
+    this._lastDelta = delta;
 
-    const config = this.getWaveConfig();
+    if (this.scene.isGameOver) return;
+    if (this.scene.upgradePaused) return;
 
-    // Wave duration check — advance to next wave (skip for boss waves with duration=0)
-    this.waveElapsed += delta;
-    if (config.duration > 0 && this.waveElapsed >= config.duration) {
-      // Award perfect wave bonus
-      if (!this.waveDamageTaken) {
-        this.scene.score += SCORING.PERFECT_WAVE;
-        this.scene.showFloatingText(
-          GAME.WIDTH / 2,
-          GAME.HEIGHT / 2,
-          "PERFECT WAVE! +500",
-          "#00ff00",
-        );
-      }
-      this.scene.audio.playWaveComplete();
-      this.scene.voice?.fireChatter('wave_clear');
-      this.startNextWave();
-      return;
+    switch (this.state) {
+      case WaveState.ANNOUNCE:
+        this.announceElapsed += delta;
+        if (this.announceElapsed >= ANNOUNCE_DURATION_MS) {
+          this._enterActive();
+        }
+        break;
+
+      case WaveState.ACTIVE:
+      case WaveState.ESCALATE:
+        this._updateSpawning(time);
+        this._updateWaveTimer(delta);
+        this.scene.hud?.setWaveTimer?.(this.waveElapsed, 75000);
+        break;
+
+      case WaveState.CLEAR:
+        this._updateClearPause(delta);
+        break;
+
+      // BOSS_ENTRY, BOSS_ACTIVE, VICTORY, IDLE: no per-frame logic needed
+    }
+  }
+
+  getAliveCount() {
+    return this.scene.enemies.getChildren().filter((e) => e.active).length;
+  }
+
+  markDamageTaken() {
+    this.waveDamageTaken = true;
+  }
+
+  onEnemyRemoved() {
+    // In the state-machine model, wave advancement is time-based.
+    // Kept for compatibility with collision handlers.
+  }
+
+  onBossDefeated() {
+    this._enterClear();
+  }
+
+  // ── State transitions ──────────────────────────────────────────────────────
+
+  _enterAnnounce() {
+    this.state = WaveState.ANNOUNCE;
+    this.announceElapsed = 0;
+    this.waveActive = true;
+
+    const config = WAVE_CONFIGS[this.currentWave - 1];
+
+    // Background crossfade — area by wave group
+    const w = this.currentWave;
+    const areaKey = w <= 3 ? 1 : w <= 7 ? 2 : 3;
+    this.scene.bg?.setTheme?.(areaKey);
+
+    // Music phase
+    this.scene.audio?.setMusicPhase?.('cruise');
+
+    // HUD wave label
+    this.scene.hud?.setWave?.(this.currentWave);
+    this.scene.hud?.setWaveAnnounce?.(this.currentWave);
+
+    // Wave announcement text
+    this._showAnnounceText(`WAVE ${this.currentWave}`, false);
+
+    // Wave start voice chatter
+    this.scene.voice?.fireChatter?.('wave_start');
+  }
+
+  _enterActive() {
+    this.state = WaveState.ACTIVE;
+    this.waveActive = true;
+    this.waveElapsed = 0;
+    this.spawnElapsed = 0;
+    this._inCrescendo = false;
+    this._clearingScreen = false;
+
+    const config = WAVE_CONFIGS[this.currentWave - 1];
+    this._currentSpawnInterval = config.spawnInterval;
+
+    // Switch music to combat after announce settles
+    this.scene.audio?.setMusicPhase?.(this.currentWave <= 3 ? 'cruise' : 'combat');
+  }
+
+  _enterClear() {
+    this.state = WaveState.CLEAR;
+    this.clearElapsed = 0;
+    this.waveActive = false;
+    this._clearingScreen = false;
+
+    // Fill timer bar — wave is done
+    this.scene.hud?.setWaveTimer?.(75000, 75000);
+    this.scene.hud?.hideWaveTimer?.();
+
+    // Perfect wave bonus
+    if (!this.waveDamageTaken) {
+      this.scene.score = (this.scene.score || 0) + SCORING.PERFECT_WAVE;
+      this.scene.showFloatingText?.(
+        GAME.WIDTH / 2,
+        GAME.HEIGHT / 2,
+        'PERFECT WAVE! +500',
+        '#00ff00',
+      );
     }
 
-    // Continuous spawning
-    this.spawnElapsed += delta;
+    // Wave clear audio + voice
+    this.scene.audio?.playWaveComplete?.();
+    this.scene.voice?.fireChatter?.('wave_clear');
+
+    // Wave clear text
+    const isBoss = BOSS_WAVES.includes(this.currentWave);
+    if (!isBoss) {
+      this._showClearText(`WAVE ${this.currentWave} CLEAR!`);
+    }
+  }
+
+  _updateClearPause(delta) {
+    this.clearElapsed += delta;
+    if (this.clearElapsed >= CLEAR_PAUSE_MS) {
+      this.startNextWave();
+    }
+  }
+
+  _enterBossEntry() {
+    this.state = WaveState.BOSS_ENTRY;
+    this._clearingScreen = true;
+    this.waveActive = false;
+
+    // Kill all regular enemies
+    this.scene.enemies?.getChildren?.().forEach(e => {
+      if (e.active) {
+        const exh = e.getData?.('exhaustSprite');
+        if (exh) exh.destroy();
+        e.destroy();
+      }
+    });
+
+    // Clear all enemy bullets
+    this.scene.enemyBullets?.getChildren?.().forEach(b => {
+      if (b.active) {
+        b.setActive(false).setVisible(false);
+        b.body.enable = false;
+      }
+    });
+
+    // HUD wave label
+    this.scene.hud?.setWave?.(this.currentWave);
+    this.scene.hud?.setWaveAnnounce?.(this.currentWave);
+    this.scene.hud?.hideWaveTimer?.();
+
+    // Boss wave background
+    const bossAreaKeys = { 4: 1, 8: 2, 12: 3 };
+    const bossAreaKey = bossAreaKeys[this.currentWave];
+    if (bossAreaKey !== undefined) this.scene.bg?.setTheme?.(bossAreaKey);
+
+    // Boss music + voice
+    this.scene.audio?.setMusicPhase?.('boss');
+    this.scene.voice?.fireChatter?.('boss_entry');
+
+    // Boss incoming announcement
+    this._showAnnounceText('BOSS INCOMING', true);
+
+    // Spawn boss after delay
+    const config = WAVE_CONFIGS[this.currentWave - 1];
+    this.scene.time.delayedCall(1500, () => {
+      if (!this.scene.isGameOver) {
+        this.scene.spawnBoss?.(config.boss, config.bossHP || 0);
+        this.state = WaveState.BOSS_ACTIVE;
+      }
+    });
+  }
+
+  _enterVictory() {
+    this.state = WaveState.VICTORY;
+    this.waveActive = false;
+    this.scene.triggerVictory?.();
+  }
+
+  // ── Wave timer / crescendo ─────────────────────────────────────────────────
+
+  _updateWaveTimer(delta) {
+    this.waveElapsed += delta;
+
+    // Crescendo: at 50s, halve spawn interval
+    if (!this._inCrescendo && this.waveElapsed >= CRESCENDO_START_MS) {
+      this._inCrescendo = true;
+      this.state = WaveState.ESCALATE;
+      this._currentSpawnInterval = Math.max(400, this._currentSpawnInterval * CRESCENDO_SPAWN_MULTIPLIER);
+    }
+
+    // Wave ends at 75s
+    if (this.waveElapsed >= 75000) {
+      this._enterClear();
+    }
+  }
+
+  // ── Spawning ───────────────────────────────────────────────────────────────
+
+  _updateSpawning(time) {
+    if (this._clearingScreen) return;
+
+    this.spawnElapsed += this._lastDelta;
+
+    const config = WAVE_CONFIGS[this.currentWave - 1];
+    if (!config) return;
+
     const aliveCount = this.getAliveCount();
+
+    // During crescendo, ignore minAlive floor — spawn aggressively on interval
+    if (this._inCrescendo) {
+      if (this.spawnElapsed >= this._currentSpawnInterval) {
+        this.spawnElapsed = 0;
+        this.spawnEnemy(config, time);
+      }
+      return;
+    }
 
     // Enforce minimum alive — spawn immediately if below min
     if (aliveCount < config.minAlive) {
@@ -133,14 +315,71 @@ export class WaveManager {
     }
 
     // Regular spawn interval
-    if (this.spawnElapsed >= config.spawnInterval) {
-      this.spawnEnemy(config, time);
+    if (this.spawnElapsed >= this._currentSpawnInterval) {
       this.spawnElapsed = 0;
+      this.spawnEnemy(config, time);
     }
   }
 
-  getAliveCount() {
-    return this.scene.enemies.getChildren().filter((e) => e.active).length;
+  // ── Floating text helpers ──────────────────────────────────────────────────
+
+  _showAnnounceText(message, isBoss) {
+    const txt = this.scene.add.text(
+      GAME.WIDTH / 2,
+      200,
+      message,
+      {
+        fontFamily: 'Arial',
+        fontSize: isBoss ? '72px' : '64px',
+        color: isBoss ? '#ff4444' : '#ffffff',
+        fontStyle: 'bold',
+        stroke: '#000000',
+        strokeThickness: 5,
+      },
+    ).setOrigin(0.5).setDepth(200);
+
+    this.scene.tweens.add({
+      targets: txt,
+      alpha: 0,
+      y: txt.y - 60,
+      duration: ANNOUNCE_DURATION_MS,
+      onComplete: () => txt.destroy(),
+    });
+  }
+
+  _showClearText(message) {
+    const txt = this.scene.add.text(
+      GAME.WIDTH / 2,
+      GAME.HEIGHT / 2,
+      message,
+      {
+        fontFamily: 'Arial',
+        fontSize: '56px',
+        color: '#00ff88',
+        fontStyle: 'bold',
+        stroke: '#000000',
+        strokeThickness: 5,
+      },
+    ).setOrigin(0.5).setDepth(200).setAlpha(0);
+
+    this.scene.tweens.add({
+      targets: txt,
+      alpha: 1,
+      duration: 300,
+      hold: 1500,
+      yoyo: true,
+      onComplete: () => txt.destroy(),
+    });
+  }
+
+  // ── Enemy spawning (ported from old WaveManager) ───────────────────────────
+
+  getWaveConfig() {
+    // Back-compat: return current wave config (or null if out of range)
+    if (this.currentWave >= 1 && this.currentWave <= WAVE_COUNT) {
+      return WAVE_CONFIGS[this.currentWave - 1];
+    }
+    return null;
   }
 
   spawnEnemy(config, time) {
@@ -163,6 +402,11 @@ export class WaveManager {
     const hpMult = config.hpMultiplier || 1;
     let hpValue = Math.round(typeDef.hp * hpMult);
     let speed = typeDef.speed;
+
+    // Contact rusher flag for grunt — EnemyBehaviors checks this flag
+    if (enemyTypeName === 'grunt' && Math.random() < (config.contactRusherRatio || 0)) {
+      enemy.setData('contactRusher', true);
+    }
 
     // Elite check (seeded, 8% chance)
     const isElite = this.random() < ELITE_CHANCE;
@@ -202,35 +446,38 @@ export class WaveManager {
     }
 
     enemy.setScale(scale);
-    enemy.setData("hp", hpValue);
-    enemy.setData("maxHP", hpValue);
-    enemy.setData("enemyType", enemyTypeName);
-    enemy.setData("speed", speed);
-    enemy.setData("damaged", false);
+    enemy.setData('hp', hpValue);
+    enemy.setData('maxHP', hpValue);
+    enemy.setData('enemyType', enemyTypeName);
+    enemy.setData('speed', speed);
+    enemy.setData('damaged', false);
+
+    // hpMultiplier stored for reference
+    enemy.setData('hpMultiplier', hpMult);
 
     // Enemy shields
     const shieldPoints = typeDef.shield || 0;
-    enemy.setData("shield", shieldPoints);
-    enemy.setData("maxShield", shieldPoints);
+    enemy.setData('shield', shieldPoints);
+    enemy.setData('maxShield', shieldPoints);
 
     const fireRateMult = config.fireRateMultiplier || 1;
     enemy.setData(
-      "fireRate",
+      'fireRate',
       typeDef.fireRate * fireRateMult + this.random() * 500,
     );
-    enemy.setData("lastFireTime", 0);
-    enemy.setData("spawnTime", time);
+    enemy.setData('lastFireTime', 0);
+    enemy.setData('spawnTime', time);
 
     // Diver starts in pre-lunge phase
-    if (enemyTypeName === "diver") {
-      enemy.setData("dived", false);
+    if (enemyTypeName === 'diver') {
+      enemy.setData('dived', false);
     }
 
     // Bomber starts not detonating
-    if (enemyTypeName === "bomber") {
-      enemy.setData("bomberState", "approach"); // approach -> telegraph -> detonate
-      enemy.setData("telegraphStart", 0);
-      this.scene.voice?.fireChatter('bomber_spawn');
+    if (enemyTypeName === 'bomber') {
+      enemy.setData('bomberState', 'approach'); // approach -> telegraph -> detonate
+      enemy.setData('telegraphStart', 0);
+      this.scene.voice?.fireChatter?.('bomber_spawn');
     }
 
     // Exhaust sprite — positioned at ship rear, cycles faction frames
@@ -287,7 +534,6 @@ export class WaveManager {
     if (player?.active) {
       const dist = Math.hypot(x - player.x, y - player.y);
       if (dist < 100) {
-        // Push spawn point away
         const angle = Math.atan2(y - player.y, x - player.x);
         x = player.x + Math.cos(angle) * 120;
         y = player.y + Math.sin(angle) * 120;
@@ -302,17 +548,17 @@ export class WaveManager {
     const player = this.scene.player;
     if (!player?.active) return;
 
-    const enemyType = enemy.getData("enemyType");
-    const speed = enemy.getData("speed");
+    const enemyType = enemy.getData('enemyType');
+    const speed = enemy.getData('speed');
     const dx = player.x - enemy.x;
     const dy = player.y - enemy.y;
     const angle = Math.atan2(dy, dx);
-    const elapsed = time - enemy.getData("spawnTime");
+    const elapsed = time - enemy.getData('spawnTime');
 
     // Damaged sprite swap below 50% HP — use _dmg suffix, re-apply elite tint
-    const hp = enemy.getData("hp");
-    const maxHP = enemy.getData("maxHP");
-    if (hp < maxHP * 0.5 && !enemy.getData("damaged")) {
+    const hp = enemy.getData('hp');
+    const maxHP = enemy.getData('maxHP');
+    if (hp < maxHP * 0.5 && !enemy.getData('damaged')) {
       const baseKey = enemy.getData('spriteKey') || enemy.texture.key;
       const dmgKey = baseKey + '_dmg';
       if (this.scene.textures.exists(dmgKey)) {
@@ -322,14 +568,13 @@ export class WaveManager {
         enemy.setDisplaySize(savedW, savedH);
         // Re-apply elite tint — setTexture() resets visual state
         if (enemy.getData('isElite')) enemy.setTint(0xffd700);
-        enemy.setData("damaged", true);
+        enemy.setData('damaged', true);
       }
     }
 
     // Homing movement per enemy type
     switch (enemyType) {
-      case "zigzagger": {
-        // Homing + perpendicular sine wave offset
+      case 'zigzagger': {
         const sineOffset = Math.sin(elapsed * 0.004) * 60;
         const perpX = -Math.sin(angle) * sineOffset;
         const perpY = Math.cos(angle) * sineOffset;
@@ -339,11 +584,10 @@ export class WaveManager {
         );
         break;
       }
-      case "diver": {
-        if (!enemy.getData("dived")) {
+      case 'diver': {
+        if (!enemy.getData('dived')) {
           if (elapsed > 1000) {
-            // LUNGE — telegraph complete, charge at player
-            enemy.setData("dived", true);
+            enemy.setData('dived', true);
             enemy.clearTint();
             enemy.setScale(ENEMY_SCALES.diver || DEFAULT_ENEMY_SCALE);
             const dist = Math.hypot(dx, dy) || 1;
@@ -353,17 +597,14 @@ export class WaveManager {
             );
             fireDiveSpread(this.scene, enemy);
           } else if (elapsed > 500) {
-            // TELEGRAPH — red pulse + scale up before lunge
             enemy.setTint(0xff0000);
             const pulse = 1 + 0.15 * Math.sin(elapsed * 0.02);
             enemy.setScale((ENEMY_SCALES.diver || DEFAULT_ENEMY_SCALE) * pulse);
             enemy.body.setVelocity(Math.cos(angle) * 20, Math.sin(angle) * 20);
           } else {
-            // Slow creep toward player
             enemy.body.setVelocity(Math.cos(angle) * 40, Math.sin(angle) * 40);
           }
         } else {
-          // After lunge, continue homing at full speed
           enemy.body.setVelocity(
             Math.cos(angle) * speed,
             Math.sin(angle) * speed,
@@ -371,49 +612,44 @@ export class WaveManager {
         }
         break;
       }
-      case "bomber": {
+      case 'bomber': {
         const dist = Math.hypot(dx, dy);
-        const state = enemy.getData("bomberState");
+        const state = enemy.getData('bomberState');
 
-        if (state === "approach") {
-          // Homing toward player
+        if (state === 'approach') {
           enemy.body.setVelocity(
             Math.cos(angle) * speed,
             Math.sin(angle) * speed,
           );
-          // When within detonation range, start telegraph
           if (dist <= 220) {
-            enemy.setData("bomberState", "telegraph");
-            enemy.setData("telegraphStart", time);
+            enemy.setData('bomberState', 'telegraph');
+            enemy.setData('telegraphStart', time);
             enemy.body.setVelocity(0, 0);
           }
-        } else if (state === "telegraph") {
-          // Stop and pulse orange for 1.2s
+        } else if (state === 'telegraph') {
           enemy.body.setVelocity(0, 0);
-          const tElapsed = time - enemy.getData("telegraphStart");
+          const tElapsed = time - enemy.getData('telegraphStart');
           const pulse = 1 + 0.2 * Math.sin(tElapsed * 0.015);
           const baseScale = ENEMY_SCALES.bomber || DEFAULT_ENEMY_SCALE;
-          const isElite = enemy.getData("isElite");
+          const isElite = enemy.getData('isElite');
           enemy.setScale(baseScale * (isElite ? 1.4 : 1) * pulse);
           enemy.setTint(0xff6600);
 
           if (tElapsed >= 1200) {
-            enemy.setData("bomberState", "detonate");
+            enemy.setData('bomberState', 'detonate');
             this._bomberDetonate(enemy);
           }
         }
-        // detonate state: enemy destroyed in _bomberDetonate
         break;
       }
-      case "formation_leader":
-        // Slow drift toward player
+      case 'formation_leader':
         enemy.body.setVelocity(
           Math.cos(angle) * speed,
           Math.sin(angle) * speed,
         );
         break;
       default:
-        // Grunt: pure homing
+        // Grunt: pure homing (or contact rush)
         enemy.body.setVelocity(
           Math.cos(angle) * speed,
           Math.sin(angle) * speed,
@@ -427,7 +663,7 @@ export class WaveManager {
     // Exhaust update — position at ship rear, cycle frames every 60ms
     const exh = enemy.getData('exhaustSprite');
     if (exh && exh.active) {
-      const rear = 30; // px behind ship center
+      const rear = 30;
       exh.setPosition(
         enemy.x - Math.cos(enemy.rotation - Math.PI / 2) * rear,
         enemy.y - Math.sin(enemy.rotation - Math.PI / 2) * rear,
@@ -452,15 +688,15 @@ export class WaveManager {
       enemy.y > -40 &&
       enemy.y < GAME.HEIGHT + 40;
 
-    // Firing — only shooters fire, grunts/divers/bombers are pure rammers
-    if (onScreen && enemyType !== "grunt" && enemyType !== "diver" && enemyType !== "bomber") {
-      const fireRate = enemy.getData("fireRate");
-      const lastFire = enemy.getData("lastFireTime");
+    // Only shooters fire — grunts/divers/bombers are pure rammers
+    if (onScreen && enemyType !== 'grunt' && enemyType !== 'diver' && enemyType !== 'bomber') {
+      const fireRate = enemy.getData('fireRate');
+      const lastFire = enemy.getData('lastFireTime');
       if (time - lastFire > fireRate) {
-        enemy.setData("lastFireTime", time);
-        if (enemyType === "zigzagger") {
+        enemy.setData('lastFireTime', time);
+        if (enemyType === 'zigzagger') {
           fireAimedBullet(this.scene, enemy);
-        } else if (enemyType === "formation_leader") {
+        } else if (enemyType === 'formation_leader') {
           fireFormationLeaderBurst(this.scene, enemy, time);
         } else {
           this.scene.fireEnemyBullet(enemy);
@@ -468,7 +704,7 @@ export class WaveManager {
       }
     }
 
-    // Safety cleanup: destroy enemies that somehow get very far off-screen
+    // Safety cleanup: destroy enemies that get very far off-screen
     const margin = 600;
     if (
       enemy.x < -margin ||
@@ -525,21 +761,5 @@ export class WaveManager {
         scene.damagePlayer();
       }
     }
-  }
-
-  onEnemyRemoved() {
-    // In horde mode, wave advancement is time-based.
-    // This method kept for compatibility with collision handlers.
-  }
-
-  onBossDefeated() {
-    // After boss defeated, advance to next wave
-    this.scene.time.delayedCall(2500, () => {
-      if (!this.scene.isGameOver) this.startNextWave();
-    });
-  }
-
-  markDamageTaken() {
-    this.waveDamageTaken = true;
   }
 }
