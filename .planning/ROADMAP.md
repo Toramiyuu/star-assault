@@ -156,3 +156,19 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6
 | 4. Floating Text + Combat Polish | 3/3 | Complete    | 2026-02-28 |
 | 5. Sound Overhaul | 5/5 | Complete   | 2026-02-28 |
 | 6. Mobile Controls | 0/TBD | Not started | - |
+
+### Phase 7: Wave Pacing & Scoring Rebalance — revisit wave durations, enemy spawn rates, difficulty curve, and scoring system to make progression feel satisfying and appropriately challenging
+
+**Goal:** Complete game redesign — 12-wave arc with 3 area bosses, Survivor.io enemy density, 3-shot default weapon, craftpix parallax backgrounds, choreographed boss attack patterns, and a FiGGYZ World daily-play results screen with letter grades and "See you tomorrow!" messaging
+**Requirements**: WAVE-STRUCT-01, WAVE-STRUCT-02, WAVE-STRUCT-03, DIFF-01, DIFF-02, WEAPON-01, UPGR-01, BG-01, BG-02, BG-03, BOSS-01, BOSS-02, BOSS-03, SCORE-01, SCORE-02, SCORE-03
+**Depends on:** Phase 6
+**Plans:** 7 plans
+
+Plans:
+- [ ] 07-00-PLAN.md — Wave 0: scaffold wave-config.test.js and scoring.test.js (Nyquist test scaffolds)
+- [ ] 07-01-PLAN.md — WaveManager state machine rewrite (IDLE/ANNOUNCE/ACTIVE/ESCALATE/CLEAR/BOSS_ENTRY/BOSS_ACTIVE/VICTORY) + 12-wave waves.js config + HUD wave timer bar
+- [ ] 07-02-PLAN.md — 3-shot default main gun (always-on fan spread from wave 1) + XP threshold rebalance (120/180/250+) + DAMAGE_CAP=60
+- [ ] 07-03-PLAN.md — Replace ScrollingBackground with 3-layer craftpix parallax system; area-based backgrounds with 1s crossfade; enemy bullets changed to orange-yellow
+- [ ] 07-04-PLAN.md — Area Boss 1 (wave 4, craftpix Boss_01, 3 attack phases) + Area Boss 2 (wave 8, craftpix Boss_02, 3 attack phases)
+- [ ] 07-05-PLAN.md — Alex Final Boss Phase 2 redesign: choreographed 8s attack rhythm in Phase 1; Dark Souls-esque HP-refill transformation at 25%; enhanced Phase 2 attack set
+- [ ] 07-06-PLAN.md — ScoreManager: streak multiplier + letter grade + wave-clear bonus; HUD live score counter; ResultsScene craftpix You_Win panel + letter grade + "See you tomorrow!"
