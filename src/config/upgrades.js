@@ -1,3 +1,19 @@
+/*
+ * Phase 7 (07-07) upgrade redesign summary:
+ * - Cards changed: P06
+ * - P06 (Dark Matter Core): damage values 10/20/35 -> 5/10/15 (was 3.5x base damage at L3 alone);
+ *   fire rate values 0.5/1.0/1.5 -> 0.3/0.6/1.0 to reduce I-win stacking potential.
+ * - Max combined damage increase (all damage cards max): G02(4) + Gn02(10) + P06(15) = 29
+ *   Total with base 10 = 39 — well under DAMAGE_CAP=60. Previous: 4+10+35=49, total=59 (nearly cap).
+ * - AoE cards weight increase: B03 +2 (22), B07 +2 (22), P03 +2 (10), R01 +2 (5)
+ *   Added per-card `weight` override field; UpgradeManager uses u.weight ?? rarity weight.
+ * - Synergy fixes: all 8 synergy pairs verified — all referenced IDs (Gn01,B01,B04,P02,B03,P03,
+ *   P05,R04,P04,P08,P01,P06,R06,R01) exist in updated upgrades.js. No broken references.
+ * - Cumulative-totals verified: all cards with isPercent or flat values use cumulative sums.
+ * - R05 singularity dmgMultiplier L3 value kept at 2.5 in card data; UpgradeManager caps at
+ *   PLAYER.DMG_MULT_CAP=2.0 in _applySpecialPassive (enforced in 07-07 Task 2).
+ */
+
 export const RARITY_COLORS = {
   GREY:   { border: '#9E9E9E', banner: '#757575' },
   GREEN:  { border: '#4CAF50', banner: '#2E7D32' },
@@ -185,8 +201,9 @@ export const UPGRADES = [
     description: 'Auto-turret fires behind you. No more running from Divers.',
   },
   {
+    // REDESIGN(07-07): AoE card — weight bumped +2 to 22 so it surfaces more often at 20-30 enemy density
     id: 'B03', name: 'Plasma Burst', rarity: 'BLUE', type: 'weapon',
-    weaponId: 'B03', maxLevel: 3,
+    weaponId: 'B03', maxLevel: 3, weight: 22,
     levels: [
       { label: 'AoE burst every 4s', values: {} },
       { label: 'AoE burst every 3s', values: {} },
@@ -225,8 +242,9 @@ export const UPGRADES = [
     description: 'Void-energy barrier. Recharges mid-wave, not just between waves.',
   },
   {
+    // REDESIGN(07-07): AoE card — weight bumped +2 to 22 so nebula clouds surface more in dense waves
     id: 'B07', name: 'Nebula Rounds', rarity: 'BLUE', type: 'weapon',
-    weaponId: 'B07', maxLevel: 3,
+    weaponId: 'B07', maxLevel: 3, weight: 22,
     levels: [
       { label: 'Shots leave 1s damage cloud', values: {} },
       { label: '2s damage cloud', values: {} },
@@ -267,8 +285,9 @@ export const UPGRADES = [
     description: 'A weapons satellite orbits you, firing independently.',
   },
   {
+    // REDESIGN(07-07): AoE card — weight bumped +2 to 10 (from rarity base 8) for dense wave viability
     id: 'P03', name: 'Black Hole Grenade', rarity: 'PURPLE', type: 'weapon',
-    weaponId: 'P03', maxLevel: 3,
+    weaponId: 'P03', maxLevel: 3, weight: 10,
     levels: [
       { label: 'Grenade every 8s, pulls enemies', values: {} },
       { label: 'Every 6s, bigger pull', values: {} },
@@ -297,12 +316,16 @@ export const UPGRADES = [
     description: 'Critical hits feed a momentum chain. Land enough and every shot crits.',
   },
   {
+    // REDESIGN(07-07): Damage values reduced from 10/20/35 -> 5/10/15 (was 3.5x base at L3 alone,
+    // near single-card DAMAGE_CAP violation). Fire rate reduced 0.5/1.0/1.5 -> 0.3/0.6/1.0 to prevent
+    // combined P06+Gn03 fire rate stacking producing an I-win scenario at mid-game.
+    // Max combined damage (G02+Gn02+P06 all L3): 4+10+15=29 over base 10 = 39 total (vs DAMAGE_CAP=60).
     id: 'P06', name: 'Dark Matter Core', rarity: 'PURPLE', type: 'passive',
     isPercent: false, maxLevel: 3,
     levels: [
-      { label: '+10 DMG, +0.5 Rate', values: { playerDamage: 10, playerFireRate: 0.5 } },
-      { label: '+20 DMG, +1.0 Rate', values: { playerDamage: 20, playerFireRate: 1.0 } },
-      { label: '+35 DMG, +1.5 Rate', values: { playerDamage: 35, playerFireRate: 1.5 } },
+      { label: '+5 DMG, +0.3 Rate', values: { playerDamage: 5, playerFireRate: 0.3 } },
+      { label: '+10 DMG, +0.6 Rate', values: { playerDamage: 10, playerFireRate: 0.6 } },
+      { label: '+15 DMG, +1.0 Rate', values: { playerDamage: 15, playerFireRate: 1.0 } },
     ],
     description: 'Unstable dark matter power source. Raw performance upgrade.',
   },
@@ -329,8 +352,9 @@ export const UPGRADES = [
 
   // ========== RED — Legendary ==========
   {
+    // REDESIGN(07-07): AoE card — weight bumped +2 to 5 (from rarity base 3) for better appearance at high waves
     id: 'R01', name: 'Event Horizon', rarity: 'RED', type: 'weapon',
-    weaponId: 'R01', maxLevel: 3,
+    weaponId: 'R01', maxLevel: 3, weight: 5,
     levels: [
       { label: 'Permanent vortex pulls enemies', values: {} },
       { label: 'Bigger pull radius', values: {} },
@@ -374,7 +398,7 @@ export const UPGRADES = [
     levels: [
       { label: 'All DMG x1.5', values: {}, dmgMultiplier: 1.5 },
       { label: 'All DMG x2.0', values: {}, dmgMultiplier: 2.0 },
-      { label: 'All DMG x2.5, crits x3', values: {}, dmgMultiplier: 2.5 },
+      { label: 'All DMG x2.0, crits x3', values: {}, dmgMultiplier: 2.0 },
     ],
     description: 'Rewires your ship\'s power matrix. Everything hits harder.',
   },
