@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 7 of 7 (Wave Pacing & Scoring Rebalance — IN PROGRESS)
-Plan: 1 of 7 in current phase — Plan 07-00 complete (test scaffolds)
-Status: Phase 7 IN PROGRESS — Test scaffolds committed (wave-config, scoring, results-scene)
-Last activity: 2026-03-01 — Completed plan 07-00: Phase 7 test scaffolds (commit df622fe)
+Plan: 2 of 7 in current phase — Plan 07-01 complete (WaveManager state machine + 12-wave arc)
+Status: Phase 7 IN PROGRESS — Wave structure foundation committed (bc9b9bd, 3561134)
+Last activity: 2026-03-01 — Completed plan 07-01: WaveManager state machine + 12-wave arc
 
-Progress: [████████░░] 75%
+Progress: [████████░░] 78%
 
 ## Performance Metrics
 
@@ -75,6 +75,7 @@ Progress: [████████░░] 75%
 | Phase 05-sound-overhaul P03 | 5 | 2 tasks | 8 files |
 | Phase 05-sound-overhaul P04 | 2 | 1 tasks | 3 files |
 | Phase 07-wave-pacing-scoring-rebalance P00 | 10 | 3 tasks | 3 files |
+| Phase 07 P01 | 5 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -128,6 +129,9 @@ Progress: [████████░░] 75%
 - [Phase 05-04]: Slider drag uses global scene input pointermove (not zone-local) so fast pointer movements beyond zone bounds still update slider; scene.time NOT paused during pause menu — music crossfade tweens must keep running
 - [Phase 07-00]: Warn-not-fail scaffold: all three tests WARN on missing Phase 7 implementation rather than failing — keeps CI green during phased development
 - [Phase 07-00]: results-scene.test.js uses no-JS-error as minimum automated contract since Phaser renders to canvas (no DOM to inspect)
+- [Phase 07]: WaveManager rewritten as 8-state machine: IDLE/ANNOUNCE/ACTIVE/ESCALATE/CLEAR/BOSS_ENTRY/BOSS_ACTIVE/VICTORY
+- [Phase 07]: 12-wave arc: boss waves at 4/8/12; all normal waves duration=75s; crescendo at 50s halves spawnInterval
+- [Phase 07]: ScrollingBackground.setTheme() called with area group key (1/2/3) not per-wave number; setArea() plan spec not matched to actual API
 
 ### Roadmap Evolution
 
@@ -148,5 +152,5 @@ Progress: [████████░░] 75%
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 07-00-PLAN.md — Phase 7 test scaffolds: wave-config.test.js, scoring.test.js, results-scene.test.js (commit df622fe). Ready for 07-01.
+Stopped at: Completed 07-01-PLAN.md — WaveManager state machine + 12-wave arc + HUD wave timer (commits bc9b9bd, 3561134). Ready for 07-02.
 Resume file: None
