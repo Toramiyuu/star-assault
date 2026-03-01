@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 7 of 7 (Wave Pacing & Scoring Rebalance — IN PROGRESS)
-Plan: 7 of 7 in current phase — Plan 07-07 complete (upgrade balance redesign, DAMAGE_CAP enforcement, AoE weights)
-Status: Phase 7 COMPLETE — All 7 plans done; upgrade cards redesigned (6562215, f75d53e)
-Last activity: 2026-03-01 — Completed plan 07-07: P06 nerfed, R05 multiplier capped, AoE weight override system, DAMAGE_CAP guard in UpgradeManager
+Plan: 8 of 8 in current phase — Plan 07-05 complete (Alex boss choreography: 8s rhythm cycle, Phase 2 Dark Souls transformation)
+Status: Phase 7 IN PROGRESS — Plan 07-05 done; Phase 1 rhythm + Phase 2 transformation implemented (bccbf67, e936df7)
+Last activity: 2026-03-01 — Completed plan 07-05: Alex Phase 1 8-second attack cycle, Phase 2 Dark Souls transformation at 25% HP, Horn Beam pattern
 
 Progress: [█████████░] 88%
 
@@ -81,6 +81,7 @@ Progress: [█████████░] 88%
 | Phase 07-wave-pacing-scoring-rebalance P06 | 3 | 2 tasks | 5 files |
 | Phase 07-wave-pacing-scoring-rebalance P07 | 5 | 3 tasks | 2 files |
 | Phase 07-wave-pacing-scoring-rebalance P04 | 9 | 2 tasks | 4 files |
+| Phase 07-wave-pacing-scoring-rebalance P05 | 5 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -152,6 +153,9 @@ Progress: [█████████░] 88%
 - [Phase 07-04]: AreaBoss separated from BossManager.spawn() legacy path — boss_01/boss_02 get dedicated spawnBoss() method; boss_aax unchanged
 - [Phase 07-04]: Homing missile via bullet.update() override with per-frame velocity steering (max 45 deg/s), self-destructs after 4000ms
 - [Phase 07-04]: HP floor lifted after 5x hpFloor overflow absorbed — gradual boss attrition rather than hard insta-kill cap
+- [Phase 07-05]: Phase 1-3 use rhythm cycle; Phase 4 (Horn Mode) keeps legacy independent-timer attacks to preserve well-tuned behavior
+- [Phase 07-05]: Dive triggered via _rhythmDiveRequested flag (not directly from rhythm timer) — _updateDive() remains authoritative dive state machine
+- [Phase 07-05]: triggerPhase2Transformation runs BEFORE existing Horn Mode cutscene (dark screen -> flash -> text -> then YOU'LL BE LUCKY\!) — layered drama sequence
 
 ### Roadmap Evolution
 
@@ -172,5 +176,6 @@ Progress: [█████████░] 88%
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 07-07-PLAN.md — upgrade balance redesign: P06 nerfed, R05 multiplier capped at 2.0, AoE per-card weight system (B03/B07/P03/R01), DAMAGE_CAP defense-in-depth in UpgradeManager (commits 6562215, f75d53e). Phase 7 COMPLETE.
+Stopped at: Completed 07-05-PLAN.md — Alex boss choreography: Phase 1 8-second rhythm cycle (Laser Cross -> Mouth Spread -> Telegraphed Dive), Phase 2 Dark Souls transformation at 25% HP (dark overlay, shake, flash, TRANSFORMATION text, red/purple aura, HP refill), Horn Beam Phase 2 attack, Spiral Burst + Scream Blast added (commits bccbf67, e936df7).
+Resume file: None
 Resume file: None
