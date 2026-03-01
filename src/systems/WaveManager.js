@@ -240,8 +240,9 @@ export class WaveManager {
     this.scene.hud?.setWaveAnnounce?.(this.currentWave);
     this.scene.hud?.hideWaveTimer?.();
 
-    // Boss wave background
-    const bossAreaKeys = { 4: 1, 8: 2, 12: 3 };
+    // Boss wave background — use boss-specific area keys so ScrollingBackground
+    // can apply Map_04 base with a distinct tint for each boss encounter
+    const bossAreaKeys = { 4: 'boss_1', 8: 'boss_2', 12: 'boss_3' };
     const bossAreaKey = bossAreaKeys[this.currentWave];
     if (bossAreaKey !== undefined) this.scene.bg?.setTheme?.(bossAreaKey);
 

@@ -1,124 +1,224 @@
 import { GAME } from '../config/constants.js';
 
-const CENTER_Y = GAME.HEIGHT / 2;
+/**
+ * Area configuration — maps area keys to craftpix texture keys.
+ *
+ * Normal areas (waves 1-3=1, 5-7=2, 9-11=3) use distinct base maps.
+ * Boss variants (boss_1/2/3) all use Map_04 base with different tints.
+ * Overlay layers scroll at independent speeds for parallax depth.
+ */
+const AREA_CONFIGS = {
+  1: { // waves 1-3
+    base: 'cp_map_1_base',
+    overlay_bg: 'cp_vbg_1_bg',
+    overlay_planets: 'cp_vbg_1_planets',
+    overlay_stars: 'cp_vbg_1_stars',
+    baseTint: 0xFFFFFF,   // natural colors
+  },
+  2: { // waves 5-7
+    base: 'cp_map_2_base',
+    overlay_bg: 'cp_vbg_2_bg',
+    overlay_planets: 'cp_vbg_2_planets',
+    overlay_stars: 'cp_vbg_2_stars',
+    baseTint: 0xFFFFFF,
+  },
+  3: { // waves 9-11
+    base: 'cp_map_3_base',
+    overlay_bg: 'cp_vbg_3_bg',
+    overlay_planets: 'cp_vbg_3_planets',
+    overlay_stars: 'cp_vbg_3_stars',
+    baseTint: 0xFFFFFF,
+  },
+  // Boss wave variants — all use Map_04 base, distinguished by tint
+  'boss_1': { // wave 4
+    base: 'cp_map_4_base',
+    overlay_bg: 'cp_vbg_1_bg',
+    overlay_planets: 'cp_vbg_1_planets',
+    overlay_stars: 'cp_vbg_1_stars',
+    baseTint: 0xCCDDFF,   // cold blue-grey
+  },
+  'boss_2': { // wave 8
+    base: 'cp_map_4_base',
+    overlay_bg: 'cp_vbg_2_bg',
+    overlay_planets: 'cp_vbg_2_planets',
+    overlay_stars: 'cp_vbg_2_stars',
+    baseTint: 0x8888FF,   // blue-shifted cold
+  },
+  'boss_3': { // wave 12 (Alex)
+    base: 'cp_map_4_base',
+    overlay_bg: 'cp_vbg_3_bg',
+    overlay_planets: 'cp_vbg_3_planets',
+    overlay_stars: 'cp_vbg_3_stars',
+    baseTint: 0xFF3300,   // dark red — Alex's arena
+  },
+};
 
-const ZONES = [
-    { name: 'Deep Space', baseTint: 0x223355, layerTint: 0x8899CC, speed: 1.0 },
-    { name: 'Nebula Zone', baseTint: 0x662244, layerTint: 0xFF6699, speed: 1.2 },
-    { name: 'Asteroid Belt', baseTint: 0x224466, layerTint: 0x66CCFF, speed: 1.5 },
-    { name: 'Blood Sector', baseTint: 0x660000, layerTint: 0xFF3333, speed: 0.8 },
-    { name: 'Meteor Storm', baseTint: 0x113322, layerTint: 0x33FF88, speed: 2.0 },
-    { name: 'Void Rift', baseTint: 0x440055, layerTint: 0xDD44FF, speed: 0.6 },
-];
+// Scroll speeds in px per frame (at 60fps) per layer index [base, bg, planets, stars]
+const SCROLL_SPEEDS = [0.3, 0.6, 1.0, 1.5];
 
-function getZoneForWave(wave) {
-    if (wave <= 3) return ZONES[0];
-    if (wave <= 5) return ZONES[1];
-    if (wave <= 7) return ZONES[2];
-    if (wave <= 9) return ZONES[3];
-    if (wave <= 11) return ZONES[4];
-    if (wave <= 13) return ZONES[5];
-    // 14+: cycle through all zones
-    return ZONES[(wave - 14) % ZONES.length];
-}
+// Craftpix map images are 1080x3000 — wrap at this height
+const MAP_HEIGHT = 3000;
 
 export class ScrollingBackground {
-    constructor(scene) {
-        this.scene = scene;
+  constructor(scene) {
+    this.scene = scene;
+    this._layers = [];       // active layer objects: { img, y, speed }
+    this._nextLayers = [];   // incoming layers during crossfade
+    this._currentArea = null;
+    this._isCrossfading = false;
 
-        this.base1 = scene.add.image(GAME.WIDTH / 2, CENTER_Y, 'bg_base').setDisplaySize(GAME.WIDTH, GAME.HEIGHT);
-        this.base2 = scene.add.image(GAME.WIDTH / 2, CENTER_Y - GAME.HEIGHT, 'bg_base').setDisplaySize(GAME.WIDTH, GAME.HEIGHT);
-        this.stars1 = scene.add.image(GAME.WIDTH / 2, CENTER_Y, 'bg_stars').setDisplaySize(GAME.WIDTH, GAME.HEIGHT);
-        this.stars2 = scene.add.image(GAME.WIDTH / 2, CENTER_Y - GAME.HEIGHT, 'bg_stars').setDisplaySize(GAME.WIDTH, GAME.HEIGHT);
+    // Start with area 1 immediately
+    this._create(1);
+  }
 
-        this.currentZone = null;
-        this.speedMultiplier = 1.0;
+  /**
+   * Create the initial set of layers for an area (no crossfade).
+   * @param {number|string} areaKey
+   */
+  _create(areaKey) {
+    const config = AREA_CONFIGS[areaKey];
+    if (!config) {
+      console.warn(`[ScrollingBackground] Unknown areaKey: ${areaKey}`);
+      return;
     }
 
-    setTheme(waveNum) {
-        const zone = getZoneForWave(waveNum);
-        if (zone === this.currentZone) return;
+    const keys = [
+      config.base,
+      config.overlay_bg,
+      config.overlay_planets,
+      config.overlay_stars,
+    ];
 
-        this.currentZone = zone;
-        this.speedMultiplier = zone.speed;
+    this._layers = keys.map((key, i) => {
+      // Check texture exists — gracefully skip if not loaded
+      if (!this.scene.textures.exists(key)) {
+        console.warn(`[ScrollingBackground] Texture not found: ${key}`);
+      }
+      const img = this.scene.add.image(GAME.WIDTH / 2, 0, key)
+        .setOrigin(0.5, 0)
+        .setDepth(i)
+        .setAlpha(1);
+      // Scale to fit game width — craftpix images are 1080px wide so scale = 1 normally
+      const tw = this.scene.textures.exists(key)
+        ? this.scene.textures.get(key).source[0].width
+        : GAME.WIDTH;
+      if (tw > 0 && tw !== GAME.WIDTH) {
+        img.setScale(GAME.WIDTH / tw);
+      }
+      // Apply tint to base layer only
+      if (i === 0) img.setTint(config.baseTint);
+      return { img, y: 0, speed: SCROLL_SPEEDS[i] };
+    });
 
-        // Trigger music zone transition and zone stinger
-        const zoneIndex = ZONES.indexOf(zone);
-        if (this.scene?.audio?.setMusicZone) {
-            this.scene.audio.setMusicZone(zoneIndex);
-        }
-        if (this.scene?.audio?.playZoneStinger) {
-            this.scene.audio.playZoneStinger();
-        }
+    this._currentArea = areaKey;
+  }
 
-        const layers = [this.base1, this.base2, this.stars1, this.stars2];
-
-        // Flash + crossfade for dramatic zone transition
-        const flash = this.scene.add.graphics().setDepth(50).setScrollFactor(0);
-        flash.fillStyle(zone.layerTint, 0.15);
-        flash.fillRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
-
-        this.scene.tweens.add({
-            targets: layers,
-            alpha: 0.15,
-            duration: 400,
-            onComplete: () => {
-                this.base1.setTint(zone.baseTint);
-                this.base2.setTint(zone.baseTint);
-                this.stars1.setTint(zone.layerTint);
-                this.stars2.setTint(zone.layerTint);
-
-                this.scene.tweens.add({
-                    targets: layers,
-                    alpha: 1.0,
-                    duration: 400,
-                });
-            },
-        });
-
-        // Fade out the color flash
-        this.scene.tweens.add({
-            targets: flash,
-            alpha: 0,
-            duration: 800,
-            onComplete: () => flash.destroy(),
-        });
-
-        // Zone name announcement
-        if (waveNum > 1) {
-            const zoneText = this.scene.add.text(GAME.WIDTH / 2, GAME.HEIGHT / 2 + 80, zone.name.toUpperCase(), {
-                fontFamily: 'Arial',
-                fontSize: '36px',
-                color: '#' + zone.layerTint.toString(16).padStart(6, '0'),
-                fontStyle: 'bold',
-                stroke: '#000000',
-                strokeThickness: 4,
-            }).setOrigin(0.5).setDepth(200).setAlpha(0);
-
-            this.scene.tweens.add({
-                targets: zoneText,
-                alpha: 1,
-                duration: 300,
-                hold: 1500,
-                yoyo: true,
-                onComplete: () => zoneText.destroy(),
-            });
-        }
+  /**
+   * Per-frame update — scroll all active layers downward (camera moving up = content moving down).
+   * @param {number} delta  Frame delta in ms from Phaser update()
+   */
+  update(delta) {
+    const dt = delta / 16.67; // normalize to 60fps
+    for (const layer of this._layers) {
+      layer.y += layer.speed * dt;
+      if (layer.y > MAP_HEIGHT) layer.y -= MAP_HEIGHT;
+      layer.img.y = layer.y;
     }
-
-    update(delta) {
-        const baseSpeed = 0.5 * this.speedMultiplier * (delta / 16);
-        const starsSpeed = 1.0 * this.speedMultiplier * (delta / 16);
-        const resetY = CENTER_Y + GAME.HEIGHT;
-
-        this.base1.y += baseSpeed;
-        this.base2.y += baseSpeed;
-        if (this.base1.y >= resetY) this.base1.y = this.base2.y - GAME.HEIGHT;
-        if (this.base2.y >= resetY) this.base2.y = this.base1.y - GAME.HEIGHT;
-
-        this.stars1.y += starsSpeed;
-        this.stars2.y += starsSpeed;
-        if (this.stars1.y >= resetY) this.stars1.y = this.stars2.y - GAME.HEIGHT;
-        if (this.stars2.y >= resetY) this.stars2.y = this.stars1.y - GAME.HEIGHT;
+    // Also scroll incoming layers during crossfade so they don't jump
+    for (const layer of this._nextLayers) {
+      layer.y += layer.speed * dt;
+      if (layer.y > MAP_HEIGHT) layer.y -= MAP_HEIGHT;
+      layer.img.y = layer.y;
     }
+  }
+
+  /**
+   * Transition to a new area with a 1-second crossfade.
+   * Compatible with WaveManager which calls setTheme(areaKey).
+   *
+   * @param {number|string} areaKey  1, 2, 3, 'boss_1', 'boss_2', 'boss_3'
+   */
+  setTheme(areaKey) {
+    if (areaKey === this._currentArea || this._isCrossfading) return;
+    if (!AREA_CONFIGS[areaKey]) {
+      console.warn(`[ScrollingBackground] setTheme: unknown areaKey ${areaKey}`);
+      return;
+    }
+    this._startCrossfade(areaKey);
+  }
+
+  /**
+   * Alias for setTheme — use this for future code if preferred.
+   */
+  setArea(areaKey) {
+    this.setTheme(areaKey);
+  }
+
+  /**
+   * Start a 1-second crossfade to the new area.
+   * Creates incoming layers at alpha=0, fades them in while fading out current layers.
+   * @param {string|number} newAreaKey
+   */
+  _startCrossfade(newAreaKey) {
+    const config = AREA_CONFIGS[newAreaKey];
+    if (!config) return;
+
+    this._isCrossfading = true;
+
+    const keys = [
+      config.base,
+      config.overlay_bg,
+      config.overlay_planets,
+      config.overlay_stars,
+    ];
+
+    // Create incoming layers at alpha=0, same depth as outgoing
+    this._nextLayers = keys.map((key, i) => {
+      const img = this.scene.add.image(GAME.WIDTH / 2, 0, key)
+        .setOrigin(0.5, 0)
+        .setDepth(i)
+        .setAlpha(0);
+      const tw = this.scene.textures.exists(key)
+        ? this.scene.textures.get(key).source[0].width
+        : GAME.WIDTH;
+      if (tw > 0 && tw !== GAME.WIDTH) {
+        img.setScale(GAME.WIDTH / tw);
+      }
+      if (i === 0) img.setTint(config.baseTint);
+      // Sync scroll position with outgoing layer
+      const y = this._layers[i]?.y ?? 0;
+      return { img, y, speed: SCROLL_SPEEDS[i] };
+    });
+
+    // Fade out current layers
+    this._layers.forEach(layer => {
+      this.scene.tweens.add({
+        targets: layer.img,
+        alpha: 0,
+        duration: 1000,
+        ease: 'Linear',
+      });
+    });
+
+    // Fade in next layers
+    this._nextLayers.forEach(layer => {
+      this.scene.tweens.add({
+        targets: layer.img,
+        alpha: 1,
+        duration: 1000,
+        ease: 'Linear',
+      });
+    });
+
+    // After 1000ms: destroy outgoing, promote incoming to current
+    this.scene.time.delayedCall(1000, () => {
+      this._layers.forEach(l => {
+        if (l.img?.scene) l.img.destroy();
+      });
+      this._layers = this._nextLayers;
+      this._nextLayers = [];
+      this._currentArea = newAreaKey;
+      this._isCrossfading = false;
+    });
+  }
 }

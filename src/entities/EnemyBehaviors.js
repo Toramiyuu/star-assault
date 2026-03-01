@@ -13,7 +13,7 @@ export function fireDiveSpread(scene, enemy) {
   for (let i = -1; i <= 1; i++) {
     const b = scene.enemyBullets.get(bx, by);
     if (!b) continue;
-    b.setActive(true).setVisible(true).setScale(0.15).setTintFill(0xff4444);
+    b.setActive(true).setVisible(true).setScale(0.15).setTintFill(0xFFAA00);
     b.body.enable = true;
     const angle = baseAngle + i * 0.3;
     b.setVelocity(Math.cos(angle) * 260, Math.sin(angle) * 260);
@@ -42,7 +42,7 @@ export function fireAimedBullet(scene, enemy) {
   if (!player?.active) return;
   const b = scene.enemyBullets.get(enemy.x, enemy.y);
   if (!b) return;
-  b.setActive(true).setVisible(true).setScale(0.15).setTintFill(0xff4444);
+  b.setActive(true).setVisible(true).setScale(0.15).setTintFill(0xFFAA00);
   b.body.enable = true;
   const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
   b.setVelocity(Math.cos(angle) * 220, Math.sin(angle) * 220);

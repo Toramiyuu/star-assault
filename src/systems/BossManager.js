@@ -137,7 +137,7 @@ export class BossManager {
         b.setActive(true)
           .setVisible(true)
           .setScale(ENEMY_BULLET_SCALE * 1.3)
-          .setTintFill(0xff0000);
+          .setTintFill(0xFFAA00);
         b.body.enable = true;
         b.setVelocity(Math.cos(angle) * 350, Math.sin(angle) * 350);
         b.body.setSize(b.width * 0.5, b.height * 0.5);

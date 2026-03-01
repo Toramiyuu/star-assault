@@ -200,7 +200,7 @@ export class GameScene extends Scene {
   fireEnemyBullet(enemy) {
     const b = this.enemyBullets.get(enemy.x, enemy.y);
     if (!b) return;
-    b.setActive(true).setVisible(true).setScale(ENEMY_BULLET_SCALE).setTintFill(0xff4444);
+    b.setActive(true).setVisible(true).setScale(ENEMY_BULLET_SCALE).setTintFill(0xFFAA00);
     b.body.enable = true;
     // Aim toward player
     const player = this.player;
