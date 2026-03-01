@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 7 of 7 (Wave Pacing & Scoring Rebalance — IN PROGRESS)
-Plan: 4 of 7 in current phase — Plan 07-03 complete (craftpix parallax bg, bullet color)
-Status: Phase 7 IN PROGRESS — Background system rewritten (d617931, e0e693b)
-Last activity: 2026-03-01 — Completed plan 07-03: craftpix parallax + enemy bullet orange-yellow
+Plan: 7 of 7 in current phase — Plan 07-06 complete (streak scoring, letter grade, ResultsScene rewrite)
+Status: Phase 7 IN PROGRESS — Scoring system complete (SCORE-01/02/03), ResultsScene rebuilt (f9097b0, 41e3456)
+Last activity: 2026-03-01 — Completed plan 07-06: streak multiplier, letter grade, craftpix results panel, See you tomorrow!
 
-Progress: [████████░░] 78%
+Progress: [█████████░] 88%
 
 ## Performance Metrics
 
@@ -78,6 +78,7 @@ Progress: [████████░░] 78%
 | Phase 07 P01 | 5 | 2 tasks | 4 files |
 | Phase 07-wave-pacing-scoring-rebalance P02 | 3 | 2 tasks | 5 files |
 | Phase 07 P03 | 8 | 2 tasks | 6 files |
+| Phase 07-wave-pacing-scoring-rebalance P06 | 3 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -140,6 +141,9 @@ Progress: [████████░░] 78%
 - [Phase 07-03]: ScrollingBackground keeps setTheme() name for WaveManager compatibility; setArea() is an alias
 - [Phase 07-03]: WaveManager boss area keys changed from numeric (1/2/3) to string ('boss_1'/'boss_2'/'boss_3') so ScrollingBackground distinguishes boss vs normal waves
 - [Phase 07-03]: Enemy bullet tint changed to 0xFFAA00 (orange-yellow) in all 3 call sites for background-agnostic readability
+- [Phase 07-06]: getLetterGrade() returns plain string to match smoke test; getLetterGradeObj() returns {grade,color} for ResultsScene display
+- [Phase 07-06]: ResultsScene: 'See you tomorrow\!' replaces ALL retry buttons (FiGGYZ World daily play model); tap anywhere -> MenuScene only
+- [Phase 07-06]: Streak multiplier read before kill-counter increment in killEnemy() — multiplier applies to the streak at time of kill
 
 ### Roadmap Evolution
 
@@ -160,5 +164,5 @@ Progress: [████████░░] 78%
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 07-03-PLAN.md — craftpix parallax bg system, boss area keys, enemy bullet orange-yellow (commits d617931, e0e693b). Ready for 07-04.
+Stopped at: Completed 07-06-PLAN.md — ScoreManager streak multiplier + letter grade, ResultsScene craftpix panel + See you tomorrow, HUD setScore (commits f9097b0, 41e3456). Ready for 07-07.
 Resume file: None
