@@ -1,4 +1,4 @@
-import { GAME } from '../config/constants.js';
+import { GAME, PLAYER } from '../config/constants.js';
 import { UPGRADES, RARITY_WEIGHTS } from '../config/upgrades.js';
 import { SYNERGIES } from '../config/synergies.js';
 import { UpgradeCardUI } from '../ui/UpgradeCardUI.js';
@@ -90,13 +90,13 @@ export class UpgradeManager {
       const available = pool.filter((u) => !usedIds.has(u.id));
       if (available.length === 0) break;
 
-      // Weighted random draw
-      const totalWeight = available.reduce((sum, u) => sum + (weights[u.rarity] || 1), 0);
+      // Weighted random draw — per-card weight overrides rarity weight (used for AoE card boosting)
+      const totalWeight = available.reduce((sum, u) => sum + (u.weight ?? weights[u.rarity] ?? 1), 0);
       let roll = this.random() * totalWeight;
       let picked = available[0];
 
       for (const u of available) {
-        roll -= weights[u.rarity] || 1;
+        roll -= u.weight ?? weights[u.rarity] ?? 1;
         if (roll <= 0) {
           picked = u;
           break;
@@ -146,6 +146,16 @@ export class UpgradeManager {
     // Apply new level values
     const newLevelData = upgrade.levels[newLevel - 1];
     this._applyUpgradeValues(upgrade, newLevelData);
+
+    // Defense-in-depth: log when damage approaches or exceeds DAMAGE_CAP
+    // PlayerStats._apply() already enforces the hard cap — this is a dev warning only
+    if (upgrade.stat === 'playerDamage' || (upgrade.levels[newLevel - 1]?.values?.playerDamage !== undefined)) {
+      const cap = PLAYER.DAMAGE_CAP ?? 60;
+      const current = this.scene.playerStats?.getDamage?.() ?? this.scene.playerDamage ?? 10;
+      if (current >= cap) {
+        console.warn(`[UpgradeManager] DAMAGE_CAP hit: ${current} capped at ${cap}`);
+      }
+    }
 
     // Handle weapon upgrades
     if (upgrade.type === 'weapon' && upgrade.weaponId) {
@@ -212,7 +222,10 @@ export class UpgradeManager {
 
   _applySpecialPassive(upgrade, levelData, newLevel) {
     if (upgrade.special === 'singularity') {
-      this.dmgMultiplier = levelData.dmgMultiplier || 1.0;
+      // Enforce DMG_MULT_CAP — R05 card data may list 2.5 but we cap at PLAYER.DMG_MULT_CAP
+      const rawMult = levelData.dmgMultiplier || 1.0;
+      const multCap = PLAYER.DMG_MULT_CAP ?? 2.0;
+      this.dmgMultiplier = Math.min(rawMult, multCap);
     }
     if (upgrade.special === 'targetingAI') {
       this.critDmgBonus = levelData.critDmgBonus || 0;
