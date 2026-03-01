@@ -1,4 +1,5 @@
 import { GAME } from "../config/constants.js";
+import { triggerPhase2Transformation } from "./AAXBossEffects.js";
 
 export function triggerHornModeTransition(boss) {
   boss.cutsceneActive = true;
@@ -14,6 +15,13 @@ export function triggerHornModeTransition(boss) {
     if (b.body) b.body.enable = false;
   });
 
+  // Dark Souls-esque transformation visual plays first, then existing cutscene
+  triggerPhase2Transformation(boss, () => {
+    _continueHornModeTransition(boss);
+  });
+}
+
+function _continueHornModeTransition(boss) {
   boss.scene.cameras.main.shake(500, 0.025);
   boss.scene.cameras.main.flash(400, 255, 60, 0);
   boss.scene.audio.playBossLaughAngry();
@@ -87,6 +95,7 @@ function _playFrameSequence(boss, frameCount, frameDelay, onComplete) {
 
 function _startHornMode(boss) {
   boss.hornModeActive = true;
+  boss._isPhase2 = true;
   boss.cutsceneActive = false;
   boss.scene.cutscenePlaying = false;
   boss.hp = boss.maxHP;
@@ -101,6 +110,18 @@ function _startHornMode(boss) {
   boss.diveTimer = 0;
   boss.movementPauseCount = 0;
   boss.pauseTimeAccumulator = 0;
+  // Reset rhythm-cycle state for fresh Phase 2 start
+  boss._rhythmTimer = 0;
+  boss._laserFired = false;
+  boss._mouthFired1 = false;
+  boss._mouthFired2 = false;
+  boss._diveTelegraphed = false;
+  boss._diveStarted = false;
+  boss._rhythmDiveRequested = false;
+  boss._hornBeamFired = false;
+  boss._p2SpiralTimer = 0;
+  boss._p2ScreamTimer = 0;
+  boss._p2CycleCount = 0;
   boss._redrawHUDFill();
 
   if (boss.sprite?.active && boss.scene.textures.exists("aax-expressions")) {
