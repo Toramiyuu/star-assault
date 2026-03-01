@@ -144,6 +144,32 @@ export class PreloadScene extends Scene {
     this.load.image("bg_stars", "assets/backgrounds/bg_stars.png");
     this.load.image("bg_planets", "assets/backgrounds/bg_planets.png");
 
+    // === CRAFTPIX BOSS SPRITES (Phase 07-04) ===
+    // Individual PNG pattern — craftpix ships individual frames, NOT spritesheets.
+    // Both Boss_01 and Boss_02 have: Flight, Attack_01-04, Death, Idle_01-02 (10 frames each).
+    const BOSS_BASE = 'assets/craftpix-981156-space-shooter-game-kit/Boss-spaceship-game-sprites/PNG/';
+
+    // Boss_01 frames (wing/skull-shaped mechanical boss — wave 4)
+    for (let i = 0; i <= 9; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`boss01_flight_${i}`, BOSS_BASE + `Boss_01/Boss_Sprites/Flight_${n}.png`);
+      this.load.image(`boss01_atk1_${i}`,  BOSS_BASE + `Boss_01/Boss_Sprites/Attack_01_${n}.png`);
+      this.load.image(`boss01_atk2_${i}`,  BOSS_BASE + `Boss_01/Boss_Sprites/Attack_02_${n}.png`);
+      this.load.image(`boss01_atk3_${i}`,  BOSS_BASE + `Boss_01/Boss_Sprites/Attack_03_${n}.png`);
+      this.load.image(`boss01_death_${i}`, BOSS_BASE + `Boss_01/Boss_Sprites/Death_${n}.png`);
+    }
+
+    // Boss_02 frames (warship-style boss — wave 8)
+    for (let i = 0; i <= 9; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`boss02_flight_${i}`, BOSS_BASE + `Boss_02/Boss_Sprites/Flight_${n}.png`);
+      this.load.image(`boss02_atk1_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Attack_01_${n}.png`);
+      this.load.image(`boss02_atk2_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Attack_02_${n}.png`);
+      this.load.image(`boss02_atk3_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Attack_03_${n}.png`);
+      this.load.image(`boss02_death_${i}`, BOSS_BASE + `Boss_02/Boss_Sprites/Death_${n}.png`);
+    }
+    // === END CRAFTPIX BOSS SPRITES ===
+
     // === CRAFTPIX BACKGROUND SYSTEM (Phase 07-03) ===
     const CP_BASE = 'assets/craftpix-981156-space-shooter-game-kit/';
     const MAP_BASE = CP_BASE + 'Space-shooter-game-level-map-pack/PNG/Maps/';
