@@ -194,6 +194,11 @@ export class GameScene extends Scene {
   }
 
   spawnBoss(bossKey, hp, instant) {
+    // Area bosses (boss_01, boss_02) use AreaBoss routing in BossManager
+    if (bossKey === 'boss_01' || bossKey === 'boss_02') {
+      this.boss.spawnBoss(bossKey);
+      return;
+    }
     this.boss.spawn(bossKey, hp, instant);
   }
 

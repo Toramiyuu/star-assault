@@ -1,5 +1,6 @@
 import { GAME } from "../config/constants.js";
 import { AAXBoss } from "../entities/AAXBoss.js";
+import { AreaBoss } from "../entities/Boss.js";
 import { triggerVictory } from "../scenes/GameScenePlayer.js";
 
 const BOSS_SCALE = 0.5;
@@ -16,6 +17,61 @@ export class BossManager {
     this.active = false;
     this.fireTimer = null;
     this.aaxBoss = null;
+    this._activeAreaBoss = null; // AreaBoss instance for boss_01 / boss_02
+  }
+
+  // ── Area Boss routing (boss_01 / boss_02) ─────────────────────────────────
+
+  spawnBoss(bossType) {
+    if (bossType === 'boss_01' || bossType === 'boss_02') {
+      this._activeAreaBoss = new AreaBoss(this.scene, bossType);
+      // Expose reference on scene for collision/debug access
+      this.scene.areaBoss = this._activeAreaBoss;
+
+      // Wire collision: player bullets → boss sprite
+      this.scene.physics.add.overlap(
+        this.scene.playerBullets,
+        this._activeAreaBoss.sprite,
+        (bullet, bossSprite) => {
+          if (!bullet.active) return;
+          const dmg = bullet.getData('damage') || this.scene.playerDamage || 10;
+          this._activeAreaBoss.takeDamage(dmg);
+          bullet.setActive(false).setVisible(false);
+          if (bullet.body) bullet.body.enable = false;
+        },
+        null,
+        this,
+      );
+
+      // Wire collision: weapon bullets → boss sprite
+      if (this.scene.weaponManager?.weaponBullets) {
+        this.scene.physics.add.overlap(
+          this.scene.weaponManager.weaponBullets,
+          this._activeAreaBoss.sprite,
+          (bullet, bossSprite) => {
+            if (!bullet.active) return;
+            const dmg = bullet.getData('damage') || this.scene.playerDamage || 10;
+            this._activeAreaBoss.takeDamage(dmg);
+            bullet.setActive(false).setVisible(false);
+            if (bullet.body) bullet.body.enable = false;
+          },
+          null,
+          this,
+        );
+      }
+
+      this.active = true;
+      return;
+    }
+    // Fall through to legacy spawn for boss_aax and others
+    this.spawn(bossType, 0, false);
+  }
+
+  // Called every frame from BossManager.update()
+  updateAreaBoss(time, delta) {
+    if (this._activeAreaBoss && !this._activeAreaBoss._isDead) {
+      this._activeAreaBoss.update(time, delta);
+    }
   }
 
   spawn(bossKey, hp, instant) {
@@ -86,6 +142,8 @@ export class BossManager {
       this.aaxBoss.update(time, delta);
       this.sprite = this.aaxBoss.sprite;
     }
+    // Area boss update (boss_01 / boss_02)
+    this.updateAreaBoss(time, delta);
   }
 
   onAAXBossDefeated() {
