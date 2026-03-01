@@ -10,6 +10,8 @@ export const PLAYER = {
     INVULNERABILITY_DURATION: 2500,
     FIRE_RATE: 200,
     BULLET_SPEED: -800,
+    DAMAGE_CAP: 60,       // Hard cap on playerDamage — prevents trivializing bosses
+    DMG_MULT_CAP: 2.0,    // Hard cap on damage multiplier upgrades (Singularity Engine R05)
 };
 
 export const ENEMIES = {

@@ -133,16 +133,40 @@ export function handleInput(scene, delta) {
 }
 
 export function firePlayerBullet(scene) {
-  scene.scoreManager.shotsFired++;
-  const spread = scene.powerups.has("spread_shot");
-  const offsets = spread ? [-30, 0, 30] : [0];
-  for (const ox of offsets) {
+  // Always-on 3-shot fan spread + additional shots from playerSpread upgrade
+  // playerSpread = 0 by default; upgrades add 1, 2, 3 additional shots beyond the 3-shot base
+  const extraShots = Math.max(0, scene.playerSpread || 0);
+  const totalShots = 3 + extraShots;
+
+  scene.scoreManager.shotsFired++; // once per salvo, NOT per bullet
+
+  for (let i = 0; i < totalShots; i++) {
+    // Fan spread: evenly distribute shots across a fixed arc
+    const spreadFraction = totalShots > 1 ? (i / (totalShots - 1) - 0.5) : 0;
+    const ox = spreadFraction * 80;    // max ±40px horizontal offset at full spread
+    const vx = spreadFraction * 200;   // max ±100px/s lateral velocity
+
     const b = scene.playerBullets.get(scene.player.x + ox, scene.player.y - 50);
     if (!b) continue;
     b.setActive(true).setVisible(true).setScale(BULLET_SCALE);
     b.body.enable = true;
-    b.setVelocity(spread ? ox * 3 : 0, PLAYER.BULLET_SPEED);
+
+    b.setVelocity(vx, PLAYER.BULLET_SPEED);
+    b.setRotation(Math.atan2(vx, -PLAYER.BULLET_SPEED)); // rotate to face travel direction
+
     b.body.setSize(b.width * 0.4, b.height * 0.6);
+
+    // Damage calculation — preserve crit/pierce logic
+    const dmg = scene.playerDamage || 10;
+    const critChance = scene.playerCrit || 0.05;
+    const isCrit = Math.random() < critChance;
+    const pierce = scene.playerPierce || 0;
+
+    b.setData('damage', isCrit ? dmg * 2 : dmg);
+    b.setData('isCrit', isCrit);
+    b.setData('pierce', pierce);
+    b.setData('pierceCount', 0);
+
     b.update = function () {
       if (this.y < -50) {
         this.setActive(false).setVisible(false);
@@ -150,6 +174,9 @@ export function firePlayerBullet(scene) {
       }
     };
   }
+
+  // Deprecated: spread_shot powerup is superseded by the always-on 3-shot base.
+  // The powerup branch is intentionally removed; scene.powerups.has("spread_shot") is now a no-op.
 
   if (scene.powerups.has("missile")) {
     const target = getClosestEnemy(scene);

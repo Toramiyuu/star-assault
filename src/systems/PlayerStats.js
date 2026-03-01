@@ -1,3 +1,5 @@
+import { PLAYER } from '../config/constants.js';
+
 const DEFAULTS = {
   playerDamage: 10,
   playerFireRate: 1.0,
@@ -7,7 +9,7 @@ const DEFAULTS = {
   playerMagnet: 80,
   playerCrit: 0.05,
   playerPierce: 0,
-  playerSpread: 1,
+  playerSpread: 0,  // 0 = 3-shot base only; upgrades add 1, 2, 3 additional shots
   playerCooldown: 0,
   playerBlastArea: 1.0,
   playerLifeSteal: 0,
@@ -91,9 +93,13 @@ export class PlayerStats {
       const flat = this.flatMods[key] || 0;
       const pct = this.percentMods[key] || 0;
       let val = base * (1 + pct) + flat;
-      // Apply caps
+      // Apply stat caps
       if (CAPS[key] !== undefined) {
         val = Math.min(val, CAPS[key]);
+      }
+      // Hard damage cap — prevents upgrade combinations from trivializing bosses
+      if (key === 'playerDamage') {
+        val = Math.min(val, PLAYER.DAMAGE_CAP);
       }
       this.scene[key] = val;
     }
