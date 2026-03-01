@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 7 of 7 (Wave Pacing & Scoring Rebalance — IN PROGRESS)
-Plan: 3 of 7 in current phase — Plan 07-02 complete (3-shot spread, XP rebalance, damage cap)
-Status: Phase 7 IN PROGRESS — Core gun/XP/cap changes committed (de2fd47, 55cbb6b)
-Last activity: 2026-03-01 — Completed plan 07-02: 3-shot spread + XP thresholds + damage cap
+Plan: 4 of 7 in current phase — Plan 07-03 complete (craftpix parallax bg, bullet color)
+Status: Phase 7 IN PROGRESS — Background system rewritten (d617931, e0e693b)
+Last activity: 2026-03-01 — Completed plan 07-03: craftpix parallax + enemy bullet orange-yellow
 
 Progress: [████████░░] 78%
 
@@ -77,6 +77,7 @@ Progress: [████████░░] 78%
 | Phase 07-wave-pacing-scoring-rebalance P00 | 10 | 3 tasks | 3 files |
 | Phase 07 P01 | 5 | 2 tasks | 4 files |
 | Phase 07-wave-pacing-scoring-rebalance P02 | 3 | 2 tasks | 5 files |
+| Phase 07 P03 | 8 | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -136,6 +137,9 @@ Progress: [████████░░] 78%
 - [Phase 07-02]: 3-shot spread: always-on fan spread from wave 1; playerSpread default 0; spreadFraction=(i/(totalShots-1)-0.5) for even arc distribution
 - [Phase 07-02]: Damage cap: PLAYER.DAMAGE_CAP=60 enforced in PlayerStats._apply() after all flat+percent modifiers; single enforcement point
 - [Phase 07-02]: XP thresholds: 120/180/250+ tiered formula calibrated for 75s waves at 20-30 enemy density; ~1 level/wave early, 2-3 mid/late
+- [Phase 07-03]: ScrollingBackground keeps setTheme() name for WaveManager compatibility; setArea() is an alias
+- [Phase 07-03]: WaveManager boss area keys changed from numeric (1/2/3) to string ('boss_1'/'boss_2'/'boss_3') so ScrollingBackground distinguishes boss vs normal waves
+- [Phase 07-03]: Enemy bullet tint changed to 0xFFAA00 (orange-yellow) in all 3 call sites for background-agnostic readability
 
 ### Roadmap Evolution
 
@@ -156,5 +160,5 @@ Progress: [████████░░] 78%
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 07-02-PLAN.md — 3-shot spread, XP rebalance (120/180/250+), damage cap PLAYER.DAMAGE_CAP=60 (commits de2fd47, 55cbb6b). Ready for 07-03.
+Stopped at: Completed 07-03-PLAN.md — craftpix parallax bg system, boss area keys, enemy bullet orange-yellow (commits d617931, e0e693b). Ready for 07-04.
 Resume file: None
