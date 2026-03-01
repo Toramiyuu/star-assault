@@ -151,9 +151,8 @@ export class WaveManager {
     // HUD wave label
     this.scene.hud?.setWave?.(this.currentWave);
     this.scene.hud?.setWaveAnnounce?.(this.currentWave);
-
-    // Wave announcement text
-    this._showAnnounceText(`WAVE ${this.currentWave}`, false);
+    // NOTE: HUD.setWaveAnnounce handles the on-screen text — do NOT also call
+    // _showAnnounceText here or the text appears twice.
 
     // Wave start voice chatter
     this.scene.voice?.fireChatter?.('wave_start');

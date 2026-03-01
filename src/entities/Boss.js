@@ -53,6 +53,7 @@ export class AreaBoss {
     this.maxHP = cfg.maxHP;
     this.hp = cfg.maxHP;
     this._hpFloor = cfg.hpFloor;
+    this._hpFloorOverflowNeeded = cfg.hpFloorOverflowNeeded ?? cfg.hpFloor * 5;
     this._cfg = cfg;
 
     // Sprite — starts above screen
@@ -94,7 +95,10 @@ export class AreaBoss {
     if (this.type === 'boss_01') {
       return {
         maxHP: 800,
-        hpFloor: 40,         // enforce ~15s minimum kill time at base damage
+        // HP floor: boss sticks at 200 until player has dealt 1200 total overflow damage
+        // (≈ 6-8 seconds of sustained fire from a maxed-out player, ~20s at base damage)
+        hpFloor: 200,
+        hpFloorOverflowNeeded: 1200,
         homeY: 280,
         phase2HP: 400,       // 50% = phase 2
         framePrefix: 'boss01',
@@ -102,7 +106,8 @@ export class AreaBoss {
     } else {
       return {
         maxHP: 1500,
-        hpFloor: 40,
+        hpFloor: 300,
+        hpFloorOverflowNeeded: 2000,
         homeY: 260,
         phase2HP: 1000,      // 66% = phase 2
         phase3HP: 500,       // 33% = phase 3
@@ -118,15 +123,16 @@ export class AreaBoss {
 
     // HP floor enforcement — once reached, track overflow until floor lifted
     if (this._atHpFloor) {
-      // Floor was already hit — count overflow damage; lift floor after 5× floor absorbed
+      // Floor was already hit — count overflow damage; lift floor after threshold absorbed
       this._floorOverflow = (this._floorOverflow || 0) + amount;
-      if (this._floorOverflow >= this._hpFloor * 5) {
+      if (this._floorOverflow >= this._hpFloorOverflowNeeded) {
         this._atHpFloor = false;
         this._hpFloor = 0; // lift permanently
-      } else {
-        // Still at floor — no further HP reduction
+        // Don't process this hit — the floor just lifted; next bullet will kill
         return;
       }
+      // Still at floor — no further HP reduction
+      return;
     }
 
     const newHP = Math.max(this._hpFloor, this.hp - amount);
