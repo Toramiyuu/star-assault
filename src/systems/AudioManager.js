@@ -255,6 +255,9 @@ export class AudioManager {
       return;
     }
 
+    // Already playing this track — don't restart it mid-song
+    if (this._currentMusicKey === key) return;
+
     // Fade out old track
     if (this._currentTrack) {
       const old = this._currentTrack;
