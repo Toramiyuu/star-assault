@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { ArenaManager } from '../systems/ArenaManager.js';
+import { ScoreManager } from '../systems/ScoreManager.js';
 
 export class ResultsScene extends Scene {
     constructor() {
@@ -10,110 +11,114 @@ export class ResultsScene extends Scene {
     create(data) {
         this.cameras.main.setBackgroundColor('#000000');
 
+        // ── Resolve data from both sources: breakdown object OR flat data ─────
+        // GameScenePlayer passes: { breakdown, victory, seed }
+        // Smoke test passes:      { victory, score, kills, wavesCleared, timeSurvived }
         const breakdown = data?.breakdown;
-        const finalScore = breakdown?.finalScore ?? data?.score ?? 0;
         const victory = data?.victory || false;
 
-        const arena = new ArenaManager();
+        const finalScore = breakdown?.finalScore ?? data?.score ?? 0;
+        const totalKills = breakdown?.totalKills ?? data?.kills ?? 0;
+        const wavesCleared = breakdown?.wavesCleared ?? data?.wavesCleared ?? 0;
+        const survivalSeconds = breakdown?.survivalSeconds ?? Math.floor((data?.timeSurvived ?? 0) / 1000);
+        const accuracy = breakdown?.accuracy ?? 100;
+
+        // ── Arena stats recording ─────────────────────────────────────────────
         if (breakdown) {
+            const arena = new ArenaManager();
             arena.recordAttempt(breakdown);
         }
 
-        this.add.text(GAME.WIDTH / 2, 180, victory ? 'VICTORY' : 'GAME OVER', {
-            fontFamily: 'Arial',
-            fontSize: '80px',
-            color: victory ? '#ffd700' : '#ff4444',
-            fontStyle: 'bold',
-            stroke: '#000000',
-            strokeThickness: 5,
-        }).setOrigin(0.5);
+        // ── Letter grade ──────────────────────────────────────────────────────
+        // Create a temporary ScoreManager to use getLetterGradeObj() logic cleanly.
+        const tempSM = new ScoreManager();
+        const { grade, color: gradeColor } = tempSM.getLetterGradeObj(finalScore);
 
-        this.add.text(GAME.WIDTH / 2, 330, finalScore.toLocaleString(), {
-            fontFamily: 'Arial',
-            fontSize: '96px',
-            color: '#ffcc00',
-            fontStyle: 'bold',
-            stroke: '#000000',
-            strokeThickness: 4,
-        }).setOrigin(0.5);
+        // ── Craftpix panel background ─────────────────────────────────────────
+        // Keys loaded by PreloadScene: gui_you_win_window / gui_you_lose_window
+        const panelKey = victory ? 'gui_you_win_window' : 'gui_you_lose_window';
+        const headerKey = victory ? 'gui_you_win_header' : 'gui_you_lose_header';
 
-        if (breakdown) {
-            this.showBreakdown(breakdown, 450);
+        if (this.textures.exists(panelKey)) {
+            const panel = this.add.image(GAME.WIDTH / 2, 960, panelKey)
+                .setDepth(10)
+                .setOrigin(0.5);
+            // Scale panel to fit width (1080px), maintain aspect ratio
+            const scaleFit = Math.min(GAME.WIDTH / panel.width, GAME.HEIGHT / panel.height);
+            panel.setScale(scaleFit);
         }
 
-        const retryBtn = this.add.text(GAME.WIDTH / 2, 1700, '[ TAP TO CONTINUE ]', {
+        if (this.textures.exists(headerKey)) {
+            const header = this.add.image(GAME.WIDTH / 2, 160, headerKey)
+                .setDepth(11)
+                .setOrigin(0.5);
+            const hScale = Math.min((GAME.WIDTH * 0.8) / header.width, 200 / header.height);
+            header.setScale(hScale);
+        }
+
+        // ── Letter grade — most visually dominant element ─────────────────────
+        this.add.text(GAME.WIDTH / 2, 480, grade, {
             fontFamily: 'Arial',
-            fontSize: '40px',
-            color: '#44ff44',
+            fontSize: '240px',
+            color: gradeColor,
             fontStyle: 'bold',
-        }).setOrigin(0.5);
+            stroke: '#000000',
+            strokeThickness: 8,
+        }).setOrigin(0.5).setDepth(20);
 
-        this.tweens.add({
-            targets: retryBtn,
-            alpha: { from: 1, to: 0.3 },
-            duration: 800,
-            yoyo: true,
-            repeat: -1,
-        });
+        // ── Score breakdown ───────────────────────────────────────────────────
+        // Formatted time: mm:ss
+        const mins = Math.floor(survivalSeconds / 60);
+        const secs = survivalSeconds % 60;
+        const timeStr = `${mins}:${String(secs).padStart(2, '0')}`;
 
+        const lineStyle = {
+            fontFamily: 'Arial',
+            fontSize: '44px',
+            color: '#FFFFFF',
+            fontStyle: 'bold',
+            stroke: '#000000',
+            strokeThickness: 3,
+        };
+
+        const lines = [
+            `Score: ${finalScore.toLocaleString()}`,
+            `Waves Cleared: ${wavesCleared}/12`,
+            `Kills: ${totalKills}`,
+            `Time Survived: ${timeStr}`,
+            `Accuracy: ${accuracy}%`,
+        ];
+
+        const LINE_SPACING = 70;
+        let lineY = 800;
+        for (const line of lines) {
+            this.add.text(GAME.WIDTH / 2, lineY, line, lineStyle)
+                .setOrigin(0.5)
+                .setDepth(20);
+            lineY += LINE_SPACING;
+        }
+
+        // ── "See you tomorrow!" messaging — NO Retry button ───────────────────
+        this.add.text(GAME.WIDTH / 2, 1580, 'See you tomorrow!', {
+            fontFamily: 'Arial',
+            fontSize: '56px',
+            color: '#FFFFFF',
+            fontStyle: 'italic',
+            stroke: '#000000',
+            strokeThickness: 3,
+        }).setOrigin(0.5).setDepth(20);
+
+        this.add.text(GAME.WIDTH / 2, 1680, 'Tap anywhere to return to menu', {
+            fontFamily: 'Arial',
+            fontSize: '36px',
+            color: '#AAAAAA',
+            stroke: '#000000',
+            strokeThickness: 2,
+        }).setOrigin(0.5).setDepth(20);
+
+        // ── Input: tap anywhere goes to MenuScene (no Retry) ─────────────────
         this.input.once('pointerdown', () => {
             this.scene.start('Menu');
         });
-    }
-
-    showBreakdown(b, startY) {
-        const labelStyle = { fontFamily: 'Arial', fontSize: '28px', color: '#888888' };
-        const valueStyle = { fontFamily: 'Arial', fontSize: '28px', color: '#ffffff', fontStyle: 'bold' };
-        const headerStyle = { fontFamily: 'Arial', fontSize: '32px', color: '#3399ff', fontStyle: 'bold' };
-        const lx = 200;
-        const rx = GAME.WIDTH - 200;
-        let y = startY;
-        const gap = 44;
-
-        const row = (label, value, style) => {
-            this.add.text(lx, y, label, labelStyle).setOrigin(0, 0.5);
-            this.add.text(rx, y, String(value), style || valueStyle).setOrigin(1, 0.5);
-            y += gap;
-        };
-
-        const header = (text) => {
-            y += 10;
-            this.add.text(GAME.WIDTH / 2, y, text, headerStyle).setOrigin(0.5, 0.5);
-            y += gap;
-        };
-
-        header('COMBAT');
-        row('Wave Reached', b.waveReached);
-        row('Total Kills', b.totalKills);
-        if (b.kills.basic > 0) row('  Basic', b.kills.basic);
-        if (b.kills.elite > 0) row('  Elite', b.kills.elite);
-        if (b.kills.boss > 0) row('  Boss', b.kills.boss);
-        if (b.kills.mine > 0) row('  Mines', b.kills.mine);
-
-        header('ACCURACY');
-        row('Shots Fired', b.shotsFired);
-        row('Shots Hit', b.shotsHit);
-        row('Accuracy', `${b.accuracy}%`);
-        row('Accuracy Mult', `×${b.accuracyMultiplier}`);
-
-        header('BONUSES');
-        row('Survival', `${b.survivalSeconds}s (+${b.survivalBonus})`);
-        row('Perfect Waves', b.perfectWaves);
-        row('Power-ups', b.powerupsCollected);
-
-        header('SCORING');
-        row('Base Score', b.baseScore.toLocaleString());
-        row('+ Survival', `+${b.survivalBonus.toLocaleString()}`);
-        row('× Accuracy', `×${b.accuracyMultiplier}`);
-
-        y += 10;
-        this.add.text(GAME.WIDTH / 2, y, `FINAL: ${b.finalScore.toLocaleString()}`, {
-            fontFamily: 'Arial',
-            fontSize: '44px',
-            color: '#ffcc00',
-            fontStyle: 'bold',
-            stroke: '#000000',
-            strokeThickness: 4,
-        }).setOrigin(0.5, 0.5);
     }
 }
