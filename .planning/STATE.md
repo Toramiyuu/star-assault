@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 
 ## Current Position
 
-Phase: 5 of 7 (Sound Overhaul — COMPLETE)
-Plan: 5 of 5 in current phase — Plans 05-00, 05-01, 05-02, 05-03, 05-04 complete
-Status: Phase 5 COMPLETE — PauseMenu built, volume sliders wired, HUD pause button live
-Last activity: 2026-02-28 — Completed plan 05-04: PauseMenu + HUD pause button + GameScene integration (commit e5c431b)
+Phase: 7 of 7 (Wave Pacing & Scoring Rebalance — IN PROGRESS)
+Plan: 1 of 7 in current phase — Plan 07-00 complete (test scaffolds)
+Status: Phase 7 IN PROGRESS — Test scaffolds committed (wave-config, scoring, results-scene)
+Last activity: 2026-03-01 — Completed plan 07-00: Phase 7 test scaffolds (commit df622fe)
 
-Progress: [███████░░░] 70%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
@@ -74,6 +74,7 @@ Progress: [███████░░░] 70%
 | Phase 05-sound-overhaul P03 | 5 | 2 tasks | 8 files |
 | Phase 05-sound-overhaul P03 | 5 | 2 tasks | 8 files |
 | Phase 05-sound-overhaul P04 | 2 | 1 tasks | 3 files |
+| Phase 07-wave-pacing-scoring-rebalance P00 | 10 | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -125,6 +126,8 @@ Progress: [███████░░░] 70%
 - [Phase 05-03]: announceUpgrade() discards oldest queue entry when full — most recent level-up is most relevant
 - [Phase 05-04]: PauseMenu uses in-canvas Phaser overlay (not separate scene) — consistent with UpgradeCardUI; pause button is Phaser image in HUD constructor at depth 150
 - [Phase 05-04]: Slider drag uses global scene input pointermove (not zone-local) so fast pointer movements beyond zone bounds still update slider; scene.time NOT paused during pause menu — music crossfade tweens must keep running
+- [Phase 07-00]: Warn-not-fail scaffold: all three tests WARN on missing Phase 7 implementation rather than failing — keeps CI green during phased development
+- [Phase 07-00]: results-scene.test.js uses no-JS-error as minimum automated contract since Phaser renders to canvas (no DOM to inspect)
 
 ### Roadmap Evolution
 
@@ -144,6 +147,6 @@ Progress: [███████░░░] 70%
 
 ## Session Continuity
 
-Last session: 2026-02-28
-Stopped at: Completed 05-04-PLAN.md — PauseMenu build + HUD pause button wiring + GameScene integration (commit e5c431b). Phase 05 COMPLETE.
+Last session: 2026-03-01
+Stopped at: Completed 07-00-PLAN.md — Phase 7 test scaffolds: wave-config.test.js, scoring.test.js, results-scene.test.js (commit df622fe). Ready for 07-01.
 Resume file: None
