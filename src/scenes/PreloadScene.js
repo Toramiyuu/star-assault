@@ -137,9 +137,41 @@ export class PreloadScene extends Scene {
     this.load.image("aax-expressions-img", "assets/expressions.png");
     this.load.image("aax-death-img", "assets/deathanimation.png");
 
+    // Legacy background images — kept for safety (bg_base/bg_stars may be referenced
+    // by older code paths); ScrollingBackground now uses craftpix assets instead.
+    // @deprecated — remove once craftpix parallax system is fully confirmed stable
     this.load.image("bg_base", "assets/backgrounds/bg_base.png");
     this.load.image("bg_stars", "assets/backgrounds/bg_stars.png");
     this.load.image("bg_planets", "assets/backgrounds/bg_planets.png");
+
+    // === CRAFTPIX BACKGROUND SYSTEM (Phase 07-03) ===
+    const CP_BASE = 'assets/craftpix-981156-space-shooter-game-kit/';
+    const MAP_BASE = CP_BASE + 'Space-shooter-game-level-map-pack/PNG/Maps/';
+    const VBG_BASE = CP_BASE + 'Space-vertical-game-backgrounds/PNG/';
+
+    // Map base layers (4 area bases — 1080x3000px)
+    for (let m = 1; m <= 4; m++) {
+      const id = String(m).padStart(2, '0');
+      this.load.image(`cp_map_${m}_base`, MAP_BASE + `Map_${id}/Layers/BG_1080x3000.png`);
+    }
+
+    // Vertical BG overlay packs for 3 areas (Space_BG_01, 02, 03)
+    for (let b = 1; b <= 3; b++) {
+      const id = String(b).padStart(2, '0');
+      const folder = VBG_BASE + `Space_BG_${id}/Layers/`;
+      this.load.image(`cp_vbg_${b}_bg`,      folder + 'BG.png');
+      this.load.image(`cp_vbg_${b}_planets`, folder + 'Planets.png');
+      this.load.image(`cp_vbg_${b}_stars`,   folder + 'Stars.png');
+      this.load.image(`cp_vbg_${b}_meteors`, folder + 'Meteors.png');
+    }
+
+    // You_Win / You_Lose GUI panels (needed for Plan 06 results screen)
+    const GUI_BASE = CP_BASE + 'Space-shooter-game-gui/PNG/';
+    this.load.image('gui_you_win_window',  GUI_BASE + 'You_Win/Window.png');
+    this.load.image('gui_you_win_header',  GUI_BASE + 'You_Win/Header.png');
+    this.load.image('gui_you_lose_window', GUI_BASE + 'You_Lose/Window.png');
+    this.load.image('gui_you_lose_header', GUI_BASE + 'You_Lose/Header.png');
+    // === END CRAFTPIX BACKGROUND SYSTEM ===
 
     for (let i = 1; i <= 6; i++) {
       const id = String(i).padStart(2, "0");
