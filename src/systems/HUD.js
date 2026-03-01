@@ -32,13 +32,6 @@ export class HUD {
         this.bossBarFill = null;
         this.bossLabel   = null;
 
-        // Pause button — in-canvas Phaser image (wired to pauseMenu on scene)
-        this._pauseBtn = scene.add.image(GAME.WIDTH - 60, 50, 'pause_btn')
-            .setScale(0.8)
-            .setDepth(150)
-            .setScrollFactor(0)
-            .setInteractive({ useHandCursor: true })
-            .on('pointerdown', () => { scene.pauseMenu?.show(); });
     }
 
     update(score, hp) {

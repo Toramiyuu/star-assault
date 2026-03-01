@@ -100,6 +100,22 @@
             gap: 1px;
             flex-shrink: 0;
         }
+
+        /* Pause button */
+        #pause-btn {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.25);
+            border-radius: 6px;
+            color: #fff;
+            font-size: 16px;
+            line-height: 1;
+            padding: 4px 8px;
+            cursor: pointer;
+            flex-shrink: 0;
+            margin-left: 8px;
+            opacity: 0.8;
+        }
+        #pause-btn:active { opacity: 0.5; }
         #score-text {
             font-size: 20px;
             font-weight: bold;
@@ -156,6 +172,7 @@
             <div id="score-text">0</div>
             <div id="streak-text"></div>
         </div>
+        <button id="pause-btn" onclick="window.__pauseGame?.()">⏸</button>
     </div>
 
     <div id="hud-bottom">

@@ -8,6 +8,12 @@ export class MenuScene extends Scene {
   }
 
   create() {
+    // Start menu music immediately — file loaded by PreloadScene
+    if (this.cache.audio.exists('music_menu')) {
+      this._menuMusic = this.sound.add('music_menu', { loop: true, volume: 0.7 });
+      this._menuMusic.play();
+    }
+
     this.arena = new ArenaManager();
     const devMode =
       new URLSearchParams(window.location.search).get("dev") === "1";
@@ -102,6 +108,7 @@ export class MenuScene extends Scene {
       });
 
       this.input.once("pointerdown", () => {
+        this._menuMusic?.stop();
         this.scene.start("Game", { seed, dev: devMode });
       });
     } else {
@@ -141,6 +148,7 @@ export class MenuScene extends Scene {
       }
 
       this.input.keyboard.once("keydown-D", () => {
+        this._menuMusic?.stop();
         this.scene.start("Game", { seed, dev: devMode });
       });
       this.showLeaderboard(1350);

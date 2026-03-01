@@ -25,7 +25,6 @@ import { UpgradeManager } from "../systems/UpgradeManager.js";
 import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
 import { FloatingTextManager } from "../ui/FloatingTextManager.js";
-import { VoiceManager } from "../systems/VoiceManager.js";
 import { PauseMenu } from "../ui/PauseMenu.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
@@ -75,7 +74,7 @@ export class GameScene extends Scene {
     // here ensures volumes are set before PauseMenu reads them for initial slider positions)
     PauseMenu.loadFromLocalStorage(this.audio);
     this.pauseMenu = new PauseMenu(this, this.audio);
-    this.voice = new VoiceManager(this, this.audio);
+    window.__pauseGame = () => this.pauseMenu?.show();
     this.bg = new ScrollingBackground(this);
     this.explosions = new Explosions(this);
     this.hud = new HUD(this);
@@ -294,7 +293,6 @@ export class GameScene extends Scene {
     this.hp--;
     this.waveManager.markDamageTaken();
     this.audio.playPlayerHit();
-    this.voice?.fireChatter('player_hit');
     this.cameras.main.shake(180, 0.004);
 
     // Red edge vignette
@@ -429,7 +427,7 @@ export class GameScene extends Scene {
       window.removeEventListener("keyup", this._onDevKeyUp);
     }
     if (this.floatingText) this.floatingText.reset();
-    this.voice?.destroy();
+    window.__pauseGame = null;
     this.pauseMenu = null;
   }
 
