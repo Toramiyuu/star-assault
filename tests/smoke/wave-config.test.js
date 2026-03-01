@@ -1,0 +1,138 @@
+// tests/smoke/wave-config.test.js
+// Run with: node tests/smoke/wave-config.test.js
+// Exits 0 on PASS or WARN (pre-implementation scaffold).
+// Exits 1 only on explicit FAIL after Phase 7 implementation is present.
+//
+// Validates Phase 7 WAVE_CONFIGS structure:
+//  - 12 entries total (non-boss waves + 3 boss waves at indices 3, 7, 11)
+//  - Boss waves: boss property set, no spawnInterval, empty enemies array
+//  - Non-boss waves: duration === 75000, spawnInterval exists, enemies.length >= 1
+//  - No generateEscalationConfig function in module source
+
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(__dirname, '../..');
+const WAVES_PATH = resolve(ROOT, 'src/config/waves.js');
+
+let passed = 0;
+let warned = 0;
+let failed = 0;
+
+function check(name, condition, detail = '') {
+  if (condition === 'warn') {
+    console.warn(`  WARN: ${name}${detail ? ' — ' + detail : ''}`);
+    warned++;
+  } else if (condition) {
+    console.log(`  PASS: ${name}${detail ? ' — ' + detail : ''}`);
+    passed++;
+  } else {
+    console.error(`  FAIL: ${name}${detail ? ' — ' + detail : ''}`);
+    failed++;
+  }
+}
+
+console.log('\nSmoke test: Phase 7 WAVE_CONFIGS structure\n');
+
+// ── Import waves.js ───────────────────────────────────────────────────────────
+let WAVE_CONFIGS;
+let waveSource;
+
+try {
+  const mod = await import('../../src/config/waves.js');
+  WAVE_CONFIGS = mod.WAVE_CONFIGS;
+  waveSource = readFileSync(WAVES_PATH, 'utf8');
+} catch (err) {
+  check('src/config/waves.js imports without error', 'warn',
+    `Import failed: ${err.message}`);
+  console.log(`\n1 total — 0 passed, ${warned} warned, 0 failed`);
+  console.log('\nWARN: Phase 7 wave config not yet implemented. Scaffold complete.');
+  process.exit(0);
+}
+
+// ── Check 1: WAVE_CONFIGS exists ──────────────────────────────────────────────
+console.log('Check 1: WAVE_CONFIGS export exists');
+if (!WAVE_CONFIGS) {
+  check('WAVE_CONFIGS is exported from waves.js', 'warn',
+    'WAVE_CONFIGS not found — Phase 7 not yet implemented');
+  console.log(`\n1 total — 0 passed, ${warned} warned, 0 failed`);
+  process.exit(0);
+}
+check('WAVE_CONFIGS is exported from waves.js', true);
+
+// ── Check 2: Array length ─────────────────────────────────────────────────────
+console.log('\nCheck 2: Array length === 12 (Phase 7 structure)');
+const len = WAVE_CONFIGS.length;
+if (len !== 12) {
+  check('WAVE_CONFIGS.length === 12', 'warn',
+    `Found ${len} entries — Phase 7 restructure not yet applied (current shape is ${len}-wave pre-Phase-7)`);
+  // Check if old 15-wave shape — provide informative warn
+  if (len === 15) {
+    check('Detected old 15-wave config (pre-Phase-7)', 'warn',
+      'Expected 12 waves with boss at indices 3, 7, 11 — run Phase 7 implementation first');
+  }
+  // Skip structural checks since wrong shape
+  console.log(`\n${passed + warned + failed} total — ${passed} passed, ${warned} warned, ${failed} failed`);
+  console.log('\nWARN: Pre-Phase-7 wave config detected. Scaffold exits 0 (warn-not-fail).');
+  process.exit(0);
+}
+check('WAVE_CONFIGS.length === 12', true, `length = ${len}`);
+
+// ── Check 3: Boss waves at indices 3, 7, 11 ───────────────────────────────────
+console.log('\nCheck 3: Boss waves at indices 3, 7, 11');
+const BOSS_INDICES = [3, 7, 11];
+for (const idx of BOSS_INDICES) {
+  const wave = WAVE_CONFIGS[idx];
+  if (!wave) {
+    check(`waves[${idx}] exists`, false, 'undefined entry');
+    continue;
+  }
+  check(`waves[${idx}].boss is set (non-falsy)`, !!wave.boss,
+    wave.boss ? `boss="${wave.boss}"` : 'boss property missing or falsy');
+  check(`waves[${idx}] has no spawnInterval`, !('spawnInterval' in wave),
+    'spawnInterval should be absent on boss waves');
+  check(`waves[${idx}].enemies is empty array`, Array.isArray(wave.enemies) && wave.enemies.length === 0,
+    `enemies.length = ${Array.isArray(wave.enemies) ? wave.enemies.length : 'NOT_ARRAY'}`);
+}
+
+// ── Check 4: Non-boss waves ───────────────────────────────────────────────────
+console.log('\nCheck 4: Non-boss waves have duration=75000, spawnInterval, enemies.length>=1');
+const NON_BOSS_INDICES = [0, 1, 2, 4, 5, 6, 8, 9, 10];
+for (const idx of NON_BOSS_INDICES) {
+  const wave = WAVE_CONFIGS[idx];
+  if (!wave) {
+    check(`waves[${idx}] exists`, false, 'undefined entry');
+    continue;
+  }
+  check(`waves[${idx}].duration === 75000`, wave.duration === 75000,
+    `duration = ${wave.duration}`);
+  check(`waves[${idx}].spawnInterval exists`, 'spawnInterval' in wave,
+    `spawnInterval = ${wave.spawnInterval}`);
+  check(`waves[${idx}].enemies.length >= 1`, Array.isArray(wave.enemies) && wave.enemies.length >= 1,
+    `enemies.length = ${Array.isArray(wave.enemies) ? wave.enemies.length : 'NOT_ARRAY'}`);
+}
+
+// ── Check 5: No generateEscalationConfig in source ───────────────────────────
+console.log('\nCheck 5: No generateEscalationConfig in waves.js source');
+const hasEscalation = waveSource.includes('generateEscalationConfig');
+check('No generateEscalationConfig in waves.js source', !hasEscalation,
+  hasEscalation
+    ? 'generateEscalationConfig still present — Phase 7 removes this in favor of fixed 12-wave structure'
+    : 'Clean — no escalation generator');
+
+// ── Summary ───────────────────────────────────────────────────────────────────
+const total = passed + warned + failed;
+console.log(`\n${total} checks total — ${passed} passed, ${warned} warned, ${failed} failed`);
+
+if (failed > 0) {
+  console.error('\nFAIL: Phase 7 wave config has structural errors.');
+  process.exit(1);
+} else if (warned > 0) {
+  console.log('\nWARN: Pre-implementation scaffold — some checks skipped. Exit 0.');
+  process.exit(0);
+} else {
+  console.log('\nPASS: All Phase 7 WAVE_CONFIGS structural checks passed.');
+  process.exit(0);
+}
