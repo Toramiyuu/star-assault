@@ -184,6 +184,9 @@ export class WaveManager {
     this.scene.hud?.setWaveTimer?.(75000, 75000);
     this.scene.hud?.hideWaveTimer?.();
 
+    // Wave-clear score bonus (500 × wave number)
+    this.scene.scoreManager?.addWaveClear?.(this.currentWave);
+
     // Perfect wave bonus
     if (!this.waveDamageTaken) {
       this.scene.score = (this.scene.score || 0) + SCORING.PERFECT_WAVE;

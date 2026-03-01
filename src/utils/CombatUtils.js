@@ -59,9 +59,11 @@ export function killEnemy(scene, enemy) {
   // 5. Camera shake
   scene.cameras.main.shake(80, 0.003);
 
-  // 6. Score
+  // 6. Score — apply kill-streak multiplier
   const killType = isElite ? 'elite' : 'basic';
-  const pts = scene.scoreManager.addKill(killType) * scene.powerups.getScoreMultiplier();
+  const streak = scene.killStreak || 0; // read BEFORE incrementing (step 8 below)
+  const streakMult = scene.scoreManager.getStreakMultiplier(streak);
+  const pts = scene.scoreManager.addKill(killType, streakMult) * scene.powerups.getScoreMultiplier();
   scene.score = scene.scoreManager.score;
 
   // 7. Floating score text

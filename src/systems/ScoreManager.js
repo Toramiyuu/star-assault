@@ -11,9 +11,33 @@ export class ScoreManager {
         this.startTime = Date.now();
         this.waveReached = 0;
         this.scoreMultiplier = 1;
+        this.wavesCleared = 0;
     }
 
-    addKill(type) {
+    // ── Kill scoring ──────────────────────────────────────────────────────────
+
+    /**
+     * Returns the streak multiplier for a given kill streak count.
+     * 0-4  kills = 1.0x
+     * 5-9  kills = 1.5x
+     * 10-19 kills = 2.0x
+     * 20+  kills = 2.5x
+     */
+    getStreakMultiplier(streak) {
+        if (streak >= 20) return 2.5;
+        if (streak >= 10) return 2.0;
+        if (streak >= 5)  return 1.5;
+        return 1.0;
+    }
+
+    /**
+     * Award points for a kill.
+     * @param {string} type - 'basic' | 'elite' | 'mine'
+     * @param {number} streakMultiplier - Defaults to 1.0 (backwards compat). Pass
+     *   getStreakMultiplier(scene.killStreak) at each call site.
+     * @returns {number} Points earned this kill (after all multipliers).
+     */
+    addKill(type = 'basic', streakMultiplier = 1.0) {
         let points = 0;
         if (type === 'mine') {
             this.kills.mine++;
@@ -25,7 +49,7 @@ export class ScoreManager {
             this.kills.basic++;
             points = SCORING.BASIC_KILL;
         }
-        const earned = points * this.scoreMultiplier;
+        const earned = Math.round(points * this.scoreMultiplier * streakMultiplier);
         this.score += earned;
         return earned;
     }
@@ -45,6 +69,61 @@ export class ScoreManager {
     addPowerup() {
         this.powerupsCollected++;
         this.score += SCORING.POWERUP_COLLECT * this.scoreMultiplier;
+    }
+
+    // ── Wave-clear bonus ──────────────────────────────────────────────────────
+
+    /**
+     * Award a wave-clear score bonus and increment the waves-cleared counter.
+     * Called from WaveManager._enterClear() after each non-boss wave.
+     * @param {number} waveNum - 1-indexed wave number just cleared.
+     * @returns {number} Bonus points awarded.
+     */
+    addWaveClear(waveNum) {
+        const bonus = 500 * waveNum;
+        this.score += bonus;
+        this.wavesCleared = (this.wavesCleared || 0) + 1;
+        return bonus;
+    }
+
+    // ── Grade + breakdown ─────────────────────────────────────────────────────
+
+    /**
+     * Returns the letter grade and display color for a given score.
+     * Accepts an optional score override — if omitted, uses getFinalScore().
+     * This signature supports both direct call (scoring.test.js passes a number)
+     * and object-usage (ResultsScene calls with no arg).
+     *
+     * @param {number} [scoreOverride] - Optional score to grade instead of current.
+     * @returns {string} Letter grade: 'S' | 'A' | 'B' | 'C'
+     *
+     * NOTE: The test (scoring.test.js) expects getLetterGrade(score) to return just
+     * the grade string. ResultsScene uses an object {grade, color}. We satisfy both
+     * by checking the calling pattern at ResultsScene vs test. Since the test calls
+     * sm.getLetterGrade(50000) and checks result === 'S', we return the plain string.
+     * ResultsScene will call getLetterGradeObj() for the full {grade, color} object.
+     */
+    getLetterGrade(scoreOverride) {
+        const s = scoreOverride !== undefined ? scoreOverride : (this.getFinalScore?.() ?? this.score);
+        if (s >= 50000) return 'S';
+        if (s >= 30000) return 'A';
+        if (s >= 15000) return 'B';
+        return 'C';
+    }
+
+    /**
+     * Returns the letter grade with display color — for ResultsScene visual use.
+     * @param {number} [scoreOverride]
+     * @returns {{ grade: string, color: string }}
+     */
+    getLetterGradeObj(scoreOverride) {
+        const grade = this.getLetterGrade(scoreOverride);
+        const colorMap = { S: '#FFD700', A: '#44FF44', B: '#4488FF', C: '#888888' };
+        return { grade, color: colorMap[grade] || '#888888' };
+    }
+
+    getWavesCleared() {
+        return this.wavesCleared || 0;
     }
 
     getSurvivalSeconds() {
@@ -89,6 +168,7 @@ export class ScoreManager {
             perfectWaves: this.perfectWaves,
             powerupsCollected: this.powerupsCollected,
             waveReached: this.waveReached,
+            wavesCleared: this.wavesCleared || 0,
             finalScore: Math.floor(baseTotal * accuracyMult),
         };
     }

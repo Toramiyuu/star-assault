@@ -105,6 +105,20 @@ export class HUD {
         return 'rgb(255,0,0)';
     }
 
+    /**
+     * Update the live score display in the HUD.
+     * Uses the same DOM element as update() — formats with toLocaleString()
+     * for comma-separated thousands (e.g. "12,500").
+     * @param {number} score
+     */
+    setScore(score) {
+        const formatted = Number(score).toLocaleString();
+        if (formatted !== this._lastScoreFormatted) {
+            this._lastScoreFormatted = formatted;
+            if (elScore) elScore.textContent = formatted;
+        }
+    }
+
     setWave(waveNum) {
         elWave.textContent = `WAVE ${waveNum}`;
     }
