@@ -507,30 +507,24 @@ export class WaveManager {
   }
 
   getEdgeSpawnPosition() {
-    const edge = Math.floor(this.random() * 4);
+    // Vertical shooter: bias heavily toward top. 75% top, 25% split left/right.
+    // No bottom spawns — enemies should never appear below the player.
+    const roll = this.random();
     const player = this.scene.player;
     let x, y;
 
-    switch (edge) {
-      case 0: // top
-        x = this.random() * GAME.WIDTH;
-        y = -60;
-        break;
-      case 1: // bottom
-        x = this.random() * GAME.WIDTH;
-        y = GAME.HEIGHT + 60;
-        break;
-      case 2: // left
-        x = -60;
-        y = 100 + this.random() * (GAME.HEIGHT - 200);
-        break;
-      case 3: // right
-        x = GAME.WIDTH + 60;
-        y = 100 + this.random() * (GAME.HEIGHT - 200);
-        break;
-      default:
-        x = this.random() * GAME.WIDTH;
-        y = -60;
+    if (roll < 0.75) {
+      // top
+      x = this.random() * GAME.WIDTH;
+      y = -60;
+    } else if (roll < 0.875) {
+      // left
+      x = -60;
+      y = 80 + this.random() * (GAME.HEIGHT * 0.5);
+    } else {
+      // right
+      x = GAME.WIDTH + 60;
+      y = 80 + this.random() * (GAME.HEIGHT * 0.5);
     }
 
     // Never spawn within 100px of player

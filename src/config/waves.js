@@ -1,13 +1,16 @@
 // Enemy type base stats for horde-survival mode.
-// HP scaled up 4× from original values because the always-on 3-shot spread
-// would one-shot everything at the old values. Target: grunt takes ~3 full
-// salvos to kill (base damage), tougher types take proportionally longer.
+// HP tuned for 3-shot-spread base gun at 10 damage/bullet:
+//   grunt: 20HP — dies to 1 direct salvo (all 3 bullets hit) or 2 single bullets
+//   zigzagger: 30HP — 2 salvos or ~3 bullets
+//   diver: 40HP — 2-3 salvos
+//   formation_leader: 80HP — shield absorbs first hit, then ~3-4 salvos
+//   bomber: 100HP — tanky, meant to reach player if not focused
 export const ENEMY_TYPES = {
   grunt: {
     faction: 'ufo',
     sprites: ['cp_ufo_ship_01', 'cp_ufo_ship_02'],
     speed: 90,
-    hp: 40,
+    hp: 20,
     fireRate: 3000,
     tint: null,
   },
@@ -15,7 +18,7 @@ export const ENEMY_TYPES = {
     faction: 'pirate',
     sprites: ['cp_pir_ship_01', 'cp_pir_ship_02'],
     speed: 110,
-    hp: 60,
+    hp: 30,
     fireRate: 5000,
     tint: 0x00ffff,
   },
@@ -23,7 +26,7 @@ export const ENEMY_TYPES = {
     faction: 'pirate',
     sprites: ['cp_pir_ship_03', 'cp_pir_ship_04'],
     speed: 200,
-    hp: 75,
+    hp: 40,
     fireRate: 9999,
     tint: 0xff4444,
   },
@@ -31,7 +34,7 @@ export const ENEMY_TYPES = {
     faction: 'enemy',
     sprites: ['cp_enem_ship_01', 'cp_enem_ship_02'],
     speed: 70,
-    hp: 120,
+    hp: 80,
     fireRate: 4500,
     tint: 0xffff00,
     shield: 2,
@@ -40,7 +43,7 @@ export const ENEMY_TYPES = {
     faction: 'enemy',
     sprites: ['cp_enem_ship_03', 'cp_enem_ship_04'],
     speed: 60,
-    hp: 160,
+    hp: 100,
     fireRate: 9999,
     tint: 0xff6600,
     shield: 2,
@@ -75,7 +78,7 @@ export const WAVE_CONFIGS = [
     waveNum: 1,
     duration: 75000,
     spawnInterval: 700,
-    minAlive: 20,
+    minAlive: 12,
     hpMultiplier: 1.0,
     contactRusherRatio: 0.0,
     enemies: [
@@ -87,7 +90,7 @@ export const WAVE_CONFIGS = [
     waveNum: 2,
     duration: 75000,
     spawnInterval: 650,
-    minAlive: 25,
+    minAlive: 15,
     hpMultiplier: 1.1,
     contactRusherRatio: 0.1,
     enemies: [
@@ -99,7 +102,7 @@ export const WAVE_CONFIGS = [
     waveNum: 3,
     duration: 75000,
     spawnInterval: 600,
-    minAlive: 28,
+    minAlive: 18,
     hpMultiplier: 1.2,
     contactRusherRatio: 0.15,
     enemies: [
