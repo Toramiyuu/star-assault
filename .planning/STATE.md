@@ -80,6 +80,7 @@ Progress: [█████████░] 88%
 | Phase 07 P03 | 8 | 2 tasks | 6 files |
 | Phase 07-wave-pacing-scoring-rebalance P06 | 3 | 2 tasks | 5 files |
 | Phase 07-wave-pacing-scoring-rebalance P07 | 5 | 3 tasks | 2 files |
+| Phase 07-wave-pacing-scoring-rebalance P04 | 9 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -148,6 +149,9 @@ Progress: [█████████░] 88%
 - [Phase 07-07]: P06 (Dark Matter Core): damage 10/20/35 -> 5/10/15; fire rate 0.5/1.0/1.5 -> 0.3/0.6/1.0 — prevents single-card near-cap violation and I-win stacking
 - [Phase 07-07]: R05 (Singularity Engine) L3 dmgMultiplier 2.5->2.0 in card data to match PLAYER.DMG_MULT_CAP; UpgradeManager clamps via Math.min(rawMult, multCap)
 - [Phase 07-07]: AoE card per-card weight override: u.weight field added to B03/B07/P03/R01; UpgradeManager drawCards uses u.weight??rarity_weight for surgical AoE boosting at density
+- [Phase 07-04]: AreaBoss separated from BossManager.spawn() legacy path — boss_01/boss_02 get dedicated spawnBoss() method; boss_aax unchanged
+- [Phase 07-04]: Homing missile via bullet.update() override with per-frame velocity steering (max 45 deg/s), self-destructs after 4000ms
+- [Phase 07-04]: HP floor lifted after 5x hpFloor overflow absorbed — gradual boss attrition rather than hard insta-kill cap
 
 ### Roadmap Evolution
 
