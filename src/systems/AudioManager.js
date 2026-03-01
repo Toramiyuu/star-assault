@@ -102,19 +102,19 @@ export class AudioManager {
   // ── Weapon SFX methods ───────────────────────────────────────────────────────
 
   playWeaponMainGun() {
-    this.playSFX('weapon_main_gun', 0.45);
+    this.playSFX('weapon_main_gun', 0.3);   // fires constantly — keep low to avoid fatigue
   }
 
   playWeaponOrbitalCannon() {
-    this.playSFX('weapon_orbital_cannon', 0.65);
+    this.playSFX('weapon_orbital_cannon', 0.55);
   }
 
   playWeaponRearGuard() {
-    this.playSFX('weapon_rear_guard', 0.4);
+    this.playSFX('weapon_rear_guard', 0.28); // fires constantly — keep low
   }
 
   playWeaponHoming() {
-    this.playSFX('weapon_homing', 0.6);
+    this.playSFX('weapon_homing', 0.5);
   }
 
   /**
@@ -153,8 +153,8 @@ export class AudioManager {
       boost: 'pickup_boost',
       elite_shard: 'pickup_elite_shard',
     };
-    this.playSFX(MAP[type] ?? 'pickup_boost', 0.65);
-    if (type === 'magnet') this.playSFX('magnet_activate', 0.55);
+    this.playSFX(MAP[type] ?? 'pickup_boost', 0.5);  // pickups are frequent — moderate level
+    if (type === 'magnet') this.playSFX('magnet_activate', 0.45);
   }
 
   // ── Hit + death SFX ──────────────────────────────────────────────────────────
@@ -185,7 +185,7 @@ export class AudioManager {
    * Bomb detonation — massive boom SFX.
    */
   playBombDetonate() {
-    this.playSFX('bomb_detonate', 1.0);
+    this.playSFX('bomb_detonate', 0.8); // strong but below ceiling — avoids clipping with overlapping SFX
   }
 
   playXPCollect() {
