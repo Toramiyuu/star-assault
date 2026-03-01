@@ -162,7 +162,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6
 **Goal:** Complete game redesign — 12-wave arc with 3 area bosses, Survivor.io enemy density, 3-shot default weapon, craftpix parallax backgrounds, choreographed boss attack patterns, and a FiGGYZ World daily-play results screen with letter grades and "See you tomorrow!" messaging
 **Requirements**: WAVE-STRUCT-01, WAVE-STRUCT-02, WAVE-STRUCT-03, DIFF-01, DIFF-02, WEAPON-01, UPGR-01, BG-01, BG-02, BG-03, BOSS-01, BOSS-02, BOSS-03, SCORE-01, SCORE-02, SCORE-03
 **Depends on:** Phase 6
-**Plans:** 7 plans
+**Plans:** 8 plans
 
 Plans:
 - [ ] 07-00-PLAN.md — Wave 0: scaffold wave-config.test.js and scoring.test.js (Nyquist test scaffolds)
@@ -172,3 +172,4 @@ Plans:
 - [ ] 07-04-PLAN.md — Area Boss 1 (wave 4, craftpix Boss_01, 3 attack phases) + Area Boss 2 (wave 8, craftpix Boss_02, 3 attack phases)
 - [ ] 07-05-PLAN.md — Alex Final Boss Phase 2 redesign: choreographed 8s attack rhythm in Phase 1; Dark Souls-esque HP-refill transformation at 25%; enhanced Phase 2 attack set
 - [ ] 07-06-PLAN.md — ScoreManager: streak multiplier + letter grade + wave-clear bonus; HUD live score counter; ResultsScene craftpix You_Win panel + letter grade + "See you tomorrow!"
+- [ ] 07-07-PLAN.md — Full 40-card upgrade redesign: power-ceiling compliance (DAMAGE_CAP=60), AoE weight increases, cumulative-values audit, synergy reference consistency
