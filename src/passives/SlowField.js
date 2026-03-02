@@ -37,7 +37,29 @@ export class SlowField extends PassiveCCBase {
       const dx = e.x - player.x;
       const dy = e.y - player.y;
       const inRange = Math.sqrt(dx * dx + dy * dy) < radius;
-      e.setData('slowFactor', inRange ? factor : 1.0);
+      if (inRange) {
+        e.setData('slowFactor', factor);
+        // Apply CC visual tint — only if not already applied and not in a hit flash
+        if (!e.getData('ccTint')) {
+          e.setData('ccTint', 0x4499ff);
+          if (!e.getData('_flashTimer')) {
+            e.setTintFill(0x4499ff);
+          }
+        }
+      } else {
+        e.setData('slowFactor', 1.0);
+        // Remove CC tint when leaving slow range
+        if (e.getData('ccTint') === 0x4499ff) {
+          e.setData('ccTint', null);
+          if (!e.getData('_flashTimer')) {
+            if (e.getData('isElite')) {
+              e.setTint(0xffd700);
+            } else {
+              e.clearTint();
+            }
+          }
+        }
+      }
     }
 
     // Bosses — user decision: all passive effects apply to bosses, no boss immunity.
@@ -74,10 +96,30 @@ export class SlowField extends PassiveCCBase {
   onDestroy() {
     // Critical: reset all enemy slowFactors to prevent permanent slow bug
     this.manager.resetAllSlowFactors?.();
+    // Clear CC tint from all enemies
+    const enemies = this.scene.enemies?.getChildren?.() || [];
+    for (const e of enemies) {
+      if (e.active && e.getData('ccTint') === 0x4499ff) {
+        e.setData('ccTint', null);
+        if (!e.getData('_flashTimer')) {
+          if (e.getData('isElite')) {
+            e.setTint(0xffd700);
+          } else {
+            e.clearTint();
+          }
+        }
+      }
+    }
     // Also reset boss sprites
     const areaBossSprite = this.scene.boss?.areaBoss?.sprite;
-    if (areaBossSprite?.active) areaBossSprite.setData('slowFactor', 1.0);
+    if (areaBossSprite?.active) {
+      areaBossSprite.setData('slowFactor', 1.0);
+      areaBossSprite.setData('ccTint', null);
+    }
     const aaxBossSprite = this.scene.boss?.aaxBoss?.sprite;
-    if (aaxBossSprite?.active) aaxBossSprite.setData('slowFactor', 1.0);
+    if (aaxBossSprite?.active) {
+      aaxBossSprite.setData('slowFactor', 1.0);
+      aaxBossSprite.setData('ccTint', null);
+    }
   }
 }

@@ -66,9 +66,6 @@ export function killEnemy(scene, enemy) {
   const pts = scene.scoreManager.addKill(killType, streakMult) * scene.powerups.getScoreMultiplier();
   scene.score = scene.scoreManager.score;
 
-  // 7. Floating score text
-  scene.showFloatingText(x, y - 30, `+${pts}`, '#ff9900');
-
   // 8. Kill streak + milestone voice chatter every 5 kills
   scene.killStreak = (scene.killStreak || 0) + 1;
   if (scene.killStreak % 5 === 0) {
@@ -195,8 +192,14 @@ export function flashEnemy(scene, enemy, flashColor, duration) {
       if (enemy.getData('isElite')) {
         enemy.setTint(0xffd700);
       } else {
-        const bt = enemy.getData('baseTint');
-        bt ? enemy.setTint(bt) : enemy.clearTint();
+        // Restore CC tint (e.g., SlowField blue) if active, otherwise bare clear
+        const ccTint = enemy.getData('ccTint');
+        if (ccTint) {
+          enemy.setTintFill(ccTint);
+        } else {
+          const bt = enemy.getData('baseTint');
+          bt ? enemy.setTint(bt) : enemy.clearTint();
+        }
       }
     }
     enemy.setData('_flashTimer', null);
