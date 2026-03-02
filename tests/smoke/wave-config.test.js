@@ -122,17 +122,76 @@ check('No generateEscalationConfig in waves.js source', !hasEscalation,
     ? 'generateEscalationConfig still present — Phase 7 removes this in favor of fixed 12-wave structure'
     : 'Clean — no escalation generator');
 
+// ── Phase 10 Checks ───────────────────────────────────────────────────────────
+console.log('\n── Phase 10 Checks ──────────────────────────────────────────────────');
+
+// Check P10-A: AAXBoss bossHP: 3000 (0-HP bug fix)
+console.log('\nCheck P10-A: AAXBoss wave 12 has bossHP field');
+const w12 = WAVE_CONFIGS.find(w => w.waveNum === 12);
+if (!w12?.bossHP) {
+  check('aaxBoss wave-12 bossHP: 3000', 'warn',
+    'bossHP absent — boss spawns with 0 HP (will be fixed in Plan 10-01)');
+} else {
+  check('aaxBoss wave-12 bossHP: 3000', w12.bossHP === 3000, `bossHP = ${w12.bossHP}`);
+}
+
+// Check P10-B: Wave 11 grunt HP >= 60 (requires 4x hpMultiplier)
+console.log('\nCheck P10-B: Wave 11 grunt effective HP >= 60');
+const w11 = WAVE_CONFIGS.find(w => w.waveNum === 11);
+const gruntBaseHP = 20; // ENEMY_TYPES.grunt.hp (hardcoded here to avoid import complexity)
+const w11GruntHP = gruntBaseHP * (w11?.hpMultiplier || 1);
+if (w11GruntHP < 60) {
+  check('wave-11 grunt HP >= 60 (4-hit target at base damage)', 'warn',
+    `actual: ${w11GruntHP} (hpMultiplier=${w11?.hpMultiplier}) — Plan 10-02 will raise to 4.0x`);
+} else {
+  check('wave-11 grunt HP >= 60 (4-hit target at base damage)', true,
+    `grunt HP = ${w11GruntHP} (hpMultiplier=${w11?.hpMultiplier})`);
+}
+
+// Check P10-C: hpMultiplier curve steepness — wave 9 >= 3.0
+console.log('\nCheck P10-C: Wave 9 hpMultiplier >= 3.0 (steep late scaling)');
+const w9 = WAVE_CONFIGS.find(w => w.waveNum === 9);
+if ((w9?.hpMultiplier || 0) < 3.0) {
+  check('wave-9 hpMultiplier >= 3.0', 'warn',
+    `actual: ${w9?.hpMultiplier} — Plan 10-02 will raise to 3.0`);
+} else {
+  check('wave-9 hpMultiplier >= 3.0', true, `hpMultiplier = ${w9?.hpMultiplier}`);
+}
+
+// Check P10-D: Demolitions card in UPGRADES pool
+console.log('\nCheck P10-D: UPGRADES array contains Demolitions (DEMO-01) card');
+let UPGRADES;
+try {
+  const upgMod = await import('../../src/config/upgrades.js');
+  UPGRADES = upgMod.UPGRADES;
+} catch (err) {
+  UPGRADES = null;
+  check('src/config/upgrades.js imports without error', 'warn',
+    `Import failed: ${err.message}`);
+}
+
+if (UPGRADES) {
+  const demoCard = UPGRADES.find(u => u.id?.startsWith('DEMO'));
+  if (!demoCard) {
+    check('UPGRADES contains at least one DEMO card (Demolitions)', 'warn',
+      'No DEMO-* card found — Plan 10-03 will add DEMO-01/02/03');
+  } else {
+    check('UPGRADES contains at least one DEMO card (Demolitions)', true,
+      `Found: ${demoCard.id} — "${demoCard.name}"`);
+  }
+}
+
 // ── Summary ───────────────────────────────────────────────────────────────────
 const total = passed + warned + failed;
 console.log(`\n${total} checks total — ${passed} passed, ${warned} warned, ${failed} failed`);
 
 if (failed > 0) {
-  console.error('\nFAIL: Phase 7 wave config has structural errors.');
+  console.error('\nFAIL: Wave config checks have structural errors.');
   process.exit(1);
 } else if (warned > 0) {
   console.log('\nWARN: Pre-implementation scaffold — some checks skipped. Exit 0.');
   process.exit(0);
 } else {
-  console.log('\nPASS: All Phase 7 WAVE_CONFIGS structural checks passed.');
+  console.log('\nPASS: All wave config structural checks passed (Phase 7 + Phase 10).');
   process.exit(0);
 }
