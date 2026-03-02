@@ -87,16 +87,30 @@ export class AudioManager {
   // ── Core SFX engine ──────────────────────────────────────────────────────────
 
   /**
-   * Play a named SFX with polyphony limiting.
+   * Play a named SFX with polyphony limiting and optional priority.
    * Gracefully skips if key not in cache (files not yet generated).
+   *
+   * @param {string} key
+   * @param {number} volume - base volume (0-1), scaled by sfxVolume channel
+   * @param {'high'|'normal'|'low'} [priority='normal'] - 'low' ducks at high concurrency (8+ sounds)
    */
-  playSFX(key, volume = 0.7) {
+  playSFX(key, volume = 0.7, priority = 'normal') {
     if (!this._scene) return;
     if (!this._scene.cache.audio.exists(key)) return;
     const max = MAX_SIMULTANEOUS[key] ?? 5;
     const active = this._scene.sound.getAll(key).filter(s => s.isPlaying).length;
     if (active >= max) return;
-    this._scene.sound.play(key, { volume: volume * this._sfxVolume });
+
+    // Priority ducking: low-priority sounds reduce to 30% volume during heavy combat
+    let effectiveVolume = volume * this._sfxVolume;
+    if (priority === 'low') {
+      const totalActive = this._scene.sound.sounds?.filter(s => s.isPlaying).length ?? 0;
+      if (totalActive >= 8) {
+        effectiveVolume *= 0.3;
+      }
+    }
+
+    this._scene.sound.play(key, { volume: effectiveVolume });
   }
 
   // ── Weapon SFX methods ───────────────────────────────────────────────────────
@@ -160,21 +174,24 @@ export class AudioManager {
   // ── Hit + death SFX ──────────────────────────────────────────────────────────
 
   playHitImpact() {
-    this.playSFX('hit_impact', 0.45);
+    this.playSFX('hit_impact', 0.45, 'high');  // player hit — always audible
   }
 
   /**
    * Play the correct death SFX for the given enemy type string.
+   * Grunt and zigzagger are low-priority — they duck at high concurrency in dense waves.
+   * Bomber death is high-priority — always heard clearly.
    */
   playEnemyDeath(type) {
     const MAP = {
-      grunt: 'death_grunt',
-      zigzagger: 'death_zigzagger',
-      diver: 'death_diver',
-      formation_leader: 'death_leader',
-      bomber: 'death_bomber',
+      grunt:            { key: 'death_grunt',     vol: 0.6, priority: 'low'    },
+      zigzagger:        { key: 'death_zigzagger', vol: 0.6, priority: 'low'    },
+      diver:            { key: 'death_diver',     vol: 0.6, priority: 'normal' },
+      formation_leader: { key: 'death_leader',    vol: 0.7, priority: 'normal' },
+      bomber:           { key: 'death_bomber',    vol: 0.8, priority: 'high'   },
     };
-    this.playSFX(MAP[type] ?? 'death_grunt', 0.6);
+    const cfg = MAP[type] ?? { key: 'death_grunt', vol: 0.5, priority: 'low' };
+    this.playSFX(cfg.key, cfg.vol, cfg.priority);
   }
 
   playEnemyBulletFire() {
@@ -183,9 +200,50 @@ export class AudioManager {
 
   /**
    * Bomb detonation — massive boom SFX.
+   * High priority — always plays at full volume regardless of concurrency.
    */
   playBombDetonate() {
-    this.playSFX('bomb_detonate', 0.8); // strong but below ceiling — avoids clipping with overlapping SFX
+    this.playSFX('bomb_detonate', 0.8, 'high');
+  }
+
+  /**
+   * Duck all audio (music + SFX channel) for a dramatic pause.
+   * Used by bomb detonation: massive boom, then brief silence, then restore.
+   * @param {number} durationMs - total duck window in milliseconds
+   */
+  duckAllAudio(durationMs = 1000) {
+    if (!this._scene) return;
+
+    // Duck music volume to 15%
+    this.duckMusic(0.15, 200);
+
+    // Duck SFX channel temporarily
+    const preSFX = this._sfxVolume;
+    this._sfxVolume = preSFX * 0.2;
+
+    // Restore after duck window
+    this._scene.time.delayedCall(durationMs - 300, () => {
+      this._sfxVolume = preSFX;
+      this.restoreMusic(400);
+    });
+  }
+
+  /**
+   * Play boss phase transition audio cue (Boss 01 Phase 2, Boss 02 Phase 3 entry).
+   * High priority — always audible over combat SFX.
+   * Falls back silently if boss_phase_transition.mp3 not in cache.
+   * Expected file: assets/audio/sfx/boss_phase_transition.mp3
+   */
+  playBossPhaseTransition() {
+    this.playSFX('boss_phase_transition', 0.85, 'high');
+  }
+
+  /**
+   * Play AAXBoss fury mode audio (Horn Mode 50% HP entry).
+   * High priority — unmistakable signal for FURY state.
+   */
+  playBossFury() {
+    this.playSFX('boss_phase_transition', 0.95, 'high');
   }
 
   playXPCollect() {
