@@ -208,6 +208,40 @@ export class UpgradeCardUI {
       container.add(levelText);
     }
 
+    // ── Pros / Cons section ─────────────────────────────────────────
+    // Only render if levelData has pros or cons arrays
+    if (!isHeal && levelData) {
+      const prosLines = levelData.pros || [];
+      const consLines = levelData.cons || [];
+      if (prosLines.length > 0 || consLines.length > 0) {
+        // Render just below level pips (or below stat if new card)
+        let pcY = levelY + (isLvlUp ? 32 : 64);
+        const maxLines = Math.min(prosLines.length, 3);
+        for (let pi = 0; pi < maxLines; pi++) {
+          const pt = scene.add.text(CONTENT_X, pcY + pi * 26, `+ ${prosLines[pi]}`, {
+            fontFamily: 'Arial',
+            fontSize: '21px',
+            color: '#69F0AE',
+            stroke: '#000000',
+            strokeThickness: 2,
+          }).setOrigin(0, 0);
+          container.add(pt);
+        }
+        pcY += maxLines * 26;
+        const maxCons = Math.min(consLines.length, 2);
+        for (let ci = 0; ci < maxCons; ci++) {
+          const ct = scene.add.text(CONTENT_X, pcY + ci * 26, `- ${consLines[ci]}`, {
+            fontFamily: 'Arial',
+            fontSize: '21px',
+            color: '#FF6E6E',
+            stroke: '#000000',
+            strokeThickness: 2,
+          }).setOrigin(0, 0);
+          container.add(ct);
+        }
+      }
+    }
+
     // NEW badge — top-right corner of card body, never overlaps content
     if (!isHeal && !isLvlUp) {
       const badgeX = CARD_W / 2 - 16;
@@ -346,7 +380,15 @@ export class UpgradeCardUI {
     });
     scene.time.paused = false;
     scene.time.delayedCall(300, () => {
-      this.upgradeManager.applyUpgrade(data.upgrade.id);
+      // Meta reward cards have _apply; regular upgrades use applyUpgrade by id
+      if (data.upgrade?.isMeta && typeof data.upgrade._apply === 'function') {
+        data.upgrade._apply(scene);
+        if (this.upgradeManager._usedMetaIds) {
+          this.upgradeManager._usedMetaIds.add(data.upgrade.id);
+        }
+      } else {
+        this.upgradeManager.applyUpgrade(data.upgrade.id);
+      }
       this._cleanup();
       this.upgradeManager.onCardSelected();
     });

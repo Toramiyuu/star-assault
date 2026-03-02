@@ -237,9 +237,9 @@ export const UPGRADES = [
     id: 'B06', name: 'Void Shield', rarity: 'BLUE', type: 'defense',
     isPercent: false, maxLevel: 3, special: 'voidShield',
     levels: [
-      { label: '+2 Shield, recharge 8s', values: { playerShield: 2 }, rechargeTime: 8000 },
-      { label: '+3 Shield, recharge 6s', values: { playerShield: 3 }, rechargeTime: 6000 },
-      { label: '+4 Shield, recharge 4s', values: { playerShield: 4 }, rechargeTime: 4000 },
+      { label: '+2 Shield, recharge 8s', pros: ['+2 shield pips', 'Auto-recharges mid-wave'], cons: ['4s cooldown before regen starts'], values: { playerShield: 2 }, rechargeTime: 8000 },
+      { label: '+3 Shield, recharge 6s', pros: ['+3 more shield pips', 'Faster recharge (6s)'], cons: [], values: { playerShield: 5 }, rechargeTime: 6000 },
+      { label: '+4 Shield, recharge 4s', pros: ['+4 more shield pips', 'Fastest recharge (4s)'], cons: [], values: { playerShield: 9 }, rechargeTime: 4000 },
     ],
     description: 'Void-energy barrier. Recharges mid-wave, not just between waves.',
   },

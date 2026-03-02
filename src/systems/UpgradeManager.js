@@ -11,6 +11,52 @@ const LUCK_MODIFIERS = {
   GOLD:   0.01,
 };
 
+// Post-max meta rewards — injected when upgrade pool has fewer than 3 available cards.
+// Applied via _apply(scene) in UpgradeCardUI when selected.
+const META_REWARDS = [
+  {
+    id: 'META-SCORE',
+    name: 'Score Surge',
+    rarity: 'GOLD',
+    type: 'utility',
+    description: 'Permanent +10% score multiplier on all future kills.',
+    isMeta: true,
+    maxLevel: 1,
+    levels: [{ label: '×1.10 Score Multiplier', pros: ['+10% permanent score multiplier'], cons: [] }],
+    _apply: (scene) => {
+      scene.scoreManager?.addMultiplier?.(0.10);
+    },
+  },
+  {
+    id: 'META-SHIELD',
+    name: 'Emergency Recharge',
+    rarity: 'GOLD',
+    type: 'defense',
+    description: 'Instantly refills shields + permanently adds +1 Max Shield.',
+    isMeta: true,
+    maxLevel: 1,
+    levels: [{ label: 'Full Shield + +1 Max', pros: ['Instantly refills all shields', '+1 Max Shield permanently'], cons: [] }],
+    _apply: (scene) => {
+      scene.playerStats?.addFlat?.('playerShield', 1);
+      scene.playerShieldCurrent = scene.playerShield;
+    },
+  },
+  {
+    id: 'META-HP',
+    name: 'Emergency Rations',
+    rarity: 'GOLD',
+    type: 'defense',
+    description: 'Restore +1 HP. Permanently increase max HP by 1.',
+    isMeta: true,
+    maxLevel: 1,
+    levels: [{ label: '+1 HP + +1 Max HP', pros: ['+1 HP restored now', '+1 Max HP permanently'], cons: [] }],
+    _apply: (scene) => {
+      scene.playerStats?.addFlat?.('playerMaxHP', 1);
+      scene.hp = Math.min((scene.hp || 0) + 1, scene.playerMaxHP);
+    },
+  },
+];
+
 export class UpgradeManager {
   constructor(scene, random) {
     this.scene = scene;
@@ -40,6 +86,9 @@ export class UpgradeManager {
 
     // Demolitions upgrade level (0=none, 1/2/3 = increasing bomb radius/effect)
     this.demoLevel = 0;
+
+    // Track which meta rewards have been claimed this run
+    this._usedMetaIds = new Set();
   }
 
   triggerCardSelection() {
@@ -84,7 +133,7 @@ export class UpgradeManager {
       return true;
     });
 
-    if (pool.length === 0) return [];
+    if (pool.length === 0 && META_REWARDS.every(m => this._usedMetaIds.has(m.id))) return [];
 
     // Calculate effective weights per rarity
     const weights = { ...RARITY_WEIGHTS };
@@ -120,6 +169,20 @@ export class UpgradeManager {
         currentLevel,
         isLevelUp: currentLevel > 0,
       });
+    }
+
+    // If pool was short of count, pad remaining slots with meta rewards
+    if (drawn.length < count) {
+      const availableMeta = META_REWARDS.filter(m => !this._usedMetaIds.has(m.id));
+      let metaIdx = 0;
+      while (drawn.length < count && metaIdx < availableMeta.length) {
+        drawn.push({
+          upgrade: availableMeta[metaIdx],
+          currentLevel: 0,
+          isLevelUp: false,
+        });
+        metaIdx++;
+      }
     }
 
     return drawn;
