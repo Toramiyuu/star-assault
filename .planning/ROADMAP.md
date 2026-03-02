@@ -163,7 +163,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 �
 | 6. Mobile Controls | 0/TBD | Not started | - |
 | 7. Wave Pacing & Scoring Rebalance | 8/8 | Not started | - |
 | 8. Balance Audit | 1/1 | Complete   | 2026-03-02 |
-| 9. Area Defense Mechanics | 0/TBD | Not started | - |
+| 9. Area Defense Mechanics | 0/5 | Not started | - |
 | 10. Full Combat Rebalance | 0/TBD | Not started | - |
 | 11. Weapon Redesign | 0/TBD | Not started | - |
 | 12. Boss Battle Redesign | 0/TBD | Not started | - |
@@ -194,7 +194,14 @@ Plans:
   3. A slow-zone ability reduces movement speed of enemies within the aura radius by a configurable percentage
   4. At least 3 upgrade cards exist that expand these abilities (e.g., increase force field radius, increase repel force, increase slow percentage)
   5. All three abilities are functional during wave 7+ density (30 simultaneous enemies) without performance degradation
-**Plans**: TBD (requires /gsd:plan-phase 09)
+**Plans:** 5 plans
+
+Plans:
+- [ ] 09-01-PLAN.md — Wave 0: Puppeteer smoke test scaffold for passive CC system (passive-cc.test.js)
+- [ ] 09-02-PLAN.md — PassiveCCBase, PassiveCCManager, 9 ability configs, ProximityAura starter (PA01), GameScene wiring
+- [ ] 09-03-PLAN.md — CrystalOrbiters (PA02), SlowField (PA03), RepelBurst (PA04), ShockRing (PA05) + WaveManager slowFactor hook
+- [ ] 09-04-PLAN.md — GravityWell (PA06), FrostVeil (PA07), ArcSentinels (PA08), VoidShroud (PA09) + GameScene damagePlayer retribution hook
+- [ ] 09-05-PLAN.md — UpgradeManager cap filter + applyUpgrade passiveCC handler + UpgradeCardUI teal A badge + UPGRADES pool merge
 
 ### Phase 10: Full Combat Rebalance
 
