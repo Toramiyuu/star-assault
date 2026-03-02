@@ -42,8 +42,8 @@ const STAT_CSS = {
   GOLD:   '#FFD740',
 };
 
-const TYPE_COLORS  = { weapon: 0xff4444, passive: 0x4488ff, defense: 0x44ffff, utility: 0x88ff44, cosmic: 0xffc107, heal: 0xff4444 };
-const TYPE_LETTERS = { weapon: 'W', passive: 'P', defense: 'D', utility: 'U', cosmic: 'C', heal: 'H' };
+const TYPE_COLORS  = { weapon: 0xff4444, passive: 0x4488ff, defense: 0x44ffff, utility: 0x88ff44, cosmic: 0xffc107, heal: 0xff4444, passiveCC: 0x00ffaa };
+const TYPE_LETTERS = { weapon: 'W', passive: 'P', defense: 'D', utility: 'U', cosmic: 'C', heal: 'H', passiveCC: 'A' };
 
 // Height of the solid rarity band at the top of each card
 const BAND_H = 54;

@@ -71,6 +71,13 @@ export class UpgradeManager {
       // Already at max level
       const owned = this.ownedUpgrades.get(u.id) || 0;
       if (owned >= u.maxLevel) return false;
+      // Filter passive CC cards when 3-passive cap is reached (only new passives blocked)
+      if (u.type === 'passiveCC') {
+        const passiveCCFull = !this.scene.passiveCCManager?.hasCapacity();
+        const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
+        // Block NEW passive CC cards when cap is full; existing ones (L2/L3 upgrades) still shown
+        if (passiveCCFull && alreadyOwned === 0) return false;
+      }
       return true;
     });
 
@@ -135,6 +142,14 @@ export class UpgradeManager {
       this._applyCosmicUpgrade(upgrade);
       this.ownedUpgrades.set(id, 1);
       return;
+    }
+
+    // Handle passive CC upgrades — route to PassiveCCManager, no stat modification
+    if (upgrade.type === 'passiveCC') {
+      const newLevel = currentLevel + 1;
+      this.scene.passiveCCManager?.addPassive(id, newLevel);
+      this.ownedUpgrades.set(id, newLevel);
+      return; // passiveCC cards have no levels[n].values — return before _removeUpgradeValues
     }
 
     // Remove old level values if upgrading
