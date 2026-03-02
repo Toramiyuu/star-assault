@@ -210,7 +210,17 @@ export class GameScene extends Scene {
   fireEnemyBullet(enemy) {
     const b = this.enemyBullets.get(enemy.x, enemy.y);
     if (!b) return;
-    b.setActive(true).setVisible(true).setScale(ENEMY_BULLET_SCALE).setTintFill(0xFFAA00);
+    b.setActive(true).setVisible(true);
+    // Apply faction-appropriate bullet sprite (Phase 10-04)
+    const faction = enemy.getData('faction') || 'ufo';
+    const shotKey = `cp_${faction}_shot_1`;
+    if (this.textures.exists(shotKey)) {
+      b.setTexture(shotKey).clearTint();
+      b.setScale(0.08); // faction shots are larger PNGs; scale to ~20px effective size
+    } else {
+      // Fallback to tinted ellipse if texture not loaded
+      b.setScale(ENEMY_BULLET_SCALE).setTintFill(0xFFAA00);
+    }
     b.body.enable = true;
     // Aim toward player
     const player = this.player;
