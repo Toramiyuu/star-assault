@@ -26,6 +26,7 @@ import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
 import { FloatingTextManager } from "../ui/FloatingTextManager.js";
 import { PauseMenu } from "../ui/PauseMenu.js";
+import { PassiveCCManager } from "../systems/PassiveCCManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -58,6 +59,7 @@ export class GameScene extends Scene {
     this.xpManager = new XPManager(this, this.random);
     this.upgradeManager = new UpgradeManager(this, this.random);
     this.weaponManager = new WeaponManager(this);
+    this.passiveCCManager = new PassiveCCManager(this);
     this.upgradePaused = false;
 
     // HP uses playerCurrentHP from PlayerStats reset
@@ -83,6 +85,7 @@ export class GameScene extends Scene {
     createPlayer(this);
     this.createBulletGroups();
     this.weaponManager.init();
+    this.passiveCCManager.init();
     this.enemies = this.physics.add.group({ runChildUpdate: false });
 
     this.powerups = new PowerUpManager(this, this.random);
@@ -432,6 +435,7 @@ export class GameScene extends Scene {
       window.removeEventListener("keyup", this._onDevKeyUp);
     }
     if (this.floatingText) this.floatingText.reset();
+    this.passiveCCManager?.destroy();
     window.__pauseGame = null;
     this.pauseMenu = null;
   }
@@ -461,6 +465,7 @@ export class GameScene extends Scene {
 
     if (!this.cutscenePlaying) {
       this.weaponManager.update(time, delta);
+      this.passiveCCManager.update(time, delta);
     }
 
     this.waveManager.update(time, delta);
