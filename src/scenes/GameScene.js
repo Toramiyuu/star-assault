@@ -86,6 +86,8 @@ export class GameScene extends Scene {
     this.createBulletGroups();
     this.weaponManager.init();
     this.passiveCCManager.init();
+    // Mark PA01 as level 1 so selecting it from upgrade cards upgrades to L2 (not re-init L1)
+    this.upgradeManager?.ownedUpgrades.set('PA01', 1);
     this.enemies = this.physics.add.group({ runChildUpdate: false });
 
     this.powerups = new PowerUpManager(this, this.random);

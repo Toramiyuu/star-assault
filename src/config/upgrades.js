@@ -1,3 +1,5 @@
+import { PASSIVE_CC_ABILITIES } from './passiveCCAbilities.js';
+
 /*
  * Phase 7 (07-07) upgrade redesign summary:
  * - Cards changed: P06
@@ -446,4 +448,7 @@ export const UPGRADES = [
     ],
     description: 'Every weapon system activates at once. Beautiful chaos.',
   },
+  // PA01 is the starter — always at level 1 from game start (pre-owned via ownedUpgrades.set('PA01', 1)).
+  // Selecting PA01 from cards upgrades it to L2/L3. PA02-PA09 are acquirable via normal draws.
+  ...PASSIVE_CC_ABILITIES,
 ];

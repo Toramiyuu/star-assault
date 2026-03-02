@@ -9,10 +9,25 @@
  */
 
 import { ProximityAura } from '../passives/ProximityAura.js';
+import { CrystalOrbiters } from '../passives/CrystalOrbiters.js';
+import { SlowField } from '../passives/SlowField.js';
+import { RepelBurst } from '../passives/RepelBurst.js';
+import { ShockRing } from '../passives/ShockRing.js';
+import { GravityWell } from '../passives/GravityWell.js';
+import { FrostVeil } from '../passives/FrostVeil.js';
+import { ArcSentinels } from '../passives/ArcSentinels.js';
+import { VoidShroud } from '../passives/VoidShroud.js';
 
 const PASSIVE_CC_CLASSES = {
   PA01: ProximityAura,
-  // PA02-PA09 registered in Plan 05 after all classes are implemented
+  PA02: CrystalOrbiters,
+  PA03: SlowField,
+  PA04: RepelBurst,
+  PA05: ShockRing,
+  PA06: GravityWell,
+  PA07: FrostVeil,
+  PA08: ArcSentinels,
+  PA09: VoidShroud,
 };
 
 export class PassiveCCManager {
