@@ -250,11 +250,14 @@ export class AAXBoss {
     if (!this.entryComplete || !this.sprite?.active || this.cutsceneActive)
       return;
     if (this.movementPauseCount > 0 || this.diveState !== 'none') return;
+    // SlowField/FrostVeil passive CC: read slowFactor from sprite data
+    const slowFactor = this.sprite.getData('slowFactor') ?? 1.0;
     const effectiveTime = time - this.pauseTimeAccumulator;
     const amplitude = this.phase >= 4 ? 400 : this.phase >= 3 ? 350 : 250;
     const speed = this.phase >= 4 ? 1800 : this.phase >= 3 ? 2200 : 2800;
+    // Divide speed by slowFactor to extend the sine period (slower lateral oscillation)
     const newX =
-      GAME.WIDTH / 2 + Math.sin((effectiveTime / speed) * Math.PI * 2) * amplitude;
+      GAME.WIDTH / 2 + Math.sin((effectiveTime / (speed / slowFactor)) * Math.PI * 2) * amplitude;
     const bobY = 340 + Math.sin((effectiveTime / 1500) * Math.PI * 2) * 30;
     this.sprite.setPosition(newX, bobY);
   }

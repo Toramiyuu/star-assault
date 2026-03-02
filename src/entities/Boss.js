@@ -232,7 +232,9 @@ export class AreaBoss {
 
   _updateSweep(delta) {
     if (!this.sprite?.active) return;
-    const speed = 120 * (delta / 1000);
+    // SlowField/FrostVeil passive CC: read slowFactor from sprite data
+    const slowFactor = this.sprite.getData('slowFactor') ?? 1.0;
+    const speed = 120 * (delta / 1000) * slowFactor;
     this.sprite.x += this._sweepDir * speed;
     if (this.sprite.x > GAME.WIDTH - 100) {
       this.sprite.x = GAME.WIDTH - 100;
