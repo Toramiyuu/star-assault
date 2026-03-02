@@ -233,8 +233,9 @@ export class AudioManager {
     if (phase === 'boss') {
       this.playBossMusic();
     } else if (phase === 'combat') {
-      // Only upgrade to mid-zone if we're still in early tier
-      if (this._currentMusicKey === 'music_early_zone' || !this._currentMusicKey) {
+      // Switch to mid-zone unless already at mid or intense tier.
+      // Importantly, this also resets from boss music back to normal music.
+      if (this._currentMusicKey !== 'music_mid_zone' && this._currentMusicKey !== 'music_intense_zone') {
         this.setMusicZone(2);
       }
     }

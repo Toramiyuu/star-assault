@@ -37,7 +37,8 @@ export class SpreadCannon extends WeaponSubsystem {
     const aimAngle = this.scene.aimAngle ?? -Math.PI / 2;
     const px = player.x;
     const py = player.y;
-    const shotCount = this.shotCounts[this.level] || 3;
+    // Add playerSpread bonus on top of base shot count so Dual Burner upgrades carry over
+    const shotCount = (this.shotCounts[this.level] || 3) + (this.scene.playerSpread || 0);
     const angleBetweenDeg = this.fanAngles[this.level] || 10;
     const speed = 800;
 

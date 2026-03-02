@@ -8,13 +8,14 @@ const SPAWN_Y_MIN = 200;
 const SPAWN_Y_MAX = GAME.HEIGHT - 220; // 1700
 
 // --- Drop type definitions ---
+// Drop chances tuned for ~40-enemy waves: total ~15% so ~6 drops per wave on average
 const DROPS = {
-  heart:       { color: 0xFF4444, chance: 0.05, label: 'HP',    shape: 'heart' },
-  shield:      { color: 0x44FFFF, chance: 0.08, label: 'SH',    shape: 'shield' },
-  bomb:        { color: 0xFF8800, chance: 0.05, label: 'BOMB',  shape: 'bomb' },
-  magnet:      { color: 0x4488FF, chance: 0.04, label: 'MAG',   shape: 'magnet' },
-  boost:       { color: 0xFFFF00, chance: 0.06, label: 'SPD',   shape: 'boost' },
-  elite_shard: { color: 0xAA44FF, chance: 0.03, label: 'SHARD', shape: 'elite_shard' },
+  heart:       { color: 0xFF4444, chance: 0.03, label: 'HP',    shape: 'heart' },
+  shield:      { color: 0x44FFFF, chance: 0.04, label: 'SH',    shape: 'shield' },
+  bomb:        { color: 0xFF8800, chance: 0.025, label: 'BOMB', shape: 'bomb' },
+  magnet:      { color: 0x4488FF, chance: 0.02, label: 'MAG',   shape: 'magnet' },
+  boost:       { color: 0xFFFF00, chance: 0.03, label: 'SPD',   shape: 'boost' },
+  elite_shard: { color: 0xAA44FF, chance: 0.02, label: 'SHARD', shape: 'elite_shard' },
 };
 
 const DROP_TYPES = Object.keys(DROPS);

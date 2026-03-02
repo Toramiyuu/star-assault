@@ -66,13 +66,14 @@ export class AreaBoss {
     const scale = 300 / Math.max(this.sprite.width, this.sprite.height);
     this.sprite.setScale(scale);
 
-    // Physics body for overlap detection
+    // Physics body for overlap detection — disabled during entry to prevent off-screen instakill
     scene.physics.add.existing(this.sprite);
     this.sprite.body.setImmovable(true);
     this.sprite.body.setSize(
       this.sprite.width * 0.65,
       this.sprite.height * 0.65,
     );
+    this.sprite.body.enable = false; // invulnerable during entry tween
 
     // HUD — show boss HP bar immediately
     scene.hud?.showBossHP?.(this.hp, this.maxHP);
@@ -84,7 +85,10 @@ export class AreaBoss {
       duration: 1200,
       ease: 'Power2',
       onComplete: () => {
-        if (!this._isDead) this._startAttackCycle();
+        if (!this._isDead) {
+          this.sprite.body.enable = true; // now hittable
+          this._startAttackCycle();
+        }
       },
     });
   }

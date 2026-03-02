@@ -428,7 +428,7 @@ export const UPGRADES = [
     levels: [
       { label: '20s invincible + 500% DMG', values: {} },
     ],
-    description: 'You become a star for 20 seconds. Save it for AAX.',
+    description: 'Activates immediately: 20s invincibility + 500% damage. Save it for the final boss.',
   },
   {
     id: 'Au03', name: 'GOD MODE CORE', rarity: 'GOLD', type: 'cosmic',

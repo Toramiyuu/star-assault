@@ -32,34 +32,24 @@ export class MainGun extends WeaponSubsystem {
 
     const aimAngle = this.scene.aimAngle ?? -Math.PI / 2;
     const speed = 800;
-    const spread = this.scene.playerSpread || 1;
+    const spread = 3 + (this.scene.playerSpread ?? 0); // 3-shot base + upgrade extras
     const px = player.x;
     const py = player.y;
 
-    if (spread === 1) {
+    // Fan bullets around aim angle (always 3+ shots)
+    const fanDeg = 10; // degrees between shots
+    const totalDeg = (spread - 1) * fanDeg;
+    const startDeg = -totalDeg / 2;
+    for (let i = 0; i < spread; i++) {
+      const offsetRad = ((startDeg + i * fanDeg) * Math.PI) / 180;
+      const angle = aimAngle + offsetRad;
       this.spawnBullet(
         px, py,
-        Math.cos(aimAngle) * speed,
-        Math.sin(aimAngle) * speed,
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
         { useMainPool: true },
       );
       this.scene.scoreManager.shotsFired++;
-    } else {
-      // Fan bullets around aim angle
-      const fanDeg = 10; // degrees between shots
-      const totalDeg = (spread - 1) * fanDeg;
-      const startDeg = -totalDeg / 2;
-      for (let i = 0; i < spread; i++) {
-        const offsetRad = ((startDeg + i * fanDeg) * Math.PI) / 180;
-        const angle = aimAngle + offsetRad;
-        this.spawnBullet(
-          px, py,
-          Math.cos(angle) * speed,
-          Math.sin(angle) * speed,
-          { useMainPool: true },
-        );
-        this.scene.scoreManager.shotsFired++;
-      }
     }
 
     this.scene.audio?.playWeaponMainGun();
