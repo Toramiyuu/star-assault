@@ -299,6 +299,8 @@ export class GameScene extends Scene {
     }
 
     this.hp--;
+    // VoidShroud (PA09): retribution damage fires on HP damage (not shield damage)
+    this.passiveCCManager?.notifyPlayerDamaged();
     this.waveManager.markDamageTaken();
     this.audio.playPlayerHit();
     this.cameras.main.shake(180, 0.004);
