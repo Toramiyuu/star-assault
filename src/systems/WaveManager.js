@@ -569,6 +569,9 @@ export class WaveManager {
       }
     }
 
+    // SlowField/FrostVeil passive CC: read slowFactor before any velocity application
+    const slowFactor = enemy.getData('slowFactor') ?? 1.0;
+
     // Homing movement per enemy type
     switch (enemyType) {
       case 'zigzagger': {
@@ -576,8 +579,8 @@ export class WaveManager {
         const perpX = -Math.sin(angle) * sineOffset;
         const perpY = Math.cos(angle) * sineOffset;
         enemy.body.setVelocity(
-          Math.cos(angle) * speed + perpX * 2,
-          Math.sin(angle) * speed + perpY * 2,
+          (Math.cos(angle) * speed + perpX * 2) * slowFactor,
+          (Math.sin(angle) * speed + perpY * 2) * slowFactor,
         );
         break;
       }
@@ -589,22 +592,22 @@ export class WaveManager {
             enemy.setScale(ENEMY_SCALES.diver || DEFAULT_ENEMY_SCALE);
             const dist = Math.hypot(dx, dy) || 1;
             enemy.body.setVelocity(
-              (dx / dist) * speed,
-              (dy / dist) * speed,
+              (dx / dist) * speed * slowFactor,
+              (dy / dist) * speed * slowFactor,
             );
             fireDiveSpread(this.scene, enemy);
           } else if (elapsed > 500) {
             enemy.setTint(0xff0000);
             const pulse = 1 + 0.15 * Math.sin(elapsed * 0.02);
             enemy.setScale((ENEMY_SCALES.diver || DEFAULT_ENEMY_SCALE) * pulse);
-            enemy.body.setVelocity(Math.cos(angle) * 20, Math.sin(angle) * 20);
+            enemy.body.setVelocity(Math.cos(angle) * 20 * slowFactor, Math.sin(angle) * 20 * slowFactor);
           } else {
-            enemy.body.setVelocity(Math.cos(angle) * 40, Math.sin(angle) * 40);
+            enemy.body.setVelocity(Math.cos(angle) * 40 * slowFactor, Math.sin(angle) * 40 * slowFactor);
           }
         } else {
           enemy.body.setVelocity(
-            Math.cos(angle) * speed,
-            Math.sin(angle) * speed,
+            Math.cos(angle) * speed * slowFactor,
+            Math.sin(angle) * speed * slowFactor,
           );
         }
         break;
@@ -615,8 +618,8 @@ export class WaveManager {
 
         if (state === 'approach') {
           enemy.body.setVelocity(
-            Math.cos(angle) * speed,
-            Math.sin(angle) * speed,
+            Math.cos(angle) * speed * slowFactor,
+            Math.sin(angle) * speed * slowFactor,
           );
           if (dist <= 220) {
             enemy.setData('bomberState', 'telegraph');
@@ -641,15 +644,15 @@ export class WaveManager {
       }
       case 'formation_leader':
         enemy.body.setVelocity(
-          Math.cos(angle) * speed,
-          Math.sin(angle) * speed,
+          Math.cos(angle) * speed * slowFactor,
+          Math.sin(angle) * speed * slowFactor,
         );
         break;
       default:
         // Grunt: pure homing (or contact rush)
         enemy.body.setVelocity(
-          Math.cos(angle) * speed,
-          Math.sin(angle) * speed,
+          Math.cos(angle) * speed * slowFactor,
+          Math.sin(angle) * speed * slowFactor,
         );
         break;
     }
