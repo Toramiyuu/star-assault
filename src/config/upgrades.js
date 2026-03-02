@@ -428,7 +428,7 @@ export const UPGRADES = [
     levels: [
       { label: '20s invincible + 500% DMG', values: {} },
     ],
-    description: 'Activates immediately: 20s invincibility + 500% damage. Save it for the final boss.',
+    description: 'Activates the moment you pick it. 20s of full invincibility and 500% damage.',
   },
   {
     id: 'Au03', name: 'GOD MODE CORE', rarity: 'GOLD', type: 'cosmic',

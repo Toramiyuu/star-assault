@@ -32,7 +32,10 @@ export class ResultsScene extends Scene {
         // ── Letter grade ──────────────────────────────────────────────────────
         // Create a temporary ScoreManager to use getLetterGradeObj() logic cleanly.
         const tempSM = new ScoreManager();
-        const { grade, color: gradeColor } = tempSM.getLetterGradeObj(finalScore);
+        // S requires a win — cap losses at A
+        const rawGrade = tempSM.getLetterGradeObj(finalScore);
+        const grade = (!victory && rawGrade.grade === 'S') ? 'A' : rawGrade.grade;
+        const gradeColor = (!victory && rawGrade.grade === 'S') ? '#44FF44' : rawGrade.color;
 
         // ── Craftpix panel background ─────────────────────────────────────────
         // Keys loaded by PreloadScene: gui_you_win_window / gui_you_lose_window
