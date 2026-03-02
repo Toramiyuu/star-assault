@@ -82,6 +82,7 @@ Progress: [█████████░] 88%
 | Phase 07-wave-pacing-scoring-rebalance P07 | 5 | 3 tasks | 2 files |
 | Phase 07-wave-pacing-scoring-rebalance P04 | 9 | 2 tasks | 4 files |
 | Phase 07-wave-pacing-scoring-rebalance P05 | 5 | 2 tasks | 4 files |
+| Phase 08-balance-audit P01 | 20 | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -156,6 +157,10 @@ Progress: [█████████░] 88%
 - [Phase 07-05]: Phase 1-3 use rhythm cycle; Phase 4 (Horn Mode) keeps legacy independent-timer attacks to preserve well-tuned behavior
 - [Phase 07-05]: Dive triggered via _rhythmDiveRequested flag (not directly from rhythm timer) — _updateDive() remains authoritative dive state machine
 - [Phase 07-05]: triggerPhase2Transformation runs BEFORE existing Horn Mode cutscene (dark screen -> flash -> text -> then YOU'LL BE LUCKY\!) — layered drama sequence
+- [Phase 08-01]: AAXBoss 0-HP bug: waves.js wave 12 missing bossHP field; config.bossHP || 0 passes hp=0 to AAXBoss.spawn(); proposed fix bossHP:3000 awaiting developer confirmation
+- [Phase 08-01]: B06 Void Shield cumulative-values bug confirmed: values {2,3,4} produce net +1/+1 (not +3/+4); proposed fix {2,5,9}
+- [Phase 08-01]: Death Nova (R06) does NOT hit bosses — iterates scene.enemies.getChildren() only; WarpStrike (P08) and Pulsar Shield burst DO hit AAXBoss via damageEnemiesInRadius()
+- [Phase 08-01]: Bomb drop rate: 2.33% effective per kill (~2.3/wave), NOT excessive per math; developer complaint likely from boss guaranteed drops (1 bomb per boss kill)
 
 ### Roadmap Evolution
 

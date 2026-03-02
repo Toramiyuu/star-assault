@@ -18,7 +18,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 4: Floating Text + Combat Polish** - FloatingTextManager pool, level-up card slide-in animation, damage numbers on kill/crit events (completed 2026-02-28)
 - [x] **Phase 5: Sound Overhaul** - Weapon-specific SFX, contextual pickup/event sounds, ElevenLabs voice lines (boss taunts, level-up callouts), music variation with crossfade (completed 2026-02-28)
 - [ ] **Phase 6: Mobile Controls** - Survivor.io-style visible virtual joystick (touch anywhere, ring appears at origin), auto-detect desktop vs mobile
-- [ ] **Phase 8: Balance Audit** - Systematic audit of all stacking exploits, drop rates, enemy HP curves, and boss one-shot conditions; produces a design spec that drives Phases 9–12
+- [x] **Phase 8: Balance Audit** - Systematic audit of all stacking exploits, drop rates, enemy HP curves, and boss one-shot conditions; produces a design spec that drives Phases 9–12 (completed 2026-03-02)
 - [ ] **Phase 9: Area Defense Mechanics** - Force field ring, repelling shield, slow-on-contact zone; new upgrade cards for expanding/upgrading defensive aura abilities; designed for 30-enemy density
 - [ ] **Phase 10: Full Combat Rebalance** - Upgrade stacking caps, enemy HP curves tuned for high density, drop rate table redesign (bombs especially), boss damage resistance to prevent one-shots
 - [ ] **Phase 11: Weapon Redesign** - All base weapons reworked for 30-enemy rushes; 40 upgrade cards audited and rebalanced against new combat math and area defense synergies
@@ -162,7 +162,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 �
 | 5. Sound Overhaul | 5/5 | Complete   | 2026-02-28 |
 | 6. Mobile Controls | 0/TBD | Not started | - |
 | 7. Wave Pacing & Scoring Rebalance | 8/8 | Not started | - |
-| 8. Balance Audit | 0/TBD | Not started | - |
+| 8. Balance Audit | 1/1 | Complete   | 2026-03-02 |
 | 9. Area Defense Mechanics | 0/TBD | Not started | - |
 | 10. Full Combat Rebalance | 0/TBD | Not started | - |
 | 11. Weapon Redesign | 0/TBD | Not started | - |
@@ -178,7 +178,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 �
   2. Boss HP floors for waves 4, 8, and 12 are documented with the minimum number of shots currently needed to kill each, plus target values
   3. Drop rate table is documented with current vs. target frequencies for all 6 drop types (bombs in particular)
   4. A written design spec exists at `.planning/phases/08-balance-audit/BALANCE-SPEC.md` that Phases 10 and 11 can execute against directly
-**Plans:** 1 plan
+**Plans:** 1/1 plans complete
 
 Plans:
 - [ ] 08-01-PLAN.md — Read all balance-relevant source files and produce BALANCE-SPEC.md (DIFF-01, DIFF-02)
