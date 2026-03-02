@@ -18,6 +18,11 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 4: Floating Text + Combat Polish** - FloatingTextManager pool, level-up card slide-in animation, damage numbers on kill/crit events (completed 2026-02-28)
 - [x] **Phase 5: Sound Overhaul** - Weapon-specific SFX, contextual pickup/event sounds, ElevenLabs voice lines (boss taunts, level-up callouts), music variation with crossfade (completed 2026-02-28)
 - [ ] **Phase 6: Mobile Controls** - Survivor.io-style visible virtual joystick (touch anywhere, ring appears at origin), auto-detect desktop vs mobile
+- [ ] **Phase 8: Balance Audit** - Systematic audit of all stacking exploits, drop rates, enemy HP curves, and boss one-shot conditions; produces a design spec that drives Phases 9–12
+- [ ] **Phase 9: Area Defense Mechanics** - Force field ring, repelling shield, slow-on-contact zone; new upgrade cards for expanding/upgrading defensive aura abilities; designed for 30-enemy density
+- [ ] **Phase 10: Full Combat Rebalance** - Upgrade stacking caps, enemy HP curves tuned for high density, drop rate table redesign (bombs especially), boss damage resistance to prevent one-shots
+- [ ] **Phase 11: Weapon Redesign** - All base weapons reworked for 30-enemy rushes; 40 upgrade cards audited and rebalanced against new combat math and area defense synergies
+- [ ] **Phase 12: Boss Battle Redesign** - Choreographed attack patterns for waves 4, 8, and 12 bosses; orbital minion shield phases that must be cleared before the boss can be damaged
 
 ## Phase Details
 
@@ -145,7 +150,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6
+Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -156,6 +161,76 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6
 | 4. Floating Text + Combat Polish | 3/3 | Complete    | 2026-02-28 |
 | 5. Sound Overhaul | 5/5 | Complete   | 2026-02-28 |
 | 6. Mobile Controls | 0/TBD | Not started | - |
+| 7. Wave Pacing & Scoring Rebalance | 8/8 | Not started | - |
+| 8. Balance Audit | 0/TBD | Not started | - |
+| 9. Area Defense Mechanics | 0/TBD | Not started | - |
+| 10. Full Combat Rebalance | 0/TBD | Not started | - |
+| 11. Weapon Redesign | 0/TBD | Not started | - |
+| 12. Boss Battle Redesign | 0/TBD | Not started | - |
+
+### Phase 8: Balance Audit
+
+**Goal:** Produce a definitive diagnosis of everything broken in the current combat loop — stacking exploits, drop rate tuning, boss one-shot conditions, and damage math — so Phases 9–12 can fix root causes rather than symptoms
+**Depends on:** Phase 7
+**Requirements:** DIFF-01, DIFF-02
+**Success Criteria** (what must be TRUE):
+  1. Every upgrade that can compound into a one-shot scenario is identified and documented with the specific combination and the damage output achieved
+  2. Boss HP floors for waves 4, 8, and 12 are documented with the minimum number of shots currently needed to kill each, plus target values
+  3. Drop rate table is documented with current vs. target frequencies for all 6 drop types (bombs in particular)
+  4. A written design spec exists at `.planning/phases/08-balance-audit/BALANCE-SPEC.md` that Phases 10 and 11 can execute against directly
+**Plans:** 1 plan
+
+Plans:
+- [ ] 08-01-PLAN.md — Read all balance-relevant source files and produce BALANCE-SPEC.md (DIFF-01, DIFF-02)
+
+### Phase 9: Area Defense Mechanics
+
+**Goal:** Players have a new category of defensive upgrade — aura abilities that deal with 30-enemy rushes by damaging, repelling, or slowing enemies in a radius around the ship, with upgrade cards that expand and enhance these abilities
+**Depends on:** Phase 8
+**Requirements:** UPGR-01
+**Success Criteria** (what must be TRUE):
+  1. A force field ability deals contact damage to any enemy entering a configurable radius around the player ship
+  2. A repelling shield pushes nearby enemies outward when triggered — enemies cannot simply walk through it
+  3. A slow-zone ability reduces movement speed of enemies within the aura radius by a configurable percentage
+  4. At least 3 upgrade cards exist that expand these abilities (e.g., increase force field radius, increase repel force, increase slow percentage)
+  5. All three abilities are functional during wave 7+ density (30 simultaneous enemies) without performance degradation
+**Plans**: TBD (requires /gsd:plan-phase 09)
+
+### Phase 10: Full Combat Rebalance
+
+**Goal:** The combat loop is fair and satisfying — no upgrade combination can one-shot a boss, bombs drop at dramatic but not overwhelming rates, and enemies scale in a way that makes every wave feel harder without feeling impossible
+**Depends on:** Phase 9
+**Requirements:** DIFF-01, DIFF-02, UPGR-01
+**Success Criteria** (what must be TRUE):
+  1. No single upgrade combination can kill any boss in fewer than 10 seconds — the balance spec from Phase 8 is fully addressed
+  2. Bomb drops occur at most once every 12 seconds on average during waves 5+ — no more bomb saturation
+  3. Enemy HP values produce a difficulty curve where wave 12 enemies require at least 4 hits to kill at base damage (no upgrades)
+  4. Upgrade stack caps are enforced — any upgrade that previously compounded past DAMAGE_CAP=60 now hard-caps at that value
+**Plans**: TBD (requires /gsd:plan-phase 10)
+
+### Phase 11: Weapon Redesign
+
+**Goal:** All base weapons and their upgrade cards are rebuilt for 30-enemy density gameplay — every weapon has a clear role, synergizes with area defense mechanics, and no longer trivializes encounters through uncapped stacking
+**Depends on:** Phase 10
+**Requirements:** WEAPON-01, UPGR-01
+**Success Criteria** (what must be TRUE):
+  1. Each of the 5 base weapons (main gun, twin laser, orbital cannon, rear guard, homing missiles) has a documented role that differentiates it in high-density combat
+  2. All 40 upgrade cards have been audited and adjusted — no card produces a net damage output that exceeds DAMAGE_CAP=60 at any level
+  3. At least 3 upgrade cards explicitly synergize with the area defense abilities from Phase 9 (e.g., "Force Field damage scales with fire rate")
+  4. Weapon behavior in a wave 7+ scenario (30 enemies) is visually readable — shots connect to enemies clearly, not lost in particle noise
+**Plans**: TBD (requires /gsd:plan-phase 11)
+
+### Phase 12: Boss Battle Redesign
+
+**Goal:** Each of the three area bosses has a distinct, choreographed fight with orbital minion phases — bosses feel like skill challenges rather than damage races, and the orbital shield mechanic makes area defense upgrades directly relevant to winning
+**Depends on:** Phase 11
+**Requirements:** BOSS-01, BOSS-02, BOSS-03
+**Success Criteria** (what must be TRUE):
+  1. Wave 4 boss has at least 2 distinct attack phases and an orbital minion phase — defeating the orbitals is required before the boss takes full damage
+  2. Wave 8 boss has at least 3 distinct attack phases with escalating patterns; a skilled player can survive without taking damage if they read the tells
+  3. Wave 12 (Alex Final Boss) has a transformation sequence at 25% HP, a second form with new attack patterns, and orbital minions in both forms
+  4. A first-time player seeing each boss cannot skip the fight by stacking a single upgrade — the choreography requires active dodging regardless of loadout
+**Plans**: TBD (requires /gsd:plan-phase 12)
 
 ### Phase 7: Wave Pacing & Scoring Rebalance — revisit wave durations, enemy spawn rates, difficulty curve, and scoring system to make progression feel satisfying and appropriately challenging
 
