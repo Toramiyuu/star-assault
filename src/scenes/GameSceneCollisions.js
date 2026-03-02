@@ -95,6 +95,14 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     }
   }
 
+  // Track rapid-fire hits for damage number scaling (500ms decay window)
+  const now = scene.time.now;
+  const lastHitTime = enemy.getData('lastHitTime') || 0;
+  const prevRapidHits = enemy.getData('rapidHits') || 0;
+  const newRapidHits = (now - lastHitTime < 500) ? prevRapidHits + 1 : 0;
+  enemy.setData('rapidHits', newRapidHits);
+  enemy.setData('lastHitTime', now);
+
   if (hp <= 0) {
     // Kill: always show a damage number (white, yellow crit, or gold elite)
     if (scene.floatingText) {
@@ -123,7 +131,7 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     }
     // Non-kill crit: show yellow crit number only (non-crit hits produce NO floating number)
     if (scene.floatingText && isCrit) {
-      scene.floatingText.spawn(enemy.x, enemy.y, `-${Math.round(damage)}`, 'crit');
+      scene.floatingText.spawn(enemy.x, enemy.y, `-${Math.round(damage)}`, 'crit', newRapidHits);
     }
     // Knockback — push enemy 10px away from bullet
     const kbAngle = Math.atan2(enemy.y - bullet.y, enemy.x - bullet.x);

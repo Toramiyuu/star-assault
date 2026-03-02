@@ -40,8 +40,9 @@ export class FloatingTextManager {
    * @param {number} y - World y position (enemy center)
    * @param {string} value - Formatted string, e.g. "-42"
    * @param {'kill'|'crit'|'elite'} type
+   * @param {number} [rapidHits=0] - Sustained rapid-fire hit count (0-8+); scales size+redness
    */
-  spawn(x, y, value, type) {
+  spawn(x, y, value, type, rapidHits = 0) {
     // Find first free slot
     const slot = this._pool.find(s => !s.inUse);
     if (!slot) return; // Pool full — silent discard
@@ -62,6 +63,16 @@ export class FloatingTextManager {
       // 'kill'
       color = '#ffffff';
       scale = 1.0;
+    }
+
+    // Rapid-fire scaling — only for non-crit, non-elite hits (sustained fire feedback)
+    const rh = Math.min(rapidHits, 8);
+    if (rh > 0 && type !== 'crit' && type !== 'elite') {
+      // Scale grows by +0.1 per hit, max +0.8 (scale 1.8 at 8 hits)
+      scale += rh * 0.1;
+      // Color lerps from white toward deep red-orange as hits accumulate
+      const greenBlue = Math.floor(255 - (rh / 8) * 200);
+      color = `#ff${greenBlue.toString(16).padStart(2, '0')}${Math.max(0, greenBlue - 50).toString(16).padStart(2, '0')}`;
     }
 
     t.setText(value);
