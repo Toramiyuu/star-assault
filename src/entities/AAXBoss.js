@@ -82,6 +82,9 @@ export class AAXBoss {
     this.hudBg = null;
     this.hudFill = null;
     this.hudLabel = null;
+
+    // Phase 4 Fury Mode (triggered at 50% of Horn Mode HP)
+    this._furyStarted = false;
   }
 
   spawn(hp, instant) {
@@ -482,8 +485,48 @@ export class AAXBoss {
       this.scene.showFloatingText(this.sprite.x, this.sprite.y - 80, 'CRIT!', '#ffcc00');
     }
     this._checkPhase();
+    // Fury Mode: triggers when Horn Mode HP drops below 50% of maxHP
+    if (this.hornModeActive && !this._furyStarted && this.hp < this.maxHP * 0.5) {
+      this._startFury();
+    }
     redrawHUDFill(this);
     if (this.hp <= 0) this.defeat();
+  }
+
+  _startFury() {
+    if (this._furyStarted) return;
+    this._furyStarted = true;
+
+    // 1. White-red flash
+    const flash = this.scene.add.rectangle(
+      GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0xff0000, 0.5
+    ).setDepth(99).setScrollFactor(0);
+    this.scene.tweens.add({
+      targets: flash, alpha: 0, duration: 500,
+      onComplete: () => flash.destroy(),
+    });
+
+    // 2. FURY MODE! text
+    const txt = this.scene.add.text(GAME.WIDTH / 2, 800, 'FURY MODE!', {
+      fontFamily: 'monospace', fontSize: '80px', color: '#ff0000',
+      stroke: '#000', strokeThickness: 8,
+    }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
+    this.scene.tweens.add({
+      targets: txt, alpha: 0, y: 680, duration: 1500,
+      onComplete: () => txt.destroy(),
+    });
+
+    // 3. Full red tint
+    if (this.sprite?.active) this.sprite.setTintFill(0xff0000);
+
+    // 4. Camera shake
+    this.scene.cameras.main.shake(800, 0.022);
+
+    // 5. Audio
+    this.scene.audio?.playBossFury?.();
+
+    // 6. Update HUD HP bar (4 phases for AAXBoss)
+    this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 4);
   }
 
   defeat() {

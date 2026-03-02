@@ -114,6 +114,7 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 4,
     boss: 'boss_01',
+    bossHP: 800,   // Matches AreaBoss._getConfig() maxHP for boss_01
     duration: 0,
     enemies: [],
   },
@@ -166,6 +167,7 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 8,
     boss: 'boss_02',
+    bossHP: 1500,  // Matches AreaBoss._getConfig() maxHP for boss_02
     duration: 0,
     enemies: [],
   },
@@ -221,6 +223,7 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 12,
     boss: 'boss_aax',
+    bossHP: 3000,  // Fix: AAXBoss was spawning with 0 HP (config.bossHP || 0 in WaveManager)
     duration: 0,
     enemies: [],
   },

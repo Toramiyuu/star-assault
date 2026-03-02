@@ -75,8 +75,9 @@ export class AreaBoss {
     );
     this.sprite.body.enable = false; // invulnerable during entry tween
 
-    // HUD — show boss HP bar immediately
-    scene.hud?.showBossHP?.(this.hp, this.maxHP);
+    // HUD — show boss HP bar immediately (phases: boss_01=2, boss_02=3)
+    const phases = type === 'boss_01' ? 2 : 3;
+    scene.hud?.showBossHP?.(this.hp, this.maxHP, phases);
 
     // Enter from off-screen top
     scene.tweens.add({
@@ -146,12 +147,20 @@ export class AreaBoss {
     }
 
     this.hp = newHP;
-    this.scene.hud?.showBossHP?.(this.hp, this.maxHP);
+    const phases = this.type === 'boss_01' ? 2 : 3;
+    this.scene.hud?.showBossHP?.(this.hp, this.maxHP, phases);
 
-    // Hit flash
+    // Hit flash — restore phase tint after flash (phase 2 boss_01 stays red-tinted)
     this.sprite.setTint(0xff4444);
     this.scene.time.delayedCall(80, () => {
-      if (this.sprite?.active) this.sprite.clearTint();
+      if (!this.sprite?.active) return;
+      if (this._phase >= 2 && this.type === 'boss_01') {
+        this.sprite.setTint(0xff8888); // restore phase 2 red tint
+      } else if (this._phase >= 3 && this.type === 'boss_02') {
+        this.sprite.setTint(0xff4444); // restore phase 3 dark red tint
+      } else {
+        this.sprite.clearTint();
+      }
     });
 
     this._checkPhaseTransition();
@@ -489,9 +498,7 @@ export class AreaBoss {
     if (this.type === 'boss_01') {
       if (this._phase === 1 && this.hp <= cfg.phase2HP) {
         this._phase = 2;
-        this.scene.cameras.main.shake(300, 0.012);
-        this.scene.showFloatingText?.(GAME.WIDTH / 2, 400, 'PHASE 2!', '#ff8800');
-        this.scene.voice?.fireChatter?.('boss_50');
+        this._onBoss01Phase2();
         this._lastSwoop = this.scene.time.now - 4000; // trigger swoop sooner
       }
     } else {
@@ -500,12 +507,90 @@ export class AreaBoss {
         this.scene.cameras.main.shake(300, 0.012);
         this.scene.showFloatingText?.(GAME.WIDTH / 2, 400, 'PHASE 2!', '#ff8800');
         this.scene.voice?.fireChatter?.('boss_50');
+        this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 3);
       }
       if (this._phase === 2 && cfg.phase3HP && this.hp <= cfg.phase3HP) {
         this._phase = 3;
-        this.scene.cameras.main.shake(400, 0.015);
-        this.scene.showFloatingText?.(GAME.WIDTH / 2, 400, 'PHASE 3!', '#ff0000');
+        this._onBoss02Phase3();
       }
+    }
+  }
+
+  _onBoss01Phase2() {
+    // 1. Screen flash — white overlay, 400ms
+    const flash = this.scene.add.rectangle(
+      GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0xffffff, 0.6
+    ).setDepth(99).setScrollFactor(0);
+    this.scene.tweens.add({
+      targets: flash, alpha: 0, duration: 400,
+      onComplete: () => flash.destroy(),
+    });
+
+    // 2. Phase text announce
+    const txt = this.scene.add.text(GAME.WIDTH / 2, 800, 'PHASE 2', {
+      fontFamily: 'monospace', fontSize: '72px', color: '#ff4444',
+      stroke: '#000', strokeThickness: 6,
+    }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
+    this.scene.tweens.add({
+      targets: txt, alpha: 0, y: 700, duration: 1200,
+      onComplete: () => txt.destroy(),
+    });
+
+    // 3. Boss red tint for phase 2 visual state
+    if (this.sprite?.active) this.sprite.setTint(0xff8888);
+
+    // 4. Camera shake
+    this.scene.cameras.main.shake(400, 0.012);
+
+    // 5. Voice chatter
+    this.scene.voice?.fireChatter?.('boss_50');
+
+    // 6. Audio hook
+    this.scene.audio?.playBossPhaseTransition?.();
+
+    // 7. Update segmented HP bar (2 phases for boss_01)
+    this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 2);
+  }
+
+  _onBoss02Phase3() {
+    // 1. Deep red flash + camera shake
+    const flash = this.scene.add.rectangle(
+      GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0xff0000, 0.45
+    ).setDepth(99).setScrollFactor(0);
+    this.scene.tweens.add({
+      targets: flash, alpha: 0, duration: 500,
+      onComplete: () => flash.destroy(),
+    });
+    this.scene.cameras.main.shake(600, 0.018);
+
+    // 2. Phase text
+    const txt = this.scene.add.text(GAME.WIDTH / 2, 800, 'FINAL PHASE', {
+      fontFamily: 'monospace', fontSize: '72px', color: '#ff0000',
+      stroke: '#000', strokeThickness: 8,
+    }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
+    this.scene.tweens.add({
+      targets: txt, alpha: 0, y: 700, duration: 1400,
+      onComplete: () => txt.destroy(),
+    });
+
+    // 3. Boss dark red tint
+    if (this.sprite?.active) this.sprite.setTint(0xff4444);
+
+    // 4. Audio hook
+    this.scene.audio?.playBossPhaseTransition?.();
+
+    // 5. Update segmented HP bar (3 phases for boss_02)
+    this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 3);
+
+    // 6. Spawn 3 grunt minions (reinforcements)
+    let spawnCount = 0;
+    const wm = this.scene.waveManager;
+    if (wm?.spawnEnemy) {
+      [0, 300, 600].forEach(delay => {
+        this.scene.time.delayedCall(delay, () => {
+          if (!this._isDead) wm.spawnEnemy?.({ type: 'grunt', weight: 1 }, this.scene.time.now);
+        });
+      });
     }
   }
 

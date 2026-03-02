@@ -146,7 +146,12 @@ export class HUD {
         }
     }
 
-    showBossHP(current, max) {
+    /**
+     * @param {number} current - current boss HP
+     * @param {number} max     - max boss HP
+     * @param {number} [phases=1] - number of phase segments (1=single bar, 2=two segments, etc.)
+     */
+    showBossHP(current, max, phases = 1) {
         const barX = (GAME.WIDTH - BOSS_BAR_W) / 2;
 
         if (!this.bossBarBg) {
@@ -170,9 +175,41 @@ export class HUD {
 
         this.bossBarFill.clear();
         const ratio = Math.max(0, current / max);
-        const color = ratio > 0.5 ? 0xff4444 : ratio > 0.25 ? 0xff8800 : 0xffcc00;
-        this.bossBarFill.fillStyle(color, 1);
-        this.bossBarFill.fillRect(barX + 2, BOSS_BAR_Y + 2, (BOSS_BAR_W - 4) * ratio, BOSS_BAR_H - 4);
+
+        if (phases <= 1) {
+            // Original single fill
+            const color = ratio > 0.5 ? 0xff4444 : ratio > 0.25 ? 0xff8800 : 0xffcc00;
+            this.bossBarFill.fillStyle(color, 1);
+            this.bossBarFill.fillRect(barX + 2, BOSS_BAR_Y + 2, (BOSS_BAR_W - 4) * ratio, BOSS_BAR_H - 4);
+        } else {
+            // Segmented fill — one segment per phase
+            const innerW = BOSS_BAR_W - 4;
+            const innerH = BOSS_BAR_H - 4;
+            const segW = innerW / phases;
+
+            for (let i = 0; i < phases; i++) {
+                const segMin = i / phases;       // HP ratio at bottom of this segment
+                const segMax = (i + 1) / phases; // HP ratio at top of this segment
+
+                if (ratio >= segMax) {
+                    // Segment fully filled (HP above this segment's top)
+                    this.bossBarFill.fillStyle(0xff4444, 1);
+                    this.bossBarFill.fillRect(barX + 2 + i * segW, BOSS_BAR_Y + 2, segW - 1, innerH);
+                } else if (ratio > segMin) {
+                    // Current segment — partially filled
+                    const segRatio = (ratio - segMin) / (1 / phases);
+                    this.bossBarFill.fillStyle(0xff6666, 1);
+                    this.bossBarFill.fillRect(barX + 2 + i * segW, BOSS_BAR_Y + 2, (segW - 1) * segRatio, innerH);
+                }
+                // else: segment already depleted — leave dark background
+            }
+
+            // Hairline dividers between segments
+            for (let i = 1; i < phases; i++) {
+                this.bossBarFill.fillStyle(0x000000, 0.85);
+                this.bossBarFill.fillRect(barX + 2 + i * segW - 1, BOSS_BAR_Y + 1, 2, BOSS_BAR_H - 2);
+            }
+        }
     }
 
     hideBossHP() {
