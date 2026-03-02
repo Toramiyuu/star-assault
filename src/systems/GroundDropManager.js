@@ -12,7 +12,7 @@ const SPAWN_Y_MAX = GAME.HEIGHT - 220; // 1700
 const DROPS = {
   heart:       { color: 0xFF4444, chance: 0.03, label: 'HP',    shape: 'heart' },
   shield:      { color: 0x44FFFF, chance: 0.04, label: 'SH',    shape: 'shield' },
-  bomb:        { color: 0xFF8800, chance: 0.025, label: 'BOMB', shape: 'bomb' },
+  bomb:        { color: 0xFF8800, chance: 0.010, label: 'BOMB', shape: 'bomb' },  // Phase 10: 2.5% → 1.0% (rarer, more special)
   magnet:      { color: 0x4488FF, chance: 0.02, label: 'MAG',   shape: 'magnet' },
   boost:       { color: 0xFFFF00, chance: 0.03, label: 'SPD',   shape: 'boost' },
   elite_shard: { color: 0xAA44FF, chance: 0.02, label: 'SHARD', shape: 'elite_shard' },
@@ -27,10 +27,9 @@ const FADE_TIME   = 2000;
 const ATTRACT_DIST = 60;
 const COLLECT_DIST = 40;
 
-// Bob and flicker constants
+// Bob constants (flicker removed — drops persist until wave-end or collection)
 const BOB_AMPLITUDE = 8;
 const BOB_SPEED     = 0.00418; // rad/ms — 1.5s full cycle (2π / 1500)
-const FLICKER_START = 7000;    // ms — begin urgency flicker at 7s
 
 export class GroundDropManager {
   constructor(scene, random) {
@@ -83,10 +82,9 @@ export class GroundDropManager {
   }
 
   spawnBossDrops(x, y) {
-    // Guaranteed drops
+    // Guaranteed drops — heart + shield only (no guaranteed bomb; Phase 10 redesign)
     this._createDrop(x, y - 30, 'heart');
     this._createDrop(x - 40, y, 'shield');
-    this._createDrop(x + 40, y, 'bomb');
 
     // Cluster of 5 XP orbs, 100 XP each, spread around position
     if (this.scene.xpManager) {
@@ -168,26 +166,9 @@ export class GroundDropManager {
         continue;
       }
 
-      const age = time - drop.spawnTime;
-
-      if (age > LIFETIME) {
-        this._destroyDrop(drop);
-        this.drops.splice(i, 1);
-        continue;
-      }
-
-      // --- Alpha / flicker ---
-      if (drop.attracting) {
-        drop.sprite.setAlpha(1);
-      } else if (age > FLICKER_START) {
-        const urgencyT = (age - FLICKER_START) / (LIFETIME - FLICKER_START);
-        const freq = 0.01 + urgencyT * 0.04;
-        drop.sprite.setAlpha(0.4 + 0.6 * Math.abs(Math.sin(time * freq)));
-      } else if (age > LIFETIME - FADE_TIME) {
-        drop.sprite.setAlpha((LIFETIME - age) / FADE_TIME);
-      } else {
-        drop.sprite.setAlpha(1);
-      }
+      // --- Alpha — drops persist until wave-end or collection (no timer expiry) ---
+      // Phase 10: removed 10s LIFETIME auto-expire and urgency flicker
+      drop.sprite.setAlpha(1);
 
       // --- Distance ---
       const dx = px - drop.x;
@@ -487,14 +468,32 @@ export class GroundDropManager {
       onComplete: () => boomText.destroy(),
     });
 
-    // 7. Damage enemies within 180px
+    // 7. Demolitions-aware enemy damage
+    const demoLevel = scene.upgradeManager?.getDemoLevel?.() || 0;
+    let bombRadius, maxEnemiesHit;
+    if (demoLevel >= 3) {
+      bombRadius = 9999;   // Screen clear
+      maxEnemiesHit = 9999;
+    } else if (demoLevel === 2) {
+      bombRadius = 450;    // Large radius, up to 20 enemies
+      maxEnemiesHit = 20;
+    } else if (demoLevel === 1) {
+      bombRadius = 250;    // Medium radius, up to 8 enemies
+      maxEnemiesHit = 8;
+    } else {
+      bombRadius = 180;    // Original radius, no enemy count limit
+      maxEnemiesHit = 9999;
+    }
+
     const dmg = (scene.playerDamage || 10) * 20;
+    let enemiesHit = 0;
     scene.enemies.getChildren().forEach(e => {
-      if (!e.active) return;
+      if (!e.active || enemiesHit >= maxEnemiesHit) return;
       const dx = e.x - x;
       const dy = e.y - y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 180) {
+      if (dist < bombRadius) {
+        enemiesHit++;
         let hp = e.getData('hp') - dmg;
         e.setData('hp', hp);
 
@@ -514,11 +513,25 @@ export class GroundDropManager {
         }
       }
     });
+
+    // Audio duck after boom (Plan 10-07 hook)
+    scene.audio?.duckAllAudio?.(1000);
   }
 
   // -----------------------------------------------------------------
   //  Cleanup
   // -----------------------------------------------------------------
+
+  /**
+   * Clear all active drops at wave-end (drops persist until wave-end, not 10s timer).
+   * Called by WaveManager on wave clear event.
+   */
+  clearAllDrops() {
+    for (const drop of this.drops) {
+      this._destroyDrop(drop);
+    }
+    this.drops = [];
+  }
 
   destroy() {
     for (const drop of this.drops) {

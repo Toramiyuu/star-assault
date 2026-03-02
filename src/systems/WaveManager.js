@@ -179,6 +179,9 @@ export class WaveManager {
     this.waveActive = false;
     this._clearingScreen = false;
 
+    // Clear any uncollected ground drops (drops persist until wave-end, not 10s timer)
+    this.scene.groundDropManager?.clearAllDrops?.();
+
     // Fill timer bar — wave is done
     this.scene.hud?.setWaveTimer?.(75000, 75000);
     this.scene.hud?.hideWaveTimer?.();

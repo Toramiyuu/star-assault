@@ -451,4 +451,39 @@ export const UPGRADES = [
   // PA01 is the starter — always at level 1 from game start (pre-owned via ownedUpgrades.set('PA01', 1)).
   // Selecting PA01 from cards upgrades it to L2/L3. PA02-PA09 are acquirable via normal draws.
   ...PASSIVE_CC_ABILITIES,
+
+  // ── Demolitions Tree (Phase 10-03) ────────────────────────────────────────
+  // Bomb radius/count scales with upgrade level. Level 3 = screen clear.
+  // demoLevel stat is stored on UpgradeManager (not PlayerStats) via special handling in applyUpgrade().
+  {
+    id: 'DEMO-01',
+    name: 'Demolitions',
+    rarity: 'BLUE',
+    type: 'demolitions',
+    maxLevel: 3,
+    description: 'Your bombs pack a bigger punch.',
+    levels: [
+      {
+        label: 'DEMO I',
+        description: 'Bomb kills 5–8 enemies in 250px radius',
+        pros: ['+Bomb radius to 250px', '+Hits up to 8 enemies'],
+        cons: [],
+        values: { demoLevel: 1 },
+      },
+      {
+        label: 'DEMO II',
+        description: 'Bomb kills up to 20 enemies in 450px radius',
+        pros: ['+Bomb radius to 450px', '+Hits up to 20 enemies'],
+        cons: [],
+        values: { demoLevel: 2 },
+      },
+      {
+        label: 'DEMO III — SCREEN CLEAR',
+        description: 'Bomb destroys every enemy on screen',
+        pros: ['+Screen-clearing detonation'],
+        cons: [],
+        values: { demoLevel: 3 },
+      },
+    ],
+  },
 ];

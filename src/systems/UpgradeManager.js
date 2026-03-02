@@ -37,6 +37,9 @@ export class UpgradeManager {
     // Void Shield recharge timer
     this.voidShieldRechargeTime = 0;
     this.voidShieldTimer = 0;
+
+    // Demolitions upgrade level (0=none, 1/2/3 = increasing bomb radius/effect)
+    this.demoLevel = 0;
   }
 
   triggerCardSelection() {
@@ -150,6 +153,14 @@ export class UpgradeManager {
       this.scene.passiveCCManager?.addPassive(id, newLevel);
       this.ownedUpgrades.set(id, newLevel);
       return; // passiveCC cards have no levels[n].values — return before _removeUpgradeValues
+    }
+
+    // Handle demolitions upgrades — demoLevel stored on UpgradeManager, not PlayerStats
+    if (upgrade.type === 'demolitions') {
+      const newLevel = currentLevel + 1;
+      this.demoLevel = upgrade.levels[newLevel - 1]?.values?.demoLevel || 0;
+      this.ownedUpgrades.set(id, newLevel);
+      return;
     }
 
     // Remove old level values if upgrading
@@ -470,6 +481,11 @@ export class UpgradeManager {
     );
 
     return true;
+  }
+
+  // Current Demolitions upgrade level (0-3)
+  getDemoLevel() {
+    return this.demoLevel || 0;
   }
 
   // Death Nova check on enemy kill
