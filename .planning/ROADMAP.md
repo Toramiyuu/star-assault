@@ -164,7 +164,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 �
 | 7. Wave Pacing & Scoring Rebalance | 8/8 | Not started | - |
 | 8. Balance Audit | 1/1 | Complete   | 2026-03-02 |
 | 9. Area Defense Mechanics | 0/5 | Not started | - |
-| 10. Full Combat Rebalance | 0/TBD | Not started | - |
+| 10. Full Combat Rebalance | 0/9 | Planned | - |
 | 11. Weapon Redesign | 0/TBD | Not started | - |
 | 12. Boss Battle Redesign | 0/TBD | Not started | - |
 
@@ -213,7 +213,18 @@ Plans:
   2. Bomb drops occur at most once every 12 seconds on average during waves 5+ — no more bomb saturation
   3. Enemy HP values produce a difficulty curve where wave 12 enemies require at least 4 hits to kill at base damage (no upgrades)
   4. Upgrade stack caps are enforced — any upgrade that previously compounded past DAMAGE_CAP=60 now hard-caps at that value
-**Plans**: TBD (requires /gsd:plan-phase 10)
+**Plans**: 9 plans (waves 1-4)
+
+Plans:
+- [ ] 10-00-PLAN.md — Wave 1: Create boss-phases.test.js smoke test + extend wave-config.test.js for Phase 10 assertions (DIFF-01, DIFF-02)
+- [ ] 10-01-PLAN.md — Wave 1: Fix AAXBoss 0-HP bug (bossHP:3000 in waves.js); boss_01 phase2 dramatic transition (flash+text+tint+shake); boss_02 phase3 transition; segmented HUD boss HP bar; AAXBoss FURY mode (DIFF-02)
+- [ ] 10-02-PLAN.md — Wave 1: Remove DAMAGE_CAP and DMG_MULT_CAP from constants/PlayerStats/UpgradeManager; recalibrate enemy hpMultiplier curve (wave 9=3.0, 10=3.5, 11=4.0); increase wave 11 minAlive to 50 (DIFF-01, DIFF-02, UPGR-01)
+- [ ] 10-03-PLAN.md — Wave 1: Ground drop persistence until wave-end (remove 10s timer); reduce bomb chance 2.5%→1.0%; remove bomb from boss drops; Demolitions upgrade tree DEMO-01/02/03 in upgrades.js; getDemoLevel() in UpgradeManager (DIFF-01, UPGR-01)
+- [ ] 10-04-PLAN.md — Wave 2 (depends 02): Load faction bullet sprites (cp_ufo_shot_1, cp_pir_shot_1, cp_enem_shot_1) in PreloadScene; apply faction-appropriate bullet texture in fireEnemyBullet/fireDiveSpread/fireAimedBullet with fallback (DIFF-01)
+- [ ] 10-05-PLAN.md — Wave 2 (depends 03): Upgrade card pros/cons rendering (green/red lines); Void Shield cumulative values fix; post-max meta reward cards (META-SCORE, META-SHIELD, META-HP) injected in drawCards() (UPGR-01)
+- [ ] 10-06-PLAN.md — Wave 3: CC visual feedback — blue tint on slowed enemies (SlowField + ccTint data key); orange wind-streak on RepelBurst hits; rapid-fire damage number scaling (bigger + redder with hit count) (DIFF-01)
+- [ ] 10-07-PLAN.md — Wave 3: Audio priority mixing (grunt deaths = low priority; bomb = high); duckAllAudio() for bomb detonation; playBossPhaseTransition() and playBossFury() stubs; wire to Boss.js transitions and GroundDropManager bomb drama (DIFF-02)
+- [ ] 10-08-PLAN.md — Wave 4: Human visual QA checkpoint — verify all Phase 10 changes in-browser; full smoke test suite gate
 
 ### Phase 11: Weapon Redesign
 
