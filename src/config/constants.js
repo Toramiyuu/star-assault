@@ -10,8 +10,9 @@ export const PLAYER = {
     INVULNERABILITY_DURATION: 2500,
     FIRE_RATE: 200,
     BULLET_SPEED: -800,
-    DAMAGE_CAP: 60,       // Hard cap on playerDamage — prevents trivializing bosses
-    DMG_MULT_CAP: 2.0,    // Hard cap on damage multiplier upgrades (Singularity Engine R05)
+    // DAMAGE_CAP and DMG_MULT_CAP removed in Phase 10 (10-02).
+    // Balance is now achieved through enemy HP scaling, not player stat clamping.
+    // Enemy hpMultiplier curve (waves 9-11: 3.0x-4.0x) provides the challenge ceiling.
 };
 
 export const ENEMIES = {

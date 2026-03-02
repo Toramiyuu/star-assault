@@ -162,16 +162,6 @@ export class UpgradeManager {
     const newLevelData = upgrade.levels[newLevel - 1];
     this._applyUpgradeValues(upgrade, newLevelData);
 
-    // Defense-in-depth: log when damage approaches or exceeds DAMAGE_CAP
-    // PlayerStats._apply() already enforces the hard cap — this is a dev warning only
-    if (upgrade.stat === 'playerDamage' || (upgrade.levels[newLevel - 1]?.values?.playerDamage !== undefined)) {
-      const cap = PLAYER.DAMAGE_CAP ?? 60;
-      const current = this.scene.playerStats?.getDamage?.() ?? this.scene.playerDamage ?? 10;
-      if (current >= cap) {
-        console.warn(`[UpgradeManager] DAMAGE_CAP hit: ${current} capped at ${cap}`);
-      }
-    }
-
     // Handle weapon upgrades
     if (upgrade.type === 'weapon' && upgrade.weaponId) {
       if (this.scene.weaponManager) {
@@ -237,10 +227,8 @@ export class UpgradeManager {
 
   _applySpecialPassive(upgrade, levelData, newLevel) {
     if (upgrade.special === 'singularity') {
-      // Enforce DMG_MULT_CAP — R05 card data may list 2.5 but we cap at PLAYER.DMG_MULT_CAP
-      const rawMult = levelData.dmgMultiplier || 1.0;
-      const multCap = PLAYER.DMG_MULT_CAP ?? 2.0;
-      this.dmgMultiplier = Math.min(rawMult, multCap);
+      // DMG_MULT_CAP removed in Phase 10 — multiplier is now unbounded (UPGR-01)
+      this.dmgMultiplier = levelData.dmgMultiplier || 1.0;
     }
     if (upgrade.special === 'targetingAI') {
       this.critDmgBonus = levelData.critDmgBonus || 0;

@@ -93,13 +93,9 @@ export class PlayerStats {
       const flat = this.flatMods[key] || 0;
       const pct = this.percentMods[key] || 0;
       let val = base * (1 + pct) + flat;
-      // Apply stat caps
+      // Apply stat caps (fire rate, speed, shield, etc. — NOT damage, cap removed in Phase 10)
       if (CAPS[key] !== undefined) {
         val = Math.min(val, CAPS[key]);
-      }
-      // Hard damage cap — prevents upgrade combinations from trivializing bosses
-      if (key === 'playerDamage') {
-        val = Math.min(val, PLAYER.DAMAGE_CAP);
       }
       this.scene[key] = val;
     }

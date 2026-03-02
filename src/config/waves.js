@@ -124,7 +124,7 @@ export const WAVE_CONFIGS = [
     duration: 75000,
     spawnInterval: 550,
     minAlive: 30,
-    hpMultiplier: 1.4,
+    hpMultiplier: 1.5,
     contactRusherRatio: 0.15,
     enemies: [
       { type: 'grunt', weight: 3 },
@@ -138,7 +138,7 @@ export const WAVE_CONFIGS = [
     duration: 75000,
     spawnInterval: 500,
     minAlive: 33,
-    hpMultiplier: 1.6,
+    hpMultiplier: 2.0,
     contactRusherRatio: 0.2,
     enemies: [
       { type: 'grunt', weight: 3 },
@@ -153,7 +153,7 @@ export const WAVE_CONFIGS = [
     duration: 75000,
     spawnInterval: 450,
     minAlive: 35,
-    hpMultiplier: 1.8,
+    hpMultiplier: 2.5,
     contactRusherRatio: 0.2,
     enemies: [
       { type: 'grunt', weight: 2 },
@@ -176,8 +176,8 @@ export const WAVE_CONFIGS = [
     waveNum: 9,
     duration: 75000,
     spawnInterval: 400,
-    minAlive: 38,
-    hpMultiplier: 2.0,
+    minAlive: 30,
+    hpMultiplier: 3.0,
     contactRusherRatio: 0.25,
     enemies: [
       { type: 'grunt', weight: 2 },
@@ -193,7 +193,7 @@ export const WAVE_CONFIGS = [
     duration: 75000,
     spawnInterval: 380,
     minAlive: 40,
-    hpMultiplier: 2.1,
+    hpMultiplier: 3.5,
     contactRusherRatio: 0.25,
     enemies: [
       { type: 'grunt', weight: 2 },
@@ -208,8 +208,8 @@ export const WAVE_CONFIGS = [
     waveNum: 11,
     duration: 75000,
     spawnInterval: 350,
-    minAlive: 45,
-    hpMultiplier: 2.2,
+    minAlive: 50,
+    hpMultiplier: 4.0,
     contactRusherRatio: 0.3,
     enemies: [
       { type: 'grunt', weight: 2 },
