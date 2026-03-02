@@ -131,9 +131,9 @@ export class PreloadScene extends Scene {
     const ENEM_SHT = ENM + 'Ship_Effects_Sprites/';
     const PIR_SHT  = PIR + 'Ship_Effects_Sprites/';
     const UFO_SHT  = UFO + 'Ship_Effects_Sprites/';
-    this.load.image('cp_enem_shot_1', ENEM_SHT + 'Shot_001.png');
-    this.load.image('cp_pir_shot_1',  PIR_SHT  + 'Fire_Shot_001.png');
-    this.load.image('cp_ufo_shot_1',  UFO_SHT  + 'Shot_001.png');
+    this.load.image('cp_enemy_shot_1',  ENEM_SHT + 'Shot_001.png');
+    this.load.image('cp_pirate_shot_1', PIR_SHT  + 'Fire_Shot_001.png');
+    this.load.image('cp_ufo_shot_1',    UFO_SHT  + 'Shot_001.png');
     // === END FACTION BULLET SPRITES ===
 
     // === END CRAFTPIX FACTION ASSETS ===

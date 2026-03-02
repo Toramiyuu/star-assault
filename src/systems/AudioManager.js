@@ -221,10 +221,10 @@ export class AudioManager {
     const preSFX = this._sfxVolume;
     this._sfxVolume = preSFX * 0.2;
 
-    // Restore after duck window
+    // Restore after duck window — fast restore so audio snaps back
     this._scene.time.delayedCall(durationMs - 300, () => {
       this._sfxVolume = preSFX;
-      this.restoreMusic(400);
+      this.restoreMusic(120);
     });
   }
 

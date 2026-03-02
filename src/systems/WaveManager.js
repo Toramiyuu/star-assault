@@ -206,7 +206,9 @@ export class WaveManager {
 
     // Wave clear text
     const isBoss = BOSS_WAVES.includes(this.currentWave);
-    if (!isBoss) {
+    if (isBoss) {
+      this._showClearText('BOSS DEFEATED!');
+    } else {
       this._showClearText(`WAVE ${this.currentWave} CLEAR!`);
     }
   }
