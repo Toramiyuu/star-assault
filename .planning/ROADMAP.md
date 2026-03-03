@@ -165,7 +165,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 �
 | 8. Balance Audit | 1/1 | Complete   | 2026-03-02 |
 | 9. Area Defense Mechanics | 0/5 | Not started | - |
 | 10. Full Combat Rebalance | 0/9 | Complete    | 2026-03-02 |
-| 11. Weapon Redesign | 0/TBD | Not started | - |
+| 11. Weapon Redesign | 0/8 | Not started | - |
 | 12. Boss Battle Redesign | 0/TBD | Not started | - |
 
 ### Phase 8: Balance Audit
@@ -228,15 +228,27 @@ Plans:
 
 ### Phase 11: Weapon Redesign
 
-**Goal:** All base weapons and their upgrade cards are rebuilt for 30-enemy density gameplay — every weapon has a clear role, synergizes with area defense mechanics, and no longer trivializes encounters through uncapped stacking
+**Goal:** 3-category weapon architecture (Kill/Control/Assist) with 24 distinct weapon types, behavior-evolving levels, pre-run Kill starter selection, and Control→Kill synergy — replacing the old uncapped stack-everything model
 **Depends on:** Phase 10
 **Requirements:** WEAPON-01, UPGR-01
 **Success Criteria** (what must be TRUE):
-  1. Each of the 5 base weapons (main gun, twin laser, orbital cannon, rear guard, homing missiles) has a documented role that differentiates it in high-density combat
-  2. All 40 upgrade cards have been audited and adjusted — no card produces a net damage output that exceeds DAMAGE_CAP=60 at any level
-  3. At least 3 upgrade cards explicitly synergize with the area defense abilities from Phase 9 (e.g., "Force Field damage scales with fire rate")
-  4. Weapon behavior in a wave 7+ scenario (30 enemies) is visually readable — shots connect to enemies clearly, not lost in particle noise
-**Plans**: TBD (requires /gsd:plan-phase 11)
+  1. StarterSelectScene shows 3 RNG Kill weapon cards before every run; player picks 1 to start with
+  2. 8 Kill weapons (K01-K08) each have 3 behavior-evolving levels — each level adds new mechanic, not just stat inflation
+  3. 8 Control weapons (C01-C08) apply named status effects (Slowed/Repelled/Pulled/Frozen/Scrambled/Tethered/Corroded/Stasis) visible on enemies
+  4. At least 6 Control×Kill synergy pairs are active: Kill weapons deal bonus damage to enemies bearing the matching Control status
+  5. Slot cap is enforced: player cannot hold more than 3 unique types per category (Kill/Control/Assist) — card draws filter accordingly
+  6. Pause screen shows current loadout (3 Kill/3 Control/3 Assist slots with names and level pips); Results screen shows final build
+**Plans**: 8 plans
+
+Plans:
+- [ ] 11-01-PLAN.md — upgrades.js rewrite (K01-K08 + C01-C08 cards, category/assistGroup fields on Assist cards); UpgradeManager slot tracking (killSlots/controlSlots/assistGroups Maps, drawCards filter, applyUpgrade routing, getLoadout())
+- [ ] 11-02-PLAN.md — Kill weapons K01-K04: ChainShot + ScatterBurst (Task 1), PulseRing + SeekerSwarm + WeaponManager K01-K04 registry (Task 2)
+- [ ] 11-03-PLAN.md — Kill weapons K05-K08: VoidLance + SweepBeam (Task 1), OrbitalStriker + NovaBomb + WeaponManager K05-K08 registry (Task 2)
+- [ ] 11-04-PLAN.md — ControlWeaponBase + ControlManager (Task 1); C01 SlowField + C02 RepelBurst + C03 GravityPull + C04 FrostVeil (Task 2)
+- [ ] 11-05-PLAN.md — C05 ScrambleWave + C06 TetherNet (Task 1); C07 CorrosionCloud + C08 StasisPulse + ControlManager C05-C08 registry (Task 2)
+- [ ] 11-06-PLAN.md — StarterSelectScene + MenuScene routing + main.js registration (Task 1); GameScene: ControlManager init, starterKill wiring, PassiveCCManager retirement (Task 2)
+- [ ] 11-07-PLAN.md — UpgradeCardUI category badges [K]/[C]/[A] (Task 1); PauseMenu loadout panel + ResultsScene build summary (Task 2)
+- [ ] 11-08-PLAN.md — Human visual QA checkpoint: StarterSelectScene, Kill weapons, slot caps, Control auras, badges, loadout panel, build summary, no JS errors
 
 ### Phase 12: Boss Battle Redesign
 
