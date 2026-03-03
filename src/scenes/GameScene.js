@@ -166,9 +166,9 @@ export class GameScene extends Scene {
    * Guard: if no active weapon is registered, triggerActive() is a no-op (WeaponManager handles this).
    */
   _createActButton() {
-    const RADIUS = 40;
-    const BX = GAME.WIDTH - 80;
-    const BY = GAME.HEIGHT - 80;
+    const RADIUS = 44;
+    const BX = 80;                 // bottom-left
+    const BY = GAME.HEIGHT - 100;
 
     const circle = this.add.graphics().setDepth(200).setScrollFactor(0);
     circle.fillStyle(0xff8800, 0.75);
@@ -177,11 +177,22 @@ export class GameScene extends Scene {
     circle.strokeCircle(BX, BY, RADIUS);
 
     const label = this.add
-      .text(BX, BY, 'ACT', {
+      .text(BX, BY - 8, 'ACT', {
         fontFamily: 'Arial',
-        fontSize: '22px',
+        fontSize: '20px',
         color: '#ffffff',
         fontStyle: 'bold',
+      })
+      .setOrigin(0.5)
+      .setDepth(201)
+      .setScrollFactor(0);
+
+    // Keyboard hint below label
+    this.add
+      .text(BX, BY + 14, '[F]', {
+        fontFamily: 'Arial',
+        fontSize: '13px',
+        color: '#ffcc44',
       })
       .setOrigin(0.5)
       .setDepth(201)

@@ -32,11 +32,11 @@ export class MainGun extends WeaponSubsystem {
 
     const aimAngle = this.scene.aimAngle ?? -Math.PI / 2;
     const speed = 800;
-    const spread = 3 + (this.scene.playerSpread ?? 0); // 3-shot base + upgrade extras
+    const spread = 1 + (this.scene.playerSpread ?? 0); // single-shot base + upgrade extras
     const px = player.x;
     const py = player.y;
 
-    // Fan bullets around aim angle (always 3+ shots)
+    // Fan bullets around aim angle (1 shot base; upgrades add more via playerSpread)
     const fanDeg = 10; // degrees between shots
     const totalDeg = (spread - 1) * fanDeg;
     const startDeg = -totalDeg / 2;

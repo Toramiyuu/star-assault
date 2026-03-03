@@ -129,19 +129,21 @@
             white-space: nowrap;
         }
 
-        /* Bottom bar: level + XP */
+        /* XP row (inside top bar, below HP pips) */
         #xp-level {
-            font-size: 11px;
+            font-size: 10px;
             font-weight: bold;
             color: #FF8800;
             white-space: nowrap;
-            min-width: 30px;
+            min-width: 28px;
+            text-align: right;
+            flex-shrink: 0;
         }
         #xp-track {
             flex: 1;
-            height: 10px;
+            height: 8px;
             background: #1e1e1e;
-            border-radius: 5px;
+            border-radius: 4px;
             overflow: hidden;
             border: 1px solid rgba(255,136,0,0.3);
         }
@@ -149,7 +151,7 @@
             height: 100%;
             width: 0%;
             background: linear-gradient(90deg, #FF6600, #FF8800);
-            border-radius: 5px;
+            border-radius: 4px;
             transition: width 0.2s ease-out;
         }
 
@@ -166,6 +168,10 @@
                 <span class="bar-label" id="hp-label">HP</span>
                 <div class="pip-row" id="hp-pips"></div>
             </div>
+            <div class="bar-row">
+                <span id="xp-level">LV 0</span>
+                <div id="xp-track"><div id="xp-fill"></div></div>
+            </div>
         </div>
         <div id="wave-text">WAVE 1</div>
         <div class="hud-right">
@@ -173,11 +179,6 @@
             <div id="streak-text"></div>
         </div>
         <button id="pause-btn" onclick="window.__pauseGame?.()">⏸</button>
-    </div>
-
-    <div id="hud-bottom">
-        <span id="xp-level">LV 0</span>
-        <div id="xp-track"><div id="xp-fill"></div></div>
     </div>
 
     <script type="module" src="/src/main.js"></script>

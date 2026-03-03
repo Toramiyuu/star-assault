@@ -29,8 +29,7 @@ const game = new Phaser.Game(config);
 window.__GAME__ = game;
 
 // Position HUD bars to overlay the canvas edges — always visible regardless of letterbox
-const HUD_TOP_H = 64;   // px — matches safe zone at top of game
-const HUD_BOT_H = 42;   // px — matches XP bar height
+const HUD_TOP_H = 84;   // px — 3 rows: shield + hp + xp
 
 function fitHudBars() {
     const canvas = document.querySelector('canvas');
@@ -38,21 +37,14 @@ function fitHudBars() {
         requestAnimationFrame(fitHudBars);
         return;
     }
-    const rect   = canvas.getBoundingClientRect();
-    const top    = document.getElementById('hud-top');
-    const bottom = document.getElementById('hud-bottom');
+    const rect = canvas.getBoundingClientRect();
+    const top  = document.getElementById('hud-top');
 
     // Overlay top edge of canvas
     top.style.top    = Math.round(rect.top)  + 'px';
     top.style.left   = Math.round(rect.left) + 'px';
     top.style.width  = Math.round(rect.width) + 'px';
     top.style.height = HUD_TOP_H + 'px';
-
-    // Overlay bottom edge of canvas
-    bottom.style.top    = Math.round(rect.bottom - HUD_BOT_H) + 'px';
-    bottom.style.left   = Math.round(rect.left) + 'px';
-    bottom.style.width  = Math.round(rect.width) + 'px';
-    bottom.style.height = HUD_BOT_H + 'px';
 }
 
 game.events.on('ready', () => requestAnimationFrame(fitHudBars));
