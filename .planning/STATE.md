@@ -84,6 +84,7 @@ Progress: [█████████░] 88%
 | Phase 07-wave-pacing-scoring-rebalance P05 | 5 | 2 tasks | 4 files |
 | Phase 08-balance-audit P01 | 20 | 2 tasks | 1 files |
 | Phase 11-weapon-redesign P01 | 7 | 2 tasks | 2 files |
+| Phase 11-weapon-redesign P02 | 9 | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -165,6 +166,8 @@ Progress: [█████████░] 88%
 - [Phase 11-weapon-redesign]: Kill category: 8 weapons (K01-K08), weight:4; Control: 8 weapons (C01-C08), weight:6; Assist weapons (A01-A08), weight:3 — draw weights calibrated for combo building
 - [Phase 11-weapon-redesign]: Slot cap filter in drawCards() only blocks NEW weapons (owned===0); leveling existing weapons always allowed regardless of slot count
 - [Phase 11-weapon-redesign]: Old weapon IDs B01/B02/B03/B04/B07/P01/P02/P03/P08/R01/R02/R04 fully removed; passive stat cards retain existing behavior with category:'assist' added as metadata only
+- [Phase 11-weapon-redesign]: KillWeaponBase plain class (not WeaponSubsystem) — Kill weapons use no shared bullet pool, different lifecycle (activate/deactivate vs onCreate/onDestroy)
+- [Phase 11-weapon-redesign]: Kill weapon registry Map in WeaponManager: KILL_WEAPON_REGISTRY + activateKill(id,level,scene) — K05-K08 added by Plan 03 extending same Map
 
 ### Roadmap Evolution
 
