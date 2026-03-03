@@ -89,6 +89,7 @@ Progress: [█████████░] 88%
 | Phase 11-weapon-redesign P05 | 9 | 2 tasks | 7 files |
 | Phase 11-weapon-redesign P04 | 10 | 2 tasks | 5 files |
 | Phase 11-weapon-redesign P06 | 5 | 2 tasks | 5 files |
+| Phase 11-weapon-redesign P07 | 4 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -181,6 +182,9 @@ Progress: [█████████░] 88%
 - [Phase 11-weapon-redesign]: StarterSelectScene uses daily seed for stable-within-day Kill weapon selection; fallback K01 for dev mode
 - [Phase 11-weapon-redesign]: PassiveCCManager retired: instantiation commented out, file kept for reference; PA01-PA09 excluded from drawCards() pool
 - [Phase 11-weapon-redesign]: Mobile ACT button uses Zone (larger hitArea than visual circle) for improved mobile touch accuracy
+- [Phase 11-weapon-redesign]: Badge in container coordinate space: (-CARD_W/2 + 10, -CARD_H/2 + 10) top-left of rarity band — no overlap with existing name/stat/icon
+- [Phase 11-weapon-redesign]: PauseMenu PANEL_H expanded to 900; 3-column Kill/Control/Assist loadout section below volume sliders with level pips
+- [Phase 11-weapon-redesign]: ResultsScene loadout serialized at game-end by getLoadout() in GameScenePlayer; fallback via scene.get('Game') for edge cases
 
 ### Roadmap Evolution
 
