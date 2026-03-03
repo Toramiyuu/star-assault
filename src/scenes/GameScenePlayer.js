@@ -241,6 +241,7 @@ export function triggerVictory(scene) {
       breakdown,
       seed: scene.registry.get("seed"),
       victory: true,
+      loadout: scene.upgradeManager?.getLoadout?.() ?? null,
     });
   });
 }
@@ -275,6 +276,7 @@ export function playerDeath(scene) {
     scene.scene.start("Results", {
       breakdown,
       seed: scene.registry.get("seed"),
+      loadout: scene.upgradeManager?.getLoadout?.() ?? null,
     });
   });
 }

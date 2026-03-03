@@ -2,8 +2,8 @@ import { GAME } from '../config/constants.js';
 
 const PAUSE_DEPTH   = 500; // above all game objects but below floating text
 const OVERLAY_ALPHA = 0.82;
-const PANEL_W       = 640;
-const PANEL_H       = 500;
+const PANEL_W       = 740;
+const PANEL_H       = 900;
 const SLIDER_W      = 400;
 const SLIDER_H      = 12;
 const KNOB_R        = 18;
@@ -120,6 +120,10 @@ export class PauseMenu {
     this._buildSlider('MUSIC', 'music', sliderStartY + 1 * sliderSpacing);
     this._buildSlider('VOICE', 'voice', sliderStartY + 2 * sliderSpacing);
 
+    // Loadout panel — below volume sliders
+    const loadoutStartY = panelY + 170 + 3 * 110 + 30; // after 3 sliders + 30px gap
+    this._buildLoadout(loadoutStartY);
+
     // Resume button
     const btnY   = panelY + PANEL_H - 52;
     const btnText = this._scene.add.text(cx, btnY, '[ RESUME ]', {
@@ -154,6 +158,96 @@ export class PauseMenu {
 
     scene.input.on('pointermove', this._onPointerMove);
     scene.input.on('pointerup',   this._onPointerUp);
+  }
+
+  _buildLoadout(topY) {
+    const scene  = this._scene;
+    const cx     = GAME.WIDTH / 2;
+    const depth  = PAUSE_DEPTH + 2;
+
+    // Get current loadout from UpgradeManager
+    const loadout = scene.upgradeManager?.getLoadout?.() ?? { kill: [], control: [], assist: [] };
+
+    // Section divider line
+    const divGfx = scene.add.graphics().setDepth(depth).setScrollFactor(0);
+    divGfx.lineStyle(1, 0x4466aa, 0.5);
+    divGfx.lineBetween(cx - PANEL_W / 2 + 20, topY, cx + PANEL_W / 2 - 20, topY);
+    this._objects.push(divGfx);
+
+    // Section title
+    const sectionTitle = scene.add.text(cx, topY + 18, 'LOADOUT', {
+      fontFamily: 'Arial', fontSize: '24px', color: '#aaaacc', fontStyle: 'bold',
+    }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0);
+    this._objects.push(sectionTitle);
+
+    // 3-column layout: Kill | Control | Assist
+    const COL_W   = 220;
+    const COL_GAP = 10;
+    const colXs   = [
+      cx - COL_W - COL_GAP / 2 - COL_W / 2,  // Kill column center
+      cx,                                       // Control column center
+      cx + COL_W + COL_GAP / 2 + COL_W / 2,  // Assist column center
+    ];
+    // Simpler: equal thirds of PANEL_W
+    const colCenters = [
+      cx - (PANEL_W / 2) + PANEL_W / 6,
+      cx,
+      cx + (PANEL_W / 2) - PANEL_W / 6,
+    ];
+
+    const HEADERS   = ['KILL', 'CONTROL', 'ASSIST'];
+    const HDR_COLORS = ['#FF4444', '#44AAFF', '#44BBAA'];
+    const CATEGORIES = ['kill', 'control', 'assist'];
+    const headerY    = topY + 50;
+    const rowStartY  = headerY + 38;
+    const ROW_H      = 52;
+
+    CATEGORIES.forEach((cat, ci) => {
+      const hx = colCenters[ci];
+
+      // Category header
+      const hdr = scene.add.text(hx, headerY, HEADERS[ci], {
+        fontFamily: 'Arial', fontSize: '20px', color: HDR_COLORS[ci], fontStyle: 'bold',
+      }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0);
+      this._objects.push(hdr);
+
+      const weapons = loadout[cat] || [];
+      if (weapons.length === 0) {
+        // Show 3 empty slot placeholders
+        for (let row = 0; row < 3; row++) {
+          const emptyTxt = scene.add.text(hx, rowStartY + row * ROW_H, '--- empty ---', {
+            fontFamily: 'Arial', fontSize: '18px', color: '#555566', fontStyle: 'italic',
+          }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0);
+          this._objects.push(emptyTxt);
+        }
+      } else {
+        weapons.forEach((w, row) => {
+          const rowY = rowStartY + row * ROW_H;
+          // Weapon name
+          const nameTxt = scene.add.text(hx, rowY, w.name, {
+            fontFamily: 'Arial', fontSize: '18px', color: '#ffffff', fontStyle: 'bold',
+            wordWrap: { width: PANEL_W / 3 - 10 },
+          }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0);
+          this._objects.push(nameTxt);
+
+          // Level pips — 3 circles (8px radius each) centered below name
+          const pipGfx = scene.add.graphics().setDepth(depth).setScrollFactor(0);
+          const maxLevel = 3;
+          const pipR = 7;
+          const pipSpacing = 20;
+          const pipsW = maxLevel * pipR * 2 + (maxLevel - 1) * (pipSpacing - pipR * 2);
+          const pipStartX = hx - pipsW / 2 + pipR;
+          for (let p = 0; p < maxLevel; p++) {
+            const px = pipStartX + p * pipSpacing;
+            const py = rowY + 26;
+            const filled = p < w.level;
+            pipGfx.fillStyle(filled ? 0xFFFF44 : 0x444444, 1.0);
+            pipGfx.fillCircle(px, py, pipR);
+          }
+          this._objects.push(pipGfx);
+        });
+      }
+    });
   }
 
   _buildSlider(label, volumeKey, centerY) {

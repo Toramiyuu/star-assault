@@ -101,6 +101,66 @@ export class ResultsScene extends Scene {
             lineY += LINE_SPACING;
         }
 
+        // ── YOUR BUILD — final weapon loadout summary ─────────────────────────
+        // Prefer serialized loadout from data (passed by GameScenePlayer via getLoadout());
+        // fall back to direct access if Game scene is still in the manager.
+        const loadout = data?.loadout
+          ?? this.scene.get('Game')?.upgradeManager?.getLoadout?.()
+          ?? null;
+        if (loadout) {
+          const buildHeaderY = lineY + 30;
+          this.add.text(GAME.WIDTH / 2, buildHeaderY, 'YOUR BUILD', {
+            fontFamily: 'Arial Black, Arial',
+            fontSize: '36px',
+            color: '#FFD700',
+            fontStyle: 'bold',
+            stroke: '#000000',
+            strokeThickness: 3,
+          }).setOrigin(0.5, 0).setDepth(20);
+
+          const CAT_COLORS = { kill: '#FF4444', control: '#44AAFF', assist: '#44BBAA' };
+          const CAT_LABELS = { kill: 'KILL WEAPONS', control: 'CONTROL WEAPONS', assist: 'ASSIST WEAPONS' };
+          const buildLineStyle = {
+            fontFamily: 'Arial',
+            fontSize: '28px',
+            color: '#FFFFFF',
+            stroke: '#000000',
+            strokeThickness: 2,
+            wordWrap: { width: 900 },
+          };
+
+          let buildY = buildHeaderY + 52;
+          const BUILD_LINE_H = 54;
+
+          for (const cat of ['kill', 'control', 'assist']) {
+            const weapons = loadout[cat] || [];
+            const labelTxt = CAT_LABELS[cat] + ':  ';
+            const weaponTxt = weapons.length > 0
+              ? weapons.map(w => `${w.name} L${w.level}`).join(' · ')
+              : 'none';
+
+            // Label (color-coded) + weapons (white) on same line using rich text simulation
+            const catLabel = this.add.text(GAME.WIDTH / 2 - 440, buildY, labelTxt, {
+              fontFamily: 'Arial Black, Arial',
+              fontSize: '28px',
+              color: CAT_COLORS[cat],
+              fontStyle: 'bold',
+              stroke: '#000000',
+              strokeThickness: 2,
+            }).setOrigin(0, 0).setDepth(20);
+
+            const weaponLabel = this.add.text(GAME.WIDTH / 2 - 440 + catLabel.width, buildY, weaponTxt, {
+              fontFamily: 'Arial',
+              fontSize: '28px',
+              color: '#CCCCCC',
+              stroke: '#000000',
+              strokeThickness: 2,
+            }).setOrigin(0, 0).setDepth(20);
+
+            buildY += BUILD_LINE_H;
+          }
+        }
+
         // ── "See you tomorrow!" messaging — NO Retry button ───────────────────
         this.add.text(GAME.WIDTH / 2, 1580, 'See you tomorrow!', {
             fontFamily: 'Arial',
