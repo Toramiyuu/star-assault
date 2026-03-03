@@ -242,6 +242,22 @@ export class UpgradeCardUI {
       }
     }
 
+    // ── Category badge [K] / [C] / [A] — top-left corner of card band ─────────
+    if (!isHeal && upgrade.category) {
+      const BADGE_COLORS = { kill: 0xCC1111, control: 0x1188CC, assist: 0x118877 };
+      const BADGE_LABELS = { kill: '[K]', control: '[C]', assist: '[A]' };
+      const badgeBg = scene.add.graphics();
+      badgeBg.fillStyle(BADGE_COLORS[upgrade.category] ?? 0x444444, 1.0);
+      badgeBg.fillRoundedRect(-CARD_W / 2 + 10, -CARD_H / 2 + 10, 44, 28, 6);
+      container.add(badgeBg);
+      const badgeText = scene.add.text(-CARD_W / 2 + 32, -CARD_H / 2 + 24,
+        BADGE_LABELS[upgrade.category] ?? '?', {
+          fontSize: '16px', fontStyle: 'bold', color: '#FFFFFF',
+          stroke: '#000000', strokeThickness: 2,
+        }).setOrigin(0.5);
+      container.add(badgeText);
+    }
+
     // NEW badge — top-right corner of card body, never overlaps content
     if (!isHeal && !isLvlUp) {
       const badgeX = CARD_W / 2 - 16;
