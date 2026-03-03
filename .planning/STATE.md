@@ -85,6 +85,8 @@ Progress: [█████████░] 88%
 | Phase 08-balance-audit P01 | 20 | 2 tasks | 1 files |
 | Phase 11-weapon-redesign P01 | 7 | 2 tasks | 2 files |
 | Phase 11-weapon-redesign P02 | 9 | 2 tasks | 7 files |
+| Phase 11-weapon-redesign P03 | 11 | 2 tasks | 6 files |
+| Phase 11-weapon-redesign P05 | 9 | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -168,6 +170,10 @@ Progress: [█████████░] 88%
 - [Phase 11-weapon-redesign]: Old weapon IDs B01/B02/B03/B04/B07/P01/P02/P03/P08/R01/R02/R04 fully removed; passive stat cards retain existing behavior with category:'assist' added as metadata only
 - [Phase 11-weapon-redesign]: KillWeaponBase plain class (not WeaponSubsystem) — Kill weapons use no shared bullet pool, different lifecycle (activate/deactivate vs onCreate/onDestroy)
 - [Phase 11-weapon-redesign]: Kill weapon registry Map in WeaponManager: KILL_WEAPON_REGISTRY + activateKill(id,level,scene) — K05-K08 added by Plan 03 extending same Map
+- [Phase 11-weapon-redesign]: Dead Man's Switch monkey-patches damagePlayer() with idempotent guard — no damage event emitter exists in GameScene
+- [Phase 11-weapon-redesign]: ACTIVE_WEAPON_QUEUE priority order: K05>K06>C03>C04>C08>A08 — Kill weapons fire before Control weapons; triggerActive() fires one weapon per press
+- [Phase 11-weapon-redesign]: Molt turret uses scene.playerBullets pool so existing collision handlers in GameSceneCollisions.js detect hits automatically
+- [Phase 11-weapon-redesign]: ControlWeaponBase created in Plan 05 not Plan 04 — parallel wave 2 execution; GravityStitch slingshot uses scene.time.now for timing=direction feel; all 8 C×K synergy pairs documented as code comments in CONTROL_WEAPON_REGISTRY
 
 ### Roadmap Evolution
 
