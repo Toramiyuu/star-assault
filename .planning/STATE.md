@@ -87,6 +87,7 @@ Progress: [█████████░] 88%
 | Phase 11-weapon-redesign P02 | 9 | 2 tasks | 7 files |
 | Phase 11-weapon-redesign P03 | 11 | 2 tasks | 6 files |
 | Phase 11-weapon-redesign P05 | 9 | 2 tasks | 7 files |
+| Phase 11-weapon-redesign P04 | 10 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -174,6 +175,8 @@ Progress: [█████████░] 88%
 - [Phase 11-weapon-redesign]: ACTIVE_WEAPON_QUEUE priority order: K05>K06>C03>C04>C08>A08 — Kill weapons fire before Control weapons; triggerActive() fires one weapon per press
 - [Phase 11-weapon-redesign]: Molt turret uses scene.playerBullets pool so existing collision handlers in GameSceneCollisions.js detect hits automatically
 - [Phase 11-weapon-redesign]: ControlWeaponBase created in Plan 05 not Plan 04 — parallel wave 2 execution; GravityStitch slingshot uses scene.time.now for timing=direction feel; all 8 C×K synergy pairs documented as code comments in CONTROL_WEAPON_REGISTRY
+- [Phase 11-weapon-redesign]: TidalLock uses angle+angular-velocity orbit math (not physics constraint) — produces controllable wrecking ball swing without fighting Phaser physics
+- [Phase 11-weapon-redesign]: EchoChamber uses scene.events 'weaponHit' event bus — any weapon emitting weaponHit events gets auto-amplified without EchoChamber coupling to specific weapon types
 
 ### Roadmap Evolution
 
