@@ -83,6 +83,7 @@ Progress: [█████████░] 88%
 | Phase 07-wave-pacing-scoring-rebalance P04 | 9 | 2 tasks | 4 files |
 | Phase 07-wave-pacing-scoring-rebalance P05 | 5 | 2 tasks | 4 files |
 | Phase 08-balance-audit P01 | 20 | 2 tasks | 1 files |
+| Phase 11-weapon-redesign P01 | 7 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -161,6 +162,9 @@ Progress: [█████████░] 88%
 - [Phase 08-01]: B06 Void Shield cumulative-values bug confirmed: values {2,3,4} produce net +1/+1 (not +3/+4); proposed fix {2,5,9}
 - [Phase 08-01]: Death Nova (R06) does NOT hit bosses — iterates scene.enemies.getChildren() only; WarpStrike (P08) and Pulsar Shield burst DO hit AAXBoss via damageEnemiesInRadius()
 - [Phase 08-01]: Bomb drop rate: 2.33% effective per kill (~2.3/wave), NOT excessive per math; developer complaint likely from boss guaranteed drops (1 bomb per boss kill)
+- [Phase 11-weapon-redesign]: Kill category: 8 weapons (K01-K08), weight:4; Control: 8 weapons (C01-C08), weight:6; Assist weapons (A01-A08), weight:3 — draw weights calibrated for combo building
+- [Phase 11-weapon-redesign]: Slot cap filter in drawCards() only blocks NEW weapons (owned===0); leveling existing weapons always allowed regardless of slot count
+- [Phase 11-weapon-redesign]: Old weapon IDs B01/B02/B03/B04/B07/P01/P02/P03/P08/R01/R02/R04 fully removed; passive stat cards retain existing behavior with category:'assist' added as metadata only
 
 ### Roadmap Evolution
 
