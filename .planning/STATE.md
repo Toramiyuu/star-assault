@@ -88,6 +88,7 @@ Progress: [█████████░] 88%
 | Phase 11-weapon-redesign P03 | 11 | 2 tasks | 6 files |
 | Phase 11-weapon-redesign P05 | 9 | 2 tasks | 7 files |
 | Phase 11-weapon-redesign P04 | 10 | 2 tasks | 5 files |
+| Phase 11-weapon-redesign P06 | 5 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -177,6 +178,9 @@ Progress: [█████████░] 88%
 - [Phase 11-weapon-redesign]: ControlWeaponBase created in Plan 05 not Plan 04 — parallel wave 2 execution; GravityStitch slingshot uses scene.time.now for timing=direction feel; all 8 C×K synergy pairs documented as code comments in CONTROL_WEAPON_REGISTRY
 - [Phase 11-weapon-redesign]: TidalLock uses angle+angular-velocity orbit math (not physics constraint) — produces controllable wrecking ball swing without fighting Phaser physics
 - [Phase 11-weapon-redesign]: EchoChamber uses scene.events 'weaponHit' event bus — any weapon emitting weaponHit events gets auto-amplified without EchoChamber coupling to specific weapon types
+- [Phase 11-weapon-redesign]: StarterSelectScene uses daily seed for stable-within-day Kill weapon selection; fallback K01 for dev mode
+- [Phase 11-weapon-redesign]: PassiveCCManager retired: instantiation commented out, file kept for reference; PA01-PA09 excluded from drawCards() pool
+- [Phase 11-weapon-redesign]: Mobile ACT button uses Zone (larger hitArea than visual circle) for improved mobile touch accuracy
 
 ### Roadmap Evolution
 
