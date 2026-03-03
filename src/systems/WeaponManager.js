@@ -23,8 +23,11 @@ import { Molt } from '../weapons/Molt.js';
 import { Afterimage } from '../weapons/Afterimage.js';
 import { Counterbattery } from '../weapons/Counterbattery.js';
 
-// Phase 11: Control weapon classes (C05-C08) — Plan 05
-// C01-C04 (TidalLock, ParallaxDrift, EchoChamber, Undertow) registered by Plan 04
+// Phase 11: Control weapon classes (C01-C08)
+import { TidalLock } from '../weapons/TidalLock.js';
+import { ParallaxDrift } from '../weapons/ParallaxDrift.js';
+import { EchoChamber } from '../weapons/EchoChamber.js';
+import { Undertow } from '../weapons/Undertow.js';
 import { GravityStitch } from '../weapons/GravityStitch.js';
 import { SignalScramble } from '../weapons/SignalScramble.js';
 import { BehavioralOverride } from '../weapons/BehavioralOverride.js';
@@ -46,7 +49,10 @@ const KILL_WEAPON_REGISTRY = new Map([
 //                C04+K03(appetite slow), C05+K02(detonation radius +50%), C06+K08(instant broadcast),
 //                C07+K01(debt 3x), C08+K05(ripcord wall bonus)
 const CONTROL_WEAPON_REGISTRY = new Map([
-  // C01-C04 will be added here by Plan 04 — placeholders intentionally omitted
+  ['C01', TidalLock],
+  ['C02', ParallaxDrift],
+  ['C03', EchoChamber],
+  ['C04', Undertow],
   ['C05', GravityStitch],
   ['C06', SignalScramble],
   ['C07', BehavioralOverride],
