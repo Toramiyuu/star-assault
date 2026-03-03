@@ -18,14 +18,44 @@ import { DebtCollector } from '../weapons/DebtCollector.js';
 import { SympatheticDetonator } from '../weapons/SympatheticDetonator.js';
 import { Appetite } from '../weapons/Appetite.js';
 import { TurncoatBeam } from '../weapons/TurncoatBeam.js';
+import { Ripcord } from '../weapons/Ripcord.js';
+import { Molt } from '../weapons/Molt.js';
+import { Afterimage } from '../weapons/Afterimage.js';
+import { Counterbattery } from '../weapons/Counterbattery.js';
+
+// Phase 11: Control weapon classes (C05-C08) — Plan 05
+// C01-C04 (TidalLock, ParallaxDrift, EchoChamber, Undertow) registered by Plan 04
+import { GravityStitch } from '../weapons/GravityStitch.js';
+import { SignalScramble } from '../weapons/SignalScramble.js';
+import { BehavioralOverride } from '../weapons/BehavioralOverride.js';
+import { QuarantineBuoy } from '../weapons/QuarantineBuoy.js';
 
 const KILL_WEAPON_REGISTRY = new Map([
   ['K01', DebtCollector],
   ['K02', SympatheticDetonator],
   ['K03', Appetite],
   ['K04', TurncoatBeam],
-  // K05-K08 registered in Plan 03
+  ['K05', Ripcord],
+  ['K06', Molt],
+  ['K07', Afterimage],
+  ['K08', Counterbattery],
 ]);
+
+// Control weapon registry — full C01-C08 roster (C01-C04 added by Plan 04)
+// Synergy pairs: C01+K01(debt 2x), C02+K03(appetite orb bonus), C03+K05(echo detonation),
+//                C04+K03(appetite slow), C05+K02(detonation radius +50%), C06+K08(instant broadcast),
+//                C07+K01(debt 3x), C08+K05(ripcord wall bonus)
+const CONTROL_WEAPON_REGISTRY = new Map([
+  // C01-C04 will be added here by Plan 04 — placeholders intentionally omitted
+  ['C05', GravityStitch],
+  ['C06', SignalScramble],
+  ['C07', BehavioralOverride],
+  ['C08', QuarantineBuoy],
+]);
+
+// Active button priority queue (CONTEXT.md order: Kill > Control > Assist)
+// K05 Ripcord -> K06 Molt -> C03 Echo Chamber -> C04 Undertow -> C08 Quarantine Buoy -> A08 Void Gate
+const ACTIVE_WEAPON_QUEUE = ['K05', 'K06', 'C03', 'C04', 'C08', 'A08'];
 
 const WEAPON_CLASSES = {
   MAIN: MainGun,
@@ -54,6 +84,9 @@ export class WeaponManager {
 
     // Phase 11: Active Kill weapon instances (KillWeaponBase subclasses)
     this.activeKillWeapons = new Map(); // id -> KillWeaponBase instance
+
+    // Phase 11: Active Control weapon instances (ControlWeaponBase subclasses)
+    this.activeControlWeapons = new Map(); // id -> ControlWeaponBase instance
   }
 
   init() {
@@ -119,6 +152,11 @@ export class WeaponManager {
     for (const [id, killWeapon] of this.activeKillWeapons) {
       killWeapon.update(delta);
     }
+
+    // Phase 11: Update active Control weapons each frame
+    for (const [id, controlWeapon] of this.activeControlWeapons) {
+      controlWeapon.update(delta);
+    }
   }
 
   /**
@@ -145,6 +183,60 @@ export class WeaponManager {
       instance.activate(scene || this.scene);
       instance.setLevel(level);
       this.activeKillWeapons.set(id, instance);
+    }
+  }
+
+  /**
+   * Phase 11: Activate or level up a Control weapon by ID.
+   * Called by UpgradeManager._applyControlWeapon() when a Control card is selected.
+   *
+   * @param {string} id - Control weapon ID (C01-C08)
+   * @param {number} level - new level (1-3)
+   * @param {Phaser.Scene} scene - current game scene
+   */
+  activateControl(id, level, scene) {
+    const ControlClass = CONTROL_WEAPON_REGISTRY.get(id);
+    if (!ControlClass) {
+      console.warn(`[WeaponManager] No Control weapon registered for id: ${id}`);
+      return;
+    }
+
+    if (this.activeControlWeapons.has(id)) {
+      // Already active — level up
+      this.activeControlWeapons.get(id).setLevel(level);
+    } else {
+      // First activation
+      const instance = new ControlClass(scene || this.scene);
+      instance.activate(scene || this.scene);
+      instance.setLevel(level);
+      this.activeControlWeapons.set(id, instance);
+    }
+  }
+
+  /**
+   * Phase 11: Trigger the highest-priority active weapon.
+   * Walks ACTIVE_WEAPON_QUEUE and calls onActivateButton()/triggerActive() on
+   * the first weapon that is currently active and supports active button.
+   * Called by GameScene on active button ('F' key) press.
+   */
+  triggerActive() {
+    for (const id of ACTIVE_WEAPON_QUEUE) {
+      // Check Kill weapons
+      if (this.activeKillWeapons.has(id)) {
+        const weapon = this.activeKillWeapons.get(id);
+        if (typeof weapon.onActivateButton === 'function') {
+          weapon.onActivateButton();
+          return;
+        }
+      }
+      // Check Control weapons (C03, C04, C08 use active button)
+      if (this.activeControlWeapons.has(id)) {
+        const weapon = this.activeControlWeapons.get(id);
+        if (typeof weapon.triggerActive === 'function') {
+          weapon.triggerActive();
+          return;
+        }
+      }
     }
   }
 
@@ -269,6 +361,12 @@ export class WeaponManager {
       killWeapon.deactivate();
     }
     this.activeKillWeapons.clear();
+
+    // Phase 11: Deactivate all Control weapons
+    for (const [id, controlWeapon] of this.activeControlWeapons) {
+      controlWeapon.deactivate();
+    }
+    this.activeControlWeapons.clear();
 
     if (this.weaponBullets) this.weaponBullets.destroy(true);
     if (this.aoeGraphics) this.aoeGraphics.destroy();

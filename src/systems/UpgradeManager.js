@@ -652,8 +652,12 @@ export class UpgradeManager {
     }
   }
 
-  // Phase 11 stubs — wired in Plans 04-05
-  _applyControlWeapon(upgrade, level) { /* wired in Plan 04-05 */ }
+  // Phase 11: Wire Control weapon activation — calls WeaponManager.activateControl()
+  _applyControlWeapon(upgrade, level) {
+    if (this.scene.weaponManager) {
+      this.scene.weaponManager.activateControl(upgrade.id, level, this.scene);
+    }
+  }
 
   // Phase 11 stubs — wired in later plan
   _applyAssistWeapon(upgrade, level) { /* wired in later plan */ }
