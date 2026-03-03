@@ -163,6 +163,7 @@ export class GameScene extends Scene {
       maxSize: 80,
       runChildUpdate: true,
     });
+    this._bulletGlowGraphics = this.add.graphics().setDepth(12);
   }
 
   setupInput() {
@@ -188,6 +189,11 @@ export class GameScene extends Scene {
       const key = e.key.toUpperCase();
       if (!this._devKeyState[key]) {
         this._devKeyState[key] = true;
+        // Phase 11: active weapon button ('F' key) — highest-priority active weapon
+        if (key === 'F' && !this.upgradePaused && !this.isGameOver) {
+          this.weaponManager?.triggerActive();
+          return; // do not pass 'F' to dev tools
+        }
         handleDevKey(this, key);
       }
     };
@@ -230,10 +236,10 @@ export class GameScene extends Scene {
         Math.cos(angle) * ENEMIES.BULLET_SPEED,
         Math.sin(angle) * ENEMIES.BULLET_SPEED,
       );
-      b.setRotation(angle);
+      b.setRotation(angle - Math.PI / 2);
     } else {
       b.setVelocityY(ENEMIES.BULLET_SPEED);
-      b.setRotation(Math.PI / 2);
+      b.setRotation(0);
     }
     b.body.setSize(b.width * 0.5, b.height * 0.5);
     b.update = function () {
@@ -505,6 +511,18 @@ export class GameScene extends Scene {
     }
     if (this.hud.updateXPBar && this.xpManager) {
       this.hud.updateXPBar(this.xpManager.xp, this.xpManager.getThreshold(), this.xpManager.level);
+    }
+
+    // Enemy bullet glow rings
+    if (this._bulletGlowGraphics) {
+      this._bulletGlowGraphics.clear();
+      this.enemyBullets.getChildren().forEach(b => {
+        if (!b.active) return;
+        this._bulletGlowGraphics.lineStyle(4, 0xff6600, 0.3);
+        this._bulletGlowGraphics.strokeCircle(b.x, b.y, 14);
+        this._bulletGlowGraphics.lineStyle(2, 0xffaa00, 0.7);
+        this._bulletGlowGraphics.strokeCircle(b.x, b.y, 8);
+      });
     }
 
     // Kill streak bonus: fire rate boost
