@@ -645,8 +645,12 @@ export class UpgradeManager {
     return u ? u.name : id;
   }
 
-  // Phase 11 stubs — wired in Plans 02-03
-  _applyKillWeapon(upgrade, level) { /* wired in Plan 02-03 */ }
+  // Phase 11: Wire Kill weapon activation — calls WeaponManager.activateKill()
+  _applyKillWeapon(upgrade, level) {
+    if (this.scene.weaponManager) {
+      this.scene.weaponManager.activateKill(upgrade.id, level, this.scene);
+    }
+  }
 
   // Phase 11 stubs — wired in Plans 04-05
   _applyControlWeapon(upgrade, level) { /* wired in Plan 04-05 */ }

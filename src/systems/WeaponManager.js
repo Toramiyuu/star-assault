@@ -13,6 +13,20 @@ import { PhotonDevastator } from '../weapons/PhotonDevastator.js';
 import { BulletStorm } from '../weapons/BulletStorm.js';
 import { NebulaRounds } from '../weapons/NebulaRounds.js';
 
+// Phase 11: Kill weapon classes (K01-K08)
+import { DebtCollector } from '../weapons/DebtCollector.js';
+import { SympatheticDetonator } from '../weapons/SympatheticDetonator.js';
+import { Appetite } from '../weapons/Appetite.js';
+import { TurncoatBeam } from '../weapons/TurncoatBeam.js';
+
+const KILL_WEAPON_REGISTRY = new Map([
+  ['K01', DebtCollector],
+  ['K02', SympatheticDetonator],
+  ['K03', Appetite],
+  ['K04', TurncoatBeam],
+  // K05-K08 registered in Plan 03
+]);
+
 const WEAPON_CLASSES = {
   MAIN: MainGun,
   B01: SpreadCannon,
@@ -37,6 +51,9 @@ export class WeaponManager {
     this.bulletStormActive = false;
     this.weaponBullets = null;
     this.aoeGraphics = null;
+
+    // Phase 11: Active Kill weapon instances (KillWeaponBase subclasses)
+    this.activeKillWeapons = new Map(); // id -> KillWeaponBase instance
   }
 
   init() {
@@ -96,6 +113,38 @@ export class WeaponManager {
     for (const [id, weapon] of this.weapons) {
       weapon.update(time, delta);
       weapon.drawEffects(this.aoeGraphics, time);
+    }
+
+    // Phase 11: Update active Kill weapons each frame
+    for (const [id, killWeapon] of this.activeKillWeapons) {
+      killWeapon.update(delta);
+    }
+  }
+
+  /**
+   * Phase 11: Activate or level up a Kill weapon by ID.
+   * Called by UpgradeManager._applyKillWeapon() when a Kill card is selected.
+   *
+   * @param {string} id - Kill weapon ID (K01-K08)
+   * @param {number} level - new level (1-3)
+   * @param {Phaser.Scene} scene - current game scene
+   */
+  activateKill(id, level, scene) {
+    const KillClass = KILL_WEAPON_REGISTRY.get(id);
+    if (!KillClass) {
+      console.warn(`[WeaponManager] No Kill weapon registered for id: ${id}`);
+      return;
+    }
+
+    if (this.activeKillWeapons.has(id)) {
+      // Already active — level up
+      this.activeKillWeapons.get(id).setLevel(level);
+    } else {
+      // First activation
+      const instance = new KillClass(scene || this.scene);
+      instance.activate(scene || this.scene);
+      instance.setLevel(level);
+      this.activeKillWeapons.set(id, instance);
     }
   }
 
@@ -214,6 +263,13 @@ export class WeaponManager {
       weapon.onDestroy();
     }
     this.weapons.clear();
+
+    // Phase 11: Deactivate all Kill weapons
+    for (const [id, killWeapon] of this.activeKillWeapons) {
+      killWeapon.deactivate();
+    }
+    this.activeKillWeapons.clear();
+
     if (this.weaponBullets) this.weaponBullets.destroy(true);
     if (this.aoeGraphics) this.aoeGraphics.destroy();
   }
