@@ -89,6 +89,12 @@ export class UpgradeManager {
 
     // Track which meta rewards have been claimed this run
     this._usedMetaIds = new Set();
+
+    // Phase 11: 3-category weapon slot tracking
+    // Each Map: weaponId -> currentLevel (1-3), max 3 unique entries per category
+    this.killSlots = new Map();    // Kill weapons (K01-K08)
+    this.controlSlots = new Map(); // Control weapons (C01-C08)
+    this.assistSlots = new Map();  // Assist weapons (A01-A08)
   }
 
   triggerCardSelection() {
@@ -129,6 +135,21 @@ export class UpgradeManager {
         const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
         // Block NEW passive CC cards when cap is full; existing ones (L2/L3 upgrades) still shown
         if (passiveCCFull && alreadyOwned === 0) return false;
+      }
+      // Phase 11: slot cap — cannot add a 4th unique type when a category is already at 3 unique types.
+      // Leveling up an already-owned weapon (owned > 0) is always allowed.
+      if (u.category === 'kill') {
+        const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
+        if (alreadyOwned === 0 && this.killSlots.size >= 3) return false;
+      }
+      if (u.category === 'control') {
+        const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
+        if (alreadyOwned === 0 && this.controlSlots.size >= 3) return false;
+      }
+      if (u.category === 'assist' && (u.id.startsWith('A') && !u.id.startsWith('Au'))) {
+        // Only cap the A01-A08 assist weapon slots, not the passive stat assists
+        const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
+        if (alreadyOwned === 0 && this.assistSlots.size >= 3) return false;
       }
       return true;
     });
@@ -223,6 +244,33 @@ export class UpgradeManager {
       const newLevel = currentLevel + 1;
       this.demoLevel = upgrade.levels[newLevel - 1]?.values?.demoLevel || 0;
       this.ownedUpgrades.set(id, newLevel);
+      return;
+    }
+
+    // Phase 11: Handle Kill weapon cards
+    if (upgrade.category === 'kill') {
+      const newLevel = currentLevel + 1;
+      this.killSlots.set(upgrade.id, newLevel);
+      this.ownedUpgrades.set(id, newLevel);
+      this._applyKillWeapon(upgrade, newLevel);
+      return;
+    }
+
+    // Phase 11: Handle Control weapon cards
+    if (upgrade.category === 'control') {
+      const newLevel = currentLevel + 1;
+      this.controlSlots.set(upgrade.id, newLevel);
+      this.ownedUpgrades.set(id, newLevel);
+      this._applyControlWeapon(upgrade, newLevel);
+      return;
+    }
+
+    // Phase 11: Handle Assist weapon cards (A01-A08 only, not passive stat assists)
+    if (upgrade.category === 'assist' && upgrade.type === 'weapon') {
+      const newLevel = currentLevel + 1;
+      this.assistSlots.set(upgrade.id, newLevel);
+      this.ownedUpgrades.set(id, newLevel);
+      this._applyAssistWeapon(upgrade, newLevel);
       return;
     }
 
@@ -582,5 +630,28 @@ export class UpgradeManager {
       }
     });
   }
+
+  // Phase 11: Return current weapon loadout for HUD/pause display
+  getLoadout() {
+    return {
+      kill: [...this.killSlots.entries()].map(([id, lvl]) => ({ id, level: lvl, name: this._nameFor(id) })),
+      control: [...this.controlSlots.entries()].map(([id, lvl]) => ({ id, level: lvl, name: this._nameFor(id) })),
+      assist: [...this.assistSlots.entries()].map(([id, lvl]) => ({ id, level: lvl, name: this._nameFor(id) })),
+    };
+  }
+
+  _nameFor(id) {
+    const u = UPGRADES.find(x => x.id === id);
+    return u ? u.name : id;
+  }
+
+  // Phase 11 stubs — wired in Plans 02-03
+  _applyKillWeapon(upgrade, level) { /* wired in Plan 02-03 */ }
+
+  // Phase 11 stubs — wired in Plans 04-05
+  _applyControlWeapon(upgrade, level) { /* wired in Plan 04-05 */ }
+
+  // Phase 11 stubs — wired in later plan
+  _applyAssistWeapon(upgrade, level) { /* wired in later plan */ }
 }
 
