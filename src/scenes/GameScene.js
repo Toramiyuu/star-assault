@@ -43,6 +43,8 @@ export class GameScene extends Scene {
     const seed = data?.seed || "starassault-default";
     this.random = createSeededRandom(seed);
     this.devMode = data?.dev || false;
+    // Phase 11-06: starter Kill weapon selected in StarterSelectScene; fallback K01 for dev/debug
+    const starterKillId = data?.starterKillId || 'K01';
 
     this.scoreManager = new ScoreManager();
     this.score = 0;
@@ -58,8 +60,10 @@ export class GameScene extends Scene {
     this.playerStats = new PlayerStats(this);
     this.xpManager = new XPManager(this, this.random);
     this.upgradeManager = new UpgradeManager(this, this.random);
+    this.upgradeManager.scene = this; // ensure scene ref for _applyKillWeapon/_applyControlWeapon stubs
     this.weaponManager = new WeaponManager(this);
-    this.passiveCCManager = new PassiveCCManager(this);
+    // PassiveCCManager retired in Phase 11 — replaced by Control-category weapons
+    // this.passiveCCManager = new PassiveCCManager(this);
     this.upgradePaused = false;
 
     // HP uses playerCurrentHP from PlayerStats reset
@@ -85,9 +89,10 @@ export class GameScene extends Scene {
     createPlayer(this);
     this.createBulletGroups();
     this.weaponManager.init();
-    this.passiveCCManager.init();
-    // Mark PA01 as level 1 so selecting it from upgrade cards upgrades to L2 (not re-init L1)
-    this.upgradeManager?.ownedUpgrades.set('PA01', 1);
+    // Phase 11-06: activate chosen starter Kill weapon at level 1
+    this.weaponManager.activateKill(starterKillId, 1, this);
+    // Seed killSlots so UpgradeManager knows the starter slot is occupied
+    this.upgradeManager?.killSlots?.set(starterKillId, 1);
     this.enemies = this.physics.add.group({ runChildUpdate: false });
 
     this.powerups = new PowerUpManager(this, this.random);
@@ -111,6 +116,9 @@ export class GameScene extends Scene {
         .setDepth(500)
         .setScrollFactor(0);
     }
+
+    // Phase 11-06: Mobile ACT button — bottom-right corner, triggers active weapon
+    this._actBtn = this._createActButton();
 
     this.showCountdown(() => {
       this.audio.resume();
@@ -150,6 +158,48 @@ export class GameScene extends Scene {
         }
       },
     });
+  }
+
+  /**
+   * Phase 11-06: Create the mobile ACT button at bottom-right.
+   * Orange circle + "ACT" label; pointerdown triggers weaponManager.triggerActive().
+   * Guard: if no active weapon is registered, triggerActive() is a no-op (WeaponManager handles this).
+   */
+  _createActButton() {
+    const RADIUS = 40;
+    const BX = GAME.WIDTH - 80;
+    const BY = GAME.HEIGHT - 80;
+
+    const circle = this.add.graphics().setDepth(200).setScrollFactor(0);
+    circle.fillStyle(0xff8800, 0.75);
+    circle.fillCircle(BX, BY, RADIUS);
+    circle.lineStyle(2, 0xffcc44, 0.9);
+    circle.strokeCircle(BX, BY, RADIUS);
+
+    const label = this.add
+      .text(BX, BY, 'ACT', {
+        fontFamily: 'Arial',
+        fontSize: '22px',
+        color: '#ffffff',
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5)
+      .setDepth(201)
+      .setScrollFactor(0);
+
+    // Touch zone — slightly larger than visual circle for ease of tapping
+    const hitZone = this.add.zone(BX, BY, RADIUS * 2.5, RADIUS * 2.5)
+      .setDepth(202)
+      .setScrollFactor(0)
+      .setInteractive({ useHandCursor: true });
+
+    hitZone.on('pointerdown', () => {
+      if (!this.upgradePaused && !this.isGameOver) {
+        this.weaponManager?.triggerActive();
+      }
+    });
+
+    return { circle, label, hitZone };
   }
 
   createBulletGroups() {
@@ -317,8 +367,7 @@ export class GameScene extends Scene {
     }
 
     this.hp--;
-    // VoidShroud (PA09): retribution damage fires on HP damage (not shield damage)
-    this.passiveCCManager?.notifyPlayerDamaged();
+    // VoidShroud (PA09) was PassiveCCManager — retired in Phase 11
     this.waveManager.markDamageTaken();
     this.audio.playPlayerHit();
     this.cameras.main.shake(180, 0.004);
@@ -455,7 +504,7 @@ export class GameScene extends Scene {
       window.removeEventListener("keyup", this._onDevKeyUp);
     }
     if (this.floatingText) this.floatingText.reset();
-    this.passiveCCManager?.destroy();
+    // PassiveCCManager retired in Phase 11 — no destroy() needed
     window.__pauseGame = null;
     this.pauseMenu = null;
   }
@@ -485,7 +534,8 @@ export class GameScene extends Scene {
 
     if (!this.cutscenePlaying) {
       this.weaponManager.update(time, delta);
-      this.passiveCCManager.update(time, delta);
+      // PassiveCCManager retired in Phase 11 — replaced by Control-category weapons
+      // this.passiveCCManager.update(time, delta);
     }
 
     this.waveManager.update(time, delta);

@@ -129,13 +129,8 @@ export class UpgradeManager {
       // Already at max level
       const owned = this.ownedUpgrades.get(u.id) || 0;
       if (owned >= u.maxLevel) return false;
-      // Filter passive CC cards when 3-passive cap is reached (only new passives blocked)
-      if (u.type === 'passiveCC') {
-        const passiveCCFull = !this.scene.passiveCCManager?.hasCapacity();
-        const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
-        // Block NEW passive CC cards when cap is full; existing ones (L2/L3 upgrades) still shown
-        if (passiveCCFull && alreadyOwned === 0) return false;
-      }
+      // Phase 11: PassiveCCManager retired — exclude all PA01-PA09 cards from draw pool
+      if (u.id?.startsWith('PA') || u.type === 'passiveCC') return false;
       // Phase 11: slot cap — cannot add a 4th unique type when a category is already at 3 unique types.
       // Leveling up an already-owned weapon (owned > 0) is always allowed.
       if (u.category === 'kill') {
