@@ -21,7 +21,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 8: Balance Audit** - Systematic audit of all stacking exploits, drop rates, enemy HP curves, and boss one-shot conditions; produces a design spec that drives Phases 9–12 (completed 2026-03-02)
 - [ ] **Phase 9: Area Defense Mechanics** - Force field ring, repelling shield, slow-on-contact zone; new upgrade cards for expanding/upgrading defensive aura abilities; designed for 30-enemy density
 - [x] **Phase 10: Full Combat Rebalance** - Upgrade stacking caps, enemy HP curves tuned for high density, drop rate table redesign (bombs especially), boss damage resistance to prevent one-shots (completed 2026-03-02)
-- [ ] **Phase 11: Weapon Redesign** - All base weapons reworked for 30-enemy rushes; 40 upgrade cards audited and rebalanced against new combat math and area defense synergies
+- [x] **Phase 11: Weapon Redesign** - All base weapons reworked for 30-enemy rushes; 40 upgrade cards audited and rebalanced against new combat math and area defense synergies (completed 2026-03-03)
 - [ ] **Phase 12: Boss Battle Redesign** - Choreographed attack patterns for waves 4, 8, and 12 bosses; orbital minion shield phases that must be cleared before the boss can be damaged
 
 ## Phase Details
@@ -165,7 +165,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 �
 | 8. Balance Audit | 1/1 | Complete   | 2026-03-02 |
 | 9. Area Defense Mechanics | 0/5 | Not started | - |
 | 10. Full Combat Rebalance | 0/9 | Complete    | 2026-03-02 |
-| 11. Weapon Redesign | 7/8 | In Progress|  |
+| 11. Weapon Redesign | 8/8 | Complete   | 2026-03-03 |
 | 12. Boss Battle Redesign | 0/TBD | Not started | - |
 
 ### Phase 8: Balance Audit
@@ -267,7 +267,7 @@ Plans:
 **Goal:** Complete game redesign — 12-wave arc with 3 area bosses, Survivor.io enemy density, 3-shot default weapon, craftpix parallax backgrounds, choreographed boss attack patterns, and a FiGGYZ World daily-play results screen with letter grades and "See you tomorrow!" messaging
 **Requirements**: WAVE-STRUCT-01, WAVE-STRUCT-02, WAVE-STRUCT-03, DIFF-01, DIFF-02, WEAPON-01, UPGR-01, BG-01, BG-02, BG-03, BOSS-01, BOSS-02, BOSS-03, SCORE-01, SCORE-02, SCORE-03
 **Depends on:** Phase 6
-**Plans:** 7/8 plans executed
+**Plans:** 8/8 plans complete
 
 Plans:
 - [ ] 07-00-PLAN.md — Wave 0: scaffold wave-config.test.js and scoring.test.js (Nyquist test scaffolds)

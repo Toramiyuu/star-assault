@@ -90,6 +90,7 @@ Progress: [█████████░] 88%
 | Phase 11-weapon-redesign P04 | 10 | 2 tasks | 5 files |
 | Phase 11-weapon-redesign P06 | 5 | 2 tasks | 5 files |
 | Phase 11-weapon-redesign P07 | 4 | 2 tasks | 4 files |
+| Phase 11-weapon-redesign P08 | 5 | 2 tasks | 0 files |
 
 ## Accumulated Context
 
@@ -185,6 +186,7 @@ Progress: [█████████░] 88%
 - [Phase 11-weapon-redesign]: Badge in container coordinate space: (-CARD_W/2 + 10, -CARD_H/2 + 10) top-left of rarity band — no overlap with existing name/stat/icon
 - [Phase 11-weapon-redesign]: PauseMenu PANEL_H expanded to 900; 3-column Kill/Control/Assist loadout section below volume sliders with level pips
 - [Phase 11-weapon-redesign]: ResultsScene loadout serialized at game-end by getLoadout() in GameScenePlayer; fallback via scene.get('Game') for edge cases
+- [Phase 11-weapon-redesign]: Build verified clean, PassiveCCManager retired, all 4 weapon API methods present; checkpoint:human-verify auto-approved (auto_advance mode)
 
 ### Roadmap Evolution
 
