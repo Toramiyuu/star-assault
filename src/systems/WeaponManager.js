@@ -59,9 +59,9 @@ const CONTROL_WEAPON_REGISTRY = new Map([
   ['C08', QuarantineBuoy],
 ]);
 
-// Active button priority queue (CONTEXT.md order: Kill > Control > Assist)
-// K05 Ripcord -> K06 Molt -> C03 Echo Chamber -> C04 Undertow -> C08 Quarantine Buoy -> A08 Void Gate
-const ACTIVE_WEAPON_QUEUE = ['K05', 'K06', 'C03', 'C04', 'C08', 'A08'];
+// Active button priority queue (Kill self-managers first, then other Kill weapons, then Control)
+// K05/K06 bypass global cooldown; all others share the global 8s cooldown.
+const ACTIVE_WEAPON_QUEUE = ['K05', 'K06', 'K01', 'K02', 'K03', 'K04', 'K07', 'K08', 'C03', 'C04', 'C08', 'A08'];
 
 const WEAPON_CLASSES = {
   MAIN: MainGun,

@@ -14,6 +14,12 @@ export class KillWeaponBase {
     this.scene = scene;
     this.level = 0;
     this.active = false;
+    /**
+     * ACT button cooldown in ms after onActivateButton() fires.
+     * 0 = weapon self-manages state (Ripcord, Molt); bypass global cooldown.
+     * Subclasses override in constructor to set weapon-specific cooldown.
+     */
+    this.activateCooldown = 8000;
   }
 
   /**

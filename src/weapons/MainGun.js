@@ -32,7 +32,7 @@ export class MainGun extends WeaponSubsystem {
 
     const aimAngle = this.scene.aimAngle ?? -Math.PI / 2;
     const speed = 800;
-    const spread = 1 + (this.scene.playerSpread ?? 0); // single-shot base + upgrade extras
+    const spread = 2 + (this.scene.playerSpread ?? 0); // 2-bullet base + upgrade extras
     const px = player.x;
     const py = player.y;
 

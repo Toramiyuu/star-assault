@@ -75,7 +75,8 @@ export class StarterSelectScene extends Scene {
 
     // ── Card draw ──────────────────────────────────────────────────────────
     // K08 (Counterbattery) excluded: passive intercept useless when wave 1 grunts don't shoot
-    const killWeapons = UPGRADES.filter(u => u.category === 'kill' && u.id !== 'K08');
+    // K03 (Appetite) excluded: orb wanders randomly, wave 1 grunts rush not shoot so orb is useless
+    const killWeapons = UPGRADES.filter(u => u.category === 'kill' && !['K08', 'K03'].includes(u.id));
     const shuffled    = shuffleSeeded(killWeapons, this._rng);
     const chosen      = shuffled.slice(0, 3);
 
