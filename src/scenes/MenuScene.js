@@ -112,7 +112,8 @@ export class MenuScene extends Scene {
       });
 
       this.input.once("pointerdown", () => {
-        this._menuMusic?.stop();
+        // Store music reference so StarterSelectScene can stop it just before game starts
+        if (this._menuMusic) this.game.registry.set('menuMusic', this._menuMusic);
         // Phase 11: Route through StarterSelectScene for Kill weapon selection
         this.scene.start("StarterSelectScene", { seed, dev: devMode });
       });
@@ -153,7 +154,7 @@ export class MenuScene extends Scene {
       }
 
       this.input.keyboard.once("keydown-D", () => {
-        this._menuMusic?.stop();
+        if (this._menuMusic) this.game.registry.set('menuMusic', this._menuMusic);
         // Phase 11: Route through StarterSelectScene for Kill weapon selection
         this.scene.start("StarterSelectScene", { seed, dev: devMode });
       });

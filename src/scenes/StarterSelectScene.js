@@ -330,6 +330,9 @@ export class StarterSelectScene extends Scene {
 
   _onStartRun() {
     if (!this._selectedId) return;
+    // Stop menu music that carried over from MenuScene
+    this.game.registry.get('menuMusic')?.stop();
+    this.game.registry.remove('menuMusic');
     this.scene.start('Game', {
       seed:         this._seed,
       dev:          this._devMode,
