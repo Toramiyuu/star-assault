@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene.js';
 import { PreloadScene } from './scenes/PreloadScene.js';
 import { MenuScene } from './scenes/MenuScene.js';
+import { StarterSelectScene } from './scenes/StarterSelectScene.js';
 import { GameScene } from './scenes/GameScene.js';
 import { ResultsScene } from './scenes/ResultsScene.js';
 
@@ -21,7 +22,7 @@ const config = {
         },
     },
     backgroundColor: '#000000',
-    scene: [BootScene, PreloadScene, MenuScene, GameScene, ResultsScene],
+    scene: [BootScene, PreloadScene, MenuScene, StarterSelectScene, GameScene, ResultsScene],
 };
 
 const game = new Phaser.Game(config);
