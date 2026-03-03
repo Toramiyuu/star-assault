@@ -33,7 +33,8 @@ export class StarterSelectScene extends Scene {
     this._seed    = data?.seed || 'starassault-default';
     this._devMode = data?.dev  || false;
 
-    const dailySeed = Math.floor(Date.now() / 86400000);
+    // Per-run random seed so weapon selection changes every game
+    const dailySeed = Math.floor(Math.random() * 2147483647);
     this._rng = mulberry32(dailySeed);
 
     this._selectedId  = null;
@@ -73,7 +74,8 @@ export class StarterSelectScene extends Scene {
     }).setOrigin(0.5);
 
     // ── Card draw ──────────────────────────────────────────────────────────
-    const killWeapons = UPGRADES.filter(u => u.category === 'kill');
+    // K08 (Counterbattery) excluded: passive intercept useless when wave 1 grunts don't shoot
+    const killWeapons = UPGRADES.filter(u => u.category === 'kill' && u.id !== 'K08');
     const shuffled    = shuffleSeeded(killWeapons, this._rng);
     const chosen      = shuffled.slice(0, 3);
 

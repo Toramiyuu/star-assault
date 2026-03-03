@@ -82,6 +82,9 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   let hp = enemy.getData("hp") - damage;
   enemy.setData("hp", hp);
 
+  // Notify weapon listeners (DebtCollector stacks, etc.) that this enemy was hit
+  scene.events.emit('weaponHit', enemy);
+
   // Track damage for life steal
   if (scene.playerLifeSteal > 0) {
     scene.lifeStealDmgAccum = (scene.lifeStealDmgAccum || 0) + damage;

@@ -34,6 +34,9 @@ export class Ripcord extends KillWeaponBase {
     // Pulse animation timer
     this._anchorPulseT = 0;
 
+    // Replant cooldown: 3s after manual detonate to prevent spam exploit
+    this._replantCooldown = false;
+
     // Dead Man's Switch: listen for HP damage (L3 only)
     this._dmsBound = null;
   }
@@ -124,6 +127,7 @@ export class Ripcord extends KillWeaponBase {
   // ---- Internal helpers ----
 
   _plantAnchor() {
+    if (this._replantCooldown) return; // prevent spam: 3s cooldown after manual detonate
     const player = this.scene.player;
     if (!player?.active) return;
     this._anchorX = player.x;
@@ -202,6 +206,12 @@ export class Ripcord extends KillWeaponBase {
     // Clear graphics immediately
     if (this._anchorGraphics) this._anchorGraphics.clear();
     if (this._tetherGraphics) this._tetherGraphics.clear();
+
+    // Replant cooldown — only for manual detonates, not Dead Man's Switch
+    if (!isDeadMansSwitch) {
+      this._replantCooldown = true;
+      this.scene.time.delayedCall(3000, () => { this._replantCooldown = false; });
+    }
 
     // Dead Man's Switch: re-anchor immediately at current player position
     if (this.level >= 3 && isDeadMansSwitch && this.scene.player?.active) {

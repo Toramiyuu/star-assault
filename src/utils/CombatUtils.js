@@ -98,7 +98,11 @@ export function killEnemy(scene, enemy) {
     scene.upgradeManager.checkDeathNova(x, y);
   }
 
-  // 13. Cleanup
+  // 13. Emit kill event for weapon listeners (Counterbattery L3, SympatheticDetonator, etc.)
+  // Must fire BEFORE destroy() so listeners can still access enemy.getData() and position
+  scene.events.emit('enemyKilled', enemy);
+
+  // 14. Cleanup
   enemy.destroy();
   scene.waveManager.onEnemyRemoved();
 }

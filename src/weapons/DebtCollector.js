@@ -192,15 +192,8 @@ export class DebtCollector extends KillWeaponBase {
 
     enemy.setData('debtPip', pip);
 
-    // Pip tracks enemy in update; we rely on the fact that onUpdate() handles removal
-    // when enemy is destroyed, pip is left floating briefly then destroyed via tween
-    this.scene.tweens.add({
-      targets: pip,
-      alpha: 0,
-      delay: 2000,
-      duration: 500,
-      onComplete: () => { if (pip.scene) pip.destroy(); },
-    });
+    // Pip persists until the enemy is hit and debt is collected.
+    // (Removed auto-fade so players can see the charge is still active.)
   }
 
   // ---- Private: weaponHit event listener ----
@@ -235,6 +228,18 @@ export class DebtCollector extends KillWeaponBase {
     const pip = enemy.getData('debtPip');
     if (pip && pip.scene) pip.destroy();
     enemy.setData('debtPip', null);
+
+    // "DEBT BURST!" visual so player knows the charge fired
+    if (enemy.active) {
+      const burst = this.scene.add.text(enemy.x, enemy.y - 52, `DEBT BURST! +${damage}`, {
+        fontFamily: 'Arial', fontSize: '17px', fontStyle: 'bold',
+        color: '#FF4444', stroke: '#000000', strokeThickness: 2,
+      }).setOrigin(0.5).setDepth(25);
+      this.scene.tweens.add({
+        targets: burst, y: enemy.y - 110, alpha: 0, duration: 700,
+        onComplete: () => { if (burst.scene) burst.destroy(); },
+      });
+    }
 
     // L2+: Also collect from enemies within 100px
     if (level >= 2) {

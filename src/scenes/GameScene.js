@@ -206,11 +206,25 @@ export class GameScene extends Scene {
 
     hitZone.on('pointerdown', () => {
       if (!this.upgradePaused && !this.isGameOver) {
-        this.weaponManager?.triggerActive();
+        const fired = this.weaponManager?.triggerActive();
+        if (!fired) this._flashActButtonPassive();
       }
     });
 
+    this._actButtonLabel = label;
     return { circle, label, hitZone };
+  }
+
+  /** Brief "PASSIVE" flash on ACT button when F is pressed but no active weapon is equipped. */
+  _flashActButtonPassive() {
+    const lbl = this._actButtonLabel;
+    if (!lbl?.active || lbl._passiveFlashing) return;
+    lbl._passiveFlashing = true;
+    lbl.setText('PASSIVE').setColor('#aaaaaa');
+    this.time.delayedCall(900, () => {
+      if (lbl.active) { lbl.setText('ACT').setColor('#ffffff'); }
+      lbl._passiveFlashing = false;
+    });
   }
 
   createBulletGroups() {
@@ -252,7 +266,8 @@ export class GameScene extends Scene {
         this._devKeyState[key] = true;
         // Phase 11: active weapon button ('F' key) — highest-priority active weapon
         if (key === 'F' && !this.upgradePaused && !this.isGameOver) {
-          this.weaponManager?.triggerActive();
+          const fired = this.weaponManager?.triggerActive();
+          if (!fired) this._flashActButtonPassive();
           return; // do not pass 'F' to dev tools
         }
         handleDevKey(this, key);

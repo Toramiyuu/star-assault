@@ -232,7 +232,7 @@ export class WeaponManager {
         const weapon = this.activeKillWeapons.get(id);
         if (typeof weapon.onActivateButton === 'function') {
           weapon.onActivateButton();
-          return;
+          return true;
         }
       }
       // Check Control weapons (C03, C04, C08 use active button)
@@ -240,10 +240,11 @@ export class WeaponManager {
         const weapon = this.activeControlWeapons.get(id);
         if (typeof weapon.triggerActive === 'function') {
           weapon.triggerActive();
-          return;
+          return true;
         }
       }
     }
+    return false; // no activatable weapon found
   }
 
   getCooldownMultiplier() {
