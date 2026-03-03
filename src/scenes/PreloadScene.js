@@ -230,6 +230,8 @@ export class PreloadScene extends Scene {
       'P01','P02','P03','P04','P05','P06','P07','P08',
       'R01','R02','R03','R04','R05','R06',
       'Au01','Au02','Au03','Au04',
+      // Phase 11 Kill weapons — AI-generated concept sprites
+      'K01','K02','K03','K04','K05','K06','K07','K08',
     ]) {
       this.load.image(`upgrade_${id}_src`, `assets/upgrade-icons/${id}.png`);
     }

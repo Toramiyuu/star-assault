@@ -2,11 +2,24 @@ import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { UPGRADES } from '../config/upgrades.js';
 
+// Card constants — match UpgradeCardUI exactly for visual consistency
+const CARD_W   = 920;
+const CARD_H   = 380;
+const CARD_GAP = 16;
+const BAND_H   = 54;
+const ICON_CX  = -CARD_W / 2 + 126;   // icon circle centre X (relative to card centre)
+const ICON_R   = 100;
+const CONTENT_X  = ICON_CX + ICON_R + 28;
+const CONTENT_RX = CARD_W / 2 - 28;
+const CONTENT_W  = CONTENT_RX - CONTENT_X;
+const KILL_RED   = 0xF44336;
+
 /**
- * StarterSelectScene — Phase 11 Plan 06
+ * StarterSelectScene — Phase 11 Plan 06 (redesigned in gap closure)
  *
- * Shows 3 RNG-drawn Kill weapon cards before each run.
- * Player taps one, then taps "START RUN" to begin GameScene with that Kill weapon.
+ * Shows 3 vertically-stacked RNG-drawn Kill weapon cards before each run.
+ * Layout mirrors UpgradeCardUI: rarity band, icon circle, content zone.
+ * Player taps a card to select, then taps START RUN.
  *
  * Key: 'StarterSelectScene'
  * Routes to: 'Game' via this.scene.start('Game', { starterKillId, seed, dev })
@@ -16,265 +29,317 @@ export class StarterSelectScene extends Scene {
     super('StarterSelectScene');
   }
 
-  /**
-   * Receives scene data from MenuScene: { seed, dev }
-   */
   create(data) {
-    this._seed = data?.seed || 'starassault-default';
-    this._devMode = data?.dev || false;
+    this._seed    = data?.seed || 'starassault-default';
+    this._devMode = data?.dev  || false;
 
-    // Use daily seed for RNG so the 3 offered weapons change each day
-    // (not per-run seed so it's stable within a session)
     const dailySeed = Math.floor(Date.now() / 86400000);
     this._rng = mulberry32(dailySeed);
 
-    this._selectedId = null;
-    this._cardObjects = []; // array of { container, cardBg, weaponId }
+    this._selectedId  = null;
+    this._cardObjects = []; // { container, weaponId, bg }
 
     this._buildUI();
   }
 
   _buildUI() {
-    // Black background
+    // ── Background ─────────────────────────────────────────────────────────
     this.add.rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x000000);
 
-    // Subtle star field decorations
-    for (let i = 0; i < 40; i++) {
-      const sx = Phaser.Math.Between(0, GAME.WIDTH);
-      const sy = Phaser.Math.Between(0, GAME.HEIGHT);
+    // Star field
+    for (let i = 0; i < 60; i++) {
+      const sx   = Phaser.Math.Between(0, GAME.WIDTH);
+      const sy   = Phaser.Math.Between(0, GAME.HEIGHT);
       const size = Phaser.Math.FloatBetween(0.5, 2.5);
       this.add.circle(sx, sy, size, 0xffffff, Phaser.Math.FloatBetween(0.2, 0.7));
     }
 
-    // Title
-    this.add.text(GAME.WIDTH / 2, 280, 'CHOOSE YOUR WEAPON', {
-      fontFamily: 'Arial',
-      fontSize: '52px',
-      color: '#ffffff',
-      fontStyle: 'bold',
-      stroke: '#000000',
-      strokeThickness: 4,
+    // ── Title ──────────────────────────────────────────────────────────────
+    this.add.text(GAME.WIDTH / 2, 180, 'CHOOSE YOUR WEAPON', {
+      fontFamily: 'Arial Black, Arial',
+      fontSize:   '56px',
+      color:      '#ffffff',
+      fontStyle:  'bold',
+      stroke:     '#000000',
+      strokeThickness: 5,
     }).setOrigin(0.5);
 
-    this.add.text(GAME.WIDTH / 2, 380, 'Select your Kill weapon — the core of your strategy', {
+    this.add.text(GAME.WIDTH / 2, 270, 'Select your Kill weapon — the core of your strategy', {
       fontFamily: 'Arial',
-      fontSize: '28px',
-      color: '#aaaaaa',
+      fontSize:   '30px',
+      color:      '#dddddd',
+      stroke:     '#000000',
+      strokeThickness: 3,
     }).setOrigin(0.5);
 
-    // Draw 3 unique Kill weapon cards from the pool
+    // ── Card draw ──────────────────────────────────────────────────────────
     const killWeapons = UPGRADES.filter(u => u.category === 'kill');
-    const shuffled = shuffleSeeded(killWeapons, this._rng);
-    const chosen = shuffled.slice(0, 3);
+    const shuffled    = shuffleSeeded(killWeapons, this._rng);
+    const chosen      = shuffled.slice(0, 3);
 
-    // Card layout — 3 cards side by side, centered
-    const CARD_W = 280;
-    const CARD_H = 420;
-    const GAP = 20;
-    const totalW = CARD_W * 3 + GAP * 2;
-    const startX = (GAME.WIDTH - totalW) / 2;
-    const cardCenterY = 900;
+    // Vertical stack — 3 cards centred
+    const totalH  = chosen.length * CARD_H + (chosen.length - 1) * CARD_GAP;
+    const startY  = 380; // top edge of first card
+    const cardCX  = GAME.WIDTH / 2;
 
     chosen.forEach((weapon, idx) => {
-      const cardX = startX + CARD_W / 2 + idx * (CARD_W + GAP);
-      const cardContainer = this._buildCard(cardX, cardCenterY, CARD_W, CARD_H, weapon);
-      this._cardObjects.push({ container: cardContainer, weaponId: weapon.id });
+      const cardCY = startY + CARD_H / 2 + idx * (CARD_H + CARD_GAP);
+      const { container, bg } = this._buildCard(cardCX, cardCY, weapon);
+      this._cardObjects.push({ container, weaponId: weapon.id, bg });
     });
 
-    // "START RUN" button — hidden until a card is selected
-    this._startBtn = this._buildStartButton();
-    this._startBtn.setAlpha(0);
-    this._startBtn.setInteractive({ useHandCursor: true });
-    this._startBtn.on('pointerdown', () => this._onStartRun());
+    // ── START RUN button (simple rect + hit zone, NOT a Container) ─────────
+    const btnY = startY + totalH + 80;
+    this._startBtnY    = btnY;
+    this._startBtnGfx  = this.add.graphics().setAlpha(0);
+    this._startBtnGfx.fillStyle(0x2a7a2a, 1);
+    this._startBtnGfx.fillRoundedRect(GAME.WIDTH / 2 - 220, btnY - 44, 440, 88, 14);
+    this._startBtnGfx.lineStyle(3, 0x44ff44, 1);
+    this._startBtnGfx.strokeRoundedRect(GAME.WIDTH / 2 - 220, btnY - 44, 440, 88, 14);
 
-    // Dim hint
-    this.add.text(GAME.WIDTH / 2, 1700, 'More weapons unlock as you level up during the run', {
+    this._startBtnLabel = this.add.text(GAME.WIDTH / 2, btnY, 'START RUN', {
+      fontFamily: 'Arial Black, Arial',
+      fontSize:   '44px',
+      color:      '#ffffff',
+      fontStyle:  'bold',
+    }).setOrigin(0.5).setAlpha(0);
+
+    // Interactive zone as a plain Rectangle (no Container = no hitAreaCallback crash)
+    this._startBtnHit = this.add.rectangle(GAME.WIDTH / 2, btnY, 440, 88, 0x000000, 0);
+    this._startBtnHit.setInteractive({ useHandCursor: true });
+    this._startBtnHit.setAlpha(0);
+    this._startBtnHit.on('pointerdown', () => this._onStartRun());
+
+    // Hint
+    this.add.text(GAME.WIDTH / 2, btnY + 80, 'More weapons unlock as you level up during the run', {
       fontFamily: 'Arial',
-      fontSize: '24px',
-      color: '#555555',
+      fontSize:   '26px',
+      color:      '#888888',
+      stroke:     '#000000',
+      strokeThickness: 2,
     }).setOrigin(0.5);
   }
 
-  /**
-   * Build a single weapon card as a Phaser container.
-   * @param {number} cx - center X
-   * @param {number} cy - center Y
-   * @param {number} w - card width
-   * @param {number} h - card height
-   * @param {object} weapon - UPGRADES entry
-   * @returns {Phaser.GameObjects.Container}
-   */
-  _buildCard(cx, cy, w, h, weapon) {
+  // ── Card builder ────────────────────────────────────────────────────────
+
+  _buildCard(cx, cy, weapon) {
+    const scene     = this;
     const container = this.add.container(cx, cy);
 
-    // Background rounded rectangle
+    // Background (rarity-styled, Kill = red)
     const bg = this.add.graphics();
-    bg.fillStyle(0x222222, 1);
-    bg.fillRoundedRect(-w / 2, -h / 2, w, h, 12);
+    this._drawCardBg(bg, KILL_RED, false);
+    container.add(bg);
 
-    // Default border (neutral)
-    const border = this.add.graphics();
-    border.lineStyle(2, 0x555555, 1);
-    border.strokeRoundedRect(-w / 2, -h / 2, w, h, 12);
+    // Icon zone background
+    const iconYOffset = BAND_H / 2 + 8;
+    const iconBg = this.add.graphics();
+    iconBg.fillStyle(0x010108, 0.95);
+    iconBg.fillCircle(ICON_CX, iconYOffset, ICON_R);
+    container.add(iconBg);
 
-    // Category badge [K] in red — top-left
-    const badge = this.add.text(-w / 2 + 16, -h / 2 + 16, '[K]', {
-      fontFamily: 'Arial',
-      fontSize: '26px',
-      color: '#ff4444',
-      fontStyle: 'bold',
-    }).setOrigin(0, 0);
+    // Weapon image or coloured-circle fallback
+    const texKey    = `upgrade_${weapon.id}`;
+    const hasTexture = this.textures.exists(texKey) &&
+                       this.textures.get(texKey).source[0]?.width > 4;
+    if (hasTexture) {
+      const icon = this.add.image(ICON_CX, iconYOffset, texKey);
+      icon.setDisplaySize(ICON_R * 2, ICON_R * 2);
+      container.add(icon);
+    } else {
+      const circ = this.add.graphics();
+      circ.fillStyle(0xCC1111, 0.9);
+      circ.fillCircle(ICON_CX, iconYOffset, ICON_R - 8);
+      container.add(circ);
+      const lt = this.add.text(ICON_CX, iconYOffset, weapon.name[0] || 'K', {
+        fontFamily: 'Arial', fontSize: '72px', color: '#ffffff', fontStyle: 'bold',
+      }).setOrigin(0.5);
+      container.add(lt);
+    }
 
-    // Weapon name — centered
-    const nameText = this.add.text(0, -h / 2 + 70, weapon.name, {
-      fontFamily: 'Arial',
-      fontSize: '30px',
-      color: '#ffffff',
-      fontStyle: 'bold',
-      wordWrap: { width: w - 24 },
-      align: 'center',
-    }).setOrigin(0.5, 0);
+    // Rarity ring over icon
+    const ring = this.add.graphics();
+    ring.lineStyle(4, KILL_RED, 0.95);
+    ring.strokeCircle(ICON_CX, iconYOffset, ICON_R);
+    ring.lineStyle(8, KILL_RED, 0.20);
+    ring.strokeCircle(ICON_CX, iconYOffset, ICON_R + 6);
+    container.add(ring);
 
-    // Level indicator
-    const levelText = this.add.text(0, -h / 2 + 140, 'LEVEL 1', {
-      fontFamily: 'Arial',
-      fontSize: '20px',
-      color: '#888888',
-    }).setOrigin(0.5, 0);
+    // ── Content zone ───────────────────────────────────────────────────────
+    const bandBottom = -CARD_H / 2 + BAND_H;
+    const contentTop = bandBottom + 16;
 
-    // L1 description
+    // [K] badge in band
+    const badgeBg = this.add.graphics();
+    badgeBg.fillStyle(0xCC1111, 1.0);
+    badgeBg.fillRoundedRect(-CARD_W / 2 + 10, -CARD_H / 2 + 10, 44, 28, 6);
+    container.add(badgeBg);
+    container.add(this.add.text(-CARD_W / 2 + 32, -CARD_H / 2 + 24, '[K]', {
+      fontSize: '16px', fontStyle: 'bold', color: '#FFFFFF',
+      stroke: '#000000', strokeThickness: 2,
+    }).setOrigin(0.5));
+
+    // Rarity label right-aligned in band
+    container.add(this.add.text(CONTENT_RX, -CARD_H / 2 + BAND_H / 2, 'KILL', {
+      fontFamily: 'Arial Black, Arial', fontSize: '18px', color: '#000000', fontStyle: 'bold',
+    }).setOrigin(1, 0.5));
+
+    // Weapon name
+    container.add(this.add.text(CONTENT_X, contentTop, weapon.name, {
+      fontFamily: 'Arial Black, Arial',
+      fontSize:   '36px',
+      color:      '#FFFFFF',
+      fontStyle:  'bold',
+      wordWrap:   { width: CONTENT_W - 80 },
+    }).setOrigin(0, 0));
+
+    // Level stat (hero line)
+    container.add(this.add.text(CONTENT_X, contentTop + 52, 'LEVEL 1', {
+      fontFamily: 'Arial Black, Arial',
+      fontSize:   '38px',
+      color:      '#EF9A9A',
+      fontStyle:  'bold',
+      stroke:     '#000000',
+      strokeThickness: 4,
+    }).setOrigin(0, 0));
+
+    // Description — anchored to bottom
     const l1Desc = weapon.levels?.[0]?.description || weapon.description || '';
-    const descText = this.add.text(0, -h / 2 + 180, l1Desc, {
+    container.add(this.add.text(CONTENT_X, CARD_H / 2 - 16, l1Desc, {
       fontFamily: 'Arial',
-      fontSize: '17px',
-      color: '#cccccc',
-      wordWrap: { width: w - 32 },
-      align: 'center',
-    }).setOrigin(0.5, 0);
+      fontSize:   '21px',
+      color:      '#B8CDE0',
+      wordWrap:   { width: CONTENT_W },
+      lineSpacing: 4,
+    }).setOrigin(0, 1));
 
-    // Synergy hint at bottom
-    const synergyStr = weapon.synergy ? `Synergy: ${weapon.synergy}` : '';
-    const synergyText = this.add.text(0, h / 2 - 24, synergyStr, {
-      fontFamily: 'Arial',
-      fontSize: '15px',
-      color: '#446688',
-      align: 'center',
-    }).setOrigin(0.5, 1);
+    // Synergy hint
+    if (weapon.synergy) {
+      container.add(this.add.text(CONTENT_RX, CARD_H / 2 - 12, `Synergy: ${weapon.synergy}`, {
+        fontFamily: 'Arial', fontSize: '17px', color: '#446688',
+      }).setOrigin(1, 1));
+    }
 
-    container.add([bg, border, badge, nameText, levelText, descText, synergyText]);
-
-    // Store references for selection highlighting
-    container.setData('border', border);
-    container.setData('weaponId', weapon.id);
-
-    // Hit area — interactive on the background graphics rect area
-    // Use an invisible rectangle to catch taps
-    const hitArea = this.add.rectangle(0, 0, w, h, 0x000000, 0);
-    hitArea.setInteractive({ useHandCursor: true });
-    hitArea.on('pointerdown', () => this._selectCard(weapon.id));
-    container.add(hitArea);
-
-    return container;
-  }
-
-  /**
-   * Build the green "START RUN" button.
-   */
-  _buildStartButton() {
-    const btn = this.add.container(GAME.WIDTH / 2, 1600);
-
-    const bg = this.add.graphics();
-    bg.fillStyle(0x2a7a2a, 1);
-    bg.fillRoundedRect(-200, -40, 400, 80, 12);
-
-    const btnBorder = this.add.graphics();
-    btnBorder.lineStyle(3, 0x44ff44, 1);
-    btnBorder.strokeRoundedRect(-200, -40, 400, 80, 12);
-
-    const label = this.add.text(0, 0, 'START RUN', {
-      fontFamily: 'Arial',
-      fontSize: '44px',
-      color: '#ffffff',
-      fontStyle: 'bold',
-    }).setOrigin(0.5);
-
-    btn.add([bg, btnBorder, label]);
-
-    // Hit area for the button
-    const hitArea = this.add.rectangle(0, 0, 400, 80, 0x000000, 0);
-    hitArea.setInteractive({ useHandCursor: true });
-    hitArea.on('pointerdown', () => this._onStartRun());
-    btn.add(hitArea);
-
-    // Pulse tween — starts after button appears
-    this._startBtnPulse = this.tweens.add({
-      targets: btn,
-      scaleX: { from: 1.0, to: 1.04 },
-      scaleY: { from: 1.0, to: 1.04 },
-      duration: 600,
-      yoyo: true,
-      repeat: -1,
-      paused: true,
+    // ── Hit zone (plain Rectangle inside container — reliable in Phaser 3) ─
+    const hitZone = this.add.rectangle(0, 0, CARD_W, CARD_H, 0x000000, 0);
+    hitZone.setInteractive({ useHandCursor: true });
+    hitZone.on('pointerover', () => {
+      if (this._selectedId === weapon.id) return;
+      bg.clear();
+      this._drawCardBg(bg, KILL_RED, true);
+      this.tweens.add({ targets: container, scaleX: 1.02, scaleY: 1.02, duration: 80 });
     });
+    hitZone.on('pointerout', () => {
+      if (this._selectedId === weapon.id) return;
+      bg.clear();
+      this._drawCardBg(bg, KILL_RED, false);
+      this.tweens.add({ targets: container, scaleX: 1, scaleY: 1, duration: 80 });
+    });
+    hitZone.on('pointerdown', () => this._selectCard(weapon.id));
+    container.add(hitZone);
 
-    return btn;
+    return { container, bg };
   }
 
-  /**
-   * Handle a card selection — highlight selected, dim others, show START RUN.
-   */
+  _drawCardBg(bg, rarityHex, highlighted) {
+    const hw = CARD_W / 2;
+    const hh = CARD_H / 2;
+
+    if (highlighted) {
+      bg.lineStyle(28, rarityHex, 0.18);
+      bg.strokeRoundedRect(-hw - 12, -hh - 12, CARD_W + 24, CARD_H + 24, 24);
+      bg.lineStyle(14, rarityHex, 0.38);
+      bg.strokeRoundedRect(-hw - 6, -hh - 6, CARD_W + 12, CARD_H + 12, 20);
+      bg.lineStyle(5, rarityHex, 0.65);
+      bg.strokeRoundedRect(-hw - 1, -hh - 1, CARD_W + 2, CARD_H + 2, 16);
+    } else {
+      bg.lineStyle(20, rarityHex, 0.08);
+      bg.strokeRoundedRect(-hw - 8, -hh - 8, CARD_W + 16, CARD_H + 16, 24);
+      bg.lineStyle(10, rarityHex, 0.18);
+      bg.strokeRoundedRect(-hw - 4, -hh - 4, CARD_W + 8, CARD_H + 8, 20);
+      bg.lineStyle(3, rarityHex, 0.40);
+      bg.strokeRoundedRect(-hw - 1, -hh - 1, CARD_W + 2, CARD_H + 2, 16);
+    }
+
+    // Card body
+    bg.fillStyle(highlighted ? 0x0e0e2a : 0x09091e, 0.98);
+    bg.fillRoundedRect(-hw, -hh, CARD_W, CARD_H, 16);
+
+    // Rarity header band
+    bg.fillStyle(rarityHex, highlighted ? 0.92 : 0.82);
+    bg.fillRoundedRect(-hw, -hh, CARD_W, BAND_H, { tl: 16, tr: 16, bl: 0, br: 0 });
+
+    // Diagonal stripe texture on band
+    bg.lineStyle(1, 0xffffff, highlighted ? 0.12 : 0.07);
+    for (let sx = -hw - BAND_H; sx < hw + BAND_H; sx += 36) {
+      bg.lineBetween(sx, -hh + BAND_H, sx + BAND_H, -hh);
+    }
+
+    // Rarity wash on body
+    bg.fillStyle(rarityHex, highlighted ? 0.12 : 0.07);
+    bg.fillRoundedRect(-hw, -hh + BAND_H, CARD_W, CARD_H - BAND_H, { tl: 0, tr: 0, bl: 16, br: 16 });
+
+    // Separator above description
+    const sepY = CARD_H / 2 - 72;
+    bg.lineStyle(1, rarityHex, highlighted ? 0.50 : 0.30);
+    bg.lineBetween(CONTENT_X, sepY, hw - 28, sepY);
+
+    // Border
+    bg.lineStyle(highlighted ? 3 : 2, highlighted ? 0xffffff : rarityHex, highlighted ? 0.95 : 0.80);
+    bg.strokeRoundedRect(-hw, -hh, CARD_W, CARD_H, 16);
+  }
+
+  // ── Selection logic ────────────────────────────────────────────────────
+
   _selectCard(weaponId) {
     this._selectedId = weaponId;
 
-    this._cardObjects.forEach(({ container, weaponId: wid }) => {
-      const border = container.getData('border');
-      border.clear();
-
+    this._cardObjects.forEach(({ container, weaponId: wid, bg }) => {
       if (wid === weaponId) {
-        // Bright white border, full alpha
-        border.lineStyle(3, 0xffffff, 1);
-        border.strokeRoundedRect(-140, -210, 280, 420, 12);
+        bg.clear();
+        this._drawCardBg(bg, KILL_RED, true);
+        this.tweens.add({ targets: container, scaleX: 1.03, scaleY: 1.03, duration: 100 });
         container.setAlpha(1.0);
       } else {
-        // Dim unselected cards
-        border.lineStyle(2, 0x555555, 0.5);
-        border.strokeRoundedRect(-140, -210, 280, 420, 12);
-        container.setAlpha(0.4);
+        bg.clear();
+        this._drawCardBg(bg, KILL_RED, false);
+        this.tweens.add({ targets: container, scaleX: 1, scaleY: 1, duration: 100 });
+        container.setAlpha(0.45);
       }
     });
 
-    // Show START RUN button
-    if (this._startBtn.alpha === 0) {
+    // Show START RUN button if not yet visible
+    if (this._startBtnGfx.alpha === 0) {
       this.tweens.add({
-        targets: this._startBtn,
+        targets: [this._startBtnGfx, this._startBtnLabel, this._startBtnHit],
         alpha: 1,
-        duration: 250,
-        onComplete: () => {
-          this._startBtnPulse?.resume();
-        },
+        duration: 220,
+      });
+      // Pulse tween on label
+      this.tweens.add({
+        targets: this._startBtnLabel,
+        scaleX: { from: 1, to: 1.04 },
+        scaleY: { from: 1, to: 1.04 },
+        duration: 600,
+        yoyo: true,
+        repeat: -1,
+        delay: 250,
       });
     }
   }
 
-  /**
-   * Start the game with the selected Kill weapon ID.
-   */
   _onStartRun() {
     if (!this._selectedId) return;
-
     this.scene.start('Game', {
-      seed: this._seed,
-      dev: this._devMode,
+      seed:         this._seed,
+      dev:          this._devMode,
       starterKillId: this._selectedId,
     });
   }
 }
 
-/**
- * Mulberry32 seeded RNG — returns a closure producing [0,1) floats.
- * @param {number} seed
- * @returns {function(): number}
- */
+// ── Utilities ──────────────────────────────────────────────────────────────
+
 function mulberry32(seed) {
   let s = seed >>> 0;
   return function () {
@@ -286,12 +351,6 @@ function mulberry32(seed) {
   };
 }
 
-/**
- * Fisher-Yates shuffle using a seeded RNG function.
- * @param {Array} arr - items to shuffle (not mutated)
- * @param {function(): number} rng - RNG that returns [0,1)
- * @returns {Array} new shuffled array
- */
 function shuffleSeeded(arr, rng) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {

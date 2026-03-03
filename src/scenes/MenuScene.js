@@ -40,7 +40,9 @@ export class MenuScene extends Scene {
       .text(GAME.WIDTH / 2, 650, "Daily Arena Challenge", {
         fontFamily: "Arial",
         fontSize: "36px",
-        color: "#aaaaaa",
+        color: "#ffffff",
+        stroke: "#000000",
+        strokeThickness: 3,
       })
       .setOrigin(0.5);
 
@@ -48,7 +50,9 @@ export class MenuScene extends Scene {
       .text(GAME.WIDTH / 2, 740, `Week: ${weekDisplay}`, {
         fontFamily: "Arial",
         fontSize: "30px",
-        color: "#666666",
+        color: "#dddddd",
+        stroke: "#000000",
+        strokeThickness: 2,
       })
       .setOrigin(0.5);
 
