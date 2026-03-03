@@ -113,14 +113,23 @@ export class Counterbattery extends KillWeaponBase {
       this._spawnCounterShot(bx, by, counterSpeed);
     });
 
-    // Visual flash at player position (brief white circle)
+    // Visual flash at player position + INTERCEPT count label
     if (toIntercept.length > 0) {
       const g = scene.add.graphics().setDepth(30);
-      g.fillStyle(0xFF8800, 0.6);
-      g.fillCircle(px, py, 20);
+      g.fillStyle(0xFF8800, 0.65);
+      g.fillCircle(px, py, 28);
       scene.tweens.add({
-        targets: g, alpha: 0, duration: 200, ease: 'Quad.easeOut',
+        targets: g, alpha: 0, duration: 220, ease: 'Quad.easeOut',
         onComplete: () => g.destroy(),
+      });
+
+      const interceptTxt = scene.add.text(px, py - 46, `INTERCEPT ×${toIntercept.length}`, {
+        fontFamily: 'Arial', fontSize: '16px', fontStyle: 'bold',
+        color: '#FFAA44', stroke: '#000000', strokeThickness: 2,
+      }).setOrigin(0.5).setDepth(30);
+      scene.tweens.add({
+        targets: interceptTxt, y: py - 100, alpha: 0, duration: 600,
+        onComplete: () => { if (interceptTxt.scene) interceptTxt.destroy(); },
       });
 
       // Start saturation kill window (L3)

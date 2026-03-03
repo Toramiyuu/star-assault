@@ -292,10 +292,15 @@ export class SympatheticDetonator extends KillWeaponBase {
     const hex = color === 'red' ? COLOR_RED : COLOR_BLUE;
     const pip = this.scene.add.graphics();
     pip.setDepth(15);
+    // Outer glow ring
+    pip.fillStyle(hex, 0.35);
+    pip.fillCircle(0, 0, PIP_RADIUS + 6);
+    // Solid pip body
     pip.fillStyle(hex, 1.0);
-    pip.fillCircle(0, 0, PIP_RADIUS);
-    pip.fillStyle(0xFFFFFF, 0.6);
-    pip.fillCircle(0, 0, 3);
+    pip.fillCircle(0, 0, PIP_RADIUS + 2);
+    // White center
+    pip.fillStyle(0xFFFFFF, 0.8);
+    pip.fillCircle(0, 0, 4);
 
     // Track pip on enemy
     enemy.setData('freqPip', pip);
@@ -310,7 +315,7 @@ export class SympatheticDetonator extends KillWeaponBase {
           if (pip.scene) pip.destroy();
           return;
         }
-        pip.setPosition(enemy.x, enemy.y - 22);
+        pip.setPosition(enemy.x, enemy.y - 32);
       },
     });
 

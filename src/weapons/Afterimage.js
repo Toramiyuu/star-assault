@@ -122,7 +122,7 @@ export class Afterimage extends KillWeaponBase {
     const playerTextureKey = scene.player?.texture?.key || 'player_ship';
     this._ghost = scene.add.image(x, y, playerTextureKey)
       .setDepth(14)
-      .setAlpha(0.5)
+      .setAlpha(0.72)
       .setScale(scene.player?.scaleX || 0.12, scene.player?.scaleY || 0.12)
       .setTint(0x8888FF);
   }
@@ -177,6 +177,15 @@ export class Afterimage extends KillWeaponBase {
     // Base damage
     let damage = scene.playerDamage || 10;
     if (this.level >= 2) damage = Math.round(damage * 1.3);
+
+    // Ghost muzzle flash — small blue pulse at ghost position
+    const flash = scene.add.graphics().setDepth(25);
+    flash.fillStyle(0x8888FF, 0.7);
+    flash.fillCircle(gx, gy, 12);
+    scene.tweens.add({
+      targets: flash, alpha: 0, duration: 180,
+      onComplete: () => { if (flash.scene) flash.destroy(); },
+    });
 
     const b = scene.playerBullets?.get(gx, gy);
     if (!b) return;

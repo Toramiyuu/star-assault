@@ -109,14 +109,16 @@ export class DebtCollector extends KillWeaponBase {
 
   _drawInvoiceOrb(gfx, x, y) {
     gfx.clear();
-    // Glow layer (orange, semi-transparent)
-    gfx.fillStyle(0xFF8800, INVOICE_GLOW_ALPHA);
-    gfx.fillCircle(x, y, INVOICE_GLOW_RADIUS);
-    // Core (solid orange)
-    gfx.fillStyle(0xFF6600, 1.0);
-    gfx.fillCircle(x, y, INVOICE_RADIUS);
-    // Bright center dot
-    gfx.fillStyle(0xFFCC44, 1.0);
+    const r = INVOICE_RADIUS; // 8px
+    // Red glow halo — clearly a projectile, NOT an XP orb
+    gfx.fillStyle(0xFF0000, 0.28);
+    gfx.fillCircle(x, y, r + 9);
+    // Red diamond body (two triangles = rhombus)
+    gfx.fillStyle(0xCC1111, 1.0);
+    gfx.fillTriangle(x, y - r, x + r, y, x - r, y);   // top half
+    gfx.fillTriangle(x - r, y, x + r, y, x, y + r);   // bottom half
+    // Bright crimson core
+    gfx.fillStyle(0xFF5555, 1.0);
     gfx.fillCircle(x, y, 3);
   }
 
@@ -179,10 +181,11 @@ export class DebtCollector extends KillWeaponBase {
     const oldPip = enemy.getData('debtPip');
     if (oldPip && oldPip.scene) oldPip.destroy();
 
-    const pip = this.scene.add.text(enemy.x, enemy.y - 30, `$${stackCount}`, {
+    const pip = this.scene.add.text(enemy.x, enemy.y - 36, `DEBT ×${stackCount}`, {
       fontFamily: 'Arial',
-      fontSize: '16px',
-      color: '#FF6600',
+      fontSize: '14px',
+      fontStyle: 'bold',
+      color: '#FF2222',
       stroke: '#000000',
       strokeThickness: 2,
     }).setOrigin(0.5).setDepth(20);

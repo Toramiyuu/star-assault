@@ -100,6 +100,27 @@ export class TurncoatBeam extends KillWeaponBase {
     target.setData('isTurncoat', true);
     target.setTint(TINT_BLUE);
 
+    // "TARGETING..." label that tracks the target during wind-up
+    const targetingTxt = this.scene.add.text(target.x, target.y - 44, 'TARGETING...', {
+      fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold',
+      color: '#4488FF', stroke: '#000000', strokeThickness: 2,
+    }).setOrigin(0.5).setDepth(25);
+    const trackTimer = this.scene.time.addEvent({
+      delay: 32, loop: true,
+      callback: () => {
+        if (!targetingTxt.scene || !target.active) {
+          trackTimer.remove(false);
+          if (targetingTxt.scene) targetingTxt.destroy();
+          return;
+        }
+        targetingTxt.setPosition(target.x, target.y - 44);
+      },
+    });
+    this.scene.tweens.add({
+      targets: targetingTxt, alpha: 0, delay: WINDUP_DURATION - 200, duration: 200,
+      onComplete: () => { trackTimer.remove(false); if (targetingTxt.scene) targetingTxt.destroy(); },
+    });
+
     // Telegraph: draw dashed line from player to target, fading in
     const telegraphGfx = this.scene.add.graphics();
     telegraphGfx.setDepth(14);
@@ -181,6 +202,16 @@ export class TurncoatBeam extends KillWeaponBase {
     const dist = Math.sqrt(dx * dx + dy * dy) || 1;
     const vx = (dx / dist) * MISSILE_SPEED;
     const vy = (dy / dist) * MISSILE_SPEED;
+
+    // "TURNED!" flash text
+    const convertTxt = this.scene.add.text(enemy.x, enemy.y - 44, 'TURNED!', {
+      fontFamily: 'Arial', fontSize: '22px', fontStyle: 'bold',
+      color: '#88BBFF', stroke: '#000000', strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(25);
+    this.scene.tweens.add({
+      targets: convertTxt, y: enemy.y - 120, alpha: 0, duration: 900,
+      onComplete: () => { if (convertTxt.scene) convertTxt.destroy(); },
+    });
 
     // Blue tint + set velocity directly on physics body
     enemy.setTint(TINT_BLUE);

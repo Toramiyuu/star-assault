@@ -117,17 +117,21 @@ export class Appetite extends KillWeaponBase {
 
     gfx.clear();
 
-    // Outer glow
-    gfx.fillStyle(isCritical ? 0x00FF44 : 0x006622, alpha * 0.4);
+    // Outer glow — deep purple (NEVER green, to avoid XP orb confusion)
+    gfx.fillStyle(isCritical ? 0x00FF44 : 0x440088, alpha * 0.4);
     gfx.fillCircle(x, y, drawRadius + 10);
 
     // Main orb body
-    gfx.fillStyle(isCritical ? 0x00FF88 : 0x00AA44, alpha);
+    gfx.fillStyle(isCritical ? 0x00FF88 : 0x8800CC, alpha);
     gfx.fillCircle(x, y, drawRadius);
 
-    // Bright core
-    gfx.fillStyle(isCritical ? 0xAAFFCC : 0x44FF88, 1.0);
-    gfx.fillCircle(x, y, drawRadius * 0.4);
+    // Dark void center — black-hole aesthetic
+    gfx.fillStyle(0x110011, 0.85);
+    gfx.fillCircle(x, y, drawRadius * 0.38);
+
+    // Bright inner ring
+    gfx.fillStyle(isCritical ? 0xAAFFCC : 0xDD44FF, 1.0);
+    gfx.fillCircle(x, y, drawRadius * 0.15);
   }
 
   // ---- Private: Orb movement ----
@@ -206,7 +210,7 @@ export class Appetite extends KillWeaponBase {
 
   _showAbsorptionFx(x, y) {
     const gfx = this.scene.add.graphics();
-    gfx.fillStyle(0x44FF88, 0.8);
+    gfx.fillStyle(0xAA44FF, 0.8);
     gfx.fillCircle(x, y, 5);
     this.scene.tweens.add({
       targets: gfx,
@@ -283,9 +287,9 @@ export class Appetite extends KillWeaponBase {
     if (!orb.gfx.scene) return;
     const alpha = 0.6 + 0.4 * ((Math.sin(this._pulseT * 1.5) + 1) / 2);
     orb.gfx.clear();
-    orb.gfx.fillStyle(0x00FF88, alpha * 0.4);
+    orb.gfx.fillStyle(0xAA44FF, alpha * 0.4);
     orb.gfx.fillCircle(orb.x, orb.y, MINI_ORB_RADIUS + 4);
-    orb.gfx.fillStyle(0x00AA44, alpha);
+    orb.gfx.fillStyle(0x7700BB, alpha);
     orb.gfx.fillCircle(orb.x, orb.y, MINI_ORB_RADIUS);
   }
 

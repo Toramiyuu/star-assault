@@ -139,6 +139,18 @@ export class Molt extends KillWeaponBase {
 
     this._state = STATE.MERGED;
 
+    // "REFORMED!" flash at player position
+    if (player?.active) {
+      const reformTxt = this.scene.add.text(player.x, player.y - 50, 'REFORMED!', {
+        fontFamily: 'Arial', fontSize: '24px', fontStyle: 'bold',
+        color: '#FF9999', stroke: '#000000', strokeThickness: 3,
+      }).setOrigin(0.5).setDepth(30);
+      this.scene.tweens.add({
+        targets: reformTxt, y: player.y - 130, alpha: 0, duration: 800,
+        onComplete: () => { if (reformTxt.scene) reformTxt.destroy(); },
+      });
+    }
+
     // Clear reform timeout (in case called manually)
     if (this._reformTimeout) {
       this._reformTimeout.remove();
@@ -160,6 +172,17 @@ export class Molt extends KillWeaponBase {
       .setDepth(15)
       .setScale(scene.player?.scaleX || 0.12, scene.player?.scaleY || 0.12)
       .setTint(0xFF4444);
+
+    // "TURRET ONLINE" flash
+    const onlineTxt = scene.add.text(x, y - 44, 'TURRET\nONLINE', {
+      fontFamily: 'Arial', fontSize: '20px', fontStyle: 'bold',
+      color: '#FF8888', stroke: '#000000', strokeThickness: 2,
+      align: 'center',
+    }).setOrigin(0.5).setDepth(30);
+    scene.tweens.add({
+      targets: onlineTxt, y: y - 120, alpha: 0, delay: 300, duration: 600,
+      onComplete: () => { if (onlineTxt.scene) onlineTxt.destroy(); },
+    });
 
     // Begin firing
     this._startTurretFiring();

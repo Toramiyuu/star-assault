@@ -11,6 +11,7 @@
  *          at 150% power and immediately re-anchors.
  */
 import { KillWeaponBase } from './KillWeaponBase.js';
+import { GAME } from '../config/constants.js';
 
 const STATE = { IDLE: 'IDLE', ANCHORED: 'ANCHORED' };
 
@@ -24,10 +25,14 @@ export class Ripcord extends KillWeaponBase {
     // Anchor graphics
     this._anchorGraphics = null;
     this._tetherGraphics = null;
+    this._anchorLabel = null;   // "ACT = DETONATE" label near anchor
 
     // Anchor world position
     this._anchorX = 0;
     this._anchorY = 0;
+
+    // Pulse animation timer
+    this._anchorPulseT = 0;
 
     // Dead Man's Switch: listen for HP damage (L3 only)
     this._dmsBound = null;
@@ -42,6 +47,7 @@ export class Ripcord extends KillWeaponBase {
   onDeactivate() {
     if (this._anchorGraphics) { this._anchorGraphics.destroy(); this._anchorGraphics = null; }
     if (this._tetherGraphics) { this._tetherGraphics.destroy(); this._tetherGraphics = null; }
+    if (this._anchorLabel) { this._anchorLabel.destroy(); this._anchorLabel = null; }
     this._removeDMSListener();
     this._state = STATE.IDLE;
   }
@@ -73,6 +79,7 @@ export class Ripcord extends KillWeaponBase {
 
   onUpdate(delta) {
     if (!this._anchorGraphics || !this._tetherGraphics) return;
+    this._anchorPulseT += delta / 1000;
     this._anchorGraphics.clear();
     this._tetherGraphics.clear();
 
@@ -86,11 +93,23 @@ export class Ripcord extends KillWeaponBase {
     const px = player.x;
     const py = player.y;
 
-    // Draw anchor: 4-point cyan star
-    this._drawAnchorStar(ax, ay);
+    // Draw anchor: glowing mine/bomb
+    this._drawAnchorBomb(ax, ay);
 
-    // Draw tether line
-    this._tetherGraphics.lineStyle(2, 0x00ffff, 0.7);
+    // Track label position if it exists
+    if (this._anchorLabel?.scene) {
+      this._anchorLabel.setPosition(ax, ay + 28);
+    }
+
+    // Draw glowing weapon tether (tripwire)
+    // Outer soft glow pass
+    this._tetherGraphics.lineStyle(10, 0x00FFFF, 0.14);
+    this._tetherGraphics.beginPath();
+    this._tetherGraphics.moveTo(ax, ay);
+    this._tetherGraphics.lineTo(px, py);
+    this._tetherGraphics.strokePath();
+    // Bright core line
+    this._tetherGraphics.lineStyle(3, 0x00FFFF, 0.88);
     this._tetherGraphics.beginPath();
     this._tetherGraphics.moveTo(ax, ay);
     this._tetherGraphics.lineTo(px, py);
@@ -110,6 +129,24 @@ export class Ripcord extends KillWeaponBase {
     this._anchorX = player.x;
     this._anchorY = player.y;
     this._state = STATE.ANCHORED;
+
+    // "ACT = DETONATE" label that stays near the anchor
+    if (this._anchorLabel?.scene) this._anchorLabel.destroy();
+    this._anchorLabel = this.scene.add.text(this._anchorX, this._anchorY + 28, 'ACT = DETONATE', {
+      fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold',
+      color: '#00FFFF', stroke: '#000000', strokeThickness: 2,
+    }).setOrigin(0.5).setDepth(21).setScrollFactor(1);
+
+    // Screen notification so the player sees the state change
+    const notice = this.scene.add.text(GAME.WIDTH / 2, 200, 'RIPCORD PLANTED\nACT to DETONATE', {
+      fontFamily: 'Arial', fontSize: '26px', fontStyle: 'bold',
+      color: '#00FFFF', stroke: '#000000', strokeThickness: 3,
+      align: 'center',
+    }).setOrigin(0.5).setDepth(30).setScrollFactor(0);
+    this.scene.tweens.add({
+      targets: notice, alpha: 0, delay: 1400, duration: 400,
+      onComplete: () => { if (notice.scene) notice.destroy(); },
+    });
   }
 
   _detonate(isDeadMansSwitch) {
@@ -132,8 +169,22 @@ export class Ripcord extends KillWeaponBase {
       damage = 60;
     }
 
+    // Destroy anchor label
+    if (this._anchorLabel?.scene) { this._anchorLabel.destroy(); this._anchorLabel = null; }
+
     // Camera shake
     this.scene.cameras.main.shake(200, 0.01);
+
+    // "DETONATED!" flash text
+    const label = isDeadMansSwitch ? "DEAD MAN'S SWITCH!" : 'DETONATED!';
+    const flashTxt = this.scene.add.text(ax, ay - 50, label, {
+      fontFamily: 'Arial', fontSize: '30px', fontStyle: 'bold',
+      color: '#FFFFFF', stroke: '#00FFFF', strokeThickness: 4,
+    }).setOrigin(0.5).setDepth(30);
+    this.scene.tweens.add({
+      targets: flashTxt, y: ay - 160, alpha: 0, duration: 700,
+      onComplete: () => { if (flashTxt.scene) flashTxt.destroy(); },
+    });
 
     // AoE explosion effect
     if (this.scene.explosions) {
@@ -210,19 +261,34 @@ export class Ripcord extends KillWeaponBase {
     });
   }
 
-  _drawAnchorStar(x, y) {
+  _drawAnchorBomb(x, y) {
     const g = this._anchorGraphics;
-    const size = 10;
-    g.fillStyle(0x00ffff, 0.9);
-    // 4-point cross
-    g.fillRect(x - 1, y - size, 2, size * 2);
-    g.fillRect(x - size, y - 1, size * 2, 2);
-    // Diagonal arms
-    g.fillStyle(0x00ffff, 0.6);
-    g.fillRect(x - size * 0.7, y - size * 0.7, 4, 4);
-    g.fillRect(x + size * 0.7 - 4, y - size * 0.7, 4, 4);
-    g.fillRect(x - size * 0.7, y + size * 0.7 - 4, 4, 4);
-    g.fillRect(x + size * 0.7 - 4, y + size * 0.7 - 4, 4, 4);
+    const pulse = 0.65 + 0.35 * Math.sin(this._anchorPulseT * 5);
+
+    // Outer pulsing glow ring
+    g.fillStyle(0x00FFFF, 0.10 * pulse);
+    g.fillCircle(x, y, 38);
+    g.fillStyle(0x00FFFF, 0.22 * pulse);
+    g.fillCircle(x, y, 26);
+
+    // Dark mine body
+    g.fillStyle(0x003333, 1.0);
+    g.fillCircle(x, y, 16);
+
+    // Pulsing outer ring
+    g.lineStyle(2, 0x00FFFF, pulse);
+    g.strokeCircle(x, y, 16);
+
+    // X cross — mine pattern
+    g.lineStyle(2, 0x00FFFF, pulse * 0.8);
+    g.beginPath();
+    g.moveTo(x - 9, y - 9); g.lineTo(x + 9, y + 9);
+    g.moveTo(x + 9, y - 9); g.lineTo(x - 9, y + 9);
+    g.strokePath();
+
+    // Hot center dot
+    g.fillStyle(0x00FFFF, pulse);
+    g.fillCircle(x, y, 4);
   }
 
   _spawnDetonationRing(x, y, radius) {
