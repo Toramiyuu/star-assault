@@ -216,9 +216,14 @@ export class SympatheticDetonator extends KillWeaponBase {
     const sameColorCount = enemies.filter(e => e.active && e.getData('freqColor') === color).length;
     const isResonance = this.level >= 3 && sameColorCount >= RESONANCE_MIN_CHARGES;
 
-    const radius = isResonance ? DETONATION_RADIUS_L3
+    let radius = isResonance ? DETONATION_RADIUS_L3
       : this.level >= 2 ? DETONATION_RADIUS_L2
       : DETONATION_RADIUS_L1;
+
+    // C05+K02 synergy: stitched enemies get +50% detonation radius
+    if (excludeEnemy?.getData?.('stitchPartner')) {
+      radius = Math.floor(radius * 1.5);
+    }
 
     const damage = isResonance ? DETONATION_DMG_L3 : DETONATION_DMG_L1;
     const detonationHex = color === 'red' ? COLOR_RED : COLOR_BLUE;

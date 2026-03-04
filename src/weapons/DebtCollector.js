@@ -74,6 +74,10 @@ export class DebtCollector extends KillWeaponBase {
     const targets = this._getNearestEnemies(this.level >= 2 ? 3 : 1);
     for (const enemy of targets) {
       this._fireInvoiceAt(enemy);
+      // C01+K01 synergy: tidalLocked enemies accumulate debt 2x faster
+      if (enemy.getData('tidalLocked')) {
+        this._fireInvoiceAt(enemy); // second invoice — doubles debt stacking rate
+      }
     }
   }
 
