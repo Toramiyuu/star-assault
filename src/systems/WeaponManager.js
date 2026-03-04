@@ -52,19 +52,7 @@ import { W28_NovaBomb } from '../weapons/W28_NovaBomb.js';
 import { W29_SpaceMine } from '../weapons/W29_SpaceMine.js';
 import { W30_RainStrike } from '../weapons/W30_RainStrike.js';
 
-// ─── W31-W40 weapon imports (Plan 13-07) ─────────────────────────────────────
-import { W31_CryoBolt } from '../weapons/W31_CryoBolt.js';
-import { W32_FrostCross } from '../weapons/W32_FrostCross.js';
-import { W33_PhaseTrap } from '../weapons/W33_PhaseTrap.js';
-import { W34_InfernoTrail } from '../weapons/W34_InfernoTrail.js';
-import { W35_Chakram } from '../weapons/W35_Chakram.js';
-import { W36_EMPBurst } from '../weapons/W36_EMPBurst.js';
-import { W37_PoisonMist } from '../weapons/W37_PoisonMist.js';
-import { W38_Slipstream } from '../weapons/W38_Slipstream.js';
-import { W39_VoidCoil } from '../weapons/W39_VoidCoil.js';
-import { W40_ChargedBolt } from '../weapons/W40_ChargedBolt.js';
-
-// ─── Stub class — used for all W01-W40 until real classes are wired ──────────
+// ─── Stub class — used for W31-W40 until real classes are wired ──────────────
 
 class WeaponStub extends WeaponSubsystem {
   getBaseInterval() {
@@ -72,11 +60,11 @@ class WeaponStub extends WeaponSubsystem {
   }
 
   fire() {
-    // no-op stub — real class wired in plans 13-04 through 13-07
+    // no-op stub — real class wired in plan 13-07
   }
 }
 
-// ─── 40-weapon registry — all stubs for now ──────────────────────────────────
+// ─── 40-weapon registry ───────────────────────────────────────────────────────
 
 export const WEAPON_REGISTRY = new Map([
   ['W01', W01_PulseRing],      // Pulse Ring
@@ -109,16 +97,16 @@ export const WEAPON_REGISTRY = new Map([
   ['W28', W28_NovaBomb],        // Nova Bomb — thrown lingering fire zone
   ['W29', W29_SpaceMine],       // Space Mine — proximity detonation mines
   ['W30', W30_RainStrike],      // Rain Strike — falling shells from top of screen
-  ['W31', W31_CryoBolt],      // Cryo Bolt
-  ['W32', W32_FrostCross],    // Frost Cross
-  ['W33', W33_PhaseTrap],     // Phase Trap
-  ['W34', W34_InfernoTrail],  // Inferno Trail
-  ['W35', W35_Chakram],       // Chakram
-  ['W36', W36_EMPBurst],      // EMP Burst
-  ['W37', W37_PoisonMist],    // Poison Mist
-  ['W38', W38_Slipstream],    // Slipstream
-  ['W39', W39_VoidCoil],      // Void Coil
-  ['W40', W40_ChargedBolt],   // Charged Bolt
+  ['W31', WeaponStub], // Cryo Bolt (Plan 13-07)
+  ['W32', WeaponStub], // Frost Cross (Plan 13-07)
+  ['W33', WeaponStub], // Phase Trap (Plan 13-07)
+  ['W34', WeaponStub], // Inferno Trail (Plan 13-07)
+  ['W35', WeaponStub], // Chakram (Plan 13-07)
+  ['W36', WeaponStub], // EMP Burst (Plan 13-07)
+  ['W37', WeaponStub], // Poison Mist (Plan 13-07)
+  ['W38', WeaponStub], // Slipstream (Plan 13-07)
+  ['W39', WeaponStub], // Void Coil (Plan 13-07)
+  ['W40', WeaponStub], // Charged Bolt (Plan 13-07)
 ]);
 
 // Legacy weapon classes still in use (MainGun + original weapons)
