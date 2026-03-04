@@ -158,9 +158,11 @@ function onBulletHitEnemy(scene, bullet, enemy) {
         }
       });
     }
-    // Non-kill crit: show yellow crit number only (non-crit hits produce NO floating number)
+    // Non-kill crit: show yellow crit number; non-crit hits show soft green hit number
     if (scene.floatingText && isCrit) {
       scene.floatingText.spawn(enemy.x, enemy.y, `-${Math.round(damage)}`, 'crit', newRapidHits);
+    } else if (scene.floatingText) {
+      scene.floatingText.spawnHit(enemy.x, enemy.y - 20, damage);
     }
     // Knockback — push enemy 10px away from bullet
     const kbAngle = Math.atan2(enemy.y - bullet.y, enemy.x - bullet.x);

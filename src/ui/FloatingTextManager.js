@@ -1,12 +1,13 @@
 /**
- * FloatingTextManager — pool of 8 pre-allocated Text objects for damage numbers.
+ * FloatingTextManager — pool of 16 pre-allocated Text objects for damage numbers.
  *
  * Spawn rules (strict):
  *   - Enemy killed (any): always spawn (white/yellow/gold depending on type)
  *   - Enemy survived + isCrit=true: spawn yellow crit number
- *   - Enemy survived + isCrit=false: NO spawn, nothing
+ *   - Enemy survived + isCrit=false: spawn soft green hit number (spawnHit)
  *
- * Pool silently discards spawn() calls when all 8 slots are in use.
+ * Pool silently discards calls when all 16 slots are in use.
+ * Expanded from 8 to 16 slots to handle 40-weapon auto-fire density.
  */
 export class FloatingTextManager {
   constructor(scene) {
@@ -22,7 +23,7 @@ export class FloatingTextManager {
       strokeThickness: 3,
     };
 
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 16; i++) {
       const text = scene.add
         .text(0, 0, '', baseStyle)
         .setOrigin(0.5)
@@ -111,6 +112,44 @@ export class FloatingTextManager {
     } else {
       riseFade();
     }
+  }
+
+  /**
+   * Spawn a reduced-opacity hit number for non-kill, non-crit hits.
+   * Called for every weapon hit where the enemy survives and the hit is not a crit.
+   * Smaller and softer than kill/crit numbers to avoid overwhelming the screen
+   * during 40-weapon auto-fire.
+   *
+   * @param {number} x - World x position
+   * @param {number} y - World y position
+   * @param {number} damage - Raw damage value
+   */
+  spawnHit(x, y, damage) {
+    const slot = this._pool.find(s => !s.inUse);
+    if (!slot) return; // Pool exhausted — skip silently (no fallback creation)
+
+    slot.inUse = true;
+    const t = slot.text;
+
+    t.setText(Math.round(damage));
+    t.setPosition(x, y);
+    t.setFontSize(26); // smaller than kill (32px) or crit
+    t.setColor('#aaffaa'); // soft green for non-kill hits
+    t.setScale(1.0);
+    t.setAlpha(0.55); // reduced opacity — not as prominent as kill numbers
+    t.setActive(true).setVisible(true);
+
+    this._scene.tweens.add({
+      targets: t,
+      y: y - 35,
+      alpha: 0,
+      duration: 700,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        t.setActive(false).setVisible(false);
+        slot.inUse = false;
+      },
+    });
   }
 
   /**
