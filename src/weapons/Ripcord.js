@@ -203,6 +203,23 @@ export class Ripcord extends KillWeaponBase {
       this.scene.weaponManager.damageEnemiesInRadius(ax, ay, radius, damage);
     }
 
+    // C03+K05 synergy: if EchoChamber zone overlaps detonation point, boost echo multiplier
+    const weaponManager = this.scene.weaponManager;
+    const echoChamber = weaponManager?.activeControlWeapons?.get('C03');
+    if (echoChamber?._zoneActive && echoChamber?._zoneGraphics) {
+      const dist = Math.hypot(ax - echoChamber._zoneX, ay - echoChamber._zoneY);
+      const zoneR = echoChamber._zoneRadius ?? 100;
+      if (dist <= zoneR + radius) {
+        // Detonation overlaps echo zone — activate boost for 2s
+        echoChamber._zoneGraphics.setData('echoBoostActive', true);
+        this.scene.time.delayedCall(2000, () => {
+          if (echoChamber._zoneGraphics?.scene) {
+            echoChamber._zoneGraphics.setData('echoBoostActive', false);
+          }
+        });
+      }
+    }
+
     // Clear graphics immediately
     if (this._anchorGraphics) this._anchorGraphics.clear();
     if (this._tetherGraphics) this._tetherGraphics.clear();
