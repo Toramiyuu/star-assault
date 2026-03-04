@@ -5,6 +5,7 @@ import { MenuScene } from './scenes/MenuScene.js';
 import { StarterSelectScene } from './scenes/StarterSelectScene.js';
 import { GameScene } from './scenes/GameScene.js';
 import { ResultsScene } from './scenes/ResultsScene.js';
+import { SandboxScene } from './scenes/SandboxScene.js';
 
 const config = {
     type: Phaser.AUTO,
@@ -22,7 +23,7 @@ const config = {
         },
     },
     backgroundColor: '#000000',
-    scene: [BootScene, PreloadScene, MenuScene, StarterSelectScene, GameScene, ResultsScene],
+    scene: [BootScene, PreloadScene, MenuScene, StarterSelectScene, SandboxScene, GameScene, ResultsScene],
 };
 
 const game = new Phaser.Game(config);

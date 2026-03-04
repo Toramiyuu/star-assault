@@ -126,7 +126,7 @@ export class HUD {
     updateXPBar(current, threshold, level) {
         const ratio = Math.min(current / Math.max(threshold, 1), 1);
         elXpFill.style.width = (ratio * 100) + '%';
-        elXpLevel.textContent = `LV ${level}`;
+        elXpLevel.textContent = level;
     }
 
     updateStreak(streak) {

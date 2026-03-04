@@ -23,7 +23,7 @@ const ENEMY_BULLET_SCALE = 0.15;
 export class AreaBoss {
   constructor(scene, type) {
     this.scene = scene;
-    this.type = type; // 'boss_01' or 'boss_02'
+    this.type = type; // 'boss_01', 'boss_02', or 'boss_03'
     this._isDead = false;
     this._atHpFloor = false;
     this.cutsceneActive = false;
@@ -87,8 +87,17 @@ export class AreaBoss {
       this._looseGfx = this._looseGfx || [];
     }
 
+    // ── Boss 03 Phase 12 fields ──────────────────────────────────────────────
+    if (type === 'boss_03') {
+      this._b03RhythmTimer = 0;
+      this._b03FanFired = false;
+      this._b03SwoopFired = false;
+      this._b03ExtraFired = false;
+      this._looseGfx = [];
+    }
+
     // Sprite — starts above screen
-    const prefix = type === 'boss_01' ? 'boss01' : 'boss02';
+    const prefix = type === 'boss_01' ? 'boss01' : (type === 'boss_03' ? 'boss03' : 'boss02');
     this._prefix = prefix;
     this.sprite = scene.add.image(GAME.WIDTH / 2, -220, `${prefix}_flight_0`);
     this.sprite.setDepth(10);
@@ -141,7 +150,7 @@ export class AreaBoss {
         homeY: 280,
         framePrefix: 'boss01',
       };
-    } else {
+    } else if (this.type === 'boss_02') {
       return {
         maxHP: 1500,
         hpFloor: 1000,           // initial floor at Phase 1→2 gate
@@ -154,6 +163,19 @@ export class AreaBoss {
         orbitalPhaseHP: 1000,    // satellite turrets spawn at Phase 1→2 transition
         totalPhases: 3,
         framePrefix: 'boss02',
+      };
+    } else {
+      // boss_03 — Dreadnought (wave 12), 3-phase claw boss
+      return {
+        maxHP: 2000,
+        hpFloor: 0,
+        homeY: 270,
+        phase2HP: 1334,          // ~2/3 of 2000
+        phase2MaxHP: 1334,
+        phase3HP: 667,           // ~1/3 of 2000
+        phase3MaxHP: 667,
+        totalPhases: 3,
+        framePrefix: 'boss03',
       };
     }
   }
@@ -199,6 +221,8 @@ export class AreaBoss {
         this.sprite.setTint(0xff8888);
       } else if (this._phase >= 3 && this.type === 'boss_02') {
         this.sprite.setTint(0xff4444);
+      } else if (this._phase >= 3 && this.type === 'boss_03') {
+        this.sprite.setTint(0xff2200);
       } else {
         this.sprite.clearTint();
       }
@@ -218,8 +242,10 @@ export class AreaBoss {
 
     if (this.type === 'boss_01') {
       this._updateBoss01(time, delta);
-    } else {
+    } else if (this.type === 'boss_02') {
       this._updateBoss02(time, delta);
+    } else {
+      this._updateBoss03(time, delta);
     }
   }
 
@@ -798,6 +824,63 @@ export class AreaBoss {
     }
   }
 
+  // ── Boss 03: Dreadnought rhythm cycle ────────────────────────────────────────
+
+  _updateBoss03(time, delta) {
+    if (this.cutsceneActive) return;
+
+    this._b03RhythmTimer += delta;
+    const t = this._b03RhythmTimer;
+    // Cycle tightens each phase: 6s → 5s → 4s
+    const cycleLen = this._phase === 1 ? 6000 : this._phase === 2 ? 5000 : 4000;
+
+    // All phases: fan spread downward at t=800
+    if (!this._b03FanFired && t >= 800) {
+      this._b03FanFired = true;
+      this._fireClawFan();
+    }
+
+    // Phase 2+: claw swipe dive at t=2500
+    if (this._phase >= 2 && !this._b03SwoopFired && t >= 2500) {
+      this._b03SwoopFired = true;
+      if (this._swoopState === 'idle') this._startSwoop();
+    }
+
+    // Phase 3: extra jaw cannon burst at t=3500
+    if (this._phase >= 3 && !this._b03ExtraFired && t >= 3500) {
+      this._b03ExtraFired = true;
+      this._fireJawCannon();
+    }
+
+    if (t >= cycleLen) {
+      this._b03RhythmTimer = 0;
+      this._b03FanFired = false;
+      this._b03SwoopFired = false;
+      this._b03ExtraFired = false;
+    }
+  }
+
+  _fireClawFan() {
+    if (!this.sprite?.active) return;
+    this._playAnim('atk1');
+    // 7-bullet arc downward (90-degree spread)
+    const count = 7;
+    const spread = Math.PI / 2;
+    const speed = Math.abs(ENEMIES.BULLET_SPEED);
+    for (let i = 0; i < count; i++) {
+      const frac = i / (count - 1);
+      const angle = (Math.PI / 2 - spread / 2) + frac * spread;
+      this._spawnEnemyBullet(
+        this.sprite.x, this.sprite.y + 60,
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+      );
+    }
+    this.scene.time.delayedCall(500, () => {
+      if (!this._isDead) this._playAnim('flight');
+    });
+  }
+
   // ── Boss 02: existing attacks (preserved) ────────────────────────────────────
 
   _fireLaserGrid() {
@@ -936,6 +1019,46 @@ export class AreaBoss {
           spawnOrbitals: true,
         });
       }
+    } else if (this.type === 'boss_03') {
+      // boss_03 phase transitions
+      if (this._phase === 1 && cfg.phase2HP && this.hp <= cfg.phase2HP && !this.cutsceneActive) {
+        this._phase = 2;
+        this._triggerPhaseTransition(2, cfg.phase2MaxHP, {
+          portrait: 'boss03_flight_0',
+          name: 'DREADNOUGHT',
+          lines: ["You dare challenge me? I'll tear you apart!"],
+          onDismiss: () => {
+            this.maxHP = cfg.phase2MaxHP;
+            this.hp = this.maxHP;
+            this.cutsceneActive = false;
+            this.scene.cutscenePlaying = false;
+            this._b03RhythmTimer = 0;
+            this._b03FanFired = false;
+            this._b03SwoopFired = false;
+            this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 3);
+          },
+        });
+      }
+      if (this._phase === 2 && cfg.phase3HP && this.hp <= cfg.phase3HP && !this.cutsceneActive) {
+        this._phase = 3;
+        this._triggerPhaseTransition(3, cfg.phase3MaxHP, {
+          portrait: 'boss03_flight_0',
+          name: 'DREADNOUGHT',
+          lines: ["Impossible... MAXIMUM POWER!"],
+          onDismiss: () => {
+            this.maxHP = cfg.phase3MaxHP;
+            this.hp = this.maxHP;
+            this.sprite?.setTint(0xff2200);
+            this.cutsceneActive = false;
+            this.scene.cutscenePlaying = false;
+            this._b03RhythmTimer = 0;
+            this._b03FanFired = false;
+            this._b03SwoopFired = false;
+            this._b03ExtraFired = false;
+            this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 3);
+          },
+        });
+      }
     } else {
       // boss_02 phase transitions with DialogueOverlay
       if (this._phase === 1 && cfg.phase2HP && this.hp <= cfg.phase2HP && !this.cutsceneActive) {
@@ -1060,8 +1183,15 @@ export class AreaBoss {
   _spawnEnemyBullet(x, y, vx, vy) {
     const b = this.scene.enemyBullets.get(x, y);
     if (!b) return;
-    b.setActive(true).setVisible(true).setScale(ENEMY_BULLET_SCALE);
-    b.setTintFill(0xFFAA00);
+    b.setActive(true).setVisible(true);
+    // Use boss-specific shot sprites (boss01_shot_1-8, boss02_shot_1-8, boss03_shot_1-8)
+    const shotFrame = 1 + Math.floor(Math.random() * 8);
+    const shotKey = `${this._prefix}_shot_${shotFrame}`;
+    if (this.scene.textures.exists(shotKey)) {
+      b.setTexture(shotKey).clearTint().setScale(0.12);
+    } else {
+      b.setScale(ENEMY_BULLET_SCALE).setTintFill(0xFFAA00);
+    }
     b.body.enable = true;
     b.setVelocity(vx, vy);
     b.body.setSize(b.width * 0.5, b.height * 0.5);
@@ -1087,9 +1217,10 @@ export class AreaBoss {
         this._lastMissile = now - 4000;
         this._lastBomb = now - 6000;
         this._lastSwoop = now - 5000;
-        // Rhythm timers start at 0 — boss will show telegraph within first 800ms
+        // Rhythm timers start at 0 — boss will begin attack cycle within first 800ms
         this._rhythmTimer = 0;
         this._b02RhythmTimer = 0;
+        this._b03RhythmTimer = 0;
       }
     });
   }

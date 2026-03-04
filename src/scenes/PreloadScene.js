@@ -126,15 +126,86 @@ export class PreloadScene extends Scene {
     for (let i = 1; i <= 4; i++) {
       this.load.image(`cp_enem_frag_${i}`, ENM + `Ship_Effects/Ship_Fragment_${i}.png`);
     }
-    // === FACTION BULLET SPRITES (Phase 10-04) ===
-    // Static frame 1 per faction — used as enemy bullet textures per enemy faction
+    // === FACTION BULLET SPRITES ===
+    // Full 5-frame animated sequences per faction
     const ENEM_SHT = ENM + 'Ship_Effects_Sprites/';
     const PIR_SHT  = PIR + 'Ship_Effects_Sprites/';
     const UFO_SHT  = UFO + 'Ship_Effects_Sprites/';
-    this.load.image('cp_enemy_shot_1',  ENEM_SHT + 'Shot_001.png');
-    this.load.image('cp_pirate_shot_1', PIR_SHT  + 'Fire_Shot_001.png');
-    this.load.image('cp_ufo_shot_1',    UFO_SHT  + 'Shot_001.png');
+    for (let i = 1; i <= 5; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`cp_enemy_shot_${i}`,  ENEM_SHT + `Shot_${n}.png`);
+      this.load.image(`cp_ufo_shot_${i}`,    UFO_SHT  + `Shot_${n}.png`);
+      this.load.image(`cp_pirate_shot_${i}`, PIR_SHT  + `Fire_Shot_${n}.png`);
+    }
     // === END FACTION BULLET SPRITES ===
+
+    // === CRAFTPIX PLAYER SHIP EXPLOSION (Ship_01) ===
+    // 9-frame explosion used when player is destroyed
+    for (let i = 0; i <= 8; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`cp_player_expl_${i}`, SPC + `Ship_01/Explosion/Explosion_1_${n}.png`);
+    }
+    // === END PLAYER EXPLOSION ===
+
+    // === CRAFTPIX GAME OBJECTS ===
+    const OBJ_BASE  = CP + 'Space-shooter-game-objects/PNG/';
+
+    // CP Meteors (10 variants — replaces/supplements the legacy meteor_01-06)
+    for (let i = 1; i <= 10; i++) {
+      const n = String(i).padStart(2, '0');
+      this.load.image(`cp_meteor_${i}`, OBJ_BASE + `Meteors/Meteor_${n}.png`);
+    }
+
+    // Animated bomb types (3 types × idle 10fr + explosion 9fr)
+    for (let t = 1; t <= 3; t++) {
+      for (let i = 0; i <= 9; i++) {
+        const n = String(i).padStart(3, '0');
+        this.load.image(`cp_bomb${t}_idle_${i}`, OBJ_BASE + `Sprites/Bombs/Bomb_${t}_Idle_${n}.png`);
+      }
+      for (let i = 0; i <= 8; i++) {
+        const n = String(i).padStart(3, '0');
+        this.load.image(`cp_bomb${t}_expl_${i}`, OBJ_BASE + `Sprites/Bombs/Bomb_${t}_Explosion_${n}.png`);
+      }
+    }
+
+    // Animated missile types (3 types × flying 10fr + explosion 9fr)
+    for (let t = 1; t <= 3; t++) {
+      for (let i = 0; i <= 9; i++) {
+        const n = String(i).padStart(3, '0');
+        this.load.image(`cp_missile${t}_fly_${i}`, OBJ_BASE + `Sprites/Missile/Missile_${t}_Flying_${n}.png`);
+      }
+      for (let i = 0; i <= 8; i++) {
+        const n = String(i).padStart(3, '0');
+        this.load.image(`cp_missile${t}_expl_${i}`, OBJ_BASE + `Sprites/Missile/Missile_${t}_Explosion_${n}.png`);
+      }
+    }
+
+    // Bonus item drop sprites (10 types — used as collectible ground drops)
+    const BONUS = OBJ_BASE + 'Bonus_Items/';
+    this.load.image('cp_bonus_hp',          BONUS + 'HP_Bonus.png');
+    this.load.image('cp_bonus_armor',       BONUS + 'Armor_Bonus.png');
+    this.load.image('cp_bonus_barrier',     BONUS + 'Barrier_Bonus.png');
+    this.load.image('cp_bonus_damage',      BONUS + 'Damage_Bonus.png');
+    this.load.image('cp_bonus_magnet',      BONUS + 'Magnet_Bonus.png');
+    this.load.image('cp_bonus_rockets',     BONUS + 'Rockets_Bonus.png');
+    this.load.image('cp_bonus_destroy',     BONUS + 'Enemy_Destroy_Bonus.png');
+    this.load.image('cp_bonus_espeed',      BONUS + 'Enemy_Speed_Debuff.png');
+    this.load.image('cp_bonus_hmove',       BONUS + 'Hero_Movement_Debuff.png');
+    this.load.image('cp_bonus_hspeed',      BONUS + 'Hero_Speed_Debuff.png');
+
+    // Props (crystals, static missiles/bombs used as decorative drops/obstacles)
+    const PROPS = OBJ_BASE + 'Props/';
+    this.load.image('cp_crystal_1', PROPS + 'Crystal_01.png');
+    this.load.image('cp_crystal_2', PROPS + 'Crystal_02.png');
+    this.load.image('cp_crystal_3', PROPS + 'Crystal_03.png');
+    this.load.image('cp_prop_explosion_1', PROPS + 'Explosion_01.png');
+    this.load.image('cp_prop_explosion_2', PROPS + 'Explosion_02.png');
+    this.load.image('cp_prop_missile_1',   PROPS + 'Missile_01.png');
+    this.load.image('cp_prop_missile_2',   PROPS + 'Missile_02.png');
+    this.load.image('cp_prop_missile_3',   PROPS + 'Missile_03.png');
+    this.load.image('cp_prop_rocket_eff_1', PROPS + 'Rocket_Effect_01.png');
+    this.load.image('cp_prop_rocket_eff_2', PROPS + 'Rocket_Effect_02.png');
+    // === END CRAFTPIX GAME OBJECTS ===
 
     // === END CRAFTPIX FACTION ASSETS ===
 
@@ -162,21 +233,71 @@ export class PreloadScene extends Scene {
     // Boss_01 frames (wing/skull-shaped mechanical boss — wave 4)
     for (let i = 0; i <= 9; i++) {
       const n = String(i).padStart(3, '0');
-      this.load.image(`boss01_flight_${i}`, BOSS_BASE + `Boss_01/Boss_Sprites/Flight_${n}.png`);
-      this.load.image(`boss01_atk1_${i}`,  BOSS_BASE + `Boss_01/Boss_Sprites/Attack_01_${n}.png`);
-      this.load.image(`boss01_atk2_${i}`,  BOSS_BASE + `Boss_01/Boss_Sprites/Attack_02_${n}.png`);
-      this.load.image(`boss01_atk3_${i}`,  BOSS_BASE + `Boss_01/Boss_Sprites/Attack_03_${n}.png`);
-      this.load.image(`boss01_death_${i}`, BOSS_BASE + `Boss_01/Boss_Sprites/Death_${n}.png`);
+      this.load.image(`boss01_flight_${i}`,  BOSS_BASE + `Boss_01/Boss_Sprites/Flight_${n}.png`);
+      this.load.image(`boss01_atk1_${i}`,   BOSS_BASE + `Boss_01/Boss_Sprites/Attack_01_${n}.png`);
+      this.load.image(`boss01_atk2_${i}`,   BOSS_BASE + `Boss_01/Boss_Sprites/Attack_02_${n}.png`);
+      this.load.image(`boss01_atk3_${i}`,   BOSS_BASE + `Boss_01/Boss_Sprites/Attack_03_${n}.png`);
+      this.load.image(`boss01_atk4_${i}`,   BOSS_BASE + `Boss_01/Boss_Sprites/Attack_04_${n}.png`);
+      this.load.image(`boss01_idle1_${i}`,  BOSS_BASE + `Boss_01/Boss_Sprites/Idle_01_${n}.png`);
+      this.load.image(`boss01_idle2_${i}`,  BOSS_BASE + `Boss_01/Boss_Sprites/Idle_02_${n}.png`);
+      this.load.image(`boss01_death_${i}`,  BOSS_BASE + `Boss_01/Boss_Sprites/Death_${n}.png`);
+    }
+    // Boss_01 effect sprite sequences (Explosion 8fr, Laser 10fr, Missile 10fr, Shot 8fr)
+    for (let i = 1; i <= 8; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`boss01_expl_${i}`, BOSS_BASE + `Boss_01/Effects_Sprites/Explosion_${n}.png`);
+      this.load.image(`boss01_shot_${i}`, BOSS_BASE + `Boss_01/Effects_Sprites/Shot_${n}.png`);
+    }
+    for (let i = 0; i <= 9; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`boss01_laser_${i}`,   BOSS_BASE + `Boss_01/Effects_Sprites/Laser_${n}.png`);
+      this.load.image(`boss01_missile_${i}`, BOSS_BASE + `Boss_01/Effects_Sprites/Missile_${n}.png`);
     }
 
     // Boss_02 frames (warship-style boss — wave 8)
     for (let i = 0; i <= 9; i++) {
       const n = String(i).padStart(3, '0');
-      this.load.image(`boss02_flight_${i}`, BOSS_BASE + `Boss_02/Boss_Sprites/Flight_${n}.png`);
-      this.load.image(`boss02_atk1_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Attack_01_${n}.png`);
-      this.load.image(`boss02_atk2_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Attack_02_${n}.png`);
-      this.load.image(`boss02_atk3_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Attack_03_${n}.png`);
-      this.load.image(`boss02_death_${i}`, BOSS_BASE + `Boss_02/Boss_Sprites/Death_${n}.png`);
+      this.load.image(`boss02_flight_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Flight_${n}.png`);
+      this.load.image(`boss02_atk1_${i}`,   BOSS_BASE + `Boss_02/Boss_Sprites/Attack_01_${n}.png`);
+      this.load.image(`boss02_atk2_${i}`,   BOSS_BASE + `Boss_02/Boss_Sprites/Attack_02_${n}.png`);
+      this.load.image(`boss02_atk3_${i}`,   BOSS_BASE + `Boss_02/Boss_Sprites/Attack_03_${n}.png`);
+      this.load.image(`boss02_atk4_${i}`,   BOSS_BASE + `Boss_02/Boss_Sprites/Attack_04_${n}.png`);
+      this.load.image(`boss02_idle1_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Idle_01_${n}.png`);
+      this.load.image(`boss02_idle2_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Idle_02_${n}.png`);
+      this.load.image(`boss02_death_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Death_${n}.png`);
+    }
+    // Boss_02 effect sprite sequences
+    for (let i = 1; i <= 8; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`boss02_expl_${i}`, BOSS_BASE + `Boss_02/Effects_Sprites/Explosion_${n}.png`);
+      this.load.image(`boss02_shot_${i}`, BOSS_BASE + `Boss_02/Effects_Sprites/Shot_${n}.png`);
+    }
+    for (let i = 0; i <= 9; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`boss02_laser_${i}`,   BOSS_BASE + `Boss_02/Effects_Sprites/Laser_${n}.png`);
+      this.load.image(`boss02_missile_${i}`, BOSS_BASE + `Boss_02/Effects_Sprites/Missile_${n}.png`);
+    }
+
+    // Boss_03 frames (claw-type boss — wave 12)
+    for (let i = 0; i <= 9; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`boss03_flight_${i}`,  BOSS_BASE + `Boss_03/Boss_Sprites/Flight_${n}.png`);
+      this.load.image(`boss03_atk1_${i}`,   BOSS_BASE + `Boss_03/Boss_Sprites/Attack_01_${n}.png`);
+      this.load.image(`boss03_atk2_${i}`,   BOSS_BASE + `Boss_03/Boss_Sprites/Attack_02_${n}.png`);
+      this.load.image(`boss03_atk3_${i}`,   BOSS_BASE + `Boss_03/Boss_Sprites/Attack_03_${n}.png`);
+      this.load.image(`boss03_atk4_${i}`,   BOSS_BASE + `Boss_03/Boss_Sprites/Attack_04_${n}.png`);
+      this.load.image(`boss03_death_${i}`,  BOSS_BASE + `Boss_03/Boss_Sprites/Death_${n}.png`);
+    }
+    // Boss_03 effect sprite sequences
+    for (let i = 1; i <= 8; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`boss03_expl_${i}`, BOSS_BASE + `Boss_03/Effects_Sprites/Explosion_${n}.png`);
+      this.load.image(`boss03_shot_${i}`, BOSS_BASE + `Boss_03/Effects_Sprites/Shot_${n}.png`);
+    }
+    for (let i = 0; i <= 9; i++) {
+      const n = String(i).padStart(3, '0');
+      this.load.image(`boss03_laser_${i}`,   BOSS_BASE + `Boss_03/Effects_Sprites/Laser_${n}.png`);
+      this.load.image(`boss03_missile_${i}`, BOSS_BASE + `Boss_03/Effects_Sprites/Missile_${n}.png`);
     }
     // === END CRAFTPIX BOSS SPRITES ===
 
@@ -191,8 +312,8 @@ export class PreloadScene extends Scene {
       this.load.image(`cp_map_${m}_base`, MAP_BASE + `Map_${id}/Layers/BG_1080x3000.png`);
     }
 
-    // Vertical BG overlay packs for 3 areas (Space_BG_01, 02, 03)
-    for (let b = 1; b <= 3; b++) {
+    // Vertical BG overlay packs for all 4 areas (Space_BG_01-04)
+    for (let b = 1; b <= 4; b++) {
       const id = String(b).padStart(2, '0');
       const folder = VBG_BASE + `Space_BG_${id}/Layers/`;
       this.load.image(`cp_vbg_${b}_bg`,      folder + 'BG.png');

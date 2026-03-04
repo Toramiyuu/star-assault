@@ -46,9 +46,9 @@ export class W27_DroneSwarm extends WeaponSubsystem {
   }
 
   _spawnDrone(startX, startY, dmg) {
-    const drone = this.scene.add.circle(startX, startY, 8, 0xff8800).setDepth(19);
+    const drone = this.scene.add.circle(startX, startY, 8, 0x00aaff).setDepth(19);
     // Inner highlight
-    const core = this.scene.add.circle(startX, startY, 3, 0xffff88, 0.9).setDepth(20);
+    const core = this.scene.add.circle(startX, startY, 3, 0x88eeff, 0.9).setDepth(20);
 
     // Random direction scatter
     const angle = Math.random() * Math.PI * 2;
@@ -85,7 +85,7 @@ export class W27_DroneSwarm extends WeaponSubsystem {
           const target = enemies[0];
           let hp = (target.getData('hp') || 0) - dmg;
           target.setData('hp', hp);
-          target.setTint(0xff8800);
+          target.setTint(0x00aaff);
           this.scene.time.delayedCall(80, () => { if (target.active) target.clearTint(); });
           if (hp <= 0 && target.active) {
             this.scene.time.delayedCall(0, () => { if (target.active) killEnemy(this.scene, target); });

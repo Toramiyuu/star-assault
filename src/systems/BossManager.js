@@ -23,7 +23,7 @@ export class BossManager {
   // ── Area Boss routing (boss_01 / boss_02) ─────────────────────────────────
 
   spawnBoss(bossType) {
-    if (bossType === 'boss_01' || bossType === 'boss_02') {
+    if (bossType === 'boss_01' || bossType === 'boss_02' || bossType === 'boss_03') {
       this._activeAreaBoss = new AreaBoss(this.scene, bossType);
       // Expose reference on scene for collision/debug access
       this.scene.areaBoss = this._activeAreaBoss;
@@ -150,6 +150,7 @@ export class BossManager {
     this.active = false;
     this.aaxBoss = null;
     this.sprite = null;
+    this.scene.scoreManager?.addWaveClear?.(this.scene.waveManager?.currentWave);
     triggerVictory(this.scene);
   }
 

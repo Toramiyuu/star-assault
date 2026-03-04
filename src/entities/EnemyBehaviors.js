@@ -10,23 +10,23 @@ export function fireDiveSpread(scene, enemy) {
   const bx = enemy.x,
     by = enemy.y;
   const baseAngle = Math.atan2(player.y - by, player.x - bx);
-  // Faction-appropriate bullet texture for divers (pirate faction)
+  // Faction-appropriate bullet texture for divers — random frame 1-5 per bullet
   const diveFaction = enemy.getData('faction') || 'pirate';
-  const diveShotKey = `cp_${diveFaction}_shot_1`;
-  const diveShotExists = scene.textures.exists(diveShotKey);
+  const diveShotExists = scene.textures.exists(`cp_${diveFaction}_shot_1`);
   for (let i = -1; i <= 1; i++) {
     const b = scene.enemyBullets.get(bx, by);
     if (!b) continue;
     b.setActive(true).setVisible(true);
     if (diveShotExists) {
-      b.setTexture(diveShotKey).clearTint().setScale(0.08);
+      const frame = 1 + Math.floor(Math.random() * 5);
+      b.setTexture(`cp_${diveFaction}_shot_${frame}`).clearTint().setScale(0.08);
     } else {
       b.setScale(0.15).setTintFill(0xFFAA00);
     }
     b.body.enable = true;
     const angle = baseAngle + i * 0.3;
     b.setVelocity(Math.cos(angle) * 260, Math.sin(angle) * 260);
-    b.setRotation(angle);
+    b.setRotation(angle - Math.PI / 2);
     b.body.setSize(b.width * 0.5, b.height * 0.5);
     b.update = function () {
       if (
@@ -52,18 +52,18 @@ export function fireAimedBullet(scene, enemy) {
   const b = scene.enemyBullets.get(enemy.x, enemy.y);
   if (!b) return;
   b.setActive(true).setVisible(true);
-  // Faction-appropriate bullet texture for zigzaggers (pirate faction)
+  // Faction-appropriate bullet texture for zigzaggers — random frame 1-5
   const aimFaction = enemy.getData('faction') || 'pirate';
-  const aimShotKey = `cp_${aimFaction}_shot_1`;
-  if (scene.textures.exists(aimShotKey)) {
-    b.setTexture(aimShotKey).clearTint().setScale(0.08);
+  if (scene.textures.exists(`cp_${aimFaction}_shot_1`)) {
+    const frame = 1 + Math.floor(Math.random() * 5);
+    b.setTexture(`cp_${aimFaction}_shot_${frame}`).clearTint().setScale(0.08);
   } else {
     b.setScale(0.15).setTintFill(0xFFAA00);
   }
   b.body.enable = true;
   const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
   b.setVelocity(Math.cos(angle) * 220, Math.sin(angle) * 220);
-  b.setRotation(angle);
+  b.setRotation(angle - Math.PI / 2);
   b.body.setSize(b.width * 0.5, b.height * 0.5);
   b.update = function () {
     if (

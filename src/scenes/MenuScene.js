@@ -164,6 +164,23 @@ export class MenuScene extends Scene {
     if (canPlay && attempts.length > 0) {
       this.showLeaderboard(1300);
     }
+
+    // Dev: press S to open Sandbox testing studio
+    if (devMode) {
+      this.add
+        .text(GAME.WIDTH - 10, GAME.HEIGHT - 10, '[DEV] S = Sandbox', {
+          fontFamily: 'Arial',
+          fontSize: '22px',
+          color: '#ff8800',
+        })
+        .setOrigin(1, 1)
+        .setDepth(100);
+
+      this.input.keyboard.on('keydown-S', () => {
+        if (this._menuMusic) this.game.registry.set('menuMusic', this._menuMusic);
+        this.scene.start('Game', { seed, dev: true, starterKillId: 'K01' });
+      });
+    }
   }
 
   showLeaderboard(startY) {

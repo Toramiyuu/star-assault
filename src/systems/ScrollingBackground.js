@@ -14,6 +14,7 @@ const AREA_CONFIGS = {
     overlay_bg: 'cp_vbg_1_bg',
     overlay_planets: 'cp_vbg_1_planets',
     overlay_stars: 'cp_vbg_1_stars',
+    overlay_meteors: 'cp_vbg_1_meteors',
     baseTint: 0xFFFFFF,
   },
   2: { // waves 5-7
@@ -21,6 +22,7 @@ const AREA_CONFIGS = {
     overlay_bg: 'cp_vbg_2_bg',
     overlay_planets: 'cp_vbg_2_planets',
     overlay_stars: 'cp_vbg_2_stars',
+    overlay_meteors: 'cp_vbg_2_meteors',
     baseTint: 0xFFFFFF,
   },
   3: { // waves 9-11
@@ -28,6 +30,7 @@ const AREA_CONFIGS = {
     overlay_bg: 'cp_vbg_3_bg',
     overlay_planets: 'cp_vbg_3_planets',
     overlay_stars: 'cp_vbg_3_stars',
+    overlay_meteors: 'cp_vbg_3_meteors',
     baseTint: 0xFFFFFF,
   },
   'boss_1': { // wave 4
@@ -35,6 +38,7 @@ const AREA_CONFIGS = {
     overlay_bg: 'cp_vbg_1_bg',
     overlay_planets: 'cp_vbg_1_planets',
     overlay_stars: 'cp_vbg_1_stars',
+    overlay_meteors: 'cp_vbg_1_meteors',
     baseTint: 0xCCDDFF,
   },
   'boss_2': { // wave 8
@@ -42,23 +46,26 @@ const AREA_CONFIGS = {
     overlay_bg: 'cp_vbg_2_bg',
     overlay_planets: 'cp_vbg_2_planets',
     overlay_stars: 'cp_vbg_2_stars',
+    overlay_meteors: 'cp_vbg_2_meteors',
     baseTint: 0x8888FF,
   },
-  'boss_3': { // wave 12 (Alex)
+  'boss_3': { // wave 12 (Dreadnought) — uses VBG_04 (distinct fourth background set)
     base: 'cp_map_4_base',
-    overlay_bg: 'cp_vbg_3_bg',
-    overlay_planets: 'cp_vbg_3_planets',
-    overlay_stars: 'cp_vbg_3_stars',
+    overlay_bg: 'cp_vbg_4_bg',
+    overlay_planets: 'cp_vbg_4_planets',
+    overlay_stars: 'cp_vbg_4_stars',
+    overlay_meteors: 'cp_vbg_4_meteors',
     baseTint: 0xFF3300,
   },
 };
 
-// Scroll speeds in px per frame (at 60fps). Base layer slowest, stars fastest.
-const SCROLL_SPEEDS = [0.3, 0.6, 1.0, 1.5];
+// Scroll speeds in px per frame (at 60fps). Base layer slowest, meteors fastest.
+const SCROLL_SPEEDS = [0.3, 0.6, 1.0, 1.5, 2.2];
 
 // Negative depths keep all background layers behind game objects.
 // Enemies default to depth 0, player is depth 10, HUD is depth 50+.
-const DEPTHS = [-4, -3, -2, -1];
+// Meteors at -0.5: in front of stars but still behind all game objects.
+const DEPTHS = [-4, -3, -2, -1, -0.5];
 
 export class ScrollingBackground {
   constructor(scene) {
@@ -89,7 +96,8 @@ export class ScrollingBackground {
       config.overlay_bg,
       config.overlay_planets,
       config.overlay_stars,
-    ];
+      config.overlay_meteors,
+    ].filter(Boolean); // drop undefined entries (future-proofing)
 
     return keys.map((key, i) => {
       const make = (y) => {

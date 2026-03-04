@@ -1,4 +1,5 @@
 import { GAME } from '../config/constants.js';
+import { WEAPON_CONFIGS } from '../config/weapons.js';
 
 const PAUSE_DEPTH   = 500; // above all game objects but below floating text
 const OVERLAY_ALPHA = 0.82;
@@ -161,93 +162,93 @@ export class PauseMenu {
   }
 
   _buildLoadout(topY) {
-    const scene  = this._scene;
-    const cx     = GAME.WIDTH / 2;
-    const depth  = PAUSE_DEPTH + 2;
+    const scene = this._scene;
+    const cx    = GAME.WIDTH / 2;
+    const depth = PAUSE_DEPTH + 2;
 
-    // Get current loadout from UpgradeManager
-    const loadout = scene.upgradeManager?.getLoadout?.() ?? { kill: [], control: [], assist: [] };
+    const loadout = scene.upgradeManager?.getLoadout?.() ?? {};
+    // Phase 13: weapons = { W01: level, W06: level, ... }, passives = { PS01: level, ... }
+    const weaponEntries  = Object.entries(loadout.weapons  || {});
+    const passiveEntries = Object.entries(loadout.passives || {});
 
-    // Section divider line
+    // Section divider + title
     const divGfx = scene.add.graphics().setDepth(depth).setScrollFactor(0);
     divGfx.lineStyle(1, 0x4466aa, 0.5);
     divGfx.lineBetween(cx - PANEL_W / 2 + 20, topY, cx + PANEL_W / 2 - 20, topY);
     this._objects.push(divGfx);
 
-    // Section title
-    const sectionTitle = scene.add.text(cx, topY + 18, 'LOADOUT', {
-      fontFamily: 'Arial', fontSize: '24px', color: '#aaaacc', fontStyle: 'bold',
-    }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0);
-    this._objects.push(sectionTitle);
+    this._objects.push(
+      scene.add.text(cx, topY + 18, 'LOADOUT', {
+        fontFamily: 'Arial', fontSize: '24px', color: '#aaaacc', fontStyle: 'bold',
+      }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0)
+    );
 
-    // 3-column layout: Kill | Control | Assist
-    const COL_W   = 220;
-    const COL_GAP = 10;
-    const colXs   = [
-      cx - COL_W - COL_GAP / 2 - COL_W / 2,  // Kill column center
-      cx,                                       // Control column center
-      cx + COL_W + COL_GAP / 2 + COL_W / 2,  // Assist column center
-    ];
-    // Simpler: equal thirds of PANEL_W
-    const colCenters = [
-      cx - (PANEL_W / 2) + PANEL_W / 6,
-      cx,
-      cx + (PANEL_W / 2) - PANEL_W / 6,
-    ];
+    const ROW_H     = 54;
+    const MAX_LEVEL = 5;
+    const PIP_R     = 6;
+    const PIP_GAP   = 16;
+    const pipsW     = MAX_LEVEL * PIP_GAP - (PIP_GAP - PIP_R * 2);
+    let   rowY      = topY + 60;
 
-    const HEADERS   = ['KILL', 'CONTROL', 'ASSIST'];
-    const HDR_COLORS = ['#FF4444', '#44AAFF', '#44BBAA'];
-    const CATEGORIES = ['kill', 'control', 'assist'];
-    const headerY    = topY + 50;
-    const rowStartY  = headerY + 38;
-    const ROW_H      = 52;
+    // ── Weapon slots (up to 5) ────────────────────────────────────────────────
+    if (weaponEntries.length === 0) {
+      this._objects.push(
+        scene.add.text(cx, rowY, '— no weapons equipped —', {
+          fontFamily: 'Arial', fontSize: '18px', color: '#555566', fontStyle: 'italic',
+        }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0)
+      );
+      rowY += ROW_H;
+    } else {
+      weaponEntries.forEach(([id, level]) => {
+        const cfg  = WEAPON_CONFIGS[id];
+        const name = cfg?.name ?? id;
+        const RARITY_COLORS = { common: '#4CAF50', rare: '#2196F3', epic: '#9C27B0' };
+        // We don't store rarity in WEAPON_CONFIGS, derive from upgrade entry if possible
+        const nameColor = '#ffffff';
 
-    CATEGORIES.forEach((cat, ci) => {
-      const hx = colCenters[ci];
+        // Name + level number
+        this._objects.push(
+          scene.add.text(cx - PANEL_W / 2 + 28, rowY, `${name}`, {
+            fontFamily: 'Arial', fontSize: '20px', color: nameColor, fontStyle: 'bold',
+          }).setOrigin(0, 0).setDepth(depth).setScrollFactor(0)
+        );
+        this._objects.push(
+          scene.add.text(cx - PANEL_W / 2 + 28, rowY + 24, `LV ${level}`, {
+            fontFamily: 'Arial', fontSize: '14px', color: '#FFD700',
+          }).setOrigin(0, 0).setDepth(depth).setScrollFactor(0)
+        );
 
-      // Category header
-      const hdr = scene.add.text(hx, headerY, HEADERS[ci], {
-        fontFamily: 'Arial', fontSize: '20px', color: HDR_COLORS[ci], fontStyle: 'bold',
-      }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0);
-      this._objects.push(hdr);
-
-      const weapons = loadout[cat] || [];
-      if (weapons.length === 0) {
-        // Show 3 empty slot placeholders
-        for (let row = 0; row < 3; row++) {
-          const emptyTxt = scene.add.text(hx, rowStartY + row * ROW_H, '--- empty ---', {
-            fontFamily: 'Arial', fontSize: '18px', color: '#555566', fontStyle: 'italic',
-          }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0);
-          this._objects.push(emptyTxt);
+        // 5-pip level bar
+        const pipGfx = scene.add.graphics().setDepth(depth).setScrollFactor(0);
+        const pipStartX = cx + 20;
+        for (let p = 0; p < MAX_LEVEL; p++) {
+          pipGfx.fillStyle(p < level ? 0xFFD700 : 0x444444, 1);
+          pipGfx.fillCircle(pipStartX + p * PIP_GAP, rowY + 24, PIP_R);
         }
-      } else {
-        weapons.forEach((w, row) => {
-          const rowY = rowStartY + row * ROW_H;
-          // Weapon name
-          const nameTxt = scene.add.text(hx, rowY, w.name, {
-            fontFamily: 'Arial', fontSize: '18px', color: '#ffffff', fontStyle: 'bold',
-            wordWrap: { width: PANEL_W / 3 - 10 },
-          }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0);
-          this._objects.push(nameTxt);
+        this._objects.push(pipGfx);
 
-          // Level pips — 3 circles (8px radius each) centered below name
-          const pipGfx = scene.add.graphics().setDepth(depth).setScrollFactor(0);
-          const maxLevel = 3;
-          const pipR = 7;
-          const pipSpacing = 20;
-          const pipsW = maxLevel * pipR * 2 + (maxLevel - 1) * (pipSpacing - pipR * 2);
-          const pipStartX = hx - pipsW / 2 + pipR;
-          for (let p = 0; p < maxLevel; p++) {
-            const px = pipStartX + p * pipSpacing;
-            const py = rowY + 26;
-            const filled = p < w.level;
-            pipGfx.fillStyle(filled ? 0xFFFF44 : 0x444444, 1.0);
-            pipGfx.fillCircle(px, py, pipR);
-          }
-          this._objects.push(pipGfx);
-        });
-      }
-    });
+        rowY += ROW_H;
+      });
+    }
+
+    // ── Passive slots ─────────────────────────────────────────────────────────
+    if (passiveEntries.length > 0) {
+      rowY += 8;
+      const divGfx2 = scene.add.graphics().setDepth(depth).setScrollFactor(0);
+      divGfx2.lineStyle(1, 0x4466aa, 0.3);
+      divGfx2.lineBetween(cx - PANEL_W / 2 + 20, rowY, cx + PANEL_W / 2 - 20, rowY);
+      this._objects.push(divGfx2);
+      rowY += 10;
+
+      passiveEntries.forEach(([id, level]) => {
+        this._objects.push(
+          scene.add.text(cx - PANEL_W / 2 + 28, rowY, `${id}  LV ${level}`, {
+            fontFamily: 'Arial', fontSize: '16px', color: '#88ccff',
+          }).setOrigin(0, 0).setDepth(depth).setScrollFactor(0)
+        );
+        rowY += 36;
+      });
+    }
   }
 
   _buildSlider(label, volumeKey, centerY) {

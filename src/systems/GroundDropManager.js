@@ -20,6 +20,17 @@ const DROPS = {
 
 const DROP_TYPES = Object.keys(DROPS);
 
+// Map drop types to CraftPix bonus icon texture keys.
+// _createDrop() tries these first; falls back to programmatic drop_${type}.
+const CP_BONUS_MAP = {
+  heart:       'cp_bonus_hp',
+  shield:      'cp_bonus_barrier',
+  magnet:      'cp_bonus_magnet',
+  boost:       'cp_bonus_espeed',
+  bomb:        'cp_bonus_destroy',
+  elite_shard: 'cp_bonus_damage',
+};
+
 // --- Constants ---
 const MAX_DROPS   = 12;
 const LIFETIME    = 10000;
@@ -108,9 +119,12 @@ export class GroundDropManager {
     const x = Math.max(SPAWN_X_MIN, Math.min(SPAWN_X_MAX, rawX));
     const y = Math.max(SPAWN_Y_MIN, Math.min(SPAWN_Y_MAX, rawY));
 
-    const sprite = this.scene.add.image(x, y, `drop_${type}`);
+    // Use CraftPix bonus icon if loaded, else fall back to programmatic drop texture
+    const cpKey = CP_BONUS_MAP[type];
+    const texKey = (cpKey && this.scene.textures.exists(cpKey)) ? cpKey : `drop_${type}`;
+    const sprite = this.scene.add.image(x, y, texKey);
     sprite.setDepth(8);
-    // Scale to ~60 game units regardless of texture size (AI PNG ~1024px vs programmatic 80px)
+    // Scale to ~60 game units regardless of texture size
     const texW = sprite.width || 80;
     sprite.setScale(60 / texW);
 
@@ -426,7 +440,22 @@ export class GroundDropManager {
     // 4. Camera shake
     scene.cameras.main.shake(400, 0.012);
 
-    // 5. Particle burst — 16 small circles
+    // 5a. CraftPix bomb explosion sprite sequence (if loaded)
+    if (scene.textures.exists('cp_bomb1_expl_0')) {
+      const expl = scene.add.image(x, y, 'cp_bomb1_expl_0').setDepth(302).setScale(0.45);
+      let ef = 0;
+      scene.time.addEvent({
+        delay: 45,
+        repeat: 8,
+        callback: () => {
+          ef++;
+          if (ef <= 8 && expl.active) expl.setTexture(`cp_bomb1_expl_${ef}`);
+        },
+      });
+      scene.time.delayedCall(45 * 9 + 50, () => { if (expl.active) expl.destroy(); });
+    }
+
+    // 5b. Particle burst — 16 small circles
     for (let i = 0; i < 16; i++) {
       const p = scene.add.graphics().setDepth(300);
       p.setPosition(x, y);
