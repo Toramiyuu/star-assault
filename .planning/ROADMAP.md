@@ -167,6 +167,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 �
 | 10. Full Combat Rebalance | 0/9 | Complete    | 2026-03-02 |
 | 11. Weapon Redesign | 8/10 | Complete    | 2026-03-04 |
 | 12. Boss Battle Redesign | 3/6 | In Progress|  |
+| 13. Survivor.io Weapon Overhaul | 0/9 | Planned | - |
 
 ### Phase 8: Balance Audit
 
@@ -291,10 +292,18 @@ Plans:
 
 ### Phase 13: Survivor.io Weapon Overhaul — replace K/C/A 24-weapon system with auto-fire 40-weapon pool, 5 slots, 5 levels, evolution mechanic, facing-direction weapons, all-4-edge enemy spawning
 
-**Goal:** [To be planned]
-**Requirements**: TBD
+**Goal:** Players experience a true Survivor.io-style weapon system — all 40 weapons auto-fire on independent timers, directional weapons respond to movement, 360-degree enemy pressure from all 4 screen edges, and a 5-slot weapon cap with evolution at level 5
+**Requirements**: WEAPON-OVERHAUL-01, WEAPON-OVERHAUL-02, WEAPON-OVERHAUL-03, WEAPON-OVERHAUL-04, WEAPON-OVERHAUL-05, WEAPON-OVERHAUL-06, WEAPON-OVERHAUL-07
 **Depends on:** Phase 12
-**Plans:** 0 plans
+**Plans:** 9 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 13 to break down)
+- [ ] 13-01-PLAN.md — Infrastructure: delete K/C/A weapon files, create src/config/weapons.js (40-weapon registry), rewrite WeaponManager with WEAPON_REGISTRY + stub entries
+- [ ] 13-02-PLAN.md — Config: rewrite upgrades.js (40 weapons at 5 levels + 6 support passives PS01-PS06), rewrite UpgradeManager (weaponSlots/passiveSlots, 5/6-slot caps, evolution hook)
+- [ ] 13-03-PLAN.md — Wiring: remove ACT button + F key from GameScene, add facingAngle init + tracking in GameScenePlayer, update StarterSelectScene to draw from full 40-weapon pool
+- [ ] 13-04-PLAN.md — Weapons W01-W10: omnidirectional (W01-W05) + auto-targeting (W06-W09) + first directional weapon W10 Railgun; register in WeaponManager
+- [ ] 13-05-PLAN.md — Weapons W11-W20: facing-direction (W11-W15) + bounce/physics (W16-W19) + chain lightning W20; register in WeaponManager
+- [ ] 13-06-PLAN.md — Weapons W21-W30: chain (W21-W22) + orbital/summon (W23-W27) + zone-denial start (W28-W30); register in WeaponManager
+- [ ] 13-07-PLAN.md — Weapons W31-W40: zone-denial rest (W31-W33) + status/DoT (W34-W37) + movement-interactive (W38-W40); complete WEAPON_REGISTRY; add freeze support + enemyKilled event
+- [ ] 13-08-PLAN.md — Spawning + feedback: 4-edge getEdgeSpawnPosition() with 25/25/25/25 split + 250-enemy density cap; FloatingTextManager pool 8->16 + every-hit spawnHit()
+- [ ] 13-09-PLAN.md — Human visual QA checkpoint: pre-verification smoke test + all 7 gameplay checks (starter pick, auto-fire, directional, 4-edge spawning, slot cap, damage numbers, zero JS errors)
