@@ -67,6 +67,10 @@ export class SandboxScene extends Scene {
     this.nearMissCount = 0;
     this._freezeEnemies = false;
 
+    // Phase 13: facing direction + magnet radius
+    this.facingAngle = -Math.PI / 2;
+    this.playerMagnet = 80;
+
     // Shield recharge state (mirrors GameScene)
     this.shieldDamageCooldown = 0;
     this.shieldRechargeTimer = 0;
@@ -100,6 +104,8 @@ export class SandboxScene extends Scene {
 
     // ── Weapon manager ───────────────────────────────────────────────────────
     this.weaponManager.init();
+    // Expose weaponBullets pool after init so setupCollisions can find it
+    this.weaponBullets = this.weaponManager.weaponBullets;
 
     // ── Wave manager (for enemy update logic only — never started) ───────────
     this.waveManager = new WaveManager(this, this.random);
@@ -141,6 +147,10 @@ export class SandboxScene extends Scene {
       maxSize: 80,
       runChildUpdate: true,
     });
+    // Phase 13: weapon subsystem bullets (W01-W40)
+    // Note: WeaponManager also creates its own weaponBullets pool in init();
+    // this.weaponBullets alias lets setupCollisions() find it via scene
+    this.weaponBullets = null; // will be set after weaponManager.init()
   }
 
   // ── Input setup ──────────────────────────────────────────────────────────
@@ -171,9 +181,7 @@ export class SandboxScene extends Scene {
       const key = e.key.toUpperCase();
       if (!this._devKeyState[key]) {
         this._devKeyState[key] = true;
-        if (key === 'F' && !this.upgradePaused) {
-          this.weaponManager?.triggerActive();
-        }
+        // F key reserved for future use
       }
     };
     this._onDevKeyUp = (e) => {
@@ -199,42 +207,21 @@ export class SandboxScene extends Scene {
   // ── Public API (called by SandboxPanel) ─────────────────────────────────
 
   /**
-   * Equip a Kill (K01-K08) or Control (C01-C08) weapon at the given level.
-   * For legacy weapon IDs (MAIN, B01, etc.) falls back to addWeapon().
+   * Equip a W-series weapon at the given level.
+   * Removes any existing instance first so level changes take effect cleanly.
    */
   equipWeapon(id, level) {
-    if (id.startsWith('K')) {
-      this.weaponManager.activateKill(id, level, this);
-      this.upgradeManager?.killSlots?.set(id, level);
-    } else if (id.startsWith('C')) {
-      this.weaponManager.activateControl(id, level, this);
-      this.upgradeManager?.controlSlots?.set(id, level);
-    } else {
-      this.weaponManager.addWeapon(id, level);
-    }
+    this.weaponManager.removeWeapon(id); // idempotent — safe if not equipped
+    this.weaponManager.addWeapon(id, level);
+    this.upgradeManager?.weaponSlots?.set(id, level);
   }
 
   /**
-   * Remove a weapon that was previously equipped.
+   * Remove a W-series weapon.
    */
   removeWeapon(id) {
-    if (id.startsWith('K')) {
-      const weapon = this.weaponManager.activeKillWeapons?.get(id);
-      if (weapon) {
-        weapon.onDestroy?.();
-        this.weaponManager.activeKillWeapons.delete(id);
-        this.upgradeManager?.killSlots?.delete(id);
-      }
-    } else if (id.startsWith('C')) {
-      const weapon = this.weaponManager.activeControlWeapons?.get(id);
-      if (weapon) {
-        weapon.onDestroy?.();
-        this.weaponManager.activeControlWeapons.delete(id);
-        this.upgradeManager?.controlSlots?.delete(id);
-      }
-    } else {
-      this.weaponManager.removeWeapon(id);
-    }
+    this.weaponManager.removeWeapon(id);
+    this.upgradeManager?.weaponSlots?.delete(id);
   }
 
   /**
@@ -377,43 +364,21 @@ export class SandboxScene extends Scene {
    * Reset player stats, clear all weapons and upgrades, and refill HP/shield.
    */
   resetPlayer() {
-    // Clear all kill weapons
-    if (this.weaponManager.activeKillWeapons) {
-      for (const [, weapon] of this.weaponManager.activeKillWeapons) {
-        weapon.onDestroy?.();
-      }
-      this.weaponManager.activeKillWeapons.clear();
-    }
-
-    // Clear all control weapons
-    if (this.weaponManager.activeControlWeapons) {
-      for (const [, weapon] of this.weaponManager.activeControlWeapons) {
-        weapon.onDestroy?.();
-      }
-      this.weaponManager.activeControlWeapons.clear();
-    }
-
-    // Clear legacy weapons (keep MAIN gun)
-    const toRemove = [];
+    // Clear all W-series weapons
     if (this.weaponManager.weapons) {
-      for (const [id] of this.weaponManager.weapons) {
-        if (id !== 'MAIN') toRemove.push(id);
-      }
+      const ids = [...this.weaponManager.weapons.keys()];
+      ids.forEach(id => this.weaponManager.removeWeapon(id));
     }
-    toRemove.forEach(id => this.weaponManager.removeWeapon(id));
 
     // Reset player stats and upgrade tracking
     this.playerStats.reset();
     this.upgradeManager.ownedUpgrades = new Map();
-    this.upgradeManager.killSlots = new Map();
-    this.upgradeManager.controlSlots = new Map();
-    this.upgradeManager.assistSlots = new Map();
+    this.upgradeManager.weaponSlots = new Map();
+    this.upgradeManager.passiveSlots = new Map();
     this.upgradeManager.dmgMultiplier = 1.0;
     this.upgradeManager.critDmgBonus = 0;
     this.upgradeManager.deathNovaChance = 0;
     this.upgradeManager.deathNovaDamage = 0;
-    this.upgradeManager.quantumPhaseTime = 0;
-    this.upgradeManager.pulsarBurstDamage = 0;
 
     this.hp = this.playerCurrentHP || this.playerMaxHP || 5;
     this.killStreak = 0;

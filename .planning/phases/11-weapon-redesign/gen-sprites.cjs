@@ -1,48 +1,75 @@
-// Star Assault — Weapon Sprite Generator
-// Uses Nano Banana 2 (gemini-3.1-flash-image-preview)
+// Star Assault — W01-W40 Weapon Sprite Generator
+// Uses Nano Banana (gemini-3.1-flash-image-preview)
+// Run: node .planning/phases/11-weapon-redesign/gen-sprites.cjs
 
-const https = require('https');
-const fs = require('fs');
-const path = require('path');
+const https  = require('https');
+const fs     = require('fs');
+const path   = require('path');
 
 const API_KEY = process.env.GEMINI_API_KEY;
-const MODEL = 'gemini-3.1-flash-image-preview';
+const MODEL   = 'gemini-3.1-flash-image-preview';
 const OUT_DIR = path.join(__dirname, 'sprites');
 
 if (!fs.existsSync(OUT_DIR)) fs.mkdirSync(OUT_DIR, { recursive: true });
 
+// Prompt suffix common to all weapons
+const STYLE = 'Top-down sci-fi space shooter weapon sprite. Dark transparent background. Clean glowing FX, vibrant neon colors. 128x128 pixels. No text, no UI, no HUD.';
+
 const WEAPONS = [
-  { id: 'K01', name: 'Debt Collector',          prompt: 'Glowing gold coins and rising debt numbers orbiting an enemy spaceship in a dark space shooter. Compound interest visual — stacks of gold coins building up above an enemy with a rising percentage counter. Pixel art, vibrant gold and black, space background, 256x256.' },
-  { id: 'K02', name: 'Sympathetic Detonator',   prompt: 'Two groups of enemy spaceships in space, one group glowing red with pulsing rings, the other glowing blue with pulsing rings. Chain explosion — red ships detonating in a cascade as one is destroyed. Sci-fi shooter pixel art, dramatic explosion colors, 256x256.' },
-  { id: 'K03', name: 'Appetite',                prompt: 'A large glowing green energy orb in space absorbing incoming enemy bullets, growing larger and more dangerous. The orb pulses and expands as it consumes fire, color shifting from green to red. Dark space background, sci-fi shooter pixel art, 256x256.' },
-  { id: 'K04', name: 'Turncoat Beam',           prompt: 'A large enemy spaceship with glowing white eyes being converted into a guided missile, rocketing through its own allies. White inversion effect on the ship, leaving a glowing contrail as it plows through enemies. Dramatic space shooter pixel art, 256x256.' },
-  { id: 'K05', name: 'Ripcord',                 prompt: 'A glowing energy tether wire connecting a player ship anchor point to the player in a space shooter. Enemy ships being sliced by the wire as the player weaves through formations. Energy line glows cyan, space background, pixel art, 256x256.' },
-  { id: 'K06', name: 'Molt',                    prompt: 'A player spaceship shedding its outer hull as an autonomous turret, while a sleek fast inner ship zooms away. The shed shell fires lasers independently while the core ship darts around enemies. Sci-fi space shooter pixel art, dramatic transformation, 256x256.' },
-  { id: 'K07', name: 'Afterimage',              prompt: 'A ghostly transparent duplicate spaceship trailing 3 seconds behind the player in a space shooter. The ghost ship fires independently at enemies. Translucent blue ghost with particle trail, dark space background, pixel art, 256x256.' },
-  { id: 'K08', name: 'Counterbattery',          prompt: 'Gold magnetic pulse radiating from a player spaceship in a space shooter, intercepting incoming enemy bullets and reversing them as glowing cyan homing missiles back toward the enemies. Dramatic reversal effect, gold and cyan colors, dark space, pixel art, 256x256.' },
-  { id: 'C01', name: 'Tidal Lock',              prompt: 'A large enemy spaceship being swung like a wrecking ball on an energy tether by a player ship\'s movement in space. The tethered enemy smashes through a cluster of smaller enemy ships, collision sparks flying. Space shooter pixel art, 256x256.' },
-  { id: 'C02', name: 'Parallax Drift',          prompt: 'Enemy spaceships in a space shooter with ghostly translucent afterimage duplicates displaced to the side. The afterimages glow faintly while the real enemies are offset. Targeting the ghost kills the real enemy. Sci-fi pixel art, ethereal blue effect, 256x256.' },
-  { id: 'C03', name: 'Echo Chamber',            prompt: 'A glowing resonance zone in space where damage echoes cascade — numbers growing larger with each echo: 10, 11, 12.1, 13.3. Visual feedback loop of amplifying damage ripples. Space shooter pixel art, purple resonance field, 256x256.' },
-  { id: 'C04', name: 'Undertow',                prompt: 'An energy river flowing from an anchor point toward a player ship in space, dragging enemy ships along its current. Enemies tumble helplessly in the stream. Player ship at the end creates a whirlpool vortex. Sci-fi space shooter pixel art, blue energy stream, 256x256.' },
-  { id: 'C05', name: 'Gravity Stitch',          prompt: 'Two enemy spaceships linked by a glowing energy tether in orbit around each other. One is destroyed, launching the other as a high-speed missile through a cluster of allied ships. Orbital mechanics visualization, space shooter pixel art, 256x256.' },
-  { id: 'C06', name: 'Signal Scramble',         prompt: 'Enemy spaceships with scrambled signal indicators firing each other\'s weapons at their own allies in confusion. Visual chaos — enemies armed with copies of the player\'s weapons shooting each other. Space shooter pixel art, glitchy signal distortion effect, 256x256.' },
-  { id: 'C07', name: 'Behavioral Override',     prompt: 'An enemy spaceship growing 1.5x larger with a blue team color shift, now an elite ally fighting against its former friends. Chain recruitment — other enemies switching to blue. Final simultaneous self-destruct explosion cloud. Space shooter pixel art, 256x256.' },
-  { id: 'C08', name: 'Quarantine Buoy',         prompt: 'A glowing energy barrier buoy in space with enemy ships stuck to it, unable to escape. Three enemies absorbed causes the buoy to become an impassable living wall. Infection spreading to nearby enemies. Space shooter pixel art, containment field visual, 256x256.' },
-  { id: 'A01', name: 'Corrosion Index',         prompt: 'A player spaceship leaving a glowing corrosive trail as it moves through space, trail stacking and intensifying where the player revisits. Green acid zones expanding as enemies die on them — Toxic Bloom. Space shooter pixel art, acid green corruption effect, 256x256.' },
-  { id: 'A02', name: 'Quantum Tithe',           prompt: 'Golden glowing XP orbs with shrinking collection windows in space. Diamond jackpot orbs worth huge amounts. Inflation event — all orbs growing brighter and more valuable. Urgency and economy visualization. Space shooter pixel art, gold and diamond, 256x256.' },
-  { id: 'A03', name: 'Pressure Vessel',         prompt: 'A visible pressure gauge on a player spaceship filling to near 100% in a space shooter. Steam venting as a massive AoE shockwave at the sweet spot. The gauge glowing red at critical pressure. Space shooter pixel art, pressure mechanic visualization, 256x256.' },
-  { id: 'A04', name: 'Tripwire Constellation',  prompt: 'Glowing beacon points connected by energy tripwire lines forming a Hexagram constellation pattern imprisoning enemy ships inside. Enemy ships trapped inside the geometric shape taking damage. Space shooter pixel art, constellation star map aesthetic, 256x256.' },
-  { id: 'A05', name: 'Pyrrhic Engine',          prompt: 'A player spaceship with three orbiting Ghost Heart turrets — glowing red crystalline hearts that fire at enemies. The ship itself is damaged, HP sacrificed for power. One heart being consumed for healing. FURY mode glowing at 1 HP. Space shooter pixel art, 256x256.' },
-  { id: 'A06', name: 'Guillotine Protocol',     prompt: 'Enemy spaceships in a space shooter with glowing red death-zone threshold bars on their HP — at streak 20 the bottom 40% of every enemy HP bar is a guaranteed execute zone. Skull icons appearing on low-HP enemies. Death Sentence activation visual. Pixel art, 256x256.' },
-  { id: 'A07', name: 'Harmonic Relay',          prompt: 'A DVR playback visualization in a space shooter — ghostly fast-forward replay of a complex damage sequence hitting a new enemy target at 6x speed. Multiple weapon types replaying in rapid succession. ENCORE text. Space shooter pixel art, 256x256.' },
-  { id: 'A08', name: 'Void Gate',               prompt: 'All enemy spaceships in a space shooter rewinding to their positions from 3 seconds ago — ghostly rewind trails showing their reversed movement paths. A time portal gate visual. Temporal manipulation, clock imagery. Space shooter pixel art, 256x256.' },
+  { id: 'W01', name: 'Pulse Ring',        prompt: `Glowing blue-white expanding ring pulse radiating outward, concentric ripples. ${STYLE}` },
+  { id: 'W02', name: 'Plasma Aura',       prompt: `Purple-pink plasma energy field surrounding a small ship, crackling electricity arcing outward. ${STYLE}` },
+  { id: 'W03', name: 'Ion Strike',        prompt: `Yellow-white lightning bolt striking down from above, thin jagged electric discharge. ${STYLE}` },
+  { id: 'W04', name: 'Extinction Pulse',  prompt: `Massive shockwave ring blast, white and orange energy expanding from center, destructive. ${STYLE}` },
+  { id: 'W05', name: 'Repulsor',          prompt: `Blue force-push shockwave ring expanding outward, pushing objects away, clean blue-white glow. ${STYLE}` },
+  { id: 'W06', name: 'Tracker Bolts',     prompt: `Three bright green tracking energy bolts with curving light trails, homing in on a target. ${STYLE}` },
+  { id: 'W07', name: 'Smart Rifle',       prompt: `Single bright blue precision laser beam shot, narrow and intense, with small muzzle flash. ${STYLE}` },
+  { id: 'W08', name: 'Seeker Wand',       prompt: `Glowing purple magical energy orb projectile with sparkling trail, seeking toward target. ${STYLE}` },
+  { id: 'W09', name: 'Phantom Needles',   prompt: `Cluster of 9 thin white needle projectiles fanning out in a narrow cone, fast and sharp. ${STYLE}` },
+  { id: 'W10', name: 'Railgun',           prompt: `Single hyper-velocity blue-white slug with electric discharge trail, piercing through enemies. ${STYLE}` },
+  { id: 'W11', name: 'Spread Cannon',     prompt: `Five orange projectiles spreading in a fan pattern, heavy spread shot. ${STYLE}` },
+  { id: 'W12', name: 'Laser Cross',       prompt: `Four red laser beams shooting in cardinal directions forming a glowing + cross. ${STYLE}` },
+  { id: 'W13', name: 'Forward Beam',      prompt: `Continuous cyan laser beam fired straight ahead, sustained energy stream. ${STYLE}` },
+  { id: 'W14', name: 'Plasma Whip',       prompt: `Purple plasma energy whip arc slashing in a wide curve, crackling energy line. ${STYLE}` },
+  { id: 'W15', name: 'Plasma Torch',      prompt: `Short-range orange-red plasma flame burst shooting forward, fire and plasma glow. ${STYLE}` },
+  { id: 'W16', name: 'Plasma Orb',        prompt: `Glowing teal-green plasma orb floating in orbit around a ship, with energy corona. ${STYLE}` },
+  { id: 'W17', name: 'Seeking Disk',      prompt: `Spinning metallic silver disc projectile with cyan edge glow and rotation trail. ${STYLE}` },
+  { id: 'W18', name: 'Ricochet Round',    prompt: `Yellow bullet with bright bounce trail showing it ricocheting off a surface. ${STYLE}` },
+  { id: 'W19', name: 'Beam Lancer',       prompt: `Long narrow concentrated white-hot energy lance beam, extreme range sniper laser. ${STYLE}` },
+  { id: 'W20', name: 'Arc Discharge',     prompt: `Electric arc jumping between two enemy ships, yellow lightning bolts branching. ${STYLE}` },
+  { id: 'W21', name: 'Shock Net',         prompt: `Electric net expanding outward, grid of blue lightning threads catching enemies. ${STYLE}` },
+  { id: 'W22', name: 'Explosive Chain',   prompt: `Chain explosion sequence — orange fireballs detonating in a rapid cascade line. ${STYLE}` },
+  { id: 'W23', name: 'Orbital Drones',    prompt: `Three small blue combat drones orbiting a ship in circular formation, armed and glowing. ${STYLE}` },
+  { id: 'W24', name: 'Shield Satellites', prompt: `Two gold shield satellites orbiting a ship, deflecting incoming projectiles. ${STYLE}` },
+  { id: 'W25', name: 'Gravity Well',      prompt: `Black hole gravity vortex pulling objects inward, swirling dark energy with purple rim. ${STYLE}` },
+  { id: 'W26', name: 'Soul Ring',         prompt: `Ethereal ghostly blue-white ring of soul energy orbiting slowly, spectral glow. ${STYLE}` },
+  { id: 'W27', name: 'Drone Swarm',       prompt: `Five small cyan attack drones scattering outward from a central point, buzzing swarm. ${STYLE}` },
+  { id: 'W28', name: 'Nova Bomb',         prompt: `Large red bomb projectile with blinking fuse, then massive nova explosion ring. ${STYLE}` },
+  { id: 'W29', name: 'Space Mine',        prompt: `Floating spherical space mine with red warning spikes, proximity detonation hazard. ${STYLE}` },
+  { id: 'W30', name: 'Rain Strike',       prompt: `Multiple small lightning bolts raining down from above in a scattered pattern. ${STYLE}` },
+  { id: 'W31', name: 'Cryo Bolt',         prompt: `Ice-blue cryo projectile with frost crystal trail, freezing energy sphere. ${STYLE}` },
+  { id: 'W32', name: 'Frost Cross',       prompt: `Ice crystal cross exploding in four directions, white-blue frozen shards. ${STYLE}` },
+  { id: 'W33', name: 'Phase Trap',        prompt: `Shimmering purple-cyan phase trap device on the ground, teleportation distortion aura. ${STYLE}` },
+  { id: 'W34', name: 'Inferno Trail',     prompt: `Bright orange-red fire trail left on the ground, burning wake behind movement. ${STYLE}` },
+  { id: 'W35', name: 'Chakram',           prompt: `Spinning golden-red razor chakram disc flying in circular path, sharp edge glowing. ${STYLE}` },
+  { id: 'W36', name: 'EMP Burst',         prompt: `Yellow-white EMP pulse ring with digital glitch distortion, electronics disruption wave. ${STYLE}` },
+  { id: 'W37', name: 'Poison Mist',       prompt: `Toxic green-purple mist cloud drifting outward, poisonous vapor with skull particles. ${STYLE}` },
+  { id: 'W38', name: 'Slipstream',        prompt: `Blue speed boost energy trail, motion blur streaks showing rapid acceleration. ${STYLE}` },
+  { id: 'W39', name: 'Void Coil',         prompt: `Dark purple-black coiling void energy snare, ensnaring tendrils of dark matter. ${STYLE}` },
+  { id: 'W40', name: 'Charged Bolt',      prompt: `Bright yellow-white charged lightning bolt arcing between multiple targets. ${STYLE}` },
 ];
 
 function generateImage(weapon) {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
+    // Skip if already generated
+    const existing = fs.readdirSync(OUT_DIR).find(f => f.startsWith(weapon.id + '_'));
+    if (existing) {
+      console.log(`  ↷ ${weapon.id} ${weapon.name} — already exists (${existing}), skipping`);
+      return resolve();
+    }
+
     const body = JSON.stringify({
       contents: [{ parts: [{ text: weapon.prompt }] }],
-      generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+      generationConfig: { responseModalities: ['IMAGE'] }
     });
 
     const options = {
@@ -51,8 +78,8 @@ function generateImage(weapon) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(body)
-      }
+        'Content-Length': Buffer.byteLength(body),
+      },
     };
 
     const req = https.request(options, (res) => {
@@ -65,8 +92,8 @@ function generateImage(weapon) {
           let saved = false;
           for (const p of parts) {
             if (p.inlineData) {
-              const ext = p.inlineData.mimeType.includes('png') ? 'png' : 'jpg';
-              const filename = `${weapon.id}_${weapon.name.replace(/\s+/g, '_')}.${ext}`;
+              const ext      = p.inlineData.mimeType.includes('png') ? 'png' : 'jpg';
+              const filename = `${weapon.id}_${weapon.name.replace(/[^a-zA-Z0-9]/g, '_')}.${ext}`;
               const filepath = path.join(OUT_DIR, filename);
               fs.writeFileSync(filepath, Buffer.from(p.inlineData.data, 'base64'));
               console.log(`  ✓ ${weapon.id} ${weapon.name} → ${filename}`);
@@ -74,14 +101,13 @@ function generateImage(weapon) {
             }
           }
           if (!saved) {
-            const errMsg = data.error?.message || data.candidates?.[0]?.finishReason || 'no image in response';
-            console.log(`  ✗ ${weapon.id} ${weapon.name} — ${errMsg}`);
+            const msg = data.error?.message || data.candidates?.[0]?.finishReason || JSON.stringify(data).slice(0, 120);
+            console.log(`  ✗ ${weapon.id} ${weapon.name} — ${msg}`);
           }
-          resolve();
         } catch (e) {
           console.log(`  ✗ ${weapon.id} parse error: ${e.message}`);
-          resolve();
         }
+        resolve();
       });
     });
 
@@ -96,19 +122,22 @@ function generateImage(weapon) {
 }
 
 async function main() {
-  console.log(`Generating ${WEAPONS.length} weapon sprites with Nano Banana 2 (${MODEL})...\n`);
-  // Run in batches of 4 to avoid rate limits
-  const BATCH = 4;
+  console.log(`Generating ${WEAPONS.length} weapon sprites with Nano Banana (${MODEL})...\n`);
+  console.log(`Output: ${OUT_DIR}\n`);
+
+  const BATCH = 3; // 3 concurrent to stay under rate limits
   for (let i = 0; i < WEAPONS.length; i += BATCH) {
     const batch = WEAPONS.slice(i, i + BATCH);
-    console.log(`Batch ${Math.floor(i/BATCH)+1}/${Math.ceil(WEAPONS.length/BATCH)}: ${batch.map(w => w.id).join(', ')}`);
+    process.stdout.write(`Batch ${Math.floor(i / BATCH) + 1}/${Math.ceil(WEAPONS.length / BATCH)}: ${batch.map(w => w.id).join(', ')}\n`);
     await Promise.all(batch.map(generateImage));
     if (i + BATCH < WEAPONS.length) {
-      process.stdout.write('  waiting 3s...\n');
-      await new Promise(r => setTimeout(r, 3000));
+      process.stdout.write('  waiting 2s...\n');
+      await new Promise(r => setTimeout(r, 2000));
     }
   }
-  console.log('\nDone!');
+
+  const files = fs.readdirSync(OUT_DIR).filter(f => f.match(/\.(png|jpg)$/));
+  console.log(`\nDone! ${files.length} sprites in ${OUT_DIR}`);
 }
 
 main();
