@@ -26,6 +26,7 @@ import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
 import { FloatingTextManager } from "../ui/FloatingTextManager.js";
 import { PauseMenu } from "../ui/PauseMenu.js";
+import { DialogueOverlay } from "../ui/DialogueOverlay.js";
 import { PassiveCCManager } from "../systems/PassiveCCManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
@@ -84,6 +85,9 @@ export class GameScene extends Scene {
     this.bg = new ScrollingBackground(this);
     this.explosions = new Explosions(this);
     this.hud = new HUD(this);
+    // Phase 12: DialogueOverlay — reusable JRPG-style portrait+dialogue overlay
+    // All boss classes access this via this.scene.dialogueOverlay.show({ ... })
+    this.dialogueOverlay = new DialogueOverlay(this);
     this.boss = new BossManager(this, this.random);
 
     createPlayer(this);
