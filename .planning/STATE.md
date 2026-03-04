@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 13 (Survivor.io Weapon Overhaul — IN PROGRESS)
-Plan: 8 of 9 in current phase — Plan 13-07 complete (W31-W40 + full registry)
-Status: Phase 13 IN PROGRESS — Plans 13-01 through 13-07 done; Plans 13-08/09 remaining
-Last activity: 2026-03-04 — Completed plan 13-07: W31-W40 weapon implementations; WEAPON_REGISTRY fully populated (all 40 slots real classes); freeze CC in GameSceneCollisions
+Plan: 9 of 9 in current phase — Plan 13-08 complete (4-edge spawning + FloatingTextManager expansion)
+Status: Phase 13 IN PROGRESS — Plans 13-01 through 13-08 done; Plan 13-09 remaining
+Last activity: 2026-03-04 — Completed plan 13-08: 4-edge spawning with 25/25/25/25 split; 250-enemy density cap; FloatingTextManager expanded to 16 slots; spawnHit() for all-hit feedback
 
 Progress: [██████████] 92%
 
@@ -98,6 +98,7 @@ Progress: [██████████] 92%
 | Phase 13-survivor-io-weapon-overhaul P05 | 7 | 2 tasks | 11 files |
 | Phase 13-survivor-io-weapon-overhaul P06 | 11 | 2 tasks | 11 files |
 | Phase 13-survivor-io-weapon-overhaul P07 | 8 | 2 tasks | 12 files |
+| Phase 13 P08 | 3 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -211,6 +212,8 @@ Progress: [██████████] 92%
 - [Phase 13-07]: W38 Slipstream overrides full update() — delta accumulation must reset to 0 when player stops; parent timer cannot handle this
 - [Phase 13-07]: W39 VoidCoil draws aura via manager.aoeGraphics (cleared each frame) not add.graphics() to avoid per-frame alloc
 - [Phase 13-07]: Freeze collision handler: _frozen data key gates CC to prevent re-application while already frozen; restores elite/baseTint correctly
+- [Phase 13-08]: 4-edge spawning uses equal 25/25/25/25 split — creates 360-degree pressure matching Survivor.io design
+- [Phase 13-08]: FloatingTextManager pool doubled to 16 slots; spawnHit() uses 26px/0.55alpha/soft-green to visually subordinate hit numbers vs kill/crit
 
 ### Roadmap Evolution
 
@@ -232,5 +235,5 @@ Progress: [██████████] 92%
 ## Session Continuity
 
 Last session: 2026-03-04
-Stopped at: Completed 12-04-PLAN.md — Alex dreadnought extensions: Phase 1 orbital face-drones (cycle 2, HP floor 2250), Horn Mode Dual Laser Cross + 6s cycle, DialogueOverlay after YOU'LL BE LUCKY! with hornModeMaxHP refill on dismiss, corrupted orbitals at 50% Horn Mode HP. 17/17 smoke test checks PASS. Plan 12-03 pre-empted (Boss 2 done in 12-02).
+Stopped at: Completed 13-08-PLAN.md — 4-edge spawning (25/25/25/25 equal split), 250-enemy density cap, FloatingTextManager expanded to 16 slots, spawnHit() for every-hit non-kill feedback. npm build PASSES. Plan 13-09 remaining.
 Resume file: None
