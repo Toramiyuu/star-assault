@@ -116,6 +116,23 @@ export function handleInput(scene, delta) {
   scene.player.x = clamp(scene.player.x, 40, GAME.WIDTH - 40);
   scene.player.y = clamp(scene.player.y, 40, GAME.HEIGHT - 40);
 
+  // Phase 13-03: update facingAngle for directional weapons (W10-W15, etc.)
+  // Keyboard input takes priority; fall back to touch direction; keep last-known when stationary
+  let moveX = 0, moveY = 0;
+  if (kbX !== 0 || kbY !== 0) {
+    moveX = kbX;
+    moveY = kbY;
+  } else if (scene.touchTarget) {
+    const tdx = scene.touchTarget.x - scene.player.x;
+    const tdy = scene.touchTarget.y - 60 - scene.player.y;
+    const tdist = Math.sqrt(tdx * tdx + tdy * tdy);
+    if (tdist > 5) { moveX = tdx / tdist; moveY = tdy / tdist; }
+  }
+  if (Math.abs(moveX) > 0.01 || Math.abs(moveY) > 0.01) {
+    scene.facingAngle = Math.atan2(moveY, moveX);
+  }
+  // When stationary: keep last facingAngle (initialised to -PI/2 = facing up)
+
   // --- Player tilt/bank ---
   const BANK_MAX   = 12 * (Math.PI / 180);   // 12 degrees max
   const BANK_SPEED = 6;                       // radians per second interpolation

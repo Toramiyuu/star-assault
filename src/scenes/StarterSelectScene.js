@@ -12,17 +12,23 @@ const ICON_R   = 100;
 const CONTENT_X  = ICON_CX + ICON_R + 28;
 const CONTENT_RX = CARD_W / 2 - 28;
 const CONTENT_W  = CONTENT_RX - CONTENT_X;
-const KILL_RED   = 0xF44336;
+// Rarity accent colors for weapon cards
+const RARITY_HEX = {
+  common: 0x4CAF50,
+  rare:   0x2196F3,
+  epic:   0x9C27B0,
+};
+const DEFAULT_ACCENT = 0x4CAF50; // fallback
 
 /**
- * StarterSelectScene — Phase 11 Plan 06 (redesigned in gap closure)
+ * StarterSelectScene — Phase 13-03 (Survivor.io weapon overhaul)
  *
- * Shows 3 vertically-stacked RNG-drawn Kill weapon cards before each run.
+ * Shows 3 vertically-stacked RNG-drawn weapon cards from the full 40-weapon pool.
  * Layout mirrors UpgradeCardUI: rarity band, icon circle, content zone.
  * Player taps a card to select, then taps START RUN.
  *
  * Key: 'StarterSelectScene'
- * Routes to: 'Game' via this.scene.start('Game', { starterKillId, seed, dev })
+ * Routes to: 'Game' via this.scene.start('Game', { starterWeaponId, seed, dev })
  */
 export class StarterSelectScene extends Scene {
   constructor() {
@@ -65,7 +71,7 @@ export class StarterSelectScene extends Scene {
       strokeThickness: 5,
     }).setOrigin(0.5);
 
-    this.add.text(GAME.WIDTH / 2, 270, 'Select your Kill weapon — the core of your strategy', {
+    this.add.text(GAME.WIDTH / 2, 270, 'Select your starting weapon — auto-fires every run', {
       fontFamily: 'Arial',
       fontSize:   '30px',
       color:      '#dddddd',
@@ -73,12 +79,10 @@ export class StarterSelectScene extends Scene {
       strokeThickness: 3,
     }).setOrigin(0.5);
 
-    // ── Card draw ──────────────────────────────────────────────────────────
-    // K08 (Counterbattery) excluded: passive intercept useless when wave 1 grunts don't shoot
-    // K03 (Appetite) excluded: orb wanders randomly, wave 1 grunts rush not shoot so orb is useless
-    const killWeapons = UPGRADES.filter(u => u.category === 'kill' && !['K08', 'K03'].includes(u.id));
-    const shuffled    = shuffleSeeded(killWeapons, this._rng);
-    const chosen      = shuffled.slice(0, 3);
+    // ── Card draw — full 40-weapon pool ───────────────────────────────────
+    const allWeapons = UPGRADES.filter(u => u.type === 'weapon');
+    const shuffled   = shuffleSeeded(allWeapons, this._rng);
+    const chosen     = shuffled.slice(0, 3);
 
     // Vertical stack — 3 cards centred
     const totalH  = chosen.length * CARD_H + (chosen.length - 1) * CARD_GAP;
@@ -87,8 +91,8 @@ export class StarterSelectScene extends Scene {
 
     chosen.forEach((weapon, idx) => {
       const cardCY = startY + CARD_H / 2 + idx * (CARD_H + CARD_GAP);
-      const { container, bg } = this._buildCard(cardCX, cardCY, weapon);
-      this._cardObjects.push({ container, weaponId: weapon.id, bg });
+      const { container, bg, accentHex } = this._buildCard(cardCX, cardCY, weapon);
+      this._cardObjects.push({ container, weaponId: weapon.id, bg, accentHex });
     });
 
     // ── START RUN button (simple rect + hit zone, NOT a Container) ─────────
@@ -126,12 +130,13 @@ export class StarterSelectScene extends Scene {
   // ── Card builder ────────────────────────────────────────────────────────
 
   _buildCard(cx, cy, weapon) {
-    const scene     = this;
+    const accentHex = RARITY_HEX[weapon.rarity] ?? DEFAULT_ACCENT;
+
     const container = this.add.container(cx, cy);
 
-    // Background (rarity-styled, Kill = red)
+    // Background (rarity-styled)
     const bg = this.add.graphics();
-    this._drawCardBg(bg, KILL_RED, false);
+    this._drawCardBg(bg, accentHex, false);
     container.add(bg);
 
     // Icon zone background
@@ -151,10 +156,10 @@ export class StarterSelectScene extends Scene {
       container.add(icon);
     } else {
       const circ = this.add.graphics();
-      circ.fillStyle(0xCC1111, 0.9);
+      circ.fillStyle(accentHex, 0.6);
       circ.fillCircle(ICON_CX, iconYOffset, ICON_R - 8);
       container.add(circ);
-      const lt = this.add.text(ICON_CX, iconYOffset, weapon.name[0] || 'K', {
+      const lt = this.add.text(ICON_CX, iconYOffset, weapon.name[0] || 'W', {
         fontFamily: 'Arial', fontSize: '72px', color: '#ffffff', fontStyle: 'bold',
       }).setOrigin(0.5);
       container.add(lt);
@@ -162,9 +167,9 @@ export class StarterSelectScene extends Scene {
 
     // Rarity ring over icon
     const ring = this.add.graphics();
-    ring.lineStyle(4, KILL_RED, 0.95);
+    ring.lineStyle(4, accentHex, 0.95);
     ring.strokeCircle(ICON_CX, iconYOffset, ICON_R);
-    ring.lineStyle(8, KILL_RED, 0.20);
+    ring.lineStyle(8, accentHex, 0.20);
     ring.strokeCircle(ICON_CX, iconYOffset, ICON_R + 6);
     container.add(ring);
 
@@ -172,18 +177,19 @@ export class StarterSelectScene extends Scene {
     const bandBottom = -CARD_H / 2 + BAND_H;
     const contentTop = bandBottom + 16;
 
-    // [K] badge in band
+    // Rarity label left-aligned in band
+    const rarityLabel = (weapon.rarity || 'common').toUpperCase();
     const badgeBg = this.add.graphics();
-    badgeBg.fillStyle(0xCC1111, 1.0);
-    badgeBg.fillRoundedRect(-CARD_W / 2 + 10, -CARD_H / 2 + 10, 44, 28, 6);
+    badgeBg.fillStyle(accentHex, 1.0);
+    badgeBg.fillRoundedRect(-CARD_W / 2 + 10, -CARD_H / 2 + 8, rarityLabel.length * 12 + 20, 30, 6);
     container.add(badgeBg);
-    container.add(this.add.text(-CARD_W / 2 + 32, -CARD_H / 2 + 24, '[K]', {
+    container.add(this.add.text(-CARD_W / 2 + 20 + (rarityLabel.length * 6), -CARD_H / 2 + 23, rarityLabel, {
       fontSize: '16px', fontStyle: 'bold', color: '#FFFFFF',
       stroke: '#000000', strokeThickness: 2,
     }).setOrigin(0.5));
 
-    // Rarity label right-aligned in band
-    container.add(this.add.text(CONTENT_RX, -CARD_H / 2 + BAND_H / 2, 'KILL', {
+    // WEAPON label right-aligned in band
+    container.add(this.add.text(CONTENT_RX, -CARD_H / 2 + BAND_H / 2, 'WEAPON', {
       fontFamily: 'Arial Black, Arial', fontSize: '18px', color: '#000000', fontStyle: 'bold',
     }).setOrigin(1, 0.5));
 
@@ -229,19 +235,19 @@ export class StarterSelectScene extends Scene {
     hitZone.on('pointerover', () => {
       if (this._selectedId === weapon.id) return;
       bg.clear();
-      this._drawCardBg(bg, KILL_RED, true);
+      this._drawCardBg(bg, accentHex, true);
       this.tweens.add({ targets: container, scaleX: 1.02, scaleY: 1.02, duration: 80 });
     });
     hitZone.on('pointerout', () => {
       if (this._selectedId === weapon.id) return;
       bg.clear();
-      this._drawCardBg(bg, KILL_RED, false);
+      this._drawCardBg(bg, accentHex, false);
       this.tweens.add({ targets: container, scaleX: 1, scaleY: 1, duration: 80 });
     });
-    hitZone.on('pointerdown', () => this._selectCard(weapon.id));
+    hitZone.on('pointerdown', () => this._selectCard(weapon.id, accentHex));
     container.add(hitZone);
 
-    return { container, bg };
+    return { container, bg, accentHex };
   }
 
   _drawCardBg(bg, rarityHex, highlighted) {
@@ -294,18 +300,18 @@ export class StarterSelectScene extends Scene {
 
   // ── Selection logic ────────────────────────────────────────────────────
 
-  _selectCard(weaponId) {
+  _selectCard(weaponId, _accentHex) {
     this._selectedId = weaponId;
 
-    this._cardObjects.forEach(({ container, weaponId: wid, bg }) => {
+    this._cardObjects.forEach(({ container, weaponId: wid, bg, accentHex: cardAccent }) => {
       if (wid === weaponId) {
         bg.clear();
-        this._drawCardBg(bg, KILL_RED, true);
+        this._drawCardBg(bg, cardAccent, true);
         this.tweens.add({ targets: container, scaleX: 1.03, scaleY: 1.03, duration: 100 });
         container.setAlpha(1.0);
       } else {
         bg.clear();
-        this._drawCardBg(bg, KILL_RED, false);
+        this._drawCardBg(bg, cardAccent, false);
         this.tweens.add({ targets: container, scaleX: 1, scaleY: 1, duration: 100 });
         container.setAlpha(0.45);
       }
@@ -337,9 +343,9 @@ export class StarterSelectScene extends Scene {
     this.game.registry.get('menuMusic')?.stop();
     this.game.registry.remove('menuMusic');
     this.scene.start('Game', {
-      seed:         this._seed,
-      dev:          this._devMode,
-      starterKillId: this._selectedId,
+      seed:            this._seed,
+      dev:             this._devMode,
+      starterWeaponId: this._selectedId,
     });
   }
 }
