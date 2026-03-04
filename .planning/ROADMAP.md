@@ -166,7 +166,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 �
 | 9. Area Defense Mechanics | 0/5 | Not started | - |
 | 10. Full Combat Rebalance | 0/9 | Complete    | 2026-03-02 |
 | 11. Weapon Redesign | 8/10 | Complete    | 2026-03-04 |
-| 12. Boss Battle Redesign | 0/TBD | Not started | - |
+| 12. Boss Battle Redesign | 0/6 | Not started | - |
 
 ### Phase 8: Balance Audit
 
@@ -262,7 +262,15 @@ Plans:
   2. Wave 8 boss has at least 3 distinct attack phases with escalating patterns; a skilled player can survive without taking damage if they read the tells
   3. Wave 12 (Alex Final Boss) has a transformation sequence at 25% HP, a second form with new attack patterns, and orbital minions in both forms
   4. A first-time player seeing each boss cannot skip the fight by stacking a single upgrade — the choreography requires active dodging regardless of loadout
-**Plans**: TBD (requires /gsd:plan-phase 12)
+**Plans**: 6 plans
+
+Plans:
+- [ ] 12-00-PLAN.md — Wave 0: extend boss-phases.test.js with Phase 12 warn-not-fail checks (DialogueOverlay import, orbital group isolation, boss phase config structures)
+- [ ] 12-01-PLAN.md — DialogueOverlay system: portrait + name + dialogue box + tap-to-dismiss; wire instance onto GameScene
+- [ ] 12-02-PLAN.md — Boss 1 Interceptor: 6s rhythm cycle, 800ms strafe telegraph, 4 orbital drones gate at HP 600, phase transition cutscenes
+- [ ] 12-03-PLAN.md — Boss 2 Gunship: 9s rhythm cycle, 1200ms charge beam telegraph, 4 satellite turrets (fixed positions), phase transition cutscenes
+- [ ] 12-04-PLAN.md — Alex Dreadnought: Phase 1 orbital drones at cycle 2 (HP floor 2250), Horn Mode Dual Laser Cross + 6s cycle, corrupted orbitals at 50% Horn Mode HP
+- [ ] 12-05-PLAN.md — Human visual QA checkpoint: all three boss fights verified end-to-end
 
 ### Phase 7: Wave Pacing & Scoring Rebalance — revisit wave durations, enemy spawn rates, difficulty curve, and scoring system to make progression feel satisfying and appropriately challenging
 
