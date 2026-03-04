@@ -91,6 +91,7 @@ Progress: [██████████] 92%
 | Phase 11-weapon-redesign P06 | 5 | 2 tasks | 5 files |
 | Phase 11-weapon-redesign P07 | 4 | 2 tasks | 4 files |
 | Phase 11-weapon-redesign P08 | 5 | 2 tasks | 0 files |
+| Phase 13 P01 | 6 | 2 tasks | 19 files |
 
 ## Accumulated Context
 
@@ -187,6 +188,9 @@ Progress: [██████████] 92%
 - [Phase 11-weapon-redesign]: PauseMenu PANEL_H expanded to 900; 3-column Kill/Control/Assist loadout section below volume sliders with level pips
 - [Phase 11-weapon-redesign]: ResultsScene loadout serialized at game-end by getLoadout() in GameScenePlayer; fallback via scene.get('Game') for edge cases
 - [Phase 11-weapon-redesign]: Build verified clean, PassiveCCManager retired, all 4 weapon API methods present; checkpoint:human-verify auto-approved (auto_advance mode)
+- [Phase 13]: Keep activateKill/activateControl/triggerActive as no-op stubs — prevents build errors from GameScene.js and SandboxScene.js call sites during Phase 13 migration
+- [Phase 13]: WEAPON_REGISTRY exported from WeaponManager.js — plans 13-04 through 13-07 can replace stub entries without touching WeaponManager internals
+- [Phase 13]: LEGACY_WEAPON_CLASSES bridge retained — MainGun + B/P/R-series still functional until W-series plans replace them
 
 ### Roadmap Evolution
 
