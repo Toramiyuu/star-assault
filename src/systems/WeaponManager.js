@@ -1,4 +1,83 @@
+/**
+ * Phase 13: WeaponManager — Survivor.io-style auto-fire weapon system.
+ *
+ * Architecture:
+ *   - WEAPON_REGISTRY: Map of W01-W40 -> WeaponSubsystem subclass (stubs initially)
+ *   - this.weapons: Map of active weapon id -> WeaponSubsystem instance
+ *   - addWeapon(id, level): instantiate from WEAPON_REGISTRY, store in this.weapons
+ *   - removeWeapon(id): call onDestroy(), delete from this.weapons
+ *   - update(time, delta): iterate this.weapons, call weapon.update() on each
+ *
+ * Plans 13-04 through 13-07 will replace stubs with real weapon classes via import.
+ *
+ * Backward compat stubs:
+ *   activateKill(), activateControl(), triggerActive() kept as no-ops so existing
+ *   GameScene.js / SandboxScene.js call sites don't throw during Phase 13 migration.
+ */
+
 import { GAME } from '../config/constants.js';
+import { WeaponSubsystem } from '../weapons/WeaponSubsystem.js';
+
+// ─── Stub class — used for all W01-W40 until real classes are wired ──────────
+
+class WeaponStub extends WeaponSubsystem {
+  getBaseInterval() {
+    return 99999; // fires never in practice
+  }
+
+  fire() {
+    // no-op stub — real class wired in plans 13-04 through 13-07
+  }
+}
+
+// ─── 40-weapon registry — all stubs for now ──────────────────────────────────
+
+export const WEAPON_REGISTRY = new Map([
+  ['W01', WeaponStub], // Pulse Ring
+  ['W02', WeaponStub], // Plasma Aura
+  ['W03', WeaponStub], // Ion Strike
+  ['W04', WeaponStub], // Extinction Pulse
+  ['W05', WeaponStub], // Repulsor
+  ['W06', WeaponStub], // Tracker Bolts
+  ['W07', WeaponStub], // Smart Rifle
+  ['W08', WeaponStub], // Seeker Wand
+  ['W09', WeaponStub], // Phantom Needles
+  ['W10', WeaponStub], // Railgun
+  ['W11', WeaponStub], // Spread Cannon
+  ['W12', WeaponStub], // Laser Cross
+  ['W13', WeaponStub], // Forward Beam
+  ['W14', WeaponStub], // Plasma Whip
+  ['W15', WeaponStub], // Plasma Torch
+  ['W16', WeaponStub], // Plasma Orb
+  ['W17', WeaponStub], // Seeking Disk
+  ['W18', WeaponStub], // Ricochet Round
+  ['W19', WeaponStub], // Beam Lancer
+  ['W20', WeaponStub], // Arc Discharge
+  ['W21', WeaponStub], // Shock Net
+  ['W22', WeaponStub], // Explosive Chain
+  ['W23', WeaponStub], // Orbital Drones
+  ['W24', WeaponStub], // Shield Satellites
+  ['W25', WeaponStub], // Gravity Well
+  ['W26', WeaponStub], // Soul Ring
+  ['W27', WeaponStub], // Drone Swarm
+  ['W28', WeaponStub], // Nova Bomb
+  ['W29', WeaponStub], // Space Mine
+  ['W30', WeaponStub], // Rain Strike
+  ['W31', WeaponStub], // Cryo Bolt
+  ['W32', WeaponStub], // Frost Cross
+  ['W33', WeaponStub], // Phase Trap
+  ['W34', WeaponStub], // Inferno Trail
+  ['W35', WeaponStub], // Chakram
+  ['W36', WeaponStub], // EMP Burst
+  ['W37', WeaponStub], // Poison Mist
+  ['W38', WeaponStub], // Slipstream
+  ['W39', WeaponStub], // Void Coil
+  ['W40', WeaponStub], // Charged Bolt
+]);
+
+// Legacy weapon classes still in use (MainGun + original weapons)
+// These will be migrated / removed in subsequent Phase 13 plans as each weapon
+// gets a proper W-series implementation.
 import { MainGun } from '../weapons/MainGun.js';
 import { SpreadCannon } from '../weapons/SpreadCannon.js';
 import { RearGuard } from '../weapons/RearGuard.js';
@@ -13,57 +92,7 @@ import { PhotonDevastator } from '../weapons/PhotonDevastator.js';
 import { BulletStorm } from '../weapons/BulletStorm.js';
 import { NebulaRounds } from '../weapons/NebulaRounds.js';
 
-// Phase 11: Kill weapon classes (K01-K08)
-import { DebtCollector } from '../weapons/DebtCollector.js';
-import { SympatheticDetonator } from '../weapons/SympatheticDetonator.js';
-import { Appetite } from '../weapons/Appetite.js';
-import { TurncoatBeam } from '../weapons/TurncoatBeam.js';
-import { Ripcord } from '../weapons/Ripcord.js';
-import { Molt } from '../weapons/Molt.js';
-import { Afterimage } from '../weapons/Afterimage.js';
-import { Counterbattery } from '../weapons/Counterbattery.js';
-
-// Phase 11: Control weapon classes (C01-C08)
-import { TidalLock } from '../weapons/TidalLock.js';
-import { ParallaxDrift } from '../weapons/ParallaxDrift.js';
-import { EchoChamber } from '../weapons/EchoChamber.js';
-import { Undertow } from '../weapons/Undertow.js';
-import { GravityStitch } from '../weapons/GravityStitch.js';
-import { SignalScramble } from '../weapons/SignalScramble.js';
-import { BehavioralOverride } from '../weapons/BehavioralOverride.js';
-import { QuarantineBuoy } from '../weapons/QuarantineBuoy.js';
-
-const KILL_WEAPON_REGISTRY = new Map([
-  ['K01', DebtCollector],
-  ['K02', SympatheticDetonator],
-  ['K03', Appetite],
-  ['K04', TurncoatBeam],
-  ['K05', Ripcord],
-  ['K06', Molt],
-  ['K07', Afterimage],
-  ['K08', Counterbattery],
-]);
-
-// Control weapon registry — full C01-C08 roster (C01-C04 added by Plan 04)
-// Synergy pairs: C01+K01(debt 2x), C02+K03(appetite orb bonus), C03+K05(echo detonation),
-//                C04+K03(appetite slow), C05+K02(detonation radius +50%), C06+K08(instant broadcast),
-//                C07+K01(debt 3x), C08+K05(ripcord wall bonus)
-const CONTROL_WEAPON_REGISTRY = new Map([
-  ['C01', TidalLock],
-  ['C02', ParallaxDrift],
-  ['C03', EchoChamber],
-  ['C04', Undertow],
-  ['C05', GravityStitch],
-  ['C06', SignalScramble],
-  ['C07', BehavioralOverride],
-  ['C08', QuarantineBuoy],
-]);
-
-// Active button priority queue (Kill self-managers first, then other Kill weapons, then Control)
-// K05/K06 bypass global cooldown; all others share the global 8s cooldown.
-const ACTIVE_WEAPON_QUEUE = ['K05', 'K06', 'K01', 'K02', 'K03', 'K04', 'K07', 'K08', 'C03', 'C04', 'C08', 'A08'];
-
-const WEAPON_CLASSES = {
+const LEGACY_WEAPON_CLASSES = {
   MAIN: MainGun,
   B01: SpreadCannon,
   B02: RearGuard,
@@ -88,11 +117,10 @@ export class WeaponManager {
     this.weaponBullets = null;
     this.aoeGraphics = null;
 
-    // Phase 11: Active Kill weapon instances (KillWeaponBase subclasses)
-    this.activeKillWeapons = new Map(); // id -> KillWeaponBase instance
-
-    // Phase 11: Active Control weapon instances (ControlWeaponBase subclasses)
-    this.activeControlWeapons = new Map(); // id -> ControlWeaponBase instance
+    // Phase 13: no Kill/Control weapon state — stubs kept for backward compat
+    // These empty Maps prevent null-checks in GameScene.js from throwing
+    this.activeKillWeapons = new Map();
+    this.activeControlWeapons = new Map();
   }
 
   init() {
@@ -110,32 +138,50 @@ export class WeaponManager {
     this.addWeapon('MAIN', 1);
   }
 
+  /**
+   * Add or level up a weapon.
+   *
+   * Handles both new W01-W40 weapons (WEAPON_REGISTRY) and legacy weapons
+   * (LEGACY_WEAPON_CLASSES). If the weapon is already active, calls setLevel()
+   * to upgrade it. Otherwise instantiates, calls onCreate(), and stores it.
+   *
+   * @param {string} id - Weapon ID (e.g. 'W01', 'MAIN', 'B01')
+   * @param {number} level - Level to set (1-5 for W-series, 1-3 for legacy)
+   */
   addWeapon(id, level) {
     if (this.weapons.has(id)) {
-      const weapon = this.weapons.get(id);
-      weapon.setLevel(level);
+      this.weapons.get(id).setLevel(level);
       return;
     }
 
-    const WeaponClass = WEAPON_CLASSES[id];
-    if (!WeaponClass) return;
+    // Prefer W-series registry, fall back to legacy classes
+    const WeaponClass = WEAPON_REGISTRY.get(id) || LEGACY_WEAPON_CLASSES[id];
+    if (!WeaponClass) {
+      console.warn(`[WeaponManager] No weapon registered for id: ${id}`);
+      return;
+    }
 
     const weapon = new WeaponClass(this.scene, this, id);
     weapon.setLevel(level);
     weapon.onCreate();
     this.weapons.set(id, weapon);
 
-    // Handle main gun overrides — only PhotonDevastator fully replaces main gun
+    // Legacy main-gun override handling
     if (id === 'R02') {
       this.mainGunOverride = id;
     }
     if (id === 'B01') {
-      // Spread Cannon modifies main gun behavior
       const mainGun = this.weapons.get('MAIN');
       if (mainGun) mainGun.spreadCannonActive = true;
     }
   }
 
+  /**
+   * Remove a weapon by ID.
+   * Calls onDestroy() then deletes from this.weapons.
+   *
+   * @param {string} id - Weapon ID
+   */
   removeWeapon(id) {
     const weapon = this.weapons.get(id);
     if (weapon) {
@@ -149,103 +195,39 @@ export class WeaponManager {
 
   update(time, delta) {
     this.aoeGraphics.clear();
-    for (const [id, weapon] of this.weapons) {
+    for (const [, weapon] of this.weapons) {
       weapon.update(time, delta);
       weapon.drawEffects(this.aoeGraphics, time);
     }
-
-    // Phase 11: Update active Kill weapons each frame
-    for (const [id, killWeapon] of this.activeKillWeapons) {
-      killWeapon.update(delta);
-    }
-
-    // Phase 11: Update active Control weapons each frame
-    for (const [id, controlWeapon] of this.activeControlWeapons) {
-      controlWeapon.update(delta);
-    }
   }
 
+  // ─── Backward-compat stubs (Phase 11 K/C/A API) ──────────────────────────
+  // GameScene.js and SandboxScene.js call these during Phase 13 migration.
+  // They are no-ops — Kill/Control weapons are removed from the game.
+
   /**
-   * Phase 11: Activate or level up a Kill weapon by ID.
-   * Called by UpgradeManager._applyKillWeapon() when a Kill card is selected.
-   *
-   * @param {string} id - Kill weapon ID (K01-K08)
-   * @param {number} level - new level (1-3)
-   * @param {Phaser.Scene} scene - current game scene
+   * @deprecated Phase 11 API — no-op in Phase 13.
    */
   activateKill(id, level, scene) {
-    const KillClass = KILL_WEAPON_REGISTRY.get(id);
-    if (!KillClass) {
-      console.warn(`[WeaponManager] No Kill weapon registered for id: ${id}`);
-      return;
-    }
-
-    if (this.activeKillWeapons.has(id)) {
-      // Already active — level up
-      this.activeKillWeapons.get(id).setLevel(level);
-    } else {
-      // First activation
-      const instance = new KillClass(scene || this.scene);
-      instance.activate(scene || this.scene);
-      instance.setLevel(level);
-      this.activeKillWeapons.set(id, instance);
-    }
+    console.warn(`[WeaponManager] activateKill(${id}) called — K-weapons removed in Phase 13. Use addWeapon(W-id, level) instead.`);
   }
 
   /**
-   * Phase 11: Activate or level up a Control weapon by ID.
-   * Called by UpgradeManager._applyControlWeapon() when a Control card is selected.
-   *
-   * @param {string} id - Control weapon ID (C01-C08)
-   * @param {number} level - new level (1-3)
-   * @param {Phaser.Scene} scene - current game scene
+   * @deprecated Phase 11 API — no-op in Phase 13.
    */
   activateControl(id, level, scene) {
-    const ControlClass = CONTROL_WEAPON_REGISTRY.get(id);
-    if (!ControlClass) {
-      console.warn(`[WeaponManager] No Control weapon registered for id: ${id}`);
-      return;
-    }
-
-    if (this.activeControlWeapons.has(id)) {
-      // Already active — level up
-      this.activeControlWeapons.get(id).setLevel(level);
-    } else {
-      // First activation
-      const instance = new ControlClass(scene || this.scene);
-      instance.activate(scene || this.scene);
-      instance.setLevel(level);
-      this.activeControlWeapons.set(id, instance);
-    }
+    console.warn(`[WeaponManager] activateControl(${id}) called — C-weapons removed in Phase 13. Use addWeapon(W-id, level) instead.`);
   }
 
   /**
-   * Phase 11: Trigger the highest-priority active weapon.
-   * Walks ACTIVE_WEAPON_QUEUE and calls onActivateButton()/triggerActive() on
-   * the first weapon that is currently active and supports active button.
-   * Called by GameScene on active button ('F' key) press.
+   * @deprecated Phase 11 API — no-op in Phase 13 (no ACT button).
+   * @returns {false} always
    */
   triggerActive() {
-    for (const id of ACTIVE_WEAPON_QUEUE) {
-      // Check Kill weapons
-      if (this.activeKillWeapons.has(id)) {
-        const weapon = this.activeKillWeapons.get(id);
-        if (typeof weapon.onActivateButton === 'function') {
-          weapon.onActivateButton();
-          return true;
-        }
-      }
-      // Check Control weapons (C03, C04, C08 use active button)
-      if (this.activeControlWeapons.has(id)) {
-        const weapon = this.activeControlWeapons.get(id);
-        if (typeof weapon.triggerActive === 'function') {
-          weapon.triggerActive();
-          return true;
-        }
-      }
-    }
-    return false; // no activatable weapon found
+    return false;
   }
+
+  // ─── Utility helpers used by WeaponSubsystem subclasses ──────────────────
 
   getCooldownMultiplier() {
     const cd = this.scene.playerCooldown || 0;
@@ -271,6 +253,17 @@ export class WeaponManager {
     return isCrit ? base * 2 : base;
   }
 
+  /**
+   * Spawn a bullet from the shared weaponBullets pool.
+   * Sets velocity, rotation, damage, crit, and pierce data on the bullet.
+   *
+   * @param {number} x
+   * @param {number} y
+   * @param {number} vx
+   * @param {number} vy
+   * @param {object} opts - scale, tint, damage, isCrit, pierce, useMainPool
+   * @returns {Phaser.GameObjects.Sprite|null}
+   */
   spawnBullet(x, y, vx, vy, opts = {}) {
     const pool = opts.useMainPool ? this.scene.playerBullets : this.weaponBullets;
     const b = pool.get(x, y);
@@ -307,6 +300,9 @@ export class WeaponManager {
     return b;
   }
 
+  /**
+   * Get all active enemies within a radius of (cx, cy), including boss sprite.
+   */
   getEnemiesInRadius(cx, cy, radius) {
     const result = [];
     this.scene.enemies.getChildren().forEach((e) => {
@@ -329,6 +325,9 @@ export class WeaponManager {
     return result;
   }
 
+  /**
+   * Damage all enemies in radius, killing any that reach 0 HP.
+   */
   damageEnemiesInRadius(cx, cy, radius, damage) {
     const enemies = this.getEnemiesInRadius(cx, cy, radius);
     for (const e of enemies) {
@@ -357,28 +356,40 @@ export class WeaponManager {
     }
   }
 
+  /**
+   * Get the closest active enemy to the player (includes boss).
+   */
+  getClosestEnemy() {
+    const player = this.scene.player;
+    if (!player?.active) return null;
+    let closest = null;
+    let minDist = Infinity;
+    this.scene.enemies.getChildren().forEach((e) => {
+      if (!e.active) return;
+      const d = Math.abs(e.x - player.x) + Math.abs(e.y - player.y);
+      if (d < minDist) { minDist = d; closest = e; }
+    });
+    const boss = this.scene.boss;
+    if (boss?.active && boss.aaxBoss?.sprite?.active) {
+      const d = Math.abs(boss.aaxBoss.sprite.x - player.x) + Math.abs(boss.aaxBoss.sprite.y - player.y);
+      if (d < minDist) closest = boss.aaxBoss.sprite;
+    }
+    return closest;
+  }
+
   destroy() {
-    for (const [id, weapon] of this.weapons) {
+    for (const [, weapon] of this.weapons) {
       weapon.onDestroy();
     }
     this.weapons.clear();
-
-    // Phase 11: Deactivate all Kill weapons
-    for (const [id, killWeapon] of this.activeKillWeapons) {
-      killWeapon.deactivate();
-    }
     this.activeKillWeapons.clear();
-
-    // Phase 11: Deactivate all Control weapons
-    for (const [id, controlWeapon] of this.activeControlWeapons) {
-      controlWeapon.deactivate();
-    }
     this.activeControlWeapons.clear();
-
     if (this.weaponBullets) this.weaponBullets.destroy(true);
     if (this.aoeGraphics) this.aoeGraphics.destroy();
   }
 }
+
+// ─── Module-level helper — muzzle flash (no texture asset required) ───────────
 
 function spawnMuzzleFlash(scene, x, y, vx = 0, vy = -1) {
   const len = Math.sqrt(vx * vx + vy * vy);
