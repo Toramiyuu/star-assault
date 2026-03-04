@@ -17,6 +17,16 @@
 
 import { GAME } from '../config/constants.js';
 import { WeaponSubsystem } from '../weapons/WeaponSubsystem.js';
+import { W01_PulseRing } from '../weapons/W01_PulseRing.js';
+import { W02_PlasmaAura } from '../weapons/W02_PlasmaAura.js';
+import { W03_IonStrike } from '../weapons/W03_IonStrike.js';
+import { W04_ExtinctionPulse } from '../weapons/W04_ExtinctionPulse.js';
+import { W05_Repulsor } from '../weapons/W05_Repulsor.js';
+import { W06_TrackerBolts } from '../weapons/W06_TrackerBolts.js';
+import { W07_SmartRifle } from '../weapons/W07_SmartRifle.js';
+import { W08_SeekerWand } from '../weapons/W08_SeekerWand.js';
+import { W09_PhantomNeedles } from '../weapons/W09_PhantomNeedles.js';
+import { W10_Railgun } from '../weapons/W10_Railgun.js';
 
 // ─── Stub class — used for all W01-W40 until real classes are wired ──────────
 
@@ -33,16 +43,16 @@ class WeaponStub extends WeaponSubsystem {
 // ─── 40-weapon registry — all stubs for now ──────────────────────────────────
 
 export const WEAPON_REGISTRY = new Map([
-  ['W01', WeaponStub], // Pulse Ring
-  ['W02', WeaponStub], // Plasma Aura
-  ['W03', WeaponStub], // Ion Strike
-  ['W04', WeaponStub], // Extinction Pulse
-  ['W05', WeaponStub], // Repulsor
-  ['W06', WeaponStub], // Tracker Bolts
-  ['W07', WeaponStub], // Smart Rifle
-  ['W08', WeaponStub], // Seeker Wand
-  ['W09', WeaponStub], // Phantom Needles
-  ['W10', WeaponStub], // Railgun
+  ['W01', W01_PulseRing],      // Pulse Ring
+  ['W02', W02_PlasmaAura],     // Plasma Aura
+  ['W03', W03_IonStrike],      // Ion Strike
+  ['W04', W04_ExtinctionPulse], // Extinction Pulse
+  ['W05', W05_Repulsor],       // Repulsor
+  ['W06', W06_TrackerBolts],   // Tracker Bolts
+  ['W07', W07_SmartRifle],     // Smart Rifle
+  ['W08', W08_SeekerWand],     // Seeker Wand
+  ['W09', W09_PhantomNeedles], // Phantom Needles
+  ['W10', W10_Railgun],        // Railgun
   ['W11', WeaponStub], // Spread Cannon
   ['W12', WeaponStub], // Laser Cross
   ['W13', WeaponStub], // Forward Beam
