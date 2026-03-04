@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 
 ## Current Position
 
-Phase: 7 of 7 (Wave Pacing & Scoring Rebalance — IN PROGRESS)
-Plan: 8 of 8 in current phase — Plan 07-05 complete (Alex boss choreography: 8s rhythm cycle, Phase 2 Dark Souls transformation)
-Status: Phase 7 IN PROGRESS — Plan 07-05 done; Phase 1 rhythm + Phase 2 transformation implemented (bccbf67, e936df7)
-Last activity: 2026-03-01 — Completed plan 07-05: Alex Phase 1 8-second attack cycle, Phase 2 Dark Souls transformation at 25% HP, Horn Beam pattern
+Phase: 12 of 12 (Boss Battle Redesign — IN PROGRESS)
+Plan: 1 of 6 in current phase — Plan 12-00 complete (smoke test extended with Phase 12 warn-not-fail assertions)
+Status: Phase 12 IN PROGRESS — Plan 12-00 done; Phase 12 test scaffold ready
+Last activity: 2026-03-04 — Completed plan 12-00: boss-phases.test.js extended with DialogueOverlay, orbitalPhaseHP, 3-phase structure checks; hpFloorOverflowNeeded FAIL converted to WARN
 
-Progress: [█████████░] 88%
+Progress: [██████████] 92%
 
 ## Performance Metrics
 
@@ -206,7 +206,6 @@ Progress: [█████████░] 88%
 
 ## Session Continuity
 
-Last session: 2026-03-01
-Stopped at: Completed 07-05-PLAN.md — Alex boss choreography: Phase 1 8-second rhythm cycle (Laser Cross -> Mouth Spread -> Telegraphed Dive), Phase 2 Dark Souls transformation at 25% HP (dark overlay, shake, flash, TRANSFORMATION text, red/purple aura, HP refill), Horn Beam Phase 2 attack, Spiral Burst + Scream Blast added (commits bccbf67, e936df7).
-Resume file: None
+Last session: 2026-03-04
+Stopped at: Completed 12-00-PLAN.md — boss-phases.test.js extended with Phase 12 warn-not-fail checks (DialogueOverlay, orbitalPhaseHP x2, 3-phase structure x2); hpFloorOverflowNeeded FAIL fixed to WARN.
 Resume file: None
