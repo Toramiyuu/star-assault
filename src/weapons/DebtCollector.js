@@ -202,7 +202,7 @@ export class DebtCollector extends KillWeaponBase {
     this.scene.events.on('weaponHit', this._onWeaponHit, this);
   }
 
-  _onWeaponHit(enemy) {
+  _onWeaponHit({ enemy } = {}) {
     if (!enemy?.active) return;
     const stacks = enemy.getData('debtStacks') || 0;
     if (stacks <= 0) return;
