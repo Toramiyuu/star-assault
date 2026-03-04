@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 12 of 12 (Boss Battle Redesign — IN PROGRESS)
-Plan: 1 of 6 in current phase — Plan 12-00 complete (smoke test extended with Phase 12 warn-not-fail assertions)
-Status: Phase 12 IN PROGRESS — Plan 12-00 done; Phase 12 test scaffold ready
-Last activity: 2026-03-04 — Completed plan 12-00: boss-phases.test.js extended with DialogueOverlay, orbitalPhaseHP, 3-phase structure checks; hpFloorOverflowNeeded FAIL converted to WARN
+Plan: 2 of 6 in current phase — Plan 12-01 complete (DialogueOverlay system built + wired onto GameScene)
+Status: Phase 12 IN PROGRESS — Plans 12-00 + 12-01 done; DialogueOverlay ready for boss phase transitions
+Last activity: 2026-03-04 — Completed plan 12-01: DialogueOverlay.js created, GameScene.dialogueOverlay wired
 
 Progress: [██████████] 92%
 
@@ -207,5 +207,5 @@ Progress: [██████████] 92%
 ## Session Continuity
 
 Last session: 2026-03-04
-Stopped at: Completed 12-00-PLAN.md — boss-phases.test.js extended with Phase 12 warn-not-fail checks (DialogueOverlay, orbitalPhaseHP x2, 3-phase structure x2); hpFloorOverflowNeeded FAIL fixed to WARN.
+Stopped at: Completed 12-01-PLAN.md — DialogueOverlay.js created (portrait+name+dialogue+tap-hint, slide-in, 500ms grace, onDismiss callback); wired onto GameScene as this.dialogueOverlay.
 Resume file: None
