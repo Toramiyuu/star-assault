@@ -40,6 +40,30 @@ import { W18_RicochetRound } from '../weapons/W18_RicochetRound.js';
 import { W19_BeamLancer } from '../weapons/W19_BeamLancer.js';
 import { W20_ArcDischarge } from '../weapons/W20_ArcDischarge.js';
 
+// ─── W21-W30 weapon imports (Plan 13-06) ─────────────────────────────────────
+import { W21_ShockNet } from '../weapons/W21_ShockNet.js';
+import { W22_ExplosiveChain } from '../weapons/W22_ExplosiveChain.js';
+import { W23_OrbitalDrones } from '../weapons/W23_OrbitalDrones.js';
+import { W24_ShieldSatellites } from '../weapons/W24_ShieldSatellites.js';
+import { W25_GravityWell } from '../weapons/W25_GravityWell.js';
+import { W26_SoulRing } from '../weapons/W26_SoulRing.js';
+import { W27_DroneSwarm } from '../weapons/W27_DroneSwarm.js';
+import { W28_NovaBomb } from '../weapons/W28_NovaBomb.js';
+import { W29_SpaceMine } from '../weapons/W29_SpaceMine.js';
+import { W30_RainStrike } from '../weapons/W30_RainStrike.js';
+
+// ─── W31-W40 weapon imports (Plan 13-07) ─────────────────────────────────────
+import { W31_CryoBolt } from '../weapons/W31_CryoBolt.js';
+import { W32_FrostCross } from '../weapons/W32_FrostCross.js';
+import { W33_PhaseTrap } from '../weapons/W33_PhaseTrap.js';
+import { W34_InfernoTrail } from '../weapons/W34_InfernoTrail.js';
+import { W35_Chakram } from '../weapons/W35_Chakram.js';
+import { W36_EMPBurst } from '../weapons/W36_EMPBurst.js';
+import { W37_PoisonMist } from '../weapons/W37_PoisonMist.js';
+import { W38_Slipstream } from '../weapons/W38_Slipstream.js';
+import { W39_VoidCoil } from '../weapons/W39_VoidCoil.js';
+import { W40_ChargedBolt } from '../weapons/W40_ChargedBolt.js';
+
 // ─── Stub class — used for all W01-W40 until real classes are wired ──────────
 
 class WeaponStub extends WeaponSubsystem {
@@ -75,26 +99,26 @@ export const WEAPON_REGISTRY = new Map([
   ['W18', W18_RicochetRound], // Ricochet Round — infinite-pierce bouncing bullet
   ['W19', W19_BeamLancer],    // Beam Lancer — dual parallel piercing projectiles
   ['W20', W20_ArcDischarge],  // Arc Discharge — chain lightning
-  ['W21', WeaponStub], // Shock Net
-  ['W22', WeaponStub], // Explosive Chain
-  ['W23', WeaponStub], // Orbital Drones
-  ['W24', WeaponStub], // Shield Satellites
-  ['W25', WeaponStub], // Gravity Well
-  ['W26', WeaponStub], // Soul Ring
-  ['W27', WeaponStub], // Drone Swarm
-  ['W28', WeaponStub], // Nova Bomb
-  ['W29', WeaponStub], // Space Mine
-  ['W30', WeaponStub], // Rain Strike
-  ['W31', WeaponStub], // Cryo Bolt
-  ['W32', WeaponStub], // Frost Cross
-  ['W33', WeaponStub], // Phase Trap
-  ['W34', WeaponStub], // Inferno Trail
-  ['W35', WeaponStub], // Chakram
-  ['W36', WeaponStub], // EMP Burst
-  ['W37', WeaponStub], // Poison Mist
-  ['W38', WeaponStub], // Slipstream
-  ['W39', WeaponStub], // Void Coil
-  ['W40', WeaponStub], // Charged Bolt
+  ['W21', W21_ShockNet],        // Shock Net — 2-node arc electricity fence
+  ['W22', W22_ExplosiveChain],  // Explosive Chain — kill-triggered chain explosions
+  ['W23', W23_OrbitalDrones],   // Orbital Drones — 2 drones orbit + fire
+  ['W24', W24_ShieldSatellites], // Shield Satellites — 3 panels intercept bullets
+  ['W25', W25_GravityWell],     // Gravity Well — black hole pull + detonate
+  ['W26', W26_SoulRing],        // Soul Ring — clockwise orbiting damage ring
+  ['W27', W27_DroneSwarm],      // Drone Swarm — burst of 3-5 attack drones
+  ['W28', W28_NovaBomb],        // Nova Bomb — thrown lingering fire zone
+  ['W29', W29_SpaceMine],       // Space Mine — proximity detonation mines
+  ['W30', W30_RainStrike],      // Rain Strike — falling shells from top of screen
+  ['W31', W31_CryoBolt],      // Cryo Bolt
+  ['W32', W32_FrostCross],    // Frost Cross
+  ['W33', W33_PhaseTrap],     // Phase Trap
+  ['W34', W34_InfernoTrail],  // Inferno Trail
+  ['W35', W35_Chakram],       // Chakram
+  ['W36', W36_EMPBurst],      // EMP Burst
+  ['W37', W37_PoisonMist],    // Poison Mist
+  ['W38', W38_Slipstream],    // Slipstream
+  ['W39', W39_VoidCoil],      // Void Coil
+  ['W40', W40_ChargedBolt],   // Charged Bolt
 ]);
 
 // Legacy weapon classes still in use (MainGun + original weapons)

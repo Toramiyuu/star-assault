@@ -78,6 +78,32 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     return; // Shield absorbed the hit
   }
 
+  // W31 CryoBolt freeze: immobilize enemy for the specified duration
+  const freezeDuration = bullet.getData('freeze');
+  if (freezeDuration > 0 && !enemy.getData('_frozen')) {
+    enemy.setData('_frozen', true);
+    enemy.setTint(0x88ddff);
+    // Stop movement — store original velocity so AI doesn't fight it
+    if (enemy.body) {
+      enemy.setData('_frozenVx', enemy.body.velocity.x);
+      enemy.setData('_frozenVy', enemy.body.velocity.y);
+      enemy.body.setVelocity(0, 0);
+    }
+    scene.time.delayedCall(freezeDuration, () => {
+      if (enemy?.active) {
+        enemy.setData('_frozen', false);
+        // Restore correct tint (elite gold, baseTint, or clear)
+        if (enemy.getData('isElite')) {
+          enemy.setTint(0xffd700);
+        } else {
+          const bt = enemy.getData('baseTint');
+          bt ? enemy.setTint(bt) : enemy.clearTint();
+        }
+        // Re-enable movement — AI will update velocity on next tick
+      }
+    });
+  }
+
   // Apply damage to HP
   let hp = enemy.getData("hp") - damage;
   enemy.setData("hp", hp);
