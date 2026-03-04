@@ -22,10 +22,10 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 
 ## Current Position
 
-Phase: 12 of 12 (Boss Battle Redesign — IN PROGRESS)
-Plan: 5 of 6 in current phase — Plan 12-04 complete (Alex dreadnought extensions)
-Status: Phase 12 IN PROGRESS — Plans 12-00/01/02/03/04 done; Wave 4 (12-05 QA checkpoint) remaining
-Last activity: 2026-03-04 — Completed plan 12-04: Alex Phase 1 orbital face-drones + Horn Mode Dual Laser Cross + 6s cycle + DialogueOverlay + corrupted orbitals; Plan 12-03 pre-empted (Boss 2 already done in 12-02)
+Phase: 13 (Survivor.io Weapon Overhaul — IN PROGRESS)
+Plan: 8 of 9 in current phase — Plan 13-07 complete (W31-W40 + full registry)
+Status: Phase 13 IN PROGRESS — Plans 13-01 through 13-07 done; Plans 13-08/09 remaining
+Last activity: 2026-03-04 — Completed plan 13-07: W31-W40 weapon implementations; WEAPON_REGISTRY fully populated (all 40 slots real classes); freeze CC in GameSceneCollisions
 
 Progress: [██████████] 92%
 
