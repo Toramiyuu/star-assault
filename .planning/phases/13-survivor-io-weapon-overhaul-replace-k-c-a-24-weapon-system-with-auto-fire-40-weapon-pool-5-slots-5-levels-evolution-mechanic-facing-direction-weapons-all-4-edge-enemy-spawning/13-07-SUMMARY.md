@@ -146,6 +146,14 @@ None - no external service configuration required.
 - Plan 13-09 can proceed with integration/balance pass
 - Freeze CC in GameSceneCollisions is active — any weapon setting `bullet.setData('freeze', ms)` will auto-work
 
+## Self-Check: PASSED
+
+- All 10 W31-W40 files: FOUND
+- WeaponStub count in WeaponManager: 1 (class def only, not used in registry)
+- Task commits: 684a824, bf640cb — FOUND
+- SUMMARY commit: d35647b — FOUND
+- Build: 118 modules transformed, PASS
+
 ---
 *Phase: 13-survivor-io-weapon-overhaul*
 *Completed: 2026-03-04*
