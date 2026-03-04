@@ -8,16 +8,16 @@ const ENEMY_BULLET_SCALE = 0.15;
 // Animation pattern: manual setTexture per frame (same as AAXBoss._updateAnimation).
 // No Phaser animation API — craftpix ships individual PNGs, not spritesheets.
 //
-// Attack patterns:
-//   Boss_01 (800 HP):
-//     Phase 1 (100%-50%): Wing Barrage — sweep + 4 aimed bullets every 1500ms
-//     Both phases:        Jaw Cannon  — 5-bullet downward fan every 3000ms
-//     Phase 2 (<50%):     Swoop       — dive to y~1100, horizontal spray, return every 6000ms
+// Phase 12 redesign:
+//   Boss_01 (800 HP): 3-phase choreographed fight
+//     Phase 1: 6-second rhythm cycle (800ms strafe telegraph → strafe pass → jaw cannon)
+//     Orbital Phase: 4 cyan drones orbit at 220px, gate HP at 600 until destroyed
+//     Phase 2: Accelerated cycle (600ms telegraph, + swoop), boss tinted red
 //
-//   Boss_02 (1500 HP):
-//     All phases:          Laser Grid    — 3 sequential aimed shots every 2500ms
-//     Phase 2 (<66% HP):   Missile Salvo — 6 homing bullets every 5000ms
-//     Phase 3 (<33% HP):   Bombardment Dive — 12-ring burst every 7000ms
+//   Boss_02 (1500 HP): 3-phase rhythm cycle
+//     Phase 1: 9s cycle (1200ms charge beam telegraph + 3-shot spread)
+//     Phase 2: + Missile Salvo (6 homing) + 4 fixed satellite turrets blocking paths
+//     Phase 3: + Bombardment Ring every 7s; boss tinted dark red
 // ────────────────────────────────────────────────────────────────────────────
 
 export class AreaBoss {
@@ -26,13 +26,14 @@ export class AreaBoss {
     this.type = type; // 'boss_01' or 'boss_02'
     this._isDead = false;
     this._atHpFloor = false;
+    this.cutsceneActive = false;
 
     // Animation state
     this.animTimer = 0;
     this.animFrame = 0;
     this._animSet = 'flight'; // 'flight' | 'atk1' | 'atk2' | 'atk3' | 'death'
 
-    // Attack timing (all use scene.time.now comparison)
+    // Legacy attack timing (boss_02 and boss_01 jaw cannon)
     this._lastWingBarrage = -9999;
     this._lastJawCannon = -9999;
     this._lastLaserGrid = -9999;
@@ -53,8 +54,38 @@ export class AreaBoss {
     this.maxHP = cfg.maxHP;
     this.hp = cfg.maxHP;
     this._hpFloor = cfg.hpFloor;
-    this._hpFloorOverflowNeeded = cfg.hpFloorOverflowNeeded ?? cfg.hpFloor * 5;
+    // Phase 12: hpFloorOverflowNeeded removed for boss_01 (orbital mechanic replaces it)
+    // boss_02 still uses the overflow-based floor for Phase 1 (compatibility)
+    this._hpFloorOverflowNeeded = cfg.hpFloorOverflowNeeded ?? 0;
     this._cfg = cfg;
+
+    // ── Boss 01 Phase 12 fields ──────────────────────────────────────────────
+    if (type === 'boss_01') {
+      this._rhythmTimer = 0;
+      this._strafeFired = false;
+      this._jawFired = false;
+      this._telegraphGfx = null;
+      this._orbitalAngleOffset = 0;
+      this._orbitals = [];
+      this._orbitalGroup = null;
+      this._orbitalTimers = [];
+      this._looseGfx = [];
+      this._orbitalsActive = false;
+    }
+
+    // ── Boss 02 Phase 12 fields ──────────────────────────────────────────────
+    if (type === 'boss_02') {
+      this._b02RhythmTimer = 0;
+      this._b02ChargeFired = false;
+      this._b02MissileFired = false;
+      this._b02BombFired = false;
+      this._b02SatelliteTimers = [];
+      this._b02Satellites = [];
+      this._b02SatelliteGroup = null;
+      this._b02SatellitesActive = false;
+      this._b02TelegraphGfx = null;
+      this._looseGfx = this._looseGfx || [];
+    }
 
     // Sprite — starts above screen
     const prefix = type === 'boss_01' ? 'boss01' : 'boss02';
@@ -75,8 +106,8 @@ export class AreaBoss {
     );
     this.sprite.body.enable = false; // invulnerable during entry tween
 
-    // HUD — show boss HP bar immediately (phases: boss_01=2, boss_02=3)
-    const phases = type === 'boss_01' ? 2 : 3;
+    // HUD — show boss HP bar immediately (phases: boss_01=3 now, boss_02=3)
+    const phases = cfg.totalPhases ?? (type === 'boss_01' ? 3 : 3);
     scene.hud?.showBossHP?.(this.hp, this.maxHP, phases);
 
     // Enter from off-screen top
@@ -87,6 +118,7 @@ export class AreaBoss {
       ease: 'Power2',
       onComplete: () => {
         if (!this._isDead) {
+          this.sprite.body.reset(this.sprite.x, this.sprite.y);
           this.sprite.body.enable = true; // now hittable
           this._startAttackCycle();
         }
@@ -100,22 +132,27 @@ export class AreaBoss {
     if (this.type === 'boss_01') {
       return {
         maxHP: 800,
-        // HP floor: boss sticks at 200 until player has dealt 1200 total overflow damage
-        // (≈ 6-8 seconds of sustained fire from a maxed-out player, ~20s at base damage)
-        hpFloor: 200,
-        hpFloorOverflowNeeded: 1200,
+        // Phase 12: HP floor at orbitalPhaseHP level (held while orbitals alive)
+        hpFloor: 600,            // initial floor = orbital spawn threshold
+        orbitalPhaseHP: 600,     // HP level where orbitals spawn (75% = 200 below max)
+        phase2HP: 600,           // Phase 2 starts after orbitals cleared
+        phase2MaxHP: 600,        // HP pool for Phase 2 (boss refills to this)
+        totalPhases: 3,          // 3 segments for HUD
         homeY: 280,
-        phase2HP: 400,       // 50% = phase 2
         framePrefix: 'boss01',
       };
     } else {
       return {
         maxHP: 1500,
-        hpFloor: 300,
-        hpFloorOverflowNeeded: 2000,
+        hpFloor: 1000,           // initial floor at Phase 1→2 gate
+        hpFloorOverflowNeeded: 8000, // keep for boss_02 compatibility
         homeY: 260,
-        phase2HP: 1000,      // 66% = phase 2
-        phase3HP: 500,       // 33% = phase 3
+        phase2HP: 1000,          // 33% gate: Phase 1→2 at 1000 HP
+        phase2MaxHP: 1000,       // HP pool for Phase 2
+        phase3HP: 500,           // 33% gate: Phase 2→3 at 500 HP
+        phase3MaxHP: 500,        // HP pool for Phase 3
+        orbitalPhaseHP: 1000,    // satellite turrets spawn at Phase 1→2 transition
+        totalPhases: 3,
         framePrefix: 'boss02',
       };
     }
@@ -125,39 +162,43 @@ export class AreaBoss {
 
   takeDamage(amount) {
     if (this._isDead) return;
+    if (this.cutsceneActive) return; // no damage during cutscenes
 
-    // HP floor enforcement — once reached, track overflow until floor lifted
-    if (this._atHpFloor) {
-      // Floor was already hit — count overflow damage; lift floor after threshold absorbed
+    // ── Boss_01: orbital HP floor ────────────────────────────────────────────
+    if (this.type === 'boss_01' && this._orbitalsActive) {
+      // HP floor held while orbitals alive — absorb damage silently
+      return;
+    }
+
+    // ── Boss_02 legacy floor/overflow system ─────────────────────────────────
+    if (this.type === 'boss_02' && this._atHpFloor) {
       this._floorOverflow = (this._floorOverflow || 0) + amount;
       if (this._floorOverflow >= this._hpFloorOverflowNeeded) {
         this._atHpFloor = false;
-        this._hpFloor = 0; // lift permanently
-        // Don't process this hit — the floor just lifted; next bullet will kill
+        this._hpFloor = 0;
         return;
       }
-      // Still at floor — no further HP reduction
       return;
     }
 
     const newHP = Math.max(this._hpFloor, this.hp - amount);
-    if (newHP <= this._hpFloor && this._hpFloor > 0) {
+    if (newHP <= this._hpFloor && this._hpFloor > 0 && this.type === 'boss_02') {
       this._atHpFloor = true;
       this._floorOverflow = 0;
     }
 
     this.hp = newHP;
-    const phases = this.type === 'boss_01' ? 2 : 3;
+    const phases = this._cfg.totalPhases ?? 3;
     this.scene.hud?.showBossHP?.(this.hp, this.maxHP, phases);
 
-    // Hit flash — restore phase tint after flash (phase 2 boss_01 stays red-tinted)
+    // Hit flash — restore phase tint after flash
     this.sprite.setTint(0xff4444);
     this.scene.time.delayedCall(80, () => {
       if (!this.sprite?.active) return;
       if (this._phase >= 2 && this.type === 'boss_01') {
-        this.sprite.setTint(0xff8888); // restore phase 2 red tint
+        this.sprite.setTint(0xff8888);
       } else if (this._phase >= 3 && this.type === 'boss_02') {
-        this.sprite.setTint(0xff4444); // restore phase 3 dark red tint
+        this.sprite.setTint(0xff4444);
       } else {
         this.sprite.clearTint();
       }
@@ -174,9 +215,6 @@ export class AreaBoss {
     if (this._isDead || !this.sprite?.active) return;
 
     this._updateAnimation(delta);
-
-    // Don't attack while entering
-    if (this._swoopState === 'diving' || this._swoopState === 'returning') return;
 
     if (this.type === 'boss_01') {
       this._updateBoss01(time, delta);
@@ -208,77 +246,290 @@ export class AreaBoss {
     }
   }
 
-  // ── Boss 01 attack logic ────────────────────────────────────────────────────
+  // ── Boss 01: Phase 12 rhythm cycle ──────────────────────────────────────────
 
   _updateBoss01(time, delta) {
-    // Wing Barrage — sweep left-right, fire 4 aimed bullets every 1500ms
-    if (this._phase === 1 && this._swoopState === 'idle') {
-      this._updateSweep(delta);
-      if (time - this._lastWingBarrage > 1500) {
-        this._lastWingBarrage = time;
-        this._fireWingBarrage();
+    if (this.cutsceneActive) return;
+
+    // Orbital phase: just update orbitals + fire jaw cannon, no strafe
+    if (this._orbitalsActive) {
+      this._updateOrbitals(delta);
+      if (time - this._lastJawCannon > 3000) {
+        this._lastJawCannon = time;
+        this._fireJawCannon();
+      }
+      return;
+    }
+
+    // 6-second rhythm cycle
+    this._rhythmTimer += delta;
+    const t = this._rhythmTimer;
+
+    if (this._phase === 1) {
+      // t < 800: telegraph strafe band
+      if (t < 800) {
+        this._drawStrafeTelegraph();
+        this._strafeFired = false;
+      }
+      // t >= 800: fire strafe pass
+      if (t >= 800 && !this._strafeFired) {
+        this._strafeFired = true;
+        this._clearTelegraph();
+        this._fireStrafePass();
+      }
+      // t >= 2500: jaw cannon
+      if (t >= 2500 && !this._jawFired) {
+        this._jawFired = true;
+        this._fireJawCannon();
+      }
+      // cycle reset at 6000ms
+      if (t >= 6000) {
+        this._rhythmTimer = 0;
+        this._strafeFired = false;
+        this._jawFired = false;
+      }
+    } else {
+      // Phase 2: tighter cycle, adds swoop
+      if (t < 600) {
+        this._drawStrafeTelegraph();
+        this._strafeFired = false;
+      }
+      if (t >= 600 && !this._strafeFired) {
+        this._strafeFired = true;
+        this._clearTelegraph();
+        this._fireStrafePass();
+      }
+      if (t >= 1800 && !this._jawFired) {
+        this._jawFired = true;
+        this._fireJawCannon();
+      }
+      if (t >= 3500 && !this._b02BombFired) {
+        this._b02BombFired = true;
+        if (this._swoopState === 'idle') this._startSwoop();
+      }
+      if (t >= 6000) {
+        this._rhythmTimer = 0;
+        this._strafeFired = false;
+        this._jawFired = false;
+        this._b02BombFired = false;
       }
     }
+  }
 
-    // Jaw Cannon — 5-bullet downward fan every 3000ms (both phases)
-    if (time - this._lastJawCannon > 3000) {
-      this._lastJawCannon = time;
-      this._playAnim('atk2');
-      this.scene.time.delayedCall(300, () => {
+  _drawStrafeTelegraph() {
+    if (!this._telegraphGfx) {
+      this._telegraphGfx = this.scene.add.graphics().setDepth(8).setScrollFactor(0);
+      this._looseGfx.push(this._telegraphGfx);
+    }
+    this._telegraphGfx.clear();
+    this._telegraphGfx.fillStyle(0xff2200, 0.22);
+    this._telegraphGfx.fillRect(0, this.sprite.y - 80, GAME.WIDTH, 160);
+    this._telegraphGfx.lineStyle(2, 0xff4400, 0.7);
+    this._telegraphGfx.lineBetween(0, this.sprite.y - 80, GAME.WIDTH, this.sprite.y - 80);
+    this._telegraphGfx.lineBetween(0, this.sprite.y + 80, GAME.WIDTH, this.sprite.y + 80);
+  }
+
+  _clearTelegraph() {
+    this._telegraphGfx?.clear();
+  }
+
+  _fireStrafePass() {
+    if (!this.sprite?.active) return;
+    const speed = this._phase === 1 ? 500 : 900;
+    const startX = this.sprite.x < GAME.WIDTH / 2 ? GAME.WIDTH + 100 : -100;
+    const duration = (GAME.WIDTH + 200) / speed * 1000;
+
+    this._playAnim('atk1');
+
+    // Strafe bullet fire event during pass
+    const fireInterval = this.scene.time.addEvent({
+      delay: 200,
+      callback: () => {
+        if (!this._isDead && this.sprite?.active) {
+          this._spawnAimedBullet(this.sprite.x, this.sprite.y + 60);
+        }
+      },
+      repeat: Math.floor(duration / 200),
+    });
+    this._orbitalTimers.push(fireInterval);
+
+    this.scene.tweens.add({
+      targets: this.sprite,
+      x: startX,
+      duration,
+      ease: 'Linear',
+      onComplete: () => {
         if (!this._isDead) {
-          this._fireJawCannon();
+          // Return to center
+          this.sprite.x = GAME.WIDTH / 2;
           this._playAnim('flight');
         }
-      });
-    }
-
-    // Swoop — phase 2 only, every 6000ms
-    if (this._phase === 2 && this._swoopState === 'idle' && time - this._lastSwoop > 6000) {
-      this._lastSwoop = time;
-      this._startSwoop();
-    }
-  }
-
-  _updateSweep(delta) {
-    if (!this.sprite?.active) return;
-    // SlowField/FrostVeil passive CC: read slowFactor from sprite data
-    const slowFactor = this.sprite.getData('slowFactor') ?? 1.0;
-    const speed = 120 * (delta / 1000) * slowFactor;
-    this.sprite.x += this._sweepDir * speed;
-    if (this.sprite.x > GAME.WIDTH - 100) {
-      this.sprite.x = GAME.WIDTH - 100;
-      this._sweepDir = -1;
-    } else if (this.sprite.x < 100) {
-      this.sprite.x = 100;
-      this._sweepDir = 1;
-    }
-  }
-
-  _fireWingBarrage() {
-    if (!this.sprite?.active) return;
-    this._playAnim('atk1');
-    // 2 bullets from each wing tip (±70px)
-    const offsets = [-70, -35, 35, 70];
-    offsets.forEach((ox, i) => {
-      this.scene.time.delayedCall(i * 80, () => {
-        if (this._isDead || !this.sprite?.active) return;
-        const bx = this.sprite.x + ox;
-        const by = this.sprite.y + 60;
-        this._spawnAimedBullet(bx, by);
-      });
-    });
-    this.scene.time.delayedCall(400, () => {
-      if (!this._isDead) this._playAnim('flight');
+      },
     });
   }
+
+  _spawnOrbitals(count = 4) {
+    this._orbitalGroup = this.scene.physics.add.group();
+    this.scene.orbitalGroup = this._orbitalGroup;
+
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      const ox = this.sprite.x + Math.cos(angle) * 220;
+      const oy = this.sprite.y + Math.sin(angle) * 220;
+
+      // Use boss texture as orbital, tint cyan
+      const orbSprite = this.scene.physics.add.image(ox, oy, 'boss01_flight_0');
+      orbSprite.setTint(0x00ffff);
+      orbSprite.setScale(0.12);
+      orbSprite.setDepth(9);
+      if (orbSprite.body) {
+        orbSprite.body.setSize(orbSprite.width * 0.6, orbSprite.height * 0.6);
+      }
+      this._orbitalGroup.add(orbSprite);
+      this._orbitals.push({ sprite: orbSprite, angle, hp: 120, dead: false, _fireTimer: 0 });
+    }
+
+    // Wire player bullet overlap
+    this.scene.physics.add.overlap(
+      this.scene.playerBullets,
+      this._orbitalGroup,
+      (bullet, orbSprite) => this._onOrbitalHit(bullet, orbSprite)
+    );
+    // Also weapon bullets if available
+    if (this.scene.weaponManager?.weaponBullets) {
+      this.scene.physics.add.overlap(
+        this.scene.weaponManager.weaponBullets,
+        this._orbitalGroup,
+        (bullet, orbSprite) => this._onOrbitalHit(bullet, orbSprite)
+      );
+    }
+
+    this._orbitalsActive = true;
+    // HP floor held while orbitals alive
+    this._atHpFloor = true;
+    this._hpFloor = this.hp;
+  }
+
+  _updateOrbitals(delta) {
+    this._orbitalAngleOffset += delta * 0.001 * 0.8; // 0.8 rad/s
+
+    const bx = this.sprite.x;
+    const by = this.sprite.y;
+
+    for (const orb of this._orbitals) {
+      if (orb.dead) continue;
+      const a = orb.angle + this._orbitalAngleOffset;
+      orb.sprite.x = bx + Math.cos(a) * 220;
+      orb.sprite.y = by + Math.sin(a) * 220;
+      orb.sprite.rotation += delta * 0.003;
+
+      orb._fireTimer += delta;
+      if (orb._fireTimer > 2000) {
+        orb._fireTimer = 0;
+        this._spawnAimedBullet(orb.sprite.x, orb.sprite.y);
+      }
+    }
+  }
+
+  _onOrbitalHit(bullet, orbSprite) {
+    if (!bullet.active) return;
+    const orb = this._orbitals.find(o => o.sprite === orbSprite);
+    if (!orb || orb.dead) return;
+
+    const dmg = bullet.getData('damage') || 10;
+    orb.hp -= dmg;
+    bullet.setActive(false).setVisible(false);
+    if (bullet.body) bullet.body.enable = false;
+
+    if (orb.hp <= 0) {
+      this._destroyOrbital(orb);
+    }
+  }
+
+  _destroyOrbital(orb) {
+    orb.dead = true;
+    this.scene.explosions?.play?.(orb.sprite.x, orb.sprite.y, 'cp_enem_expl', 8, 0.15);
+    orb.sprite.destroy();
+
+    const alive = this._orbitals.filter(o => !o.dead);
+    if (alive.length === 0) {
+      this._liftOrbitalFloor();
+    }
+  }
+
+  _liftOrbitalFloor() {
+    this._atHpFloor = false;
+    this._hpFloor = 0;
+    this._orbitalsActive = false;
+
+    this.scene.cameras.main.flash(200, 255, 255, 0);
+    this.scene.showFloatingText?.(GAME.WIDTH / 2, 600, 'SHIELDS DOWN!', '#ffcc00');
+
+    // Trigger Phase 2 transition
+    this._triggerPhaseTransition(2, this._cfg.phase2MaxHP, {
+      portrait: 'boss01_flight_0',
+      name: 'INTERCEPTOR',
+      lines: ["No matter. I don't need them."],
+      spawnOrbitals: false,
+    });
+  }
+
+  _triggerPhaseTransition(newPhase, newPhaseMaxHP, dialogueConfig) {
+    if (this.cutsceneActive) return;
+    this.cutsceneActive = true;
+    this.scene.cutscenePlaying = true;
+
+    // Clear all enemy bullets
+    this.scene.enemyBullets?.getChildren?.().forEach(b => {
+      b.setActive(false).setVisible(false);
+      if (b.body) b.body.enable = false;
+    });
+
+    // White flash
+    const flash = this.scene.add.rectangle(
+      GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0xffffff, 0.7
+    ).setDepth(200).setScrollFactor(0);
+    this.scene.tweens.add({
+      targets: flash, alpha: 0, duration: 400,
+      onComplete: () => flash.destroy(),
+    });
+    this.scene.cameras.main.shake(400, 0.015);
+
+    // Build onDismiss
+    const onDismiss = dialogueConfig.onDismiss ?? (() => {
+      if (newPhaseMaxHP) {
+        this.maxHP = newPhaseMaxHP;
+        this.hp = this.maxHP;
+      }
+      if (dialogueConfig.spawnOrbitals) {
+        this._spawnOrbitals(4);
+      } else {
+        this._phase = newPhase;
+        if (newPhase === 2 && this.type === 'boss_01') {
+          this.sprite?.setTint(0xff8888);
+        }
+      }
+      this.cutsceneActive = false;
+      this.scene.cutscenePlaying = false;
+      this._rhythmTimer = 0;
+      this._strafeFired = false;
+      this._jawFired = false;
+      this.scene.hud?.showBossHP?.(this.hp, this.maxHP, this._cfg.totalPhases ?? 3);
+    });
+
+    this.scene.time.delayedCall(600, () => {
+      this.scene.dialogueOverlay?.show({ ...dialogueConfig, onDismiss });
+    });
+  }
+
+  // ── Boss 01: existing attacks (preserved) ────────────────────────────────────
 
   _fireJawCannon() {
     if (!this.sprite?.active) return;
-    // 5-bullet 90-degree downward fan: -45°,-22.5°,0°,22.5°,45° from straight down
     const angles = [-45, -22.5, 0, 22.5, 45];
     const speed = ENEMIES.BULLET_SPEED;
     angles.forEach(deg => {
-      const rad = (90 + deg) * (Math.PI / 180); // 90° = straight down
+      const rad = (90 + deg) * (Math.PI / 180);
       const vx = Math.cos(rad) * Math.abs(speed);
       const vy = Math.sin(rad) * Math.abs(speed);
       this._spawnEnemyBullet(this.sprite.x, this.sprite.y + 80, vx, vy);
@@ -297,9 +548,7 @@ export class AreaBoss {
       ease: 'Power2',
       onComplete: () => {
         if (this._isDead) { this._swoopState = 'idle'; return; }
-        // Fire horizontal spray at apex
         this._fireSwoopSpray();
-        // Return after brief pause
         this.scene.time.delayedCall(300, () => {
           if (this._isDead) { this._swoopState = 'idle'; return; }
           this._swoopState = 'returning';
@@ -320,10 +569,9 @@ export class AreaBoss {
   _fireSwoopSpray() {
     if (!this.sprite?.active) return;
     const speed = ENEMIES.BULLET_SPEED;
-    // 8 bullets spread left-right (horizontal)
     for (let i = 0; i < 8; i++) {
-      const fraction = i / 7; // 0..1
-      const angle = -180 + fraction * 180; // -180° to 0° (full horizontal fan)
+      const fraction = i / 7;
+      const angle = -180 + fraction * 180;
       const rad = angle * (Math.PI / 180);
       const vx = Math.cos(rad) * Math.abs(speed);
       const vy = Math.sin(rad) * Math.abs(speed);
@@ -331,32 +579,230 @@ export class AreaBoss {
     }
   }
 
-  // ── Boss 02 attack logic ────────────────────────────────────────────────────
+  // ── Boss 02: Phase 12 rhythm cycle ──────────────────────────────────────────
 
   _updateBoss02(time, delta) {
-    // Laser Grid — 3 sequential aimed shots, all phases, 2500ms interval
-    if (time - this._lastLaserGrid > 2500) {
-      this._lastLaserGrid = time;
-      this._fireLaserGrid();
-    }
+    if (this.cutsceneActive) return;
 
-    // Missile Salvo — phase 2+, 5000ms interval
-    if (this._phase >= 2 && time - this._lastMissile > 5000) {
-      this._lastMissile = time;
-      this._fireMissileSalvo();
-    }
+    this._b02RhythmTimer += delta;
+    const t = this._b02RhythmTimer;
 
-    // Bombardment Dive — phase 3 only, 7000ms interval
-    if (this._phase >= 3 && this._swoopState === 'idle' && time - this._lastBomb > 7000) {
-      this._lastBomb = time;
-      this._startBombardmentDive();
+    this._updateSatellites(delta);
+
+    if (this._phase === 1) {
+      // Phase 1: 9s cycle, Charge Beam x2
+      if (t < 1200) {
+        this._drawChargeTelegraph();
+        this._b02ChargeFired = false;
+      }
+      if (t >= 1200 && !this._b02ChargeFired) {
+        this._b02ChargeFired = true;
+        this._b02TelegraphGfx?.clear();
+        this._fireChargeBeam();
+      }
+      if (t >= 4500 && !this._b02MissileFired) {
+        this._b02MissileFired = true;
+        this._fireChargeBeam();
+      }
+      if (t >= 9000) {
+        this._b02RhythmTimer = 0;
+        this._b02ChargeFired = false;
+        this._b02MissileFired = false;
+        this._b02BombFired = false;
+      }
+    } else if (this._phase === 2) {
+      // Phase 2: 9s cycle + Missile Salvo
+      if (t < 1200) {
+        this._drawChargeTelegraph();
+        this._b02ChargeFired = false;
+      }
+      if (t >= 1200 && !this._b02ChargeFired) {
+        this._b02ChargeFired = true;
+        this._b02TelegraphGfx?.clear();
+        this._fireChargeBeam();
+      }
+      if (t >= 3000 && !this._b02MissileFired) {
+        this._b02MissileFired = true;
+        this._fireMissileSalvo();
+      }
+      if (t >= 9000) {
+        this._b02RhythmTimer = 0;
+        this._b02ChargeFired = false;
+        this._b02MissileFired = false;
+        this._b02BombFired = false;
+      }
+    } else {
+      // Phase 3: 9s cycle + Missile Salvo + Bombardment
+      if (t < 1200) {
+        this._drawChargeTelegraph();
+        this._b02ChargeFired = false;
+      }
+      if (t >= 1200 && !this._b02ChargeFired) {
+        this._b02ChargeFired = true;
+        this._b02TelegraphGfx?.clear();
+        this._fireChargeBeam();
+      }
+      if (t >= 3000 && !this._b02MissileFired) {
+        this._b02MissileFired = true;
+        this._fireMissileSalvo();
+      }
+      if (t >= 6000 && !this._b02BombFired) {
+        this._b02BombFired = true;
+        this._startBombardmentDive();
+      }
+      if (t >= 9000) {
+        this._b02RhythmTimer = 0;
+        this._b02ChargeFired = false;
+        this._b02MissileFired = false;
+        this._b02BombFired = false;
+      }
     }
   }
+
+  _drawChargeTelegraph() {
+    if (!this._b02TelegraphGfx) {
+      this._b02TelegraphGfx = this.scene.add.graphics().setDepth(8).setScrollFactor(0);
+      this._looseGfx = this._looseGfx || [];
+      this._looseGfx.push(this._b02TelegraphGfx);
+    }
+    this._b02TelegraphGfx.clear();
+    const player = this.scene.player;
+    const px = player?.active ? player.x : GAME.WIDTH / 2;
+    const cols = [px - 60, px, px + 60];
+    cols.forEach(cx => {
+      this._b02TelegraphGfx.fillStyle(0x0088ff, 0.20);
+      this._b02TelegraphGfx.fillRect(cx - 25, 0, 50, GAME.HEIGHT);
+      this._b02TelegraphGfx.lineStyle(2, 0x44aaff, 0.65);
+      this._b02TelegraphGfx.lineBetween(cx - 25, 0, cx - 25, GAME.HEIGHT);
+      this._b02TelegraphGfx.lineBetween(cx + 25, 0, cx + 25, GAME.HEIGHT);
+    });
+  }
+
+  _fireChargeBeam() {
+    if (!this.sprite?.active) return;
+    this._playAnim('atk1');
+    // 3 aimed shots with 150ms gaps (snapshot player position at first shot)
+    const player = this.scene.player;
+    const snapX = player?.active ? player.x : GAME.WIDTH / 2;
+    const snapY = player?.active ? player.y : GAME.HEIGHT / 2;
+    for (let i = 0; i < 3; i++) {
+      this.scene.time.delayedCall(i * 150, () => {
+        if (this._isDead || !this.sprite?.active) return;
+        const angle = Math.atan2(snapY - this.sprite.y, snapX - this.sprite.x);
+        const speed = Math.abs(ENEMIES.BULLET_SPEED);
+        this._spawnEnemyBullet(
+          this.sprite.x, this.sprite.y + 60,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed
+        );
+      });
+    }
+    this.scene.time.delayedCall(450, () => {
+      if (!this._isDead) this._playAnim('flight');
+    });
+    this._b02TelegraphGfx?.clear();
+  }
+
+  _spawnSatelliteTurrets() {
+    this._b02SatelliteGroup = this.scene.physics.add.group();
+    this.scene.orbitalGroup = this._b02SatelliteGroup;
+
+    const homeY = this._cfg.homeY;
+    const cx = GAME.WIDTH / 2;
+    const offsets = [
+      { x: 0, y: -300 },
+      { x: 280, y: 0 },
+      { x: 0, y: 300 },
+      { x: -280, y: 0 },
+    ];
+
+    offsets.forEach(off => {
+      const fx = cx + off.x;
+      const fy = homeY + off.y;
+      const sat = this.scene.physics.add.image(fx, fy, 'boss02_flight_0');
+      sat.setTint(0x888888);
+      sat.setScale(0.12);
+      sat.setDepth(9);
+      if (sat.body) {
+        sat.body.setSize(sat.width * 0.7, sat.height * 0.7);
+        sat.body.immovable = true;
+      }
+      this._b02SatelliteGroup.add(sat);
+      this._b02Satellites.push({ sprite: sat, hp: 200, dead: false, _fireTimer: 0, fixedX: fx, fixedY: fy });
+    });
+
+    // Wire player bullet overlap
+    this.scene.physics.add.overlap(
+      this.scene.playerBullets,
+      this._b02SatelliteGroup,
+      (bullet, satSprite) => this._onSatelliteHit(bullet, satSprite)
+    );
+    if (this.scene.weaponManager?.weaponBullets) {
+      this.scene.physics.add.overlap(
+        this.scene.weaponManager.weaponBullets,
+        this._b02SatelliteGroup,
+        (bullet, satSprite) => this._onSatelliteHit(bullet, satSprite)
+      );
+    }
+
+    this._b02SatellitesActive = true;
+  }
+
+  _updateSatellites(delta) {
+    if (!this._b02SatellitesActive) return;
+    for (const sat of this._b02Satellites) {
+      if (sat.dead) continue;
+      // Pin to fixed position — satellites never move
+      sat.sprite.x = sat.fixedX;
+      sat.sprite.y = sat.fixedY;
+
+      sat._fireTimer += delta;
+      if (sat._fireTimer > 3000) {
+        sat._fireTimer = 0;
+        // 5-bullet wide arc downward
+        const spread = Math.PI / 3; // 60 degrees
+        for (let i = 0; i < 5; i++) {
+          const frac = i / 4;
+          const angle = (Math.PI / 2 - spread / 2) + frac * spread; // centered on down
+          const speed = Math.abs(ENEMIES.BULLET_SPEED) * 0.85;
+          this._spawnEnemyBullet(
+            sat.sprite.x, sat.sprite.y + 30,
+            Math.cos(angle) * speed,
+            Math.sin(angle) * speed
+          );
+        }
+      }
+    }
+  }
+
+  _onSatelliteHit(bullet, satSprite) {
+    if (!bullet.active) return;
+    const sat = this._b02Satellites.find(s => s.sprite === satSprite);
+    if (!sat || sat.dead) return;
+
+    const dmg = bullet.getData('damage') || 10;
+    sat.hp -= dmg;
+    bullet.setActive(false).setVisible(false);
+    if (bullet.body) bullet.body.enable = false;
+
+    if (sat.hp <= 0) {
+      sat.dead = true;
+      this.scene.explosions?.play?.(sat.sprite.x, sat.sprite.y, 'cp_enem_expl', 8, 0.12);
+      sat.sprite.destroy();
+
+      const alive = this._b02Satellites.filter(s => !s.dead);
+      if (alive.length === 0) {
+        this._b02SatellitesActive = false;
+        this.scene.showFloatingText?.(GAME.WIDTH / 2, 600, 'TURRETS DESTROYED!', '#ffcc00');
+      }
+    }
+  }
+
+  // ── Boss 02: existing attacks (preserved) ────────────────────────────────────
 
   _fireLaserGrid() {
     if (!this.sprite?.active) return;
     this._playAnim('atk1');
-    // 3 sequential aimed shots with 300ms gaps
     for (let i = 0; i < 3; i++) {
       this.scene.time.delayedCall(i * 300, () => {
         if (this._isDead || !this.sprite?.active) return;
@@ -371,13 +817,12 @@ export class AreaBoss {
   _fireMissileSalvo() {
     if (!this.sprite?.active) return;
     this._playAnim('atk2');
-    // 6 homing bullets in a spread arc
     const speed = Math.abs(ENEMIES.BULLET_SPEED) * 0.7;
     for (let i = 0; i < 6; i++) {
-      const fraction = i / 5; // 0..1
-      const angle = 60 + fraction * 60; // 60°..120° downward arc
+      const fraction = i / 5;
+      const angle = 60 + fraction * 60;
       const rad = angle * (Math.PI / 180);
-      const vx = (Math.cos(rad) - 0.5) * speed; // offset to spread
+      const vx = (Math.cos(rad) - 0.5) * speed;
       const vy = Math.sin(rad) * speed;
       this._spawnHomingMissile(this.sprite.x, this.sprite.y + 60, vx, vy);
     }
@@ -390,22 +835,18 @@ export class AreaBoss {
     const b = this.scene.enemyBullets.get(x, y);
     if (!b) return;
     b.setActive(true).setVisible(true).setScale(ENEMY_BULLET_SCALE * 1.2);
-    b.setTintFill(0xFF6600); // orange missile
+    b.setTintFill(0xFF6600);
     b.body.enable = true;
     b.setVelocity(vx, vy);
     b.body.setSize(b.width * 0.5, b.height * 0.5);
 
-    // Homing: turn toward player up to 45°/s, lifetime 4000ms
     b.setData('lifetime', 0);
     b.setData('isHoming', true);
-    b.setData('vx', vx);
-    b.setData('vy', vy);
 
     const scene = this.scene;
-    const maxTurnRate = (45 * Math.PI / 180); // rad/s
+    const maxTurnRate = (45 * Math.PI / 180);
 
     b.update = function (time, delta) {
-      // Expire after 4000ms
       const life = (this.getData('lifetime') || 0) + (delta || 16);
       this.setData('lifetime', life);
       if (life > 4000) {
@@ -413,21 +854,14 @@ export class AreaBoss {
         this.body.enable = false;
         return;
       }
-
       if (!scene.player?.active) return;
-
-      // Current velocity
       let cvx = this.body.velocity.x;
       let cvy = this.body.velocity.y;
       const spd = Math.hypot(cvx, cvy) || 1;
-
-      // Direction to player
       const dx = scene.player.x - this.x;
       const dy = scene.player.y - this.y;
       const desiredAngle = Math.atan2(dy, dx);
       const currentAngle = Math.atan2(cvy, cvx);
-
-      // Turn toward player (max 45°/s)
       let diff = desiredAngle - currentAngle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
@@ -435,8 +869,6 @@ export class AreaBoss {
       const turn = Math.max(-maxTurn, Math.min(maxTurn, diff));
       const newAngle = currentAngle + turn;
       this.body.setVelocity(Math.cos(newAngle) * spd, Math.sin(newAngle) * spd);
-
-      // Boundary cleanup
       if (this.y > GAME.HEIGHT + 60 || this.y < -60 || this.x < -60 || this.x > GAME.WIDTH + 60) {
         this.setActive(false).setVisible(false);
         this.body.enable = false;
@@ -458,7 +890,6 @@ export class AreaBoss {
       ease: 'Power2',
       onComplete: () => {
         if (this._isDead) { this._swoopState = 'idle'; return; }
-        // 12-bullet ring burst
         this._fireBombardmentRing();
         this.scene.time.delayedCall(300, () => {
           if (this._isDead) { this._swoopState = 'idle'; return; }
@@ -469,9 +900,7 @@ export class AreaBoss {
             y: homeY,
             duration: 1200,
             ease: 'Power2',
-            onComplete: () => {
-              this._swoopState = 'idle';
-            },
+            onComplete: () => { this._swoopState = 'idle'; },
           });
         });
       },
@@ -495,102 +924,52 @@ export class AreaBoss {
 
   _checkPhaseTransition() {
     const cfg = this._cfg;
+
     if (this.type === 'boss_01') {
-      if (this._phase === 1 && this.hp <= cfg.phase2HP) {
-        this._phase = 2;
-        this._onBoss01Phase2();
-        this._lastSwoop = this.scene.time.now - 4000; // trigger swoop sooner
+      // Phase 1 → Orbital interlude: when HP drops to orbitalPhaseHP threshold
+      if (this._phase === 1 && !this._orbitalsActive && !this.cutsceneActive
+          && this.hp <= cfg.orbitalPhaseHP) {
+        this._triggerPhaseTransition(1, null, {
+          portrait: 'boss01_flight_0',
+          name: 'INTERCEPTOR',
+          lines: ["Shields up. You'll regret that."],
+          spawnOrbitals: true,
+        });
       }
     } else {
-      if (this._phase === 1 && cfg.phase2HP && this.hp <= cfg.phase2HP) {
+      // boss_02 phase transitions with DialogueOverlay
+      if (this._phase === 1 && cfg.phase2HP && this.hp <= cfg.phase2HP && !this.cutsceneActive) {
         this._phase = 2;
-        this.scene.cameras.main.shake(300, 0.012);
-        this.scene.showFloatingText?.(GAME.WIDTH / 2, 400, 'PHASE 2!', '#ff8800');
-        this.scene.voice?.fireChatter?.('boss_50');
-        this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 3);
-      }
-      if (this._phase === 2 && cfg.phase3HP && this.hp <= cfg.phase3HP) {
-        this._phase = 3;
-        this._onBoss02Phase3();
-      }
-    }
-  }
-
-  _onBoss01Phase2() {
-    // 1. Screen flash — white overlay, 400ms
-    const flash = this.scene.add.rectangle(
-      GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0xffffff, 0.6
-    ).setDepth(99).setScrollFactor(0);
-    this.scene.tweens.add({
-      targets: flash, alpha: 0, duration: 400,
-      onComplete: () => flash.destroy(),
-    });
-
-    // 2. Phase text announce
-    const txt = this.scene.add.text(GAME.WIDTH / 2, 800, 'PHASE 2', {
-      fontFamily: 'monospace', fontSize: '72px', color: '#ff4444',
-      stroke: '#000', strokeThickness: 6,
-    }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
-    this.scene.tweens.add({
-      targets: txt, alpha: 0, y: 700, duration: 1200,
-      onComplete: () => txt.destroy(),
-    });
-
-    // 3. Boss red tint for phase 2 visual state
-    if (this.sprite?.active) this.sprite.setTint(0xff8888);
-
-    // 4. Camera shake
-    this.scene.cameras.main.shake(400, 0.012);
-
-    // 5. Voice chatter
-    this.scene.voice?.fireChatter?.('boss_50');
-
-    // 6. Audio hook
-    this.scene.audio?.playBossPhaseTransition?.();
-
-    // 7. Update segmented HP bar (2 phases for boss_01)
-    this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 2);
-  }
-
-  _onBoss02Phase3() {
-    // 1. Deep red flash + camera shake
-    const flash = this.scene.add.rectangle(
-      GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0xff0000, 0.45
-    ).setDepth(99).setScrollFactor(0);
-    this.scene.tweens.add({
-      targets: flash, alpha: 0, duration: 500,
-      onComplete: () => flash.destroy(),
-    });
-    this.scene.cameras.main.shake(600, 0.018);
-
-    // 2. Phase text
-    const txt = this.scene.add.text(GAME.WIDTH / 2, 800, 'FINAL PHASE', {
-      fontFamily: 'monospace', fontSize: '72px', color: '#ff0000',
-      stroke: '#000', strokeThickness: 8,
-    }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
-    this.scene.tweens.add({
-      targets: txt, alpha: 0, y: 700, duration: 1400,
-      onComplete: () => txt.destroy(),
-    });
-
-    // 3. Boss dark red tint
-    if (this.sprite?.active) this.sprite.setTint(0xff4444);
-
-    // 4. Audio hook
-    this.scene.audio?.playBossPhaseTransition?.();
-
-    // 5. Update segmented HP bar (3 phases for boss_02)
-    this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 3);
-
-    // 6. Spawn 3 grunt minions (reinforcements)
-    let spawnCount = 0;
-    const wm = this.scene.waveManager;
-    if (wm?.spawnEnemy) {
-      [0, 300, 600].forEach(delay => {
-        this.scene.time.delayedCall(delay, () => {
-          if (!this._isDead) wm.spawnEnemy?.({ type: 'grunt', weight: 1 }, this.scene.time.now);
+        this._triggerPhaseTransition(2, cfg.phase2MaxHP, {
+          portrait: 'boss02_flight_0',
+          name: 'GUNSHIP',
+          lines: ["Cute. Let me show you what this ship can really do."],
+          onDismiss: () => {
+            this.maxHP = cfg.phase2MaxHP;
+            this.hp = this.maxHP;
+            this._spawnSatelliteTurrets();
+            this.cutsceneActive = false;
+            this.scene.cutscenePlaying = false;
+            this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 3);
+          },
         });
-      });
+      }
+      if (this._phase === 2 && cfg.phase3HP && this.hp <= cfg.phase3HP && !this.cutsceneActive) {
+        this._phase = 3;
+        this._triggerPhaseTransition(3, cfg.phase3MaxHP, {
+          portrait: 'boss02_flight_0',
+          name: 'GUNSHIP',
+          lines: ["Target locked. Initiating full bombardment sequence."],
+          onDismiss: () => {
+            this.maxHP = cfg.phase3MaxHP;
+            this.hp = this.maxHP;
+            this.sprite?.setTint(0xff4444);
+            this.cutsceneActive = false;
+            this.scene.cutscenePlaying = false;
+            this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 3);
+          },
+        });
+      }
     }
   }
 
@@ -599,6 +978,21 @@ export class AreaBoss {
   _die() {
     if (this._isDead) return;
     this._isDead = true;
+    this.cutsceneActive = false;
+    this.scene.cutscenePlaying = false;
+
+    // Cleanup loose graphics
+    this._looseGfx?.forEach(g => g?.destroy());
+
+    // Boss_01 orbital cleanup
+    this._orbitalTimers?.forEach(t => t?.destroy?.() ?? t?.remove?.());
+    this._orbitals?.forEach(orb => { if (!orb.dead) orb.sprite?.destroy(); });
+    this._orbitalGroup?.destroy();
+
+    // Boss_02 satellite cleanup
+    this._b02SatelliteTimers?.forEach(t => t?.destroy?.() ?? t?.remove?.());
+    this._b02Satellites?.forEach(s => { if (!s.dead) s.sprite?.destroy(); });
+    this._b02SatelliteGroup?.destroy();
 
     // Death voice
     this.scene.voice?.fireChatter?.('boss_death');
@@ -647,7 +1041,6 @@ export class AreaBoss {
       if (this.sprite?.active) {
         this.sprite.destroy();
       }
-      // Resume wave progression
       this.scene.waveManager?.onBossDefeated?.();
     });
   }
@@ -668,7 +1061,7 @@ export class AreaBoss {
     const b = this.scene.enemyBullets.get(x, y);
     if (!b) return;
     b.setActive(true).setVisible(true).setScale(ENEMY_BULLET_SCALE);
-    b.setTintFill(0xFFAA00); // orange-yellow per Phase 07-03 bullet readability fix
+    b.setTintFill(0xFFAA00);
     b.body.enable = true;
     b.setVelocity(vx, vy);
     b.body.setSize(b.width * 0.5, b.height * 0.5);
@@ -686,17 +1079,17 @@ export class AreaBoss {
   }
 
   _startAttackCycle() {
-    // Brief delay before first attack so player sees the boss settle in
     this.scene.time.delayedCall(800, () => {
       if (!this._isDead) {
-        // Prime attack timers so first attacks fire shortly after entry
         const now = this.scene.time.now;
-        this._lastWingBarrage = now - 1000;
         this._lastJawCannon = now - 2500;
         this._lastLaserGrid = now - 2000;
         this._lastMissile = now - 4000;
         this._lastBomb = now - 6000;
         this._lastSwoop = now - 5000;
+        // Rhythm timers start at 0 — boss will show telegraph within first 800ms
+        this._rhythmTimer = 0;
+        this._b02RhythmTimer = 0;
       }
     });
   }

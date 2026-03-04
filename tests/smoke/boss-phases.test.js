@@ -111,9 +111,11 @@ if (AreaBoss) {
     if (typeof proto._getConfig === 'function') {
       // Bind to minimal object with type property
       const b01cfg = proto._getConfig.call({ type: 'boss_01' });
-      check('boss_01 _getConfig() returns phase2HP: 400', b01cfg?.phase2HP === 400,
+      // Phase 12: phase2HP changed from 400 to 600 (orbital interlude at 75% HP)
+      check('boss_01 _getConfig() returns phase2HP: 600 (Phase 12)', b01cfg?.phase2HP === 600,
         `phase2HP = ${b01cfg?.phase2HP}`);
-      check('boss_01 _getConfig() returns hpFloor: 200', b01cfg?.hpFloor === 200,
+      // Phase 12: hpFloor changed from 200 to 600 (orbital phase gate at 600 HP)
+      check('boss_01 _getConfig() returns hpFloor: 600 (Phase 12)', b01cfg?.hpFloor === 600,
         `hpFloor = ${b01cfg?.hpFloor}`);
       check('boss_01 _getConfig() returns maxHP: 800', b01cfg?.maxHP === 800,
         `maxHP = ${b01cfg?.maxHP}`);
@@ -131,7 +133,8 @@ if (AreaBoss) {
       const b02cfg = proto._getConfig.call({ type: 'boss_02' });
       check('boss_02 _getConfig() returns phase3HP: 500', b02cfg?.phase3HP === 500,
         `phase3HP = ${b02cfg?.phase3HP}`);
-      check('boss_02 _getConfig() returns hpFloor: 300', b02cfg?.hpFloor === 300,
+      // Phase 12: hpFloor changed from 300 to 1000 (Phase 1→2 gate at 1000 HP for boss_02)
+      check('boss_02 _getConfig() returns hpFloor: 1000 (Phase 12)', b02cfg?.hpFloor === 1000,
         `hpFloor = ${b02cfg?.hpFloor}`);
       check('boss_02 _getConfig() returns maxHP: 1500', b02cfg?.maxHP === 1500,
         `maxHP = ${b02cfg?.maxHP}`);
