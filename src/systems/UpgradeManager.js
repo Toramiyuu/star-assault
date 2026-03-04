@@ -2,6 +2,7 @@ import { GAME, PLAYER } from '../config/constants.js';
 import { UPGRADES, RARITY_WEIGHTS } from '../config/upgrades.js';
 import { SYNERGIES } from '../config/synergies.js';
 import { UpgradeCardUI } from '../ui/UpgradeCardUI.js';
+import { WEAPON_CONFIGS } from '../config/weapons.js';
 
 const LUCK_MODIFIERS = {
   GREEN:  0.5,
@@ -90,11 +91,18 @@ export class UpgradeManager {
     // Track which meta rewards have been claimed this run
     this._usedMetaIds = new Set();
 
-    // Phase 11: 3-category weapon slot tracking
-    // Each Map: weaponId -> currentLevel (1-3), max 3 unique entries per category
-    this.killSlots = new Map();    // Kill weapons (K01-K08)
-    this.controlSlots = new Map(); // Control weapons (C01-C08)
-    this.assistSlots = new Map();  // Assist weapons (A01-A08)
+    // Phase 13: Survivor.io-style slot tracking
+    // weaponSlots: W01-W40, max 5 unique weapons
+    this.weaponSlots = new Map();
+    // passiveSlots: PS01-PS06, max 6 unique support passives
+    this.passiveSlots = new Map();
+
+    // Phase 11 legacy stubs — kept as empty Maps to prevent crashes in GameScene.js
+    // and SandboxScene.js call sites that directly set/delete from these Maps.
+    // These Maps are no longer authoritative for slot-cap logic.
+    this.killSlots = new Map();
+    this.controlSlots = new Map();
+    this.assistSlots = new Map();
   }
 
   triggerCardSelection() {
@@ -129,23 +137,21 @@ export class UpgradeManager {
       // Already at max level
       const owned = this.ownedUpgrades.get(u.id) || 0;
       if (owned >= u.maxLevel) return false;
-      // Phase 11: PassiveCCManager retired — exclude all PA01-PA09 cards from draw pool
+      // Exclude legacy PA (PassiveCC) cards — retired in Phase 11
       if (u.id?.startsWith('PA') || u.type === 'passiveCC') return false;
-      // Phase 11: slot cap — cannot add a 4th unique type when a category is already at 3 unique types.
-      // Leveling up an already-owned weapon (owned > 0) is always allowed.
-      if (u.category === 'kill') {
+
+      // Phase 13: weapon slot cap — block new weapons when weaponSlots is full
+      if (u.type === 'weapon') {
         const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
-        if (alreadyOwned === 0 && this.killSlots.size >= 3) return false;
+        if (alreadyOwned === 0 && this.weaponSlots.size >= 5) return false;
       }
-      if (u.category === 'control') {
+
+      // Phase 13: passive slot cap — block new passives when passiveSlots is full
+      if (u.type === 'passive') {
         const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
-        if (alreadyOwned === 0 && this.controlSlots.size >= 3) return false;
+        if (alreadyOwned === 0 && this.passiveSlots.size >= 6) return false;
       }
-      if (u.category === 'assist' && (u.id.startsWith('A') && !u.id.startsWith('Au'))) {
-        // Only cap the A01-A08 assist weapon slots, not the passive stat assists
-        const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
-        if (alreadyOwned === 0 && this.assistSlots.size >= 3) return false;
-      }
+
       return true;
     });
 
@@ -165,7 +171,7 @@ export class UpgradeManager {
       const available = pool.filter((u) => !usedIds.has(u.id));
       if (available.length === 0) break;
 
-      // Weighted random draw — per-card weight overrides rarity weight (used for AoE card boosting)
+      // Weighted random draw — per-card weight overrides rarity weight
       const totalWeight = available.reduce((sum, u) => sum + (u.weight ?? weights[u.rarity] ?? 1), 0);
       let roll = this.random() * totalWeight;
       let picked = available[0];
@@ -205,6 +211,14 @@ export class UpgradeManager {
   }
 
   applyUpgrade(id) {
+    // Handle meta rewards (not in UPGRADES array)
+    const metaReward = META_REWARDS.find(m => m.id === id);
+    if (metaReward) {
+      metaReward._apply?.(this.scene);
+      this._usedMetaIds.add(id);
+      return;
+    }
+
     const upgrade = UPGRADES.find((u) => u.id === id);
     if (!upgrade) return;
 
@@ -226,49 +240,44 @@ export class UpgradeManager {
       return;
     }
 
-    // Handle passive CC upgrades — route to PassiveCCManager, no stat modification
+    // Handle passive CC upgrades (legacy — route to PassiveCCManager if present)
     if (upgrade.type === 'passiveCC') {
-      const newLevel = currentLevel + 1;
-      this.scene.passiveCCManager?.addPassive(id, newLevel);
-      this.ownedUpgrades.set(id, newLevel);
-      return; // passiveCC cards have no levels[n].values — return before _removeUpgradeValues
+      const nl = currentLevel + 1;
+      this.scene.passiveCCManager?.addPassive(id, nl);
+      this.ownedUpgrades.set(id, nl);
+      return;
     }
 
-    // Handle demolitions upgrades — demoLevel stored on UpgradeManager, not PlayerStats
+    // Handle demolitions upgrades
     if (upgrade.type === 'demolitions') {
-      const newLevel = currentLevel + 1;
-      this.demoLevel = upgrade.levels[newLevel - 1]?.values?.demoLevel || 0;
-      this.ownedUpgrades.set(id, newLevel);
+      const nl = currentLevel + 1;
+      this.demoLevel = upgrade.levels[nl - 1]?.values?.demoLevel || 0;
+      this.ownedUpgrades.set(id, nl);
       return;
     }
 
-    // Phase 11: Handle Kill weapon cards
-    if (upgrade.category === 'kill') {
-      const newLevel = currentLevel + 1;
-      this.killSlots.set(upgrade.id, newLevel);
+    // Phase 13: Handle W-series weapon cards
+    if (upgrade.type === 'weapon') {
+      this.weaponSlots.set(id, newLevel);
       this.ownedUpgrades.set(id, newLevel);
-      this._applyKillWeapon(upgrade, newLevel);
+      // Notify WeaponManager to activate/upgrade the weapon
+      this.scene.weaponManager?.addWeapon?.(id, newLevel);
+      // Check for evolution at max level
+      this.checkEvolution(id);
       return;
     }
 
-    // Phase 11: Handle Control weapon cards
-    if (upgrade.category === 'control') {
-      const newLevel = currentLevel + 1;
-      this.controlSlots.set(upgrade.id, newLevel);
+    // Phase 13: Handle PS-series support passive cards
+    if (upgrade.type === 'passive') {
+      this.passiveSlots.set(id, newLevel);
       this.ownedUpgrades.set(id, newLevel);
-      this._applyControlWeapon(upgrade, newLevel);
+      this._applySupportPassive(id, newLevel);
+      // A newly acquired/levelled support passive may unlock an evolution
+      this._checkEvolutionForPassive(id);
       return;
     }
 
-    // Phase 11: Handle Assist weapon cards (A01-A08 only, not passive stat assists)
-    if (upgrade.category === 'assist' && upgrade.type === 'weapon') {
-      const newLevel = currentLevel + 1;
-      this.assistSlots.set(upgrade.id, newLevel);
-      this.ownedUpgrades.set(id, newLevel);
-      this._applyAssistWeapon(upgrade, newLevel);
-      return;
-    }
-
+    // ── Legacy passive stat cards (no type:'weapon' or type:'passive') ────────
     // Remove old level values if upgrading
     if (currentLevel > 0) {
       const oldLevel = upgrade.levels[currentLevel - 1];
@@ -278,13 +287,6 @@ export class UpgradeManager {
     // Apply new level values
     const newLevelData = upgrade.levels[newLevel - 1];
     this._applyUpgradeValues(upgrade, newLevelData);
-
-    // Handle weapon upgrades
-    if (upgrade.type === 'weapon' && upgrade.weaponId) {
-      if (this.scene.weaponManager) {
-        this.scene.weaponManager.addWeapon(upgrade.weaponId, newLevel);
-      }
-    }
 
     // Handle defense upgrades
     if (upgrade.type === 'defense') {
@@ -297,8 +299,154 @@ export class UpgradeManager {
     this.ownedUpgrades.set(id, newLevel);
   }
 
+  // ── Phase 13: Support passive stat application ─────────────────────────────
+
+  _applySupportPassive(id, level) {
+    const stats = this.scene.playerStats;
+    if (!stats) return;
+
+    // Passives are cumulative total values — remove L(n-1) then apply L(n)
+    const upgrade = UPGRADES.find(u => u.id === id);
+    if (!upgrade) return;
+
+    const prevLevel = level - 1;
+    if (prevLevel > 0) {
+      this._removeSupportPassiveLevel(id, prevLevel);
+    }
+    this._applySupportPassiveLevel(id, level);
+  }
+
+  _applySupportPassiveLevel(id, level) {
+    const stats = this.scene.playerStats;
+    if (!stats) return;
+
+    switch (id) {
+      case 'PS01': // Velocity Core — bullet speed
+        // bullet speed stored as playerBulletSpeed multiplier on playerStats
+        stats.addPercent?.('playerBulletSpeed', [0.15, 0.30, 0.50][level - 1] || 0.15);
+        break;
+      case 'PS02': // Deflector Plating — max shield
+        stats.addFlat?.('playerShield', [1, 2, 3][level - 1] || 1);
+        this.scene.playerShieldCurrent = this.scene.playerShield;
+        break;
+      case 'PS03': // Chronos Drive — cooldown reduction
+        stats.addPercent?.('playerCooldown', [0.10, 0.20, 0.30][level - 1] || 0.10);
+        break;
+      case 'PS04': // Damage Amplifier — weapon damage
+        stats.addPercent?.('playerDamage', [0.10, 0.20, 0.35][level - 1] || 0.10);
+        break;
+      case 'PS05': // Life Conduit — max HP
+        stats.addFlat?.('playerMaxHP', [1, 2, 3][level - 1] || 1);
+        this.scene.hp = Math.min((this.scene.hp || 1) + 1, this.scene.playerMaxHP);
+        break;
+      case 'PS06': // Harvest Module — XP range
+        stats.addPercent?.('playerMagnet', [0.15, 0.30, 0.50][level - 1] || 0.15);
+        break;
+    }
+  }
+
+  _removeSupportPassiveLevel(id, level) {
+    const stats = this.scene.playerStats;
+    if (!stats) return;
+
+    switch (id) {
+      case 'PS01':
+        stats.removePercent?.('playerBulletSpeed', [0.15, 0.30, 0.50][level - 1] || 0.15);
+        break;
+      case 'PS02':
+        stats.removeFlat?.('playerShield', [1, 2, 3][level - 1] || 1);
+        break;
+      case 'PS03':
+        stats.removePercent?.('playerCooldown', [0.10, 0.20, 0.30][level - 1] || 0.10);
+        break;
+      case 'PS04':
+        stats.removePercent?.('playerDamage', [0.10, 0.20, 0.35][level - 1] || 0.10);
+        break;
+      case 'PS05':
+        stats.removeFlat?.('playerMaxHP', [1, 2, 3][level - 1] || 1);
+        break;
+      case 'PS06':
+        stats.removePercent?.('playerMagnet', [0.15, 0.30, 0.50][level - 1] || 0.15);
+        break;
+    }
+  }
+
+  // ── Phase 13: Evolution ────────────────────────────────────────────────────
+
+  /**
+   * Check if a weapon is ready to evolve.
+   * Conditions: weapon at L5 + matching evolutionPassive acquired.
+   */
+  checkEvolution(weaponId) {
+    // Must be at max level
+    if ((this.ownedUpgrades.get(weaponId) || 0) < 5) return;
+
+    const config = WEAPON_CONFIGS[weaponId];
+    if (!config) return;
+
+    const evolutionPassive = config.evolutionPassive;
+    if (!evolutionPassive) return; // evolution deferred for this weapon
+
+    // Check player owns the required support passive
+    if (!this.ownedUpgrades.has(evolutionPassive)) return;
+
+    // Get weapon from WeaponManager
+    const weapon = this.scene.weaponManager?.weapons?.get(weaponId);
+    if (!weapon) return;
+    if (weapon.evolved) return; // already evolved
+
+    // Trigger evolution
+    weapon.evolved = true;
+    weapon.onEvolution?.();
+    this._showEvolutionBanner(config.name);
+  }
+
+  /**
+   * When a support passive is acquired/levelled, check if any owned L5 weapon
+   * now has its evolution unlocked.
+   */
+  _checkEvolutionForPassive(passiveId) {
+    for (const [weaponId] of this.weaponSlots) {
+      const config = WEAPON_CONFIGS[weaponId];
+      if (config?.evolutionPassive === passiveId) {
+        this.checkEvolution(weaponId);
+      }
+    }
+  }
+
+  /**
+   * Display a centered "EVOLVED: {name}!" banner — gold text, 2s fade out.
+   */
+  _showEvolutionBanner(weaponName) {
+    const scene = this.scene;
+    if (!scene?.add) return;
+
+    const banner = scene.add.text(
+      GAME.WIDTH / 2, 800,
+      `EVOLVED: ${weaponName}!`,
+      {
+        fontFamily: 'Arial',
+        fontSize: '52px',
+        color: '#FFD700',
+        fontStyle: 'bold',
+        stroke: '#000000',
+        strokeThickness: 6,
+      }
+    ).setOrigin(0.5).setDepth(300).setAlpha(1);
+
+    scene.tweens.add({
+      targets: banner,
+      alpha: 0,
+      delay: 1700,
+      duration: 300,
+      onComplete: () => banner.destroy(),
+    });
+  }
+
+  // ── Existing helpers (retained from Phase 11) ──────────────────────────────
+
   _applyUpgradeValues(upgrade, levelData) {
-    if (!levelData.values) return;
+    if (!levelData?.values) return;
     const stats = this.scene.playerStats;
     for (const [stat, val] of Object.entries(levelData.values)) {
       stats.modify(stat, val, upgrade.isPercent || false);
@@ -306,7 +454,7 @@ export class UpgradeManager {
   }
 
   _removeUpgradeValues(upgrade, levelData) {
-    if (!levelData.values) return;
+    if (!levelData?.values) return;
     const stats = this.scene.playerStats;
     for (const [stat, val] of Object.entries(levelData.values)) {
       if (upgrade.isPercent) {
@@ -319,7 +467,6 @@ export class UpgradeManager {
 
   _applyDefenseUpgrade(upgrade, levelData, newLevel, oldLevel) {
     if (upgrade.special === 'maxhp') {
-      // Also heal 1 HP on pickup
       this.scene.hp = Math.min(this.scene.hp + 1, this.scene.playerMaxHP);
     }
     if (upgrade.special === 'voidShield') {
@@ -333,18 +480,15 @@ export class UpgradeManager {
       this.pulsarBurstDamage = levelData.burstDamage || 0;
     }
     if (upgrade.special === 'undying') {
-      this.undyingUsed = false; // Reset on upgrade
+      this.undyingUsed = false;
     }
-
-    // Refresh shield current to new max
-    if (levelData.values?.playerShield !== undefined) {
+    if (levelData?.values?.playerShield !== undefined) {
       this.scene.playerShieldCurrent = this.scene.playerShield;
     }
   }
 
   _applySpecialPassive(upgrade, levelData, newLevel) {
     if (upgrade.special === 'singularity') {
-      // DMG_MULT_CAP removed in Phase 10 — multiplier is now unbounded (UPGR-01)
       this.dmgMultiplier = levelData.dmgMultiplier || 1.0;
     }
     if (upgrade.special === 'targetingAI') {
@@ -365,7 +509,6 @@ export class UpgradeManager {
 
     switch (upgrade.special) {
       case 'cosmicRebirth':
-        // Full HP + 30% all stats
         scene.hp = scene.playerMaxHP;
         stats.addPercent('playerDamage', 0.30);
         stats.addPercent('playerFireRate', 0.30);
@@ -376,11 +519,9 @@ export class UpgradeManager {
         break;
 
       case 'supernova':
-        // 20s invincible + 500% DMG
         scene.isInvulnerable = true;
-        const origDamage = scene.playerDamage;
         stats.addPercent('playerDamage', 5.0);
-        scene.time.paused = false; // Ensure timer works
+        scene.time.paused = false;
         scene.time.delayedCall(20000, () => {
           scene.isInvulnerable = false;
           stats.removePercent('playerDamage', 5.0);
@@ -388,22 +529,20 @@ export class UpgradeManager {
         break;
 
       case 'godModeCore':
-        // +5 Max HP, +5 Shield, x2 DMG, -50% Cooldown
         stats.addFlat('playerMaxHP', 5);
         stats.addFlat('playerShield', 5);
-        stats.addPercent('playerDamage', 1.0); // x2
+        stats.addPercent('playerDamage', 1.0);
         stats.addFlat('playerCooldown', 0.50);
         scene.hp = Math.min(scene.hp + 5, scene.playerMaxHP);
         scene.playerShieldCurrent = scene.playerShield;
         break;
 
       case 'arsenal':
-        // Activate all base weapons at level 1
+        // Activate all W-series weapons at level 1
         if (scene.weaponManager) {
-          const baseWeapons = ['B01', 'B02', 'B03', 'B04', 'P01', 'P02', 'P03', 'P08', 'R01', 'R02', 'R04'];
-          for (const wid of baseWeapons) {
-            if (!scene.weaponManager.weapons.has(wid)) {
-              scene.weaponManager.addWeapon(wid, 1);
+          for (const id of Object.keys(WEAPON_CONFIGS)) {
+            if (!scene.weaponManager.weapons?.has(id)) {
+              scene.weaponManager.addWeapon?.(id, 1);
             }
           }
         }
@@ -417,7 +556,6 @@ export class UpgradeManager {
 
       let matched = false;
       if (synergy.pair[0] === '_ANY_RED' && synergy.pair[1] === '_ANY_GOLD') {
-        // Special: any RED + any GOLD
         const hasRed = [...this.ownedUpgrades.keys()].some((id) => {
           const u = UPGRADES.find((up) => up.id === id);
           return u && u.rarity === 'RED';
@@ -521,7 +659,6 @@ export class UpgradeManager {
     if (isCrit) {
       dmg *= 2;
       dmg += this.critDmgBonus;
-      // Singularity Engine L3: crits deal x3 total
       if (this.dmgMultiplier >= 2.5) {
         dmg = baseDamage * 3 + this.critDmgBonus;
       }
@@ -532,7 +669,6 @@ export class UpgradeManager {
   // Roll crit using seeded random
   rollCrit() {
     let critChance = this.scene.playerCrit || 0.05;
-    // Crit Cascade bonus
     critChance += this.critChainCount * this.critCascadeBonus;
     critChance = Math.min(critChance, 1.0);
     const isCrit = this.random() < critChance;
@@ -567,7 +703,7 @@ export class UpgradeManager {
 
     this.undyingUsed = true;
     const upgrade = UPGRADES.find((u) => u.id === 'R03');
-    const reviveHP = upgrade.levels[level - 1].reviveHP || 1;
+    const reviveHP = upgrade?.levels[level - 1]?.reviveHP || 1;
     this.scene.hp = reviveHP;
     this.scene.isInvulnerable = true;
 
@@ -599,13 +735,11 @@ export class UpgradeManager {
     if (this.deathNovaChance <= 0) return;
     if (this.random() >= this.deathNovaChance) return;
 
-    // Explosion at death position
     const damage = this.deathNovaDamage;
     const radius = 120 * (this.scene.playerBlastArea || 1.0);
 
     this.scene.explosions.play(x, y, 'enemy_explosion', 9, 0.15);
 
-    // Damage nearby enemies
     this.scene.enemies.getChildren().forEach((e) => {
       if (!e.active) return;
       const dx = e.x - x;
@@ -619,16 +753,23 @@ export class UpgradeManager {
           this.scene.explosions.play(e.x, e.y, 'enemy_explosion', 9, 0.12);
           e.destroy();
           this.scene.waveManager.onEnemyRemoved();
-          // Chain: check again for chaining
           this.checkDeathNova(e.x, e.y);
         }
       }
     });
   }
 
-  // Phase 11: Return current weapon loadout for HUD/pause display
+  /**
+   * Phase 13: Return current weapon loadout for HUD/pause display.
+   * Returns new format { weapons, passives } and legacy format { kill, control, assist }
+   * for backward compatibility with PauseMenu and ResultsScene.
+   */
   getLoadout() {
     return {
+      // Phase 13 format
+      weapons: Object.fromEntries(this.weaponSlots),
+      passives: Object.fromEntries(this.passiveSlots),
+      // Legacy format stubs (PauseMenu reads kill/control/assist)
       kill: [...this.killSlots.entries()].map(([id, lvl]) => ({ id, level: lvl, name: this._nameFor(id) })),
       control: [...this.controlSlots.entries()].map(([id, lvl]) => ({ id, level: lvl, name: this._nameFor(id) })),
       assist: [...this.assistSlots.entries()].map(([id, lvl]) => ({ id, level: lvl, name: this._nameFor(id) })),
@@ -640,21 +781,18 @@ export class UpgradeManager {
     return u ? u.name : id;
   }
 
-  // Phase 11: Wire Kill weapon activation — calls WeaponManager.activateKill()
+  // Phase 11 legacy stubs — kept to prevent build errors in GameScene.js/SandboxScene.js call sites
   _applyKillWeapon(upgrade, level) {
     if (this.scene.weaponManager) {
-      this.scene.weaponManager.activateKill(upgrade.id, level, this.scene);
+      this.scene.weaponManager.activateKill?.(upgrade.id, level, this.scene);
     }
   }
 
-  // Phase 11: Wire Control weapon activation — calls WeaponManager.activateControl()
   _applyControlWeapon(upgrade, level) {
     if (this.scene.weaponManager) {
-      this.scene.weaponManager.activateControl(upgrade.id, level, this.scene);
+      this.scene.weaponManager.activateControl?.(upgrade.id, level, this.scene);
     }
   }
 
-  // Phase 11 stubs — wired in later plan
-  _applyAssistWeapon(upgrade, level) { /* wired in later plan */ }
+  _applyAssistWeapon(upgrade, level) { /* no-op stub */ }
 }
-
