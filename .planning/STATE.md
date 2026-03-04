@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 12 of 12 (Boss Battle Redesign — IN PROGRESS)
-Plan: 2 of 6 in current phase — Plan 12-01 complete (DialogueOverlay system built + wired onto GameScene)
-Status: Phase 12 IN PROGRESS — Plans 12-00 + 12-01 done; DialogueOverlay ready for boss phase transitions
-Last activity: 2026-03-04 — Completed plan 12-01: DialogueOverlay.js created, GameScene.dialogueOverlay wired
+Plan: 3 of 6 in current phase — Plan 12-02 complete (Boss 1 + Boss 2 Phase 12 redesign)
+Status: Phase 12 IN PROGRESS — Plans 12-00/01/02 done; Boss 1 orbital mechanic + Boss 2 satellite turrets + shared DialogueOverlay transitions
+Last activity: 2026-03-04 — Completed plan 12-02: Boss 1 6s rhythm cycle + 4 orbital drones + Boss 2 9s cycle + satellite turrets + 3-phase transitions
 
 Progress: [██████████] 92%
 
@@ -207,5 +207,5 @@ Progress: [██████████] 92%
 ## Session Continuity
 
 Last session: 2026-03-04
-Stopped at: Completed 12-01-PLAN.md — DialogueOverlay.js created (portrait+name+dialogue+tap-hint, slide-in, 500ms grace, onDismiss callback); wired onto GameScene as this.dialogueOverlay.
+Stopped at: Completed 12-02-PLAN.md — Boss 1 Interceptor 3-phase redesign (6s rhythm cycle, orbital drones, telegraph) + Boss 2 Gunship 3-phase redesign (9s charge beam cycle, satellite turrets). 17/17 smoke test checks PASS.
 Resume file: None
