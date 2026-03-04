@@ -96,6 +96,8 @@ Progress: [██████████] 92%
 | Phase 13 P03 | 6 | 2 tasks | 3 files |
 | Phase 13 P04 | 5 | 2 tasks | 11 files |
 | Phase 13-survivor-io-weapon-overhaul P05 | 7 | 2 tasks | 11 files |
+| Phase 13-survivor-io-weapon-overhaul P06 | 11 | 2 tasks | 11 files |
+| Phase 13-survivor-io-weapon-overhaul P07 | 8 | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -203,6 +205,12 @@ Progress: [██████████] 92%
 - [Phase 13-05]: W13 ForwardBeam overrides update() for continuous beam pattern; damage accumulates via delta, not fire() interval
 - [Phase 13-05]: W16/W18 bounce via 16ms repeating addEvent + Phaser.Math.Clamp — prevents tunneling without Phaser restitution
 - [Phase 13-05]: W20 ArcDischarge chain lightning uses visited-Set + 250px CHAIN_RANGE for efficient O(n) chain per hop
+- [Phase 13-06]: W22 ExplosiveChain subscribes to scene.events 'enemyKilled' — getBaseInterval()=99999, onDestroy() removes listener cleanly
+- [Phase 13-06]: W26 SoulRing draws orbs directly on manager.aoeGraphics (cleared each frame) — zero persistent circle objects, no memory pressure
+- [Phase 13-06]: Orbital weapons use angle+trig pattern from OrbitalCannon.js: orbitAngle += speed*dt, position = player + polar(angle, radius)
+- [Phase 13-07]: W38 Slipstream overrides full update() — delta accumulation must reset to 0 when player stops; parent timer cannot handle this
+- [Phase 13-07]: W39 VoidCoil draws aura via manager.aoeGraphics (cleared each frame) not add.graphics() to avoid per-frame alloc
+- [Phase 13-07]: Freeze collision handler: _frozen data key gates CC to prevent re-application while already frozen; restores elite/baseTint correctly
 
 ### Roadmap Evolution
 
