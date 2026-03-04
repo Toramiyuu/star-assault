@@ -93,6 +93,7 @@ Progress: [██████████] 92%
 | Phase 11-weapon-redesign P08 | 5 | 2 tasks | 0 files |
 | Phase 13 P01 | 6 | 2 tasks | 19 files |
 | Phase 13-survivor-io-weapon-overhaul P02 | 9 | 2 tasks | 2 files |
+| Phase 13 P03 | 6 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -193,6 +194,8 @@ Progress: [██████████] 92%
 - [Phase 13]: WEAPON_REGISTRY exported from WeaponManager.js — plans 13-04 through 13-07 can replace stub entries without touching WeaponManager internals
 - [Phase 13]: LEGACY_WEAPON_CLASSES bridge retained — MainGun + B/P/R-series still functional until W-series plans replace them
 - [Phase 13-02]: upgrades.js: 40 W-series weapon entries (common/rare/epic) + 6 PS-series passives; killSlots/controlSlots/assistSlots retained as stub Maps for GameScene/SandboxScene backward compat; getLoadout() returns both new {weapons,passives} and legacy {kill,control,assist} stubs
+- [Phase 13-03]: facingAngle initialized to -PI/2 in GameScene.create() before weapon managers initialize — directional weapons never read undefined on frame 1
+- [Phase 13-03]: StarterSelectScene: no weapon exclusions from 40-weapon pool — all W-series weapons valid starters in auto-fire mode; starterWeaponId replaces starterKillId throughout
 
 ### Roadmap Evolution
 
