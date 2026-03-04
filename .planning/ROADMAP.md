@@ -167,7 +167,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 �
 | 10. Full Combat Rebalance | 0/9 | Complete    | 2026-03-02 |
 | 11. Weapon Redesign | 8/10 | Complete    | 2026-03-04 |
 | 12. Boss Battle Redesign | 3/6 | In Progress|  |
-| 13. Survivor.io Weapon Overhaul | 4/9 | In Progress|  |
+| 13. Survivor.io Weapon Overhaul | 5/9 | In Progress|  |
 
 ### Phase 8: Balance Audit
 
@@ -295,7 +295,7 @@ Plans:
 **Goal:** Players experience a true Survivor.io-style weapon system — all 40 weapons auto-fire on independent timers, directional weapons respond to movement, 360-degree enemy pressure from all 4 screen edges, and a 5-slot weapon cap with evolution at level 5
 **Requirements**: WEAPON-OVERHAUL-01, WEAPON-OVERHAUL-02, WEAPON-OVERHAUL-03, WEAPON-OVERHAUL-04, WEAPON-OVERHAUL-05, WEAPON-OVERHAUL-06, WEAPON-OVERHAUL-07
 **Depends on:** Phase 12
-**Plans:** 4/9 plans executed
+**Plans:** 5/9 plans executed
 
 Plans:
 - [ ] 13-01-PLAN.md — Infrastructure: delete K/C/A weapon files, create src/config/weapons.js (40-weapon registry), rewrite WeaponManager with WEAPON_REGISTRY + stub entries

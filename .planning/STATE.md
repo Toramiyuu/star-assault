@@ -95,6 +95,7 @@ Progress: [██████████] 92%
 | Phase 13-survivor-io-weapon-overhaul P02 | 9 | 2 tasks | 2 files |
 | Phase 13 P03 | 6 | 2 tasks | 3 files |
 | Phase 13 P04 | 5 | 2 tasks | 11 files |
+| Phase 13-survivor-io-weapon-overhaul P05 | 7 | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -199,6 +200,9 @@ Progress: [██████████] 92%
 - [Phase 13-03]: StarterSelectScene: no weapon exclusions from 40-weapon pool — all W-series weapons valid starters in auto-fire mode; starterWeaponId replaces starterKillId throughout
 - [Phase 13]: W02 PlasmaAura overrides update() (not fire()) — aura accumulator must run every frame, getBaseInterval()=99999 prevents inherited timer from firing
 - [Phase 13]: W03 IonStrike uses scene.add.graphics() temp overlay for lightning bolt — aoeGraphics clears every frame making it unsuitable for temporary bolt visuals
+- [Phase 13-05]: W13 ForwardBeam overrides update() for continuous beam pattern; damage accumulates via delta, not fire() interval
+- [Phase 13-05]: W16/W18 bounce via 16ms repeating addEvent + Phaser.Math.Clamp — prevents tunneling without Phaser restitution
+- [Phase 13-05]: W20 ArcDischarge chain lightning uses visited-Set + 250px CHAIN_RANGE for efficient O(n) chain per hop
 
 ### Roadmap Evolution
 
