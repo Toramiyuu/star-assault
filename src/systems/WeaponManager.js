@@ -28,6 +28,18 @@ import { W08_SeekerWand } from '../weapons/W08_SeekerWand.js';
 import { W09_PhantomNeedles } from '../weapons/W09_PhantomNeedles.js';
 import { W10_Railgun } from '../weapons/W10_Railgun.js';
 
+// ─── W11-W20 weapon imports (Plan 13-05) ─────────────────────────────────────
+import { W11_SpreadCannon } from '../weapons/W11_SpreadCannon.js';
+import { W12_LaserCross } from '../weapons/W12_LaserCross.js';
+import { W13_ForwardBeam } from '../weapons/W13_ForwardBeam.js';
+import { W14_PlasmaWhip } from '../weapons/W14_PlasmaWhip.js';
+import { W15_PlasmaTorch } from '../weapons/W15_PlasmaTorch.js';
+import { W16_PlasmaOrb } from '../weapons/W16_PlasmaOrb.js';
+import { W17_SeekingDisk } from '../weapons/W17_SeekingDisk.js';
+import { W18_RicochetRound } from '../weapons/W18_RicochetRound.js';
+import { W19_BeamLancer } from '../weapons/W19_BeamLancer.js';
+import { W20_ArcDischarge } from '../weapons/W20_ArcDischarge.js';
+
 // ─── Stub class — used for all W01-W40 until real classes are wired ──────────
 
 class WeaponStub extends WeaponSubsystem {
@@ -53,16 +65,16 @@ export const WEAPON_REGISTRY = new Map([
   ['W08', W08_SeekerWand],     // Seeker Wand
   ['W09', W09_PhantomNeedles], // Phantom Needles
   ['W10', W10_Railgun],        // Railgun
-  ['W11', WeaponStub], // Spread Cannon
-  ['W12', WeaponStub], // Laser Cross
-  ['W13', WeaponStub], // Forward Beam
-  ['W14', WeaponStub], // Plasma Whip
-  ['W15', WeaponStub], // Plasma Torch
-  ['W16', WeaponStub], // Plasma Orb
-  ['W17', WeaponStub], // Seeking Disk
-  ['W18', WeaponStub], // Ricochet Round
-  ['W19', WeaponStub], // Beam Lancer
-  ['W20', WeaponStub], // Arc Discharge
+  ['W11', W11_SpreadCannon],  // Spread Cannon — 5-bullet fan in facing direction
+  ['W12', W12_LaserCross],    // Laser Cross — 4-directional piercing beams
+  ['W13', W13_ForwardBeam],   // Forward Beam — sustained beam in facing direction
+  ['W14', W14_PlasmaWhip],    // Plasma Whip — alternating L/R melee arc
+  ['W15', W15_PlasmaTorch],   // Plasma Torch — rapid-fire cone
+  ['W16', W16_PlasmaOrb],     // Plasma Orb — bouncing ball (wall reflection)
+  ['W17', W17_SeekingDisk],   // Seeking Disk — auto-return projectile
+  ['W18', W18_RicochetRound], // Ricochet Round — infinite-pierce bouncing bullet
+  ['W19', W19_BeamLancer],    // Beam Lancer — dual parallel piercing projectiles
+  ['W20', W20_ArcDischarge],  // Arc Discharge — chain lightning
   ['W21', WeaponStub], // Shock Net
   ['W22', WeaponStub], // Explosive Chain
   ['W23', WeaponStub], // Orbital Drones
