@@ -150,6 +150,7 @@ export class QuarantineBuoy extends ControlWeaponBase {
     for (const [enemy] of buoy.stuckEnemies) {
       if (enemy?.active) {
         enemy.setData('quarantined', false);
+        if (enemy?.active) enemy.clearTint();
       }
     }
     buoy.stuckEnemies.clear();
@@ -211,6 +212,7 @@ export class QuarantineBuoy extends ControlWeaponBase {
       if (enemy?.active) {
         enemy.setData('quarantined', false);
         enemy.setData('quarantineWobble', null);
+        if (enemy?.active) enemy.clearTint();
       }
     }
     buoy.stuckEnemies.clear();
@@ -314,6 +316,7 @@ export class QuarantineBuoy extends ControlWeaponBase {
         }
         if (now >= stuckData.releaseTime) {
           enemy.setData('quarantined', false);
+          if (enemy?.active) enemy.clearTint();
           buoy.stuckEnemies.delete(enemy);
         } else {
           simultaneouslyStuck++;
@@ -334,6 +337,8 @@ export class QuarantineBuoy extends ControlWeaponBase {
         const dist = Math.hypot(e.x - buoy.x, e.y - buoy.y);
         if (dist <= stickR) {
           e.setData('quarantined', true);
+          e.clearTint();
+          e.setTint(0xFF8800); // orange: visually marks quarantined enemies
           buoy.stuckEnemies.set(e, { releaseTime: now + STICK_DURATION });
           buoy.stuckCount++;
           simultaneouslyStuck++;
