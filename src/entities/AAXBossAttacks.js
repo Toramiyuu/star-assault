@@ -69,13 +69,19 @@ export function updateAttackCycleP1(boss, delta) {
     boss._mouthFired2 = false;
     boss._diveTelegraphed = false;
     boss._diveStarted = false;
+    // Phase 12: increment cycle counter; spawn orbitals after 2nd cycle
+    boss._alexCycleCount = (boss._alexCycleCount || 0) + 1;
+    if (boss._alexCycleCount === 2 && !boss._alexOrbitalsSpawned) {
+      boss._spawnAlexOrbitals(4);
+    }
   }
 }
 
 // ---------------------------------------------------------------------------
-// Phase 2 rhythm cycle — faster version of Phase 1 + additions:
-//   Laser at 1800ms (not 2500), Spiral Burst every 5000ms,
-//   Scream Blast every 3rd cycle, Horn Beam every cycle.
+// Phase 2 rhythm cycle — 6-second cycle (Phase 12: tightened from 8200ms to 6000ms):
+//   Dual Laser Cross at 1750ms, Mouth x2 + Horn Beam at 2000-2800ms,
+//   Dive telegraph at 3600ms, reset at 6000ms.
+//   Spiral Burst every 5000ms independently, Scream Blast every 3 cycles.
 // ---------------------------------------------------------------------------
 export function updateAttackCycleP2(boss, delta) {
   if (!boss._isPhase2) return;
@@ -84,15 +90,15 @@ export function updateAttackCycleP2(boss, delta) {
   boss._p2ScreamTimer = (boss._p2ScreamTimer || 0) + delta;
   const t = boss._rhythmTimer;
 
-  // Laser fires faster in Phase 2
-  if (t < 1800) {
+  // Phase 12: Dual Laser Cross fires faster
+  if (t < 1750) {
     if (!boss._laserFired) {
       boss._laserFired = true;
-      fireLasers(boss);
+      fireDualLaserCross(boss);
     }
-  } else if (t < 2100) {
+  } else if (t < 2000) {
     boss._laserFired = false;
-  } else if (t < 2900) {
+  } else if (t < 2800) {
     // Mouth Spread x2
     if (!boss._mouthFired1) {
       boss._mouthFired1 = true;
@@ -107,20 +113,20 @@ export function updateAttackCycleP2(boss, delta) {
       boss._hornBeamFired = true;
       fireHornBeam(boss);
     }
-  } else if (t < 3700) {
+  } else if (t < 3600) {
     boss._mouthFired1 = false;
     boss._mouthFired2 = false;
     boss._hornBeamFired = false;
-  } else if (t < 4500) {
+  } else if (t < 4400) {
     // Dive telegraph
     if (!boss._diveTelegraphed) {
       boss._diveTelegraphed = true;
       boss._rhythmDiveRequested = true;
     }
-  } else if (t < 6200) {
+  } else if (t < 6000) {
     // dive executing
   } else {
-    // reset cycle
+    // reset cycle — 6-second cycle
     boss._rhythmTimer = 0;
     boss._laserFired = false;
     boss._mouthFired1 = false;
@@ -141,6 +147,39 @@ export function updateAttackCycleP2(boss, delta) {
   if (boss._p2ScreamTimer > 15000) {
     boss._p2ScreamTimer = 0;
     fireScreamBlast(boss);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 12: Dual Laser Cross — fires left+right laser beams simultaneously
+// plus a horizontal fan sweep for cross-pattern coverage.
+// ---------------------------------------------------------------------------
+export function fireDualLaserCross(boss) {
+  if (!boss.sprite?.active) return;
+  // First laser beam pair
+  fireLasers(boss);
+  // Second laser beam pair 50ms later (staggered visual, not double-same-frame cost)
+  boss.scene.time.delayedCall(50, () => {
+    if (boss.active) fireLasers(boss);
+  });
+  // Horizontal sweep: 3-bullet downward fan centered at boss
+  const cx = boss.sprite.x;
+  const cy = boss.sprite.y + 80;
+  const speed = 300;
+  for (let i = 0; i < 3; i++) {
+    const vx = (i - 1) * 200; // -200, 0, +200 — angled spread
+    const b = boss.scene.enemyBullets.get(cx + vx * 0.1, cy);
+    if (!b) continue;
+    b.setActive(true).setVisible(true).setScale(0.35).setTintFill(0xff2200);
+    b.body.enable = true;
+    b.setVelocity(vx, speed);
+    b.body.setSize(b.width * 0.5, b.height * 0.5);
+    b.update = function () {
+      if (this.y > GAME.HEIGHT + 60 || this.x < -60 || this.x > GAME.WIDTH + 60) {
+        this.setActive(false).setVisible(false);
+        this.body.enable = false;
+      }
+    };
   }
 }
 

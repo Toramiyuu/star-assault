@@ -7,7 +7,7 @@ import {
   updateAttackCycleP1,
   updateAttackCycleP2,
 } from "./AAXBossAttacks.js";
-import { triggerHornModeTransition, defeatBoss } from "./AAXBossHornMode.js";
+import { triggerHornModeTransition, defeatBoss, cleanupAlexOrbitals } from "./AAXBossHornMode.js";
 import { buildHUD, redrawHUDFill } from "./AAXBossHUD.js";
 import {
   updateAura,
@@ -85,12 +85,24 @@ export class AAXBoss {
 
     // Phase 4 Fury Mode (triggered at 50% of Horn Mode HP)
     this._furyStarted = false;
+
+    // Phase 12: Alex orbital face-drones (Phase 1) and corrupted orbitals (Horn Mode)
+    this._alexCycleCount = 0;
+    this._alexOrbitals = [];
+    this._alexOrbitalGroup = null;
+    this._alexOrbitalAngleOffset = 0;
+    this._alexOrbitalsSpawned = false;
+    this._alexOrbitalFloorActive = false;
+    this._alexHornOrbitalSpawned = false;
+    this._alexHornOrbitals = [];
+    this._alexHornOrbitalGroup = null;
   }
 
   spawn(hp, instant) {
     this.active = true;
     this.hp = hp;
     this.maxHP = hp;
+    this._alexOrbitalFloor = Math.floor(hp * 0.75); // 2250 for 3000 HP
     this.phase = 1;
     const scene = this.scene;
 
@@ -163,6 +175,8 @@ export class AAXBoss {
     updateLaserCollisions(this);
     this._checkBulletHits();
     this._checkPlayerCollision();
+    // Phase 12: update Alex orbital face-drones and Horn Mode corrupted orbitals
+    this._updateAlexOrbitals(delta);
     if (!this.entryComplete || this.cutsceneActive) return;
     this._updateDive(time, delta);
 
@@ -468,6 +482,15 @@ export class AAXBoss {
     this.scene.scoreManager.shotsHit++;
     const damage = bullet.getData('damage') || this.scene.playerDamage || 1;
     const isCrit = bullet.getData('isCrit') || false;
+
+    // Phase 12: Orbital HP floor — clamp at floor while Phase 1 orbitals are active
+    if (this._alexOrbitalFloorActive && this.hp - damage < this._alexOrbitalFloor) {
+      this.hp = this._alexOrbitalFloor;
+      this._redrawHUDFill();
+      this._checkPhase();
+      return;
+    }
+
     this.hp -= damage;
     if (this.hp % 50 === 0) console.log("[BOSS] HP:", this.hp, "/", this.maxHP);
     this.sprite.setTint(0xff0000);
@@ -488,6 +511,13 @@ export class AAXBoss {
     // Fury Mode: triggers when Horn Mode HP drops below 50% of maxHP
     if (this.hornModeActive && !this._furyStarted && this.hp < this.maxHP * 0.5) {
       this._startFury();
+      // Phase 12: spawn corrupted orbitals 1.5s after Fury triggers
+      if (!this._alexHornOrbitalSpawned) {
+        this._alexHornOrbitalSpawned = true;
+        this.scene.time.delayedCall(1500, () => {
+          if (this.active) this._spawnHornOrbitals(2);
+        });
+      }
     }
     redrawHUDFill(this);
     if (this.hp <= 0) this.defeat();
@@ -528,6 +558,207 @@ export class AAXBoss {
     // 6. Update HUD HP bar (4 phases for AAXBoss)
     this.scene.hud?.showBossHP?.(this.hp, this.maxHP, 4);
   }
+
+  // ─── Phase 12: Alex Orbital Methods ────────────────────────────────────────
+
+  _spawnAlexOrbitals(count = 4) {
+    if (!this.active || !this.sprite?.active) return;
+    this._alexOrbitalGroup = this.scene.physics.add.group();
+    this.scene.orbitalGroup = this._alexOrbitalGroup;
+
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      const ox = this.sprite.x + Math.cos(angle) * 280;
+      const oy = this.sprite.y + Math.sin(angle) * 280;
+
+      let sprite;
+      if (this.scene.textures.exists('boss01_flight_0')) {
+        sprite = this.scene.physics.add.image(ox, oy, 'boss01_flight_0');
+      } else {
+        sprite = this.scene.physics.add.image(ox, oy, '__DEFAULT');
+      }
+      sprite.setScale(0.10).setDepth(11).setTintFill(0xaa44ff);
+      sprite.body.enable = true;
+      if (sprite.body?.setSize) {
+        sprite.body.setSize(sprite.width * 0.6, sprite.height * 0.6);
+      }
+      this._alexOrbitalGroup.add(sprite);
+
+      this._alexOrbitals.push({ sprite, angle, hp: 150, dead: false, _fireTimer: 0 });
+    }
+
+    // Wire overlaps with player bullets
+    this.scene.physics.add.overlap(
+      this.scene.playerBullets,
+      this._alexOrbitalGroup,
+      (bullet, orbSprite) => this._onAlexOrbitalHit(bullet, orbSprite)
+    );
+    if (this.scene.weaponManager?.weaponBullets) {
+      this.scene.physics.add.overlap(
+        this.scene.weaponManager.weaponBullets,
+        this._alexOrbitalGroup,
+        (bullet, orbSprite) => this._onAlexOrbitalHit(bullet, orbSprite)
+      );
+    }
+
+    this._alexOrbitalsSpawned = true;
+    this._alexOrbitalFloorActive = true;
+    this.scene.cameras.main.flash(300, 100, 0, 255);
+    this.scene.showFloatingText?.(GAME.WIDTH / 2, 500, 'ESCORT DEPLOYED!', '#aa44ff');
+  }
+
+  _spawnHornOrbitals(count = 2) {
+    if (!this.active || !this.sprite?.active) return;
+    this._alexHornOrbitalGroup = this.scene.physics.add.group();
+
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      const ox = this.sprite.x + Math.cos(angle) * 180;
+      const oy = this.sprite.y + Math.sin(angle) * 180;
+
+      let sprite;
+      if (this.scene.textures.exists('boss01_flight_0')) {
+        sprite = this.scene.physics.add.image(ox, oy, 'boss01_flight_0');
+      } else {
+        sprite = this.scene.physics.add.image(ox, oy, '__DEFAULT');
+      }
+      sprite.setScale(0.08).setDepth(11).setTintFill(0xff4400);
+      sprite.body.enable = true;
+      if (sprite.body?.setSize) {
+        sprite.body.setSize(sprite.width * 0.6, sprite.height * 0.6);
+      }
+      this._alexHornOrbitalGroup.add(sprite);
+
+      this._alexHornOrbitals.push({ sprite, angle, hp: 100, dead: false, _fireTimer: 0 });
+    }
+
+    // Wire overlaps — no HP floor, corrupted orbitals are secondary threats
+    this.scene.physics.add.overlap(
+      this.scene.playerBullets,
+      this._alexHornOrbitalGroup,
+      (bullet, orbSprite) => this._onAlexHornOrbitalHit(bullet, orbSprite)
+    );
+    if (this.scene.weaponManager?.weaponBullets) {
+      this.scene.physics.add.overlap(
+        this.scene.weaponManager.weaponBullets,
+        this._alexHornOrbitalGroup,
+        (bullet, orbSprite) => this._onAlexHornOrbitalHit(bullet, orbSprite)
+      );
+    }
+
+    this.scene.cameras.main.flash(300, 255, 68, 0);
+    this.scene.showFloatingText?.(GAME.WIDTH / 2, 500, 'FINAL FORM!', '#ff4400');
+  }
+
+  _updateAlexOrbitals(delta) {
+    // Update Phase 1 face-drones
+    if (this._alexOrbitalsSpawned && this._alexOrbitals.length > 0) {
+      this._alexOrbitalAngleOffset += delta * 0.0008;
+      for (const orb of this._alexOrbitals) {
+        if (orb.dead || !orb.sprite?.active) continue;
+        const ox = this.sprite.x + Math.cos(orb.angle + this._alexOrbitalAngleOffset) * 280;
+        const oy = this.sprite.y + Math.sin(orb.angle + this._alexOrbitalAngleOffset) * 280;
+        orb.sprite.setPosition(ox, oy);
+        orb.sprite.rotation += delta * 0.002;
+        orb._fireTimer = (orb._fireTimer || 0) + delta;
+        if (orb._fireTimer > 2500) {
+          orb._fireTimer = 0;
+          this._fireOrbitalShot(ox, oy);
+          this.scene.time.delayedCall(80, () => {
+            if (this.active && !orb.dead) this._fireOrbitalShot(ox, oy);
+          });
+        }
+      }
+    }
+
+    // Update Horn Mode corrupted orbitals (faster rotation, shorter fire interval)
+    if (this._alexHornOrbitals.length > 0) {
+      // Use a separate angle offset for horn orbitals (faster)
+      this._alexHornOrbitalAngleOffset = (this._alexHornOrbitalAngleOffset || 0) + delta * 0.0015;
+      for (const orb of this._alexHornOrbitals) {
+        if (orb.dead || !orb.sprite?.active) continue;
+        const ox = this.sprite.x + Math.cos(orb.angle + this._alexHornOrbitalAngleOffset) * 180;
+        const oy = this.sprite.y + Math.sin(orb.angle + this._alexHornOrbitalAngleOffset) * 180;
+        orb.sprite.setPosition(ox, oy);
+        orb.sprite.rotation += delta * 0.003;
+        orb._fireTimer = (orb._fireTimer || 0) + delta;
+        if (orb._fireTimer > 1800) {
+          orb._fireTimer = 0;
+          this._fireOrbitalShot(ox, oy);
+        }
+      }
+    }
+  }
+
+  _fireOrbitalShot(ox, oy) {
+    if (!this.active) return;
+    const player = this.scene.player;
+    if (!player?.active) return;
+    const angle = Math.atan2(player.y - oy, player.x - ox);
+    const b = this.scene.enemyBullets.get(ox, oy);
+    if (!b) return;
+    b.setActive(true).setVisible(true).setScale(0.3).setTintFill(0xaa44ff);
+    b.body.enable = true;
+    b.setVelocity(Math.cos(angle) * 260, Math.sin(angle) * 260);
+    b.body.setSize(b.width * 0.5, b.height * 0.5);
+    b.update = function () {
+      if (this.y > GAME.HEIGHT + 60 || this.y < -60 || this.x < -60 || this.x > GAME.WIDTH + 60) {
+        this.setActive(false).setVisible(false);
+        this.body.enable = false;
+      }
+    };
+  }
+
+  _onAlexOrbitalHit(bullet, orbSprite) {
+    if (!bullet.active || !orbSprite.active) return;
+    const damage = bullet.getData('damage') || this.scene.playerDamage || 1;
+    bullet.setActive(false).setVisible(false);
+    if (bullet.body) bullet.body.enable = false;
+
+    const orb = this._alexOrbitals.find(o => o.sprite === orbSprite);
+    if (!orb || orb.dead) return;
+    orb.hp -= damage;
+    if (orb.hp <= 0) {
+      orb.dead = true;
+      this.scene.explosions?.play(orbSprite.x, orbSprite.y, 'enemy_explosion', 5, 0.15);
+      orbSprite.destroy();
+      // Check if all orbitals are dead
+      const alive = this._alexOrbitals.filter(o => !o.dead);
+      if (alive.length === 0) {
+        this._liftAlexOrbitalFloor();
+      }
+    }
+  }
+
+  _onAlexHornOrbitalHit(bullet, orbSprite) {
+    if (!bullet.active || !orbSprite.active) return;
+    const damage = bullet.getData('damage') || this.scene.playerDamage || 1;
+    bullet.setActive(false).setVisible(false);
+    if (bullet.body) bullet.body.enable = false;
+
+    const orb = this._alexHornOrbitals.find(o => o.sprite === orbSprite);
+    if (!orb || orb.dead) return;
+    orb.hp -= damage;
+    if (orb.hp <= 0) {
+      orb.dead = true;
+      this.scene.explosions?.play(orbSprite.x, orbSprite.y, 'enemy_explosion', 5, 0.15);
+      orbSprite.destroy();
+      // Check if all horn orbitals are dead
+      const alive = this._alexHornOrbitals.filter(o => !o.dead);
+      if (alive.length === 0) {
+        this.scene.showFloatingText?.(GAME.WIDTH / 2, 500, 'CORRUPTED SHIELDS CLEARED!', '#ffcc00');
+      }
+    }
+  }
+
+  _liftAlexOrbitalFloor() {
+    this._alexOrbitalFloorActive = false;
+    this._alexOrbitalsSpawned = false;
+    this.scene.cameras.main.flash(200, 255, 255, 0);
+    this.scene.showFloatingText?.(GAME.WIDTH / 2, 500, 'ESCORT ELIMINATED!', '#ffcc00');
+  }
+
+  // ─── End Phase 12 Orbital Methods ───────────────────────────────────────────
 
   defeat() {
     defeatBoss(this);

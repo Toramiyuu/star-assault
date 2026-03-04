@@ -96,9 +96,8 @@ function _playFrameSequence(boss, frameCount, frameDelay, onComplete) {
 function _startHornMode(boss) {
   boss.hornModeActive = true;
   boss._isPhase2 = true;
-  boss.cutsceneActive = false;
-  boss.scene.cutscenePlaying = false;
-  boss.hp = boss.maxHP;
+  // Keep cutsceneActive = true until DialogueOverlay is dismissed
+  // (triggerHornModeTransition set it to true; we re-enter here for the overlay)
   boss.animFrame = 0;
   boss.phase = 4;
   boss.lastLaserTime = -10000;
@@ -122,7 +121,8 @@ function _startHornMode(boss) {
   boss._p2SpiralTimer = 0;
   boss._p2ScreamTimer = 0;
   boss._p2CycleCount = 0;
-  boss._redrawHUDFill();
+  // Set Horn Mode HP pool (half of original maxHP)
+  boss.hornModeMaxHP = boss.hornModeMaxHP || Math.floor(boss.maxHP * 0.5);
 
   if (boss.sprite?.active && boss.scene.textures.exists("aax-expressions")) {
     boss.sprite.setTexture("aax-expressions", 0);
@@ -136,18 +136,67 @@ function _startHornMode(boss) {
 
   boss.announcePhase(4);
 
-  // If a level-up was queued during the cutscene (because time.paused would have
-  // frozen the horn mode delayedCall chain), fire it now that the cutscene is done.
-  if (boss.scene.upgradeManager?._queuedLevelUp) {
-    boss.scene.upgradeManager._queuedLevelUp = false;
-    boss.scene.time.delayedCall(800, () => {
-      boss.scene.upgradeManager.triggerCardSelection();
-    });
+  // Phase 12: Layer DialogueOverlay AFTER the existing YOU'LL BE LUCKY! cutscene
+  // cutsceneActive stays true until player dismisses the overlay
+  boss.cutsceneActive = true;
+  boss.scene.cutscenePlaying = true;
+  boss.scene.dialogueOverlay?.show({
+    portrait: 'boss01_flight_0',
+    name: 'DEVIL ALEX',
+    lines: ["You thought that was a fight? Now we begin."],
+    onDismiss: () => {
+      // HP refill to Horn Mode pool (locked decision)
+      boss.maxHP = boss.hornModeMaxHP;
+      boss.hp = boss.maxHP;
+      boss.cutsceneActive = false;
+      boss.scene.cutscenePlaying = false;
+      boss._redrawHUDFill();
+      // Fire any queued level-up now that cutscene is fully done
+      if (boss.scene.upgradeManager?._queuedLevelUp) {
+        boss.scene.upgradeManager._queuedLevelUp = false;
+        boss.scene.time.delayedCall(800, () => {
+          boss.scene.upgradeManager.triggerCardSelection();
+        });
+      }
+    }
+  });
+}
+
+export function cleanupAlexOrbitals(boss) {
+  // Destroy Phase 1 face-drones
+  if (boss._alexOrbitals) {
+    for (const orb of boss._alexOrbitals) {
+      if (orb.sprite?.active) orb.sprite.destroy();
+    }
+    boss._alexOrbitals = [];
   }
+  if (boss._alexOrbitalGroup) {
+    boss._alexOrbitalGroup.destroy(true);
+    boss._alexOrbitalGroup = null;
+  }
+  boss._alexOrbitalsSpawned = false;
+  boss._alexOrbitalFloorActive = false;
+
+  // Destroy Horn Mode corrupted orbitals
+  if (boss._alexHornOrbitals) {
+    for (const orb of boss._alexHornOrbitals) {
+      if (orb.sprite?.active) orb.sprite.destroy();
+    }
+    boss._alexHornOrbitals = [];
+  }
+  if (boss._alexHornOrbitalGroup) {
+    boss._alexHornOrbitalGroup.destroy(true);
+    boss._alexHornOrbitalGroup = null;
+  }
+
+  boss.cutsceneActive = false;
+  boss.scene.cutscenePlaying = false;
 }
 
 export function defeatBoss(boss) {
   console.warn("[BOSS] DEFEATED — hp:", boss.hp);
+  // Phase 12: clean up all orbital drones before defeat sequence
+  cleanupAlexOrbitals(boss);
   boss.active = false;
   boss.scene.audio.playBossDeathScream();
   const pts = boss.scene.scoreManager.addBossKill(
