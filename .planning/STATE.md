@@ -92,6 +92,7 @@ Progress: [██████████] 92%
 | Phase 11-weapon-redesign P07 | 4 | 2 tasks | 4 files |
 | Phase 11-weapon-redesign P08 | 5 | 2 tasks | 0 files |
 | Phase 13 P01 | 6 | 2 tasks | 19 files |
+| Phase 13-survivor-io-weapon-overhaul P02 | 9 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -191,6 +192,7 @@ Progress: [██████████] 92%
 - [Phase 13]: Keep activateKill/activateControl/triggerActive as no-op stubs — prevents build errors from GameScene.js and SandboxScene.js call sites during Phase 13 migration
 - [Phase 13]: WEAPON_REGISTRY exported from WeaponManager.js — plans 13-04 through 13-07 can replace stub entries without touching WeaponManager internals
 - [Phase 13]: LEGACY_WEAPON_CLASSES bridge retained — MainGun + B/P/R-series still functional until W-series plans replace them
+- [Phase 13-02]: upgrades.js: 40 W-series weapon entries (common/rare/epic) + 6 PS-series passives; killSlots/controlSlots/assistSlots retained as stub Maps for GameScene/SandboxScene backward compat; getLoadout() returns both new {weapons,passives} and legacy {kill,control,assist} stubs
 
 ### Roadmap Evolution
 
