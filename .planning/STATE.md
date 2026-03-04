@@ -94,6 +94,7 @@ Progress: [██████████] 92%
 | Phase 13 P01 | 6 | 2 tasks | 19 files |
 | Phase 13-survivor-io-weapon-overhaul P02 | 9 | 2 tasks | 2 files |
 | Phase 13 P03 | 6 | 2 tasks | 3 files |
+| Phase 13 P04 | 5 | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -196,6 +197,8 @@ Progress: [██████████] 92%
 - [Phase 13-02]: upgrades.js: 40 W-series weapon entries (common/rare/epic) + 6 PS-series passives; killSlots/controlSlots/assistSlots retained as stub Maps for GameScene/SandboxScene backward compat; getLoadout() returns both new {weapons,passives} and legacy {kill,control,assist} stubs
 - [Phase 13-03]: facingAngle initialized to -PI/2 in GameScene.create() before weapon managers initialize — directional weapons never read undefined on frame 1
 - [Phase 13-03]: StarterSelectScene: no weapon exclusions from 40-weapon pool — all W-series weapons valid starters in auto-fire mode; starterWeaponId replaces starterKillId throughout
+- [Phase 13]: W02 PlasmaAura overrides update() (not fire()) — aura accumulator must run every frame, getBaseInterval()=99999 prevents inherited timer from firing
+- [Phase 13]: W03 IonStrike uses scene.add.graphics() temp overlay for lightning bolt — aoeGraphics clears every frame making it unsuitable for temporary bolt visuals
 
 ### Roadmap Evolution
 
