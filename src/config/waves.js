@@ -69,30 +69,30 @@ export const ANNOUNCE_DURATION_MS = 2000;      // Wave X text display time
 // Boss wave shape:
 //   waveNum, boss (key string), duration: 0, enemies: []
 
-// Spawn density targets (post 3-shot spread balance pass):
-//   Wave 1 goal: ~20 enemies visible at once, each takes 3-4 salvos to kill
-//   Wave 11 goal: ~40+ enemies, screen constantly full
+// Spawn density targets (Phase 13 Survivor.io rebalance):
+//   Wave 1 goal: 3-4 enemies max — player has 1 weapon at L1, needs breathing room
+//   Wave 11 goal: ~40+ enemies, screen constantly full (player has 4-5 weapons by now)
 export const WAVE_CONFIGS = [
-  // ── Wave 1: Grunts only ───────────────────────────────────────────────────
+  // ── Wave 1: Grunts only — very gentle start ───────────────────────────────
   {
     waveNum: 1,
     duration: 75000,
-    spawnInterval: 700,
-    minAlive: 12,
+    spawnInterval: 3000,
+    minAlive: 3,
     hpMultiplier: 1.0,
     contactRusherRatio: 0.0,
     enemies: [
       { type: 'grunt', weight: 1 },
     ],
   },
-  // ── Wave 2: Grunts — 10% rushers ──────────────────────────────────────────
+  // ── Wave 2: Grunts — slightly more ────────────────────────────────────────
   {
     waveNum: 2,
     duration: 75000,
-    spawnInterval: 650,
-    minAlive: 15,
+    spawnInterval: 2500,
+    minAlive: 5,
     hpMultiplier: 1.1,
-    contactRusherRatio: 0.1,
+    contactRusherRatio: 0.0,
     enemies: [
       { type: 'grunt', weight: 1 },
     ],
@@ -101,10 +101,10 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 3,
     duration: 75000,
-    spawnInterval: 600,
-    minAlive: 18,
+    spawnInterval: 2000,
+    minAlive: 8,
     hpMultiplier: 1.2,
-    contactRusherRatio: 0.15,
+    contactRusherRatio: 0.1,
     enemies: [
       { type: 'grunt', weight: 3 },
       { type: 'zigzagger', weight: 2 },
@@ -122,8 +122,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 5,
     duration: 75000,
-    spawnInterval: 550,
-    minAlive: 30,
+    spawnInterval: 1800,
+    minAlive: 12,
     hpMultiplier: 1.5,
     contactRusherRatio: 0.15,
     enemies: [
@@ -136,8 +136,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 6,
     duration: 75000,
-    spawnInterval: 500,
-    minAlive: 33,
+    spawnInterval: 1500,
+    minAlive: 16,
     hpMultiplier: 2.0,
     contactRusherRatio: 0.2,
     enemies: [
@@ -151,8 +151,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 7,
     duration: 75000,
-    spawnInterval: 450,
-    minAlive: 35,
+    spawnInterval: 1200,
+    minAlive: 20,
     hpMultiplier: 2.5,
     contactRusherRatio: 0.2,
     enemies: [
@@ -175,8 +175,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 9,
     duration: 75000,
-    spawnInterval: 400,
-    minAlive: 30,
+    spawnInterval: 900,
+    minAlive: 25,
     hpMultiplier: 3.0,
     contactRusherRatio: 0.25,
     enemies: [
@@ -191,8 +191,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 10,
     duration: 75000,
-    spawnInterval: 380,
-    minAlive: 40,
+    spawnInterval: 700,
+    minAlive: 30,
     hpMultiplier: 3.5,
     contactRusherRatio: 0.25,
     enemies: [
@@ -207,8 +207,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 11,
     duration: 75000,
-    spawnInterval: 350,
-    minAlive: 50,
+    spawnInterval: 550,
+    minAlive: 40,
     hpMultiplier: 4.0,
     contactRusherRatio: 0.3,
     enemies: [

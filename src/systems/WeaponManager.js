@@ -180,8 +180,7 @@ export class WeaponManager {
     // Shared graphics for AoE/laser effects
     this.aoeGraphics = this.scene.add.graphics().setDepth(15);
 
-    // Always start with main gun
-    this.addWeapon('MAIN', 1);
+    // Phase 13: no default weapon — GameScene adds the player's chosen starter weapon
   }
 
   /**
