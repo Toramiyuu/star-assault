@@ -306,6 +306,10 @@ export class WaveManager {
 
     const aliveCount = this.getAliveCount();
 
+    // Density cap — never exceed 250 enemies alive simultaneously
+    const MAX_ENEMIES_ALIVE = 250;
+    if (aliveCount >= MAX_ENEMIES_ALIVE) return;
+
     // During crescendo, ignore minAlive floor — spawn aggressively on interval
     if (this._inCrescendo) {
       if (this.spawnElapsed >= this._currentSpawnInterval) {
@@ -512,33 +516,28 @@ export class WaveManager {
   }
 
   getEdgeSpawnPosition() {
-    // Vertical shooter: bias heavily toward top. 75% top, 25% split left/right.
-    // No bottom spawns — enemies should never appear below the player.
+    // Survivor.io: equal 25% probability from all 4 edges.
+    // Creates 360° pressure — players can no longer camp one side.
     const roll = this.random();
-    const player = this.scene.player;
     let x, y;
 
-    if (roll < 0.75) {
-      // top
-      x = this.random() * GAME.WIDTH;
-      y = -60;
-    } else if (roll < 0.875) {
-      // left
-      x = -60;
-      y = 80 + this.random() * (GAME.HEIGHT * 0.5);
+    if (roll < 0.25) {
+      x = this.random() * GAME.WIDTH; y = -60;               // top
+    } else if (roll < 0.50) {
+      x = this.random() * GAME.WIDTH; y = GAME.HEIGHT + 60;  // bottom
+    } else if (roll < 0.75) {
+      x = -60; y = this.random() * GAME.HEIGHT;              // left
     } else {
-      // right
-      x = GAME.WIDTH + 60;
-      y = 80 + this.random() * (GAME.HEIGHT * 0.5);
+      x = GAME.WIDTH + 60; y = this.random() * GAME.HEIGHT;  // right
     }
 
-    // Never spawn within 100px of player
-    if (player?.active) {
-      const dist = Math.hypot(x - player.x, y - player.y);
-      if (dist < 100) {
-        const angle = Math.atan2(y - player.y, x - player.x);
-        x = player.x + Math.cos(angle) * 120;
-        y = player.y + Math.sin(angle) * 120;
+    // Safety exclusion: never spawn within 150px of player
+    if (this.scene.player?.active) {
+      const dist = Math.hypot(x - this.scene.player.x, y - this.scene.player.y);
+      if (dist < 150) {
+        const angle = Math.atan2(y - this.scene.player.y, x - this.scene.player.x);
+        x = this.scene.player.x + Math.cos(angle) * 180;
+        y = this.scene.player.y + Math.sin(angle) * 180;
       }
     }
 
@@ -709,13 +708,13 @@ export class WaveManager {
       }
     }
 
-    // Safety cleanup: destroy enemies that get very far off-screen
-    const margin = 600;
+    // Safety cleanup: destroy enemies that wander far off any edge.
+    // 4-edge spawning means bottom-spawners can drift off the top too.
     if (
-      enemy.x < -margin ||
-      enemy.x > GAME.WIDTH + margin ||
-      enemy.y < -margin ||
-      enemy.y > GAME.HEIGHT + margin
+      enemy.x < -600 ||
+      enemy.x > GAME.WIDTH + 600 ||
+      enemy.y < -600 ||
+      enemy.y > GAME.HEIGHT + 600
     ) {
       const marginExh = enemy.getData('exhaustSprite');
       if (marginExh) marginExh.destroy();
