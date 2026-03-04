@@ -165,7 +165,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 �
 | 8. Balance Audit | 1/1 | Complete   | 2026-03-02 |
 | 9. Area Defense Mechanics | 0/5 | Not started | - |
 | 10. Full Combat Rebalance | 0/9 | Complete    | 2026-03-02 |
-| 11. Weapon Redesign | 8/8 | Complete   | 2026-03-03 |
+| 11. Weapon Redesign | 8/10 | Gap closure in progress | 2026-03-03 |
 | 12. Boss Battle Redesign | 0/TBD | Not started | - |
 
 ### Phase 8: Balance Audit
@@ -234,21 +234,23 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. StarterSelectScene shows 3 RNG Kill weapon cards before every run; player picks 1 to start with
   2. 8 Kill weapons (K01-K08) each have 3 behavior-evolving levels — each level adds new mechanic, not just stat inflation
-  3. 8 Control weapons (C01-C08) apply named status effects (Slowed/Repelled/Pulled/Frozen/Scrambled/Tethered/Corroded/Stasis) visible on enemies
+  3. 8 Control weapons (C01-C08) apply status effects visible on enemies (tidalLocked=cyan rope, scrambled=yellow flicker, quarantined=orange tint, stitchPartner=magenta thread, frozen=blue tint at L3, overridden=blue tint ally)
   4. At least 6 Control×Kill synergy pairs are active: Kill weapons deal bonus damage to enemies bearing the matching Control status
   5. Slot cap is enforced: player cannot hold more than 3 unique types per category (Kill/Control/Assist) — card draws filter accordingly
   6. Pause screen shows current loadout (3 Kill/3 Control/3 Assist slots with names and level pips); Results screen shows final build
-**Plans**: 8 plans
+**Plans**: 10 plans
 
 Plans:
-- [ ] 11-01-PLAN.md — upgrades.js rewrite (K01-K08 + C01-C08 cards, category/assistGroup fields on Assist cards); UpgradeManager slot tracking (killSlots/controlSlots/assistGroups Maps, drawCards filter, applyUpgrade routing, getLoadout())
-- [ ] 11-02-PLAN.md — Kill weapons K01-K04: ChainShot + ScatterBurst (Task 1), PulseRing + SeekerSwarm + WeaponManager K01-K04 registry (Task 2)
-- [ ] 11-03-PLAN.md — Kill weapons K05-K08: VoidLance + SweepBeam (Task 1), OrbitalStriker + NovaBomb + WeaponManager K05-K08 registry (Task 2)
-- [ ] 11-04-PLAN.md — ControlWeaponBase + ControlManager (Task 1); C01 SlowField + C02 RepelBurst + C03 GravityPull + C04 FrostVeil (Task 2)
-- [ ] 11-05-PLAN.md — C05 ScrambleWave + C06 TetherNet (Task 1); C07 CorrosionCloud + C08 StasisPulse + ControlManager C05-C08 registry (Task 2)
-- [ ] 11-06-PLAN.md — StarterSelectScene + MenuScene routing + main.js registration (Task 1); GameScene: ControlManager init, starterKill wiring, PassiveCCManager retirement (Task 2)
-- [ ] 11-07-PLAN.md — UpgradeCardUI category badges [K]/[C]/[A] (Task 1); PauseMenu loadout panel + ResultsScene build summary (Task 2)
-- [ ] 11-08-PLAN.md — Human visual QA checkpoint: StarterSelectScene, Kill weapons, slot caps, Control auras, badges, loadout panel, build summary, no JS errors
+- [x] 11-01-PLAN.md — upgrades.js rewrite (K01-K08 + C01-C08 cards, category/assistGroup fields on Assist cards); UpgradeManager slot tracking (killSlots/controlSlots/assistGroups Maps, drawCards filter, applyUpgrade routing, getLoadout())
+- [x] 11-02-PLAN.md — Kill weapons K01-K04: ChainShot + ScatterBurst (Task 1), PulseRing + SeekerSwarm + WeaponManager K01-K04 registry (Task 2)
+- [x] 11-03-PLAN.md — Kill weapons K05-K08: VoidLance + SweepBeam (Task 1), OrbitalStriker + NovaBomb + WeaponManager K05-K08 registry (Task 2)
+- [x] 11-04-PLAN.md — ControlWeaponBase + ControlManager (Task 1); C01 SlowField + C02 RepelBurst + C03 GravityPull + C04 FrostVeil (Task 2)
+- [x] 11-05-PLAN.md — C05 ScrambleWave + C06 TetherNet (Task 1); C07 CorrosionCloud + C08 StasisPulse + ControlManager C05-C08 registry (Task 2)
+- [x] 11-06-PLAN.md — StarterSelectScene + MenuScene routing + main.js registration (Task 1); GameScene: ControlManager init, starterKill wiring, PassiveCCManager retirement (Task 2)
+- [x] 11-07-PLAN.md — UpgradeCardUI category badges [K]/[C]/[A] (Task 1); PauseMenu loadout panel + ResultsScene build summary (Task 2)
+- [x] 11-08-PLAN.md — Human visual QA checkpoint: StarterSelectScene, Kill weapons, slot caps, Control auras, badges, loadout panel, build summary, no JS errors
+- [ ] 11-09-PLAN.md — Gap closure: fix weaponHit event format mismatch (GameSceneCollisions emits bare enemy; EchoChamber/SignalScramble expect {enemy,damage} wrapper); add QuarantineBuoy stuck-enemy orange tint
+- [ ] 11-10-PLAN.md — Gap closure: implement 3 runtime synergy bonuses (C01+K01 tidalLocked 2x debt rate; C05+K02 stitchPartner +50% detonation radius; C03+K05 Ripcord sets echoBoostActive on EchoChamber zone)
 
 ### Phase 12: Boss Battle Redesign
 
