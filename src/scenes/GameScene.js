@@ -556,7 +556,7 @@ export class GameScene extends Scene {
   resetPlayer() {
     if (this.weaponManager.activeKillWeapons) { for(const[,w] of this.weaponManager.activeKillWeapons) w.onDestroy?.(); this.weaponManager.activeKillWeapons.clear(); }
     if (this.weaponManager.activeControlWeapons) { for(const[,w] of this.weaponManager.activeControlWeapons) w.onDestroy?.(); this.weaponManager.activeControlWeapons.clear(); }
-    this.playerStats.reset(); this.upgradeManager.ownedUpgrades=new Map(); this.upgradeManager.killSlots=new Map(); this.upgradeManager.controlSlots=new Map(); this.upgradeManager.assistSlots=new Map();
+    this.playerStats.reset(); this.upgradeManager.ownedUpgrades=new Map(); this.upgradeManager.killSlots=new Map(); this.upgradeManager.controlSlots=new Map(); this.upgradeManager.assistSlots=new Map(); this.upgradeManager.weaponSlots=new Map(); this.upgradeManager.passiveSlots=new Map();
     this.hp=this.playerCurrentHP||this.playerMaxHP||5; this.killStreak=0; this.killStreakBonus=0;
     this.sandboxPanel?.onReset?.();
   }
