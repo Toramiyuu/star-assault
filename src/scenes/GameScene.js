@@ -28,6 +28,9 @@ import { FloatingTextManager } from "../ui/FloatingTextManager.js";
 import { PauseMenu } from "../ui/PauseMenu.js";
 import { DialogueOverlay } from "../ui/DialogueOverlay.js";
 import { PassiveCCManager } from "../systems/PassiveCCManager.js";
+import { SandboxPanel } from "../ui/SandboxPanel.js";
+import { UPGRADES } from "../config/upgrades.js";
+import { ENEMY_TYPES } from "../config/waves.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -44,8 +47,8 @@ export class GameScene extends Scene {
     const seed = data?.seed || "starassault-default";
     this.random = createSeededRandom(seed);
     this.devMode = data?.dev || false;
-    // Phase 11-06: starter Kill weapon selected in StarterSelectScene; fallback K01 for dev/debug
-    const starterKillId = data?.starterKillId || 'K01';
+    // Phase 13-03: starter weapon selected in StarterSelectScene from full 40-weapon pool
+    const { starterWeaponId } = data || {};
 
     this.scoreManager = new ScoreManager();
     this.score = 0;
@@ -56,6 +59,9 @@ export class GameScene extends Scene {
     this.lastFireTime = 0;
     this.touchTarget = null;
     this.shieldActive = false;
+    this._freezeEnemies = false;
+    // Phase 13-03: directional weapons read this; default facing up
+    this.facingAngle = -Math.PI / 2;
 
     // Upgrade system
     this.playerStats = new PlayerStats(this);
@@ -93,10 +99,13 @@ export class GameScene extends Scene {
     createPlayer(this);
     this.createBulletGroups();
     this.weaponManager.init();
-    // Phase 11-06: activate chosen starter Kill weapon at level 1
-    this.weaponManager.activateKill(starterKillId, 1, this);
-    // Seed killSlots so UpgradeManager knows the starter slot is occupied
-    this.upgradeManager?.killSlots?.set(starterKillId, 1);
+    // Phase 13-03: activate chosen starter weapon from full 40-weapon pool
+    if (starterWeaponId) {
+      this.weaponManager.addWeapon(starterWeaponId, 1);
+      this.upgradeManager.weaponSlots.set(starterWeaponId, 1);
+      this.upgradeManager.ownedUpgrades.set(starterWeaponId, 1); // CRITICAL — both maps
+    }
+    // No fallback: if no starterWeaponId, player gets their first weapon from the initial level-up
     this.enemies = this.physics.add.group({ runChildUpdate: false });
 
     this.powerups = new PowerUpManager(this, this.random);
@@ -121,8 +130,9 @@ export class GameScene extends Scene {
         .setScrollFactor(0);
     }
 
-    // Phase 11-06: Mobile ACT button — bottom-right corner, triggers active weapon
-    this._actBtn = this._createActButton();
+    if (this.devMode) {
+      this.sandboxPanel = new SandboxPanel(this);
+    }
 
     this.showCountdown(() => {
       this.audio.resume();
@@ -164,73 +174,6 @@ export class GameScene extends Scene {
     });
   }
 
-  /**
-   * Phase 11-06: Create the mobile ACT button at bottom-right.
-   * Orange circle + "ACT" label; pointerdown triggers weaponManager.triggerActive().
-   * Guard: if no active weapon is registered, triggerActive() is a no-op (WeaponManager handles this).
-   */
-  _createActButton() {
-    const RADIUS = 44;
-    const BX = 80;                 // bottom-left
-    const BY = GAME.HEIGHT - 100;
-
-    const circle = this.add.graphics().setDepth(200).setScrollFactor(0);
-    circle.fillStyle(0xff8800, 0.75);
-    circle.fillCircle(BX, BY, RADIUS);
-    circle.lineStyle(2, 0xffcc44, 0.9);
-    circle.strokeCircle(BX, BY, RADIUS);
-
-    const label = this.add
-      .text(BX, BY - 8, 'ACT', {
-        fontFamily: 'Arial',
-        fontSize: '20px',
-        color: '#ffffff',
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5)
-      .setDepth(201)
-      .setScrollFactor(0);
-
-    // Keyboard hint below label
-    this.add
-      .text(BX, BY + 14, '[F]', {
-        fontFamily: 'Arial',
-        fontSize: '13px',
-        color: '#ffcc44',
-      })
-      .setOrigin(0.5)
-      .setDepth(201)
-      .setScrollFactor(0);
-
-    // Touch zone — slightly larger than visual circle for ease of tapping
-    const hitZone = this.add.zone(BX, BY, RADIUS * 2.5, RADIUS * 2.5)
-      .setDepth(202)
-      .setScrollFactor(0)
-      .setInteractive({ useHandCursor: true });
-
-    hitZone.on('pointerdown', () => {
-      if (!this.upgradePaused && !this.isGameOver) {
-        const fired = this.weaponManager?.triggerActive();
-        if (!fired) this._flashActButtonPassive();
-      }
-    });
-
-    this._actButtonLabel = label;
-    return { circle, label, hitZone };
-  }
-
-  /** Brief "PASSIVE" flash on ACT button when F is pressed but no active weapon is equipped. */
-  _flashActButtonPassive() {
-    const lbl = this._actButtonLabel;
-    if (!lbl?.active || lbl._passiveFlashing) return;
-    lbl._passiveFlashing = true;
-    lbl.setText('PASSIVE').setColor('#aaaaaa');
-    this.time.delayedCall(900, () => {
-      if (lbl.active) { lbl.setText('ACT').setColor('#ffffff'); }
-      lbl._passiveFlashing = false;
-    });
-  }
-
   createBulletGroups() {
     this.playerBullets = this.physics.add.group({
       defaultKey: "player_bullet_1",
@@ -268,12 +211,6 @@ export class GameScene extends Scene {
       const key = e.key.toUpperCase();
       if (!this._devKeyState[key]) {
         this._devKeyState[key] = true;
-        // Phase 11: active weapon button ('F' key) — highest-priority active weapon
-        if (key === 'F' && !this.upgradePaused && !this.isGameOver) {
-          const fired = this.weaponManager?.triggerActive();
-          if (!fired) this._flashActButtonPassive();
-          return; // do not pass 'F' to dev tools
-        }
         handleDevKey(this, key);
       }
     };
@@ -534,10 +471,96 @@ export class GameScene extends Scene {
       window.removeEventListener("keyup", this._onDevKeyUp);
     }
     if (this.floatingText) this.floatingText.reset();
-    // PassiveCCManager retired in Phase 11 — no destroy() needed
     window.__pauseGame = null;
     this.pauseMenu = null;
+    if (this.sandboxPanel) { this.sandboxPanel.destroy(); this.sandboxPanel = null; }
+    this.time.timeScale = 1.0;
+    if (this.physics?.world) this.physics.world.timeScale = 1.0;
   }
+
+  // ── Sandbox dev panel API ────────────────────────────────────────────────
+
+  equipWeapon(id, level) {
+    if (id.startsWith('K')) { this.weaponManager.activateKill(id, level, this); this.upgradeManager?.killSlots?.set(id, level); }
+    else if (id.startsWith('C')) { this.weaponManager.activateControl(id, level, this); this.upgradeManager?.controlSlots?.set(id, level); }
+    else { this.weaponManager.addWeapon(id, level); }
+  }
+
+  removeWeapon(id) {
+    if (id.startsWith('K')) {
+      const w = this.weaponManager.activeKillWeapons?.get(id);
+      if (w) { w.onDestroy?.(); this.weaponManager.activeKillWeapons.delete(id); this.upgradeManager?.killSlots?.delete(id); }
+    } else if (id.startsWith('C')) {
+      const w = this.weaponManager.activeControlWeapons?.get(id);
+      if (w) { w.onDestroy?.(); this.weaponManager.activeControlWeapons.delete(id); this.upgradeManager?.controlSlots?.delete(id); }
+    } else { this.weaponManager.removeWeapon(id); }
+  }
+
+  applyUpgrade(id, level) {
+    this._removeSandboxUpgrade(id);
+    for (let l = 1; l <= level; l++) this.upgradeManager.applyUpgrade(id);
+  }
+
+  removeUpgrade(id) { this._removeSandboxUpgrade(id); }
+
+  _removeSandboxUpgrade(id) {
+    const cur = this.upgradeManager.ownedUpgrades.get(id) || 0;
+    if (!cur) return;
+    const saved = new Map();
+    for (const [uid, lvl] of this.upgradeManager.ownedUpgrades) {
+      if (uid === id) continue;
+      const u = UPGRADES.find(u => u.id === uid);
+      if (u && (u.category === 'kill' || u.category === 'control')) continue;
+      saved.set(uid, lvl);
+    }
+    this.playerStats.reset();
+    this.hp = this.playerCurrentHP || this.playerMaxHP || 5;
+    this.upgradeManager.ownedUpgrades = new Map([...this.upgradeManager.ownedUpgrades].filter(([uid]) => {
+      const u = UPGRADES.find(u => u.id === uid); return u && (u.category === 'kill' || u.category === 'control');
+    }));
+    for (const [uid, lvl] of saved) for (let l = 1; l <= lvl; l++) this.upgradeManager.applyUpgrade(uid);
+  }
+
+  spawnEnemy(type, count) {
+    const SCALES = { grunt:0.08, zigzagger:0.09, diver:0.10, formation_leader:0.12, bomber:0.11 };
+    for (let i = 0; i < count; i++) {
+      const def = ENEMY_TYPES[type]; if (!def) continue;
+      const x = 100 + Math.random() * (GAME.WIDTH - 200);
+      const y = 80 + Math.random() * (GAME.HEIGHT * 0.30);
+      const key = def.sprites[Math.floor(Math.random() * def.sprites.length)];
+      const e = this.enemies.create(x, y, key);
+      e.setScale(SCALES[type] || 0.08); e.body.setSize(e.width*0.6, e.height*0.6);
+      e.setData('spriteKey', key); e.setData('faction', def.faction||'ufo'); e.setData('enemyType', type);
+      e.setData('hp', def.hp); e.setData('maxHP', def.hp); e.setData('speed', def.speed);
+      e.setData('damaged', false); e.setData('isElite', false); e.setData('hpMultiplier', 1);
+      e.setData('shield', def.shield||0); e.setData('maxShield', def.shield||0);
+      e.setData('fireRate', def.fireRate + Math.random()*500); e.setData('lastFireTime', 0);
+      e.setData('spawnTime', this.time.now);
+      if (type === 'diver') e.setData('dived', false);
+      if (type === 'bomber') { e.setData('bomberState','approach'); e.setData('telegraphStart',0); }
+      const faction = def.faction||'ufo';
+      const exh = this.add.image(x, y, `cp_${faction}_exh_0`).setDepth(8).setAlpha(0.85).setScale(0.12);
+      e.setData('exhaustSprite', exh); e.setData('exhaustFrame', 0); e.setData('exhaustTimer', 0);
+      e.setData('exhaustFrameCount', faction==='ufo'?7:10);
+    }
+  }
+
+  clearEnemies() {
+    this.enemies.getChildren().forEach(e => { const exh=e.getData('exhaustSprite'); if(exh) exh.destroy(); e.destroy(); });
+  }
+
+  setGodMode(on) { this.godMode = on; }
+  setSlowMo(on) { const s=on?0.25:1.0; this.time.timeScale=s; if(this.physics?.world) this.physics.world.timeScale=s; }
+  setFreezeEnemies(on) { this._freezeEnemies = on; }
+  openUpgradeCards() { this.upgradeManager.triggerCardSelection(); }
+  resetPlayer() {
+    if (this.weaponManager.activeKillWeapons) { for(const[,w] of this.weaponManager.activeKillWeapons) w.onDestroy?.(); this.weaponManager.activeKillWeapons.clear(); }
+    if (this.weaponManager.activeControlWeapons) { for(const[,w] of this.weaponManager.activeControlWeapons) w.onDestroy?.(); this.weaponManager.activeControlWeapons.clear(); }
+    this.playerStats.reset(); this.upgradeManager.ownedUpgrades=new Map(); this.upgradeManager.killSlots=new Map(); this.upgradeManager.controlSlots=new Map(); this.upgradeManager.assistSlots=new Map();
+    this.hp=this.playerCurrentHP||this.playerMaxHP||5; this.killStreak=0; this.killStreakBonus=0;
+    this.sandboxPanel?.onReset?.();
+  }
+  _cleanupAndReturn() { if(this.sandboxPanel){this.sandboxPanel.destroy();this.sandboxPanel=null;} this.scene.start('Menu'); }
 
   updateAimAngle() {
     if (!this.player?.active) return;
@@ -571,7 +594,7 @@ export class GameScene extends Scene {
     this.waveManager.update(time, delta);
     this.boss.update(time, delta);
     this.enemies.getChildren().forEach((e) => {
-      if (e.active) this.waveManager.updateEnemy(e, time);
+      if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);
     });
 
     // Shield recharge
