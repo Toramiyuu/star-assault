@@ -193,6 +193,7 @@ Progress: [██████████] 92%
 - Phase 1.1 inserted after Phase 1: HUD Layout Rethink — reposition/resize HUD based on Survivor.io best practices; current HUD too small (URGENT)
 - Phase 3.1 inserted after Phase 3: Visual Asset Utilization — player ship distinction, per-enemy craftpix sprite sets, weapon directionality, engine exhaust effects, per-set death animations, shooting effects (INSERTED)
 - Phase 7 added: Wave Pacing & Scoring Rebalance — revisit wave durations, enemy spawn rates, difficulty curve, and scoring system
+- Phase 13 added: Survivor.io Weapon Overhaul — replace K/C/A 24-weapon system with auto-fire 40-weapon pool, 5 slots, 5 levels, evolution mechanic, facing-direction weapons, all-4-edge enemy spawning
 
 ### Pending Todos
 

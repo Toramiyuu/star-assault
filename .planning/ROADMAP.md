@@ -288,3 +288,13 @@ Plans:
 - [ ] 07-05-PLAN.md — Alex Final Boss Phase 2 redesign: choreographed 8s attack rhythm in Phase 1; Dark Souls-esque HP-refill transformation at 25%; enhanced Phase 2 attack set
 - [ ] 07-06-PLAN.md — ScoreManager: streak multiplier + letter grade + wave-clear bonus; HUD live score counter; ResultsScene craftpix You_Win panel + letter grade + "See you tomorrow!"
 - [ ] 07-07-PLAN.md — Full 40-card upgrade redesign: power-ceiling compliance (DAMAGE_CAP=60), AoE weight increases, cumulative-values audit, synergy reference consistency
+
+### Phase 13: Survivor.io Weapon Overhaul — replace K/C/A 24-weapon system with auto-fire 40-weapon pool, 5 slots, 5 levels, evolution mechanic, facing-direction weapons, all-4-edge enemy spawning
+
+**Goal:** [To be planned]
+**Requirements**: TBD
+**Depends on:** Phase 12
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 13 to break down)
