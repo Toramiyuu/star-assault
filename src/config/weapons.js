@@ -41,6 +41,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: 'PS02', // Defense passive
     source: 'Garlic (Vampire Survivors)',
     description: 'Constant damage aura, no projectile',
+    starterEligible: false, // support weapon — pairs with a damage dealer
   },
   W03: {
     id: 'W03',
@@ -49,6 +50,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Lightning Ring (VS / Halls of Torment)',
     description: 'Random enemy hit every 4s',
+    starterEligible: false, // too slow and unreliable solo at L1
   },
   W04: {
     id: 'W04',
@@ -57,6 +59,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Troll Bomb (Vampire Survivors)',
     description: 'Full-screen area wipe, 12s cooldown',
+    starterEligible: false, // 12s cooldown, nothing happens in first 12s
   },
   W05: {
     id: 'W05',
@@ -65,6 +68,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Seismic Repulsor (Deep Rock Galactic: Survivors)',
     description: 'Knockback pulse every 2s',
+    starterEligible: false, // no damage, only pushes
   },
 
   // ─── Auto-targeting (W06–W09) ─────────────────────────────────────────────
@@ -209,6 +213,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Combust (Death Must Die)',
     description: 'Killed enemies explode, cascades to nearby',
+    starterEligible: false, // needs kills to trigger — useless until you already have a damage weapon
   },
 
   // ─── Orbital / summon (W23–W27) ───────────────────────────────────────────
@@ -227,6 +232,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Guardian (Survivor.io)',
     description: '3 panels orbit player, intercept bullets',
+    starterEligible: false, // pure defense, useless vs melee grunts
   },
   W25: {
     id: 'W25',
@@ -235,6 +241,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Void Power (Survivor.io)',
     description: 'Black hole + shield generator orbiting player',
+    starterEligible: false, // no direct damage solo
   },
   W26: {
     id: 'W26',
@@ -269,6 +276,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Modular Mine (Survivor.io)',
     description: 'Proximity mines deployed every 3s',
+    starterEligible: false, // 1s arm delay + 3s deploy, dead in wave 1 before first mine activates
   },
   W30: {
     id: 'W30',
@@ -301,6 +309,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Arcane Rift (Halls of Torment)',
     description: 'Deploys rift zone at current player position',
+    starterEligible: false, // slow DoT, enemies walk through before significant damage
   },
 
   // ─── Status / DoT (W34–W37) ───────────────────────────────────────────────
@@ -311,6 +320,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Combust (Death Must Die)',
     description: 'Fire zones linger at kill positions',
+    starterEligible: false, // triggered on kills — needs another weapon to get first kill
   },
   W35: {
     id: 'W35',
@@ -327,6 +337,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'EMP (Deep Rock Galactic: Survivors)',
     description: 'Disables enemy bullets 3s, no direct damage',
+    starterEligible: false, // zero damage — useless vs melee enemies in early waves
   },
   W37: {
     id: 'W37',
@@ -335,6 +346,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Poison (Death Must Die)',
     description: 'Stacking DoT cloud',
+    starterEligible: false, // DoT too weak at L1, dies before stacks build
   },
 
   // ─── Movement-interactive (W38–W40) ───────────────────────────────────────
@@ -345,6 +357,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Thousand Edge (Vampire Survivors)',
     description: 'Fires in movement direction',
+    starterEligible: false, // fires only while moving — confusing mechanic as first weapon
   },
   W39: {
     id: 'W39',
@@ -353,6 +366,7 @@ export const WEAPON_CONFIGS = {
     evolutionPassive: null,
     source: 'Hailstorm (Halls of Torment)',
     description: 'Builds power while moving, detonates when stopped',
+    starterEligible: false, // requires learning charge mechanic, bad first impression
   },
   W40: {
     id: 'W40',

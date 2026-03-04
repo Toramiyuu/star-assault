@@ -34,8 +34,8 @@
             display: flex;
             flex-direction: column;
             gap: 5px;
-            flex: 1;
-            max-width: 60%;
+            flex-shrink: 0;
+            min-width: 0;
         }
         .bar-row { display: flex; align-items: center; gap: 5px; }
         .bar-label {
@@ -83,22 +83,28 @@
         }
         .pip.filled-shield.recharging { animation: shield-pip-pulse 0.7s ease-in-out infinite; }
 
-        /* Wave label (centre of top bar) */
+        /* Wave label */
         #wave-text {
             font-size: 12px;
             font-weight: bold;
             color: #777;
             white-space: nowrap;
-            flex-shrink: 0;
         }
 
-        /* Score + streak (right side of top bar) */
-        .hud-right {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            gap: 1px;
-            flex-shrink: 0;
+        /* Score */
+        #score-text {
+            font-size: 12px;
+            font-weight: bold;
+            color: #fff;
+            white-space: nowrap;
+        }
+
+        /* Streak */
+        #streak-text {
+            font-size: 11px;
+            font-weight: bold;
+            color: #fff;
+            white-space: nowrap;
         }
 
         /* Pause button */
@@ -107,35 +113,22 @@
             border: 1px solid rgba(255,255,255,0.25);
             border-radius: 6px;
             color: #fff;
-            font-size: 16px;
+            font-size: 14px;
             line-height: 1;
             padding: 4px 8px;
             cursor: pointer;
-            flex-shrink: 0;
-            margin-left: 8px;
             opacity: 0.8;
         }
         #pause-btn:active { opacity: 0.5; }
-        #score-text {
-            font-size: 20px;
-            font-weight: bold;
-            color: #fff;
-            line-height: 1;
-        }
-        #streak-text {
-            font-size: 11px;
-            font-weight: bold;
-            color: #fff;
-            white-space: nowrap;
-        }
 
         /* XP row (inside top bar, below HP pips) */
+        #xp-label { color: #FF8800; }
         #xp-level {
             font-size: 10px;
             font-weight: bold;
             color: #FF8800;
             white-space: nowrap;
-            min-width: 28px;
+            width: 16px;
             text-align: right;
             flex-shrink: 0;
         }
@@ -155,6 +148,15 @@
             transition: width 0.2s ease-out;
         }
 
+        /* Right group: wave + score + pause — all right-justified */
+        .hud-right-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+            flex-shrink: 0;
+        }
+
     </style>
 </head>
 <body>
@@ -169,16 +171,17 @@
                 <div class="pip-row" id="hp-pips"></div>
             </div>
             <div class="bar-row">
-                <span id="xp-level">LV 0</span>
+                <span class="bar-label" id="xp-label">LV</span>
                 <div id="xp-track"><div id="xp-fill"></div></div>
+                <span id="xp-level">0</span>
             </div>
         </div>
-        <div id="wave-text">WAVE 1</div>
-        <div class="hud-right">
+        <div class="hud-right-group">
+            <div id="wave-text">WAVE 1</div>
             <div id="score-text">0</div>
             <div id="streak-text"></div>
+            <button id="pause-btn" onclick="window.__pauseGame?.()">⏸</button>
         </div>
-        <button id="pause-btn" onclick="window.__pauseGame?.()">⏸</button>
     </div>
 
     <script type="module" src="/src/main.js"></script>

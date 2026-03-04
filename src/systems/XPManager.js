@@ -24,10 +24,11 @@ export class XPManager {
 
   getThreshold() {
     // Calibrated for 20-30 enemy density at 75s waves
-    // Target: ~1 level per wave early-game, 2-3 per wave mid/late
-    if (this.level < 5) return 120;           // Levels 1-5: 120 XP each
-    if (this.level < 10) return 180;          // Levels 6-10: 180 XP each
-    return 250 + (this.level - 10) * 30;      // Levels 11+: graceful slow (250, 280, 310...)
+    // Survivor.io pacing: level up every ~4 kills early, scaling up mid/late
+    if (this.level < 5)  return 40;           // Levels 1-5:  ~3-4 grunt kills per level
+    if (this.level < 10) return 80;           // Levels 6-10: ~6-7 kills per level
+    if (this.level < 15) return 140;          // Levels 11-15
+    return 200 + (this.level - 15) * 20;     // Levels 16+: gradual slow
   }
 
   getXPForEnemy(enemyType) {

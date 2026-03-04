@@ -209,7 +209,7 @@ export class WaveManager {
     if (isBoss) {
       this._showClearText('BOSS DEFEATED!');
     } else {
-      this._showClearText(`WAVE ${this.currentWave} CLEAR!`);
+      this._showClearText(`WAVE ${this.currentWave + 1} INCOMING`);
     }
   }
 

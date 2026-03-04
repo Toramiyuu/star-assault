@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { UPGRADES } from '../config/upgrades.js';
+import { WEAPON_CONFIGS } from '../config/weapons.js';
 
 // Card constants — match UpgradeCardUI exactly for visual consistency
 const CARD_W   = 920;
@@ -80,7 +81,7 @@ export class StarterSelectScene extends Scene {
     }).setOrigin(0.5);
 
     // ── Card draw — full 40-weapon pool ───────────────────────────────────
-    const allWeapons = UPGRADES.filter(u => u.type === 'weapon');
+    const allWeapons = UPGRADES.filter(u => u.type === 'weapon' && WEAPON_CONFIGS[u.id]?.starterEligible !== false);
     const shuffled   = shuffleSeeded(allWeapons, this._rng);
     const chosen     = shuffled.slice(0, 3);
 
