@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-26)
 ## Current Position
 
 Phase: 12 of 12 (Boss Battle Redesign — IN PROGRESS)
-Plan: 3 of 6 in current phase — Plan 12-02 complete (Boss 1 + Boss 2 Phase 12 redesign)
-Status: Phase 12 IN PROGRESS — Plans 12-00/01/02 done; Boss 1 orbital mechanic + Boss 2 satellite turrets + shared DialogueOverlay transitions
-Last activity: 2026-03-04 — Completed plan 12-02: Boss 1 6s rhythm cycle + 4 orbital drones + Boss 2 9s cycle + satellite turrets + 3-phase transitions
+Plan: 5 of 6 in current phase — Plan 12-04 complete (Alex dreadnought extensions)
+Status: Phase 12 IN PROGRESS — Plans 12-00/01/02/03/04 done; Wave 4 (12-05 QA checkpoint) remaining
+Last activity: 2026-03-04 — Completed plan 12-04: Alex Phase 1 orbital face-drones + Horn Mode Dual Laser Cross + 6s cycle + DialogueOverlay + corrupted orbitals; Plan 12-03 pre-empted (Boss 2 already done in 12-02)
 
 Progress: [██████████] 92%
 
@@ -207,5 +207,5 @@ Progress: [██████████] 92%
 ## Session Continuity
 
 Last session: 2026-03-04
-Stopped at: Completed 12-02-PLAN.md — Boss 1 Interceptor 3-phase redesign (6s rhythm cycle, orbital drones, telegraph) + Boss 2 Gunship 3-phase redesign (9s charge beam cycle, satellite turrets). 17/17 smoke test checks PASS.
+Stopped at: Completed 12-04-PLAN.md — Alex dreadnought extensions: Phase 1 orbital face-drones (cycle 2, HP floor 2250), Horn Mode Dual Laser Cross + 6s cycle, DialogueOverlay after YOU'LL BE LUCKY! with hornModeMaxHP refill on dismiss, corrupted orbitals at 50% Horn Mode HP. 17/17 smoke test checks PASS. Plan 12-03 pre-empted (Boss 2 done in 12-02).
 Resume file: None

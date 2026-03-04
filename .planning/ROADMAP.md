@@ -265,11 +265,11 @@ Plans:
 **Plans**: 6 plans
 
 Plans:
-- [ ] 12-00-PLAN.md — Wave 0: extend boss-phases.test.js with Phase 12 warn-not-fail checks (DialogueOverlay import, orbital group isolation, boss phase config structures)
-- [ ] 12-01-PLAN.md — DialogueOverlay system: portrait + name + dialogue box + tap-to-dismiss; wire instance onto GameScene
-- [ ] 12-02-PLAN.md — Boss 1 Interceptor: 6s rhythm cycle, 800ms strafe telegraph, 4 orbital drones gate at HP 600, phase transition cutscenes
-- [ ] 12-03-PLAN.md — Boss 2 Gunship: 9s rhythm cycle, 1200ms charge beam telegraph, 4 satellite turrets (fixed positions), phase transition cutscenes
-- [ ] 12-04-PLAN.md — Alex Dreadnought: Phase 1 orbital drones at cycle 2 (HP floor 2250), Horn Mode Dual Laser Cross + 6s cycle, corrupted orbitals at 50% Horn Mode HP
+- [x] 12-00-PLAN.md — Wave 0: extend boss-phases.test.js with Phase 12 warn-not-fail checks (DialogueOverlay import, orbital group isolation, boss phase config structures) (completed 2026-03-04)
+- [x] 12-01-PLAN.md — DialogueOverlay system: portrait + name + dialogue box + tap-to-dismiss; wire instance onto GameScene (completed 2026-03-04)
+- [x] 12-02-PLAN.md — Boss 1 Interceptor: 6s rhythm cycle, 800ms strafe telegraph, 4 orbital drones gate at HP 600, phase transition cutscenes (completed 2026-03-04)
+- [x] 12-03-PLAN.md — Boss 2 Gunship: 9s rhythm cycle, 1200ms charge beam telegraph, 4 satellite turrets (fixed positions), phase transition cutscenes (PRE-EMPTED — Boss 2 done in 12-02) (completed 2026-03-04)
+- [x] 12-04-PLAN.md — Alex Dreadnought: Phase 1 orbital drones at cycle 2 (HP floor 2250), Horn Mode Dual Laser Cross + 6s cycle, corrupted orbitals at 50% Horn Mode HP (completed 2026-03-04)
 - [ ] 12-05-PLAN.md — Human visual QA checkpoint: all three boss fights verified end-to-end
 
 ### Phase 7: Wave Pacing & Scoring Rebalance — revisit wave durations, enemy spawn rates, difficulty curve, and scoring system to make progression feel satisfying and appropriately challenging
