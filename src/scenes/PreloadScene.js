@@ -36,6 +36,7 @@ export class PreloadScene extends Scene {
       progressBar.destroy();
       progressBox.destroy();
       loadingText.destroy();
+      window.__PRELOAD_COMPLETE__ = true;
     });
 
     this.load.image("player", "assets/ships/player.png");

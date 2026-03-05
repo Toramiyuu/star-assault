@@ -48,7 +48,47 @@ export class W09_PhantomNeedles extends WeaponSubsystem {
       }
     }
 
-    // Trigger visual burst
+    // Sprite burst overlay: 4 needle icons radiate outward at 90° intervals
+    const count = 4;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+      const img = this.scene.add.image(player.x, player.y, 'weapon_icon_W09')
+        .setScale(0.22)
+        .setDepth(25)
+        .setAlpha(0.85)
+        .setRotation(angle)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      const dist = range * 0.65;
+      this.scene.tweens.add({
+        targets: img,
+        x: player.x + Math.cos(angle) * dist,
+        y: player.y + Math.sin(angle) * dist,
+        scaleX: 0.06,
+        scaleY: 0.06,
+        alpha: 0,
+        duration: 160,
+        ease: 'Quad.easeOut',
+        onComplete: () => { if (img?.scene) img.destroy(); },
+      });
+    }
+
+    // Center flash icon
+    const flash = this.scene.add.image(player.x, player.y, 'weapon_icon_W09')
+      .setScale(0.28)
+      .setDepth(26)
+      .setAlpha(0.75)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.scene.tweens.add({
+      targets: flash,
+      scaleX: 0.7,
+      scaleY: 0.7,
+      alpha: 0,
+      duration: 200,
+      ease: 'Quad.easeOut',
+      onComplete: () => { if (flash?.scene) flash.destroy(); },
+    });
+
+    // Trigger spark-line overlay (drawEffects)
     this._burstActive = true;
     this._burstStartTime = time;
     this._burstPlayerX = player.x;

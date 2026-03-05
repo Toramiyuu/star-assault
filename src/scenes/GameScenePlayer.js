@@ -239,7 +239,7 @@ export function getClosestEnemy(scene) {
       closest = e;
     }
   });
-  if (scene.boss.active && scene.boss.sprite?.active) {
+  if (scene.boss?.active && scene.boss.sprite?.active) {
     const d =
       Math.abs(scene.boss.sprite.x - scene.player.x) +
       Math.abs(scene.boss.sprite.y - scene.player.y);
