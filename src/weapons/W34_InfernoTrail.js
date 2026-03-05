@@ -3,22 +3,24 @@
  *
  * Places a fire zone at enemy kill positions.
  * Hooks into the 'enemyKilled' scene event (emitted by CombatUtils.killEnemy).
- * Fire zones persist 3 seconds, dealing DoT every 300ms.
+ * Fire zones persist 3-5 seconds, dealing DoT every 300ms.
  *
  * Note: The scene emits 'enemyKilled' with the enemy object as the first arg.
  * This handler extracts x/y from the enemy at call time (positions captured
  * before CombatUtils destroys it).
  *
- * Levels (damage per tick):
- *   L1:  8  L2: 11  L3: 14  L4: 18  L5: 24
+ * Levels:
+ *   L1: 20 DPS (6 dmg/tick), 3s life
+ *   L2: 36 DPS (11 dmg/tick), 4s life
+ *   L3: 60 DPS (18 dmg/tick), 5s life + spread (larger radius)
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
 
-const DAMAGES       = [8, 11, 14, 18, 24];
-const FIRE_RADIUS   = 60;
-const FIRE_DURATION = 3000;
-const TICK_MS       = 300;
+const DAMAGES        = [6, 11, 18];
+const FIRE_DURATIONS = [3000, 4000, 5000];
+const FIRE_RADII     = [60, 70, 90]; // L3 gets spread (larger radius)
+const TICK_MS        = 300;
 
 export class W34_InfernoTrail extends WeaponSubsystem {
   constructor(scene, manager, id) {
@@ -55,10 +57,12 @@ export class W34_InfernoTrail extends WeaponSubsystem {
     const y = enemy?.y ?? 0;
     if (!x && !y) return;
 
-    const dmg = DAMAGES[this.level - 1] ?? 8;
+    const dmg      = DAMAGES[this.level - 1] ?? 6;
+    const duration = FIRE_DURATIONS[this.level - 1] ?? 3000;
+    const radius   = FIRE_RADII[this.level - 1] ?? 60;
 
     // Fire zone visual
-    const circle = this.scene.add.circle(x, y, FIRE_RADIUS, 0xff4400, 0.5).setDepth(10);
+    const circle = this.scene.add.circle(x, y, radius, 0xff4400, 0.5).setDepth(10);
 
     // Oscillate alpha to simulate flames
     this.scene.tweens.add({
@@ -66,7 +70,7 @@ export class W34_InfernoTrail extends WeaponSubsystem {
       alpha: { from: 0.5, to: 0.25 },
       yoyo: true,
       duration: 200,
-      repeat: Math.floor(FIRE_DURATION / 400),
+      repeat: Math.floor(duration / 400),
     });
 
     // Periodic damage ticks
@@ -75,7 +79,7 @@ export class W34_InfernoTrail extends WeaponSubsystem {
       delay: TICK_MS,
       callback: () => {
         elapsed += TICK_MS;
-        if (elapsed >= FIRE_DURATION) {
+        if (elapsed >= duration) {
           ticker.remove();
           return;
         }
@@ -83,13 +87,13 @@ export class W34_InfernoTrail extends WeaponSubsystem {
           ticker.remove();
           return;
         }
-        this.manager.damageEnemiesInRadius(x, y, FIRE_RADIUS, dmg);
+        this.manager.damageEnemiesInRadius(x, y, radius, dmg);
       },
       loop: true,
     });
 
     // Destroy after duration
-    this.scene.time.delayedCall(FIRE_DURATION, () => {
+    this.scene.time.delayedCall(duration, () => {
       ticker.remove();
       if (circle.active) circle.destroy();
     });

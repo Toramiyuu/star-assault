@@ -3,21 +3,18 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 /**
  * W10 Railgun — facing-direction piercing shot (Survivor.io Revolver-style).
  *
- * L1: 1 beam, 2500ms, 40 dmg,  speed 1200 — single deliberate shot
- * L2: 1 beam, 2200ms, 52 dmg,  speed 1250
- * L3: 1 beam, 1800ms, 68 dmg,  speed 1300 — clearly faster + stronger
- * L4: 1 beam, 1400ms, 85 dmg,  speed 1400
- * L5: 2 beams, 1000ms, 105 dmg, speed 1500 — twin parallel railguns!
- * Evolution: damage doubled, speed 1600.
+ * L1: 1 beam, 2000ms, 45 dmg,  speed 1200
+ * L2: 1 beam, 1500ms, 75 dmg,  speed 1350
+ * L3: 2 beams, 1000ms, 120 dmg, speed 1500 — twin parallel railguns!
  */
 export class W10_Railgun extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this.evolved = false;
-    this._intervals  = [2500, 2200, 1800, 1400, 1000];
-    this._damages    = [40, 52, 68, 85, 105];
-    this._speeds     = [1200, 1250, 1300, 1400, 1500];
-    this._beamCounts = [1, 1, 1, 1, 2]; // twin railgun at L5
+    this._intervals  = [2000, 1500, 1000];
+    this._damages    = [45, 75, 120];
+    this._speeds     = [1200, 1350, 1500];
+    this._beamCounts = [1, 1, 2]; // twin railgun at L3
   }
 
   getBaseInterval() {
@@ -45,8 +42,8 @@ export class W10_Railgun extends WeaponSubsystem {
       const vx = Math.cos(angle) * speed;
       const vy = Math.sin(angle) * speed;
       this.spawnBullet(player.x + ox, player.y + oy, vx, vy, {
-        tint: 0xffdd44,
-        scale: 0.16,
+        textureKey: 'cp_prop_missile_3',
+        scale: 0.18,
         pierce: 99,
         damage: effectiveDmg,
       });

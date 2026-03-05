@@ -91,10 +91,9 @@ export class UpgradeManager {
     // Track which meta rewards have been claimed this run
     this._usedMetaIds = new Set();
 
-    // Phase 13: Survivor.io-style slot tracking
-    // weaponSlots: W01-W40, max 5 unique weapons
+    // 10-weapon system: up to 10 unique weapons active, each stackable 3 times
     this.weaponSlots = new Map();
-    // passiveSlots: PS01-PS06, max 6 unique support passives
+    // passiveSlots kept as empty stub for legacy backward-compat (no passives in this system)
     this.passiveSlots = new Map();
 
     // Phase 11 legacy stubs — kept as empty Maps to prevent crashes in GameScene.js
@@ -140,17 +139,14 @@ export class UpgradeManager {
       // Exclude legacy PA (PassiveCC) cards — retired in Phase 11
       if (u.id?.startsWith('PA') || u.type === 'passiveCC') return false;
 
-      // Phase 13: weapon slot cap — block new weapons when weaponSlots is full
+      // Weapon slot cap — all 10 weapons can be active simultaneously
+      // maxLevel: 3 per weapon already prevents offering beyond stack 3
       if (u.type === 'weapon') {
         const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
-        if (alreadyOwned === 0 && this.weaponSlots.size >= 5) return false;
+        if (alreadyOwned === 0 && this.weaponSlots.size >= 10) return false;
       }
 
-      // Phase 13: passive slot cap — block new passives when passiveSlots is full
-      if (u.type === 'passive') {
-        const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
-        if (alreadyOwned === 0 && this.passiveSlots.size >= 6) return false;
-      }
+      // No passive slot logic — passives are removed from this system
 
       return true;
     });
@@ -256,26 +252,16 @@ export class UpgradeManager {
       return;
     }
 
-    // Phase 13: Handle W-series weapon cards
+    // Handle W-series weapon cards
     if (upgrade.type === 'weapon') {
       this.weaponSlots.set(id, newLevel);
       this.ownedUpgrades.set(id, newLevel);
       // Notify WeaponManager to activate/upgrade the weapon
       this.scene.weaponManager?.addWeapon?.(id, newLevel);
-      // Check for evolution at max level
-      this.checkEvolution(id);
       return;
     }
 
-    // Phase 13: Handle PS-series support passive cards
-    if (upgrade.type === 'passive') {
-      this.passiveSlots.set(id, newLevel);
-      this.ownedUpgrades.set(id, newLevel);
-      this._applySupportPassive(id, newLevel);
-      // A newly acquired/levelled support passive may unlock an evolution
-      this._checkEvolutionForPassive(id);
-      return;
-    }
+    // No passive type handling — passives are removed from this system
 
     // ── Legacy passive stat cards (no type:'weapon' or type:'passive') ────────
     // Remove old level values if upgrading

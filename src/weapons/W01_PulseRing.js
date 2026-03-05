@@ -3,21 +3,18 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 /**
  * W01 PulseRing — omnidirectional ring of bullets (Survivor.io Lightchaser-style).
  *
- * L1:  5 bullets, 1000ms, 8 dmg  — sparse ring, deliberate pace
- * L2:  6 bullets,  850ms, 10 dmg
- * L3:  8 bullets,  700ms, 12 dmg — visibly more bullets
- * L4: 10 bullets,  550ms, 15 dmg
- * L5: 14 bullets,  400ms, 20 dmg — dense storm every 0.4s
- * Evolution: knockback nearby enemies on each ring fire.
+ * L1:  6 bullets, 1000ms, 10 dmg
+ * L2:  9 bullets,  750ms, 14 dmg
+ * L3: 12 bullets,  500ms, 20 dmg — dense storm every 0.5s
  */
 export class W01_PulseRing extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this.evolved = false;
-    this._intervals = [1000, 850, 700, 550, 400];
-    this._counts    = [5, 6, 8, 10, 14];
-    this._speeds    = [340, 355, 370, 390, 415];
-    this._damages   = [8, 10, 12, 15, 20];
+    this._intervals = [1000, 750, 500];
+    this._counts    = [6, 9, 12];
+    this._speeds    = [340, 370, 415];
+    this._damages   = [10, 14, 20];
   }
 
   getBaseInterval() {

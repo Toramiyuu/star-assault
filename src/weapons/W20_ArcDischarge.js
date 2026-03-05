@@ -6,21 +6,17 @@
  * Uses a visited Set to prevent hitting the same enemy twice in one chain.
  *
  * Levels:
- *   L1: 3000ms, 3 chains, 25 dmg
- *   L2: 2600ms, 4 chains, 33 dmg
- *   L3: 2200ms, 5 chains, 42 dmg
- *   L4: 1800ms, 6 chains, 54 dmg
- *   L5: 1400ms, 8 chains, 70 dmg
- *
- * onEvolution(): chain count extended to [6,7,8,9,10] for the evolved form.
+ *   L1: 2000ms, 3 chains, 50 dmg
+ *   L2: 1600ms, 5 chains, 80 dmg
+ *   L3: 1200ms, 7 chains, 120 dmg + stun
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
 import { killEnemy, flashEnemy } from '../utils/CombatUtils.js';
 
-const INTERVALS    = [3000, 2600, 2200, 1800, 1400];
-const CHAIN_COUNTS = [3, 4, 5, 6, 8];
-const DAMAGES      = [25, 33, 42, 54, 70];
+const INTERVALS    = [2000, 1600, 1200];
+const CHAIN_COUNTS = [3, 5, 7];
+const DAMAGES      = [50, 80, 120];
 const CHAIN_RANGE  = 250;
 
 export class W20_ArcDischarge extends WeaponSubsystem {
@@ -42,7 +38,7 @@ export class W20_ArcDischarge extends WeaponSubsystem {
     if (!player?.active) return;
 
     const chainCount = this._evolved
-      ? [6, 7, 8, 9, 10][this.level - 1] ?? 6
+      ? [5, 8, 10][this.level - 1] ?? 5
       : CHAIN_COUNTS[this.level - 1] ?? 3;
     const dmg = DAMAGES[this.level - 1] ?? 25;
 

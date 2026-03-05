@@ -3,16 +3,17 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 /**
  * W06 TrackerBolts — homing darts that auto-aim at nearest enemy (Kunai-style).
  *
- * Fires 1/1/2/2/3 darts aimed directly at the nearest enemy each interval.
- * No continuous homing — darts are direct-aimed at fire time.
- * Evolution (L5 + PS06): darts ricochet to the next nearest enemy on hit.
+ * L1: 2 darts, 1500ms
+ * L2: 3 darts, 1200ms
+ * L3: 5 darts, 800ms
+ * Darts are direct-aimed at fire time (no continuous homing).
  */
 export class W06_TrackerBolts extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this.evolved = false;
-    this._intervals = [1800, 1500, 1200, 900, 600];
-    this._counts = [1, 1, 2, 2, 3];
+    this._intervals = [1500, 1200, 800];
+    this._counts = [2, 3, 5];
   }
 
   getBaseInterval() {
@@ -48,9 +49,8 @@ export class W06_TrackerBolts extends WeaponSubsystem {
       const fvy = vx * sin + vy * cos;
 
       const bullet = this.spawnBullet(player.x, player.y, fvx, fvy, {
-        textureKey: 'weapon_icon_W06',
-        noRotation: true,
-        scale: 0.12,
+        textureKey: 'cp_prop_missile_1',
+        scale: 0.14,
       });
 
       if (this.evolved && bullet) {

@@ -5,19 +5,17 @@
  * Drawn as a graphic arc; damages all enemies in a semicircle on that side.
  *
  * Levels:
- *   L1: 900ms, radius 150, 22 dmg
- *   L2: 800ms, radius 165, 28 dmg
- *   L3: 700ms, radius 180, 35 dmg
- *   L4: 580ms, radius 200, 44 dmg
- *   L5: 450ms, radius 225, 55 dmg
+ *   L1: 900ms, radius 150, 45 dmg
+ *   L2: 700ms, radius 175, 70 dmg
+ *   L3: 500ms, radius 200, 110 dmg
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
 import { killEnemy, flashEnemy } from '../utils/CombatUtils.js';
 
-const INTERVALS = [900, 800, 700, 580, 450];
-const RADII     = [150, 165, 180, 200, 225];
-const DAMAGES   = [22, 28, 35, 44, 55];
+const INTERVALS = [900, 700, 500];
+const RADII     = [150, 175, 200];
+const DAMAGES   = [45, 70, 110];
 
 export class W14_PlasmaWhip extends WeaponSubsystem {
   constructor(scene, manager, id) {
@@ -44,37 +42,39 @@ export class W14_PlasmaWhip extends WeaponSubsystem {
     const startAngle = base + side * 0.1;
     const endAngle   = base + side * 1.4;
 
-    // Draw arc
-    const g = this.scene.add.graphics().setDepth(14);
-    g.lineStyle(6, 0xcc88ff, 0.9);
-    g.beginPath();
-    const steps = 16;
+    // Draw arc — multi-layer glowing slash (ADD blend so it pops on dark bg)
+    const g = this.scene.add.graphics().setDepth(14).setBlendMode(Phaser.BlendModes.ADD);
+    const steps = 20;
     const range = endAngle - startAngle;
-    for (let i = 0; i <= steps; i++) {
-      const a  = startAngle + (i / steps) * range;
-      const px = player.x + Math.cos(a) * radius;
-      const py = player.y + Math.sin(a) * radius;
-      if (i === 0) g.moveTo(px, py);
-      else g.lineTo(px, py);
-    }
-    g.strokePath();
-    // Outer glow
-    g.lineStyle(14, 0xcc88ff, 0.3);
-    g.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const a  = startAngle + (i / steps) * range;
-      const px = player.x + Math.cos(a) * radius;
-      const py = player.y + Math.sin(a) * radius;
-      if (i === 0) g.moveTo(px, py);
-      else g.lineTo(px, py);
-    }
-    g.strokePath();
 
-    // Fade out after 200ms
+    const drawArc = (lineW, color, alpha) => {
+      g.lineStyle(lineW, color, alpha);
+      g.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const a  = startAngle + (i / steps) * range;
+        const px = player.x + Math.cos(a) * radius;
+        const py = player.y + Math.sin(a) * radius;
+        if (i === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      }
+      g.strokePath();
+    };
+
+    drawArc(36, 0x6600aa, 0.20); // deep purple outer bloom
+    drawArc(20, 0xaa44ff, 0.40); // mid purple glow
+    drawArc(10, 0xdd88ff, 0.70); // bright purple
+    drawArc(4,  0xffffff, 1.00); // white-hot core
+
+    // Spoke from player center to arc midpoint
+    const tipAngle = startAngle + range / 2;
+    g.lineStyle(3, 0xffffff, 0.6);
+    g.lineBetween(player.x, player.y, player.x + Math.cos(tipAngle) * radius * 0.85, player.y + Math.sin(tipAngle) * radius * 0.85);
+
+    // Snap fade — shorter than before, snappier feel
     this.scene.tweens.add({
       targets: g,
       alpha: 0,
-      duration: 200,
+      duration: 140,
       ease: 'Quad.easeOut',
       onComplete: () => g.destroy(),
     });

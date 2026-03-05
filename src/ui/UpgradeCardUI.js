@@ -112,7 +112,7 @@ export class UpgradeCardUI {
     const cardName  = isHeal ? 'EMERGENCY REPAIR' : upgrade.name;
     const nextLevel = curLevel + 1;
     const levelData = isHeal ? null : upgrade.levels[nextLevel - 1];
-    const cardStat  = isHeal ? '+1 HP' : (levelData?.label || '');
+    const cardStat  = isHeal ? '+1 HP' : (levelData?.stat || levelData?.label || '');
     const cardDesc  = isHeal
       ? 'Emergency hull repair — restores one health segment.'
       : upgrade.description;
@@ -133,7 +133,7 @@ export class UpgradeCardUI {
     container.add(iconBg);
 
     const upgradeId  = isHeal ? null : upgrade.id;
-    const texKey     = upgradeId ? `upgrade_${upgradeId}` : null;
+    const texKey     = upgradeId ? `weapon_icon_${upgradeId}` : null;
     const hasTexture = texKey && scene.textures.exists(texKey) && scene.textures.get(texKey).source[0]?.width > 4;
 
     if (hasTexture) {
@@ -195,13 +195,27 @@ export class UpgradeCardUI {
       container.add(statText);
     }
 
-    // Level pips — inline below stat
+    // Level pips + "STACK X" label — shown on level-up cards
     const levelY = statY + 68;
     if (!isHeal && isLvlUp) {
-      const levelStr = Array.from({ length: maxLevel }, (_, i) => i < curLevel ? '◆' : '◇').join(' ');
-      const levelText = scene.add.text(CONTENT_X, levelY, levelStr, {
+      // "STACK 2" label for weapon cards
+      const levelStr = (type === 'weapon') ? `STACK ${nextLevel}` : `LEVEL ${nextLevel}`;
+      const lvlLabel = scene.add.text(CONTENT_X, levelY, levelStr, {
         fontFamily: 'Arial Black, Arial',
-        fontSize:   '24px',
+        fontSize:   '22px',
+        color:      statCSS,
+        fontStyle:  'bold',
+        stroke:     '#000000',
+        strokeThickness: 3,
+      }).setOrigin(0, 0);
+      container.add(lvlLabel);
+
+      // Pips to the right of label
+      const pipsX = CONTENT_X + lvlLabel.width + 16;
+      const pipsStr = Array.from({ length: maxLevel }, (_, i) => i < nextLevel ? '◆' : '◇').join(' ');
+      const levelText = scene.add.text(pipsX, levelY + 2, pipsStr, {
+        fontFamily: 'Arial Black, Arial',
+        fontSize:   '20px',
         color:      rarityCSS,
         fontStyle:  'bold',
       }).setOrigin(0, 0);

@@ -2,22 +2,20 @@
  * W28 NovaBomb — Survivor.io Molotov / Fire Zone style
  *
  * Throws a bomb to a random position 200-400px from the player.
- * On landing: spawns a lingering fire zone that deals damage every 300ms for 3s.
+ * On landing: spawns a lingering fire zone that deals damage every 300ms.
  *
  * Levels:
  *   L1: 5000ms interval, 100px radius, 12 dmg/tick
- *   L2: 4400ms interval, 115px radius, 16 dmg/tick
- *   L3: 3800ms interval, 130px radius, 21 dmg/tick
- *   L4: 3200ms interval, 145px radius, 27 dmg/tick
- *   L5: 2500ms interval, 165px radius, 35 dmg/tick
+ *   L2: 3800ms interval, 130px radius, 21 dmg/tick
+ *   L3: 2500ms interval, 165px radius, 35 dmg/tick
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
 import { killEnemy } from '../utils/CombatUtils.js';
 
-const INTERVALS  = [5000, 4400, 3800, 3200, 2500];
-const RADII      = [100, 115, 130, 145, 165];
-const TICK_DMGS  = [12, 16, 21, 27, 35];
+const INTERVALS  = [5000, 3800, 2500];
+const RADII      = [100, 130, 165];
+const TICK_DMGS  = [12, 21, 35];
 
 const THROW_DURATION = 600;  // ms projectile travels to target
 const FIRE_DURATION  = 3000; // ms fire zone persists
@@ -45,14 +43,13 @@ export class W28_NovaBomb extends WeaponSubsystem {
     const tx = player.x + Math.cos(angle) * dist;
     const ty = player.y + Math.sin(angle) * dist;
 
-    // Throw projectile visual
+    // Throw projectile visual — drawn circle (avoids PNG background issues)
     const bomb = this.scene.add.circle(player.x, player.y, 10, 0xff4400).setDepth(22);
     const bombGlow = this.scene.add.circle(player.x, player.y, 16, 0xff8800, 0.4).setDepth(21);
 
     this.scene.tweens.add({
       targets: [bomb, bombGlow],
-      x: tx,
-      y: ty,
+      x: tx, y: ty,
       duration: THROW_DURATION,
       ease: 'Quad.easeIn',
       onComplete: () => {
@@ -64,6 +61,22 @@ export class W28_NovaBomb extends WeaponSubsystem {
   }
 
   _spawnFireZone(cx, cy, radius, dmg) {
+    // Animated explosion burst on landing
+    if (this.scene.textures.exists('cp_bomb1_expl_0')) {
+      const expl = this.scene.add.image(cx, cy, 'cp_bomb1_expl_0')
+        .setScale(0.45).setDepth(24).setBlendMode(Phaser.BlendModes.ADD);
+      let ef = 0;
+      this.scene.time.addEvent({
+        delay: 40, repeat: 8,
+        callback: () => {
+          ef++;
+          if (!expl?.scene) return;
+          if (ef > 8) { expl.destroy(); return; }
+          expl.setTexture(`cp_bomb1_expl_${ef}`);
+        },
+      });
+    }
+
     // Fire zone visual — pulsing red/orange circle
     const zone = this.scene.add.circle(cx, cy, radius, 0xff2200, 0.35).setDepth(14);
     const ring  = this.scene.add.circle(cx, cy, radius, 0xff6600, 0).setDepth(15);
