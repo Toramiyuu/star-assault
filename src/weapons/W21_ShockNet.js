@@ -38,14 +38,17 @@ export class W21_ShockNet extends WeaponSubsystem {
 
     const dmg = DAMAGES[this.level - 1] ?? 50;
 
-    // Place 2 nodes at random positions within 200px of player
+    // Place 2 nodes at fixed distance (190px) on a random axis through the player.
+    // This guarantees a consistent ~380px arc with the midpoint near the player.
+    const arcAngle = Math.random() * Math.PI; // random orientation 0-180°
+    const ARM = 190;
     const node1 = this._placeNode(
-      player.x + (Math.random() - 0.5) * 400,
-      player.y + (Math.random() - 0.5) * 400,
+      player.x + Math.cos(arcAngle) * ARM,
+      player.y + Math.sin(arcAngle) * ARM,
     );
     const node2 = this._placeNode(
-      player.x + (Math.random() - 0.5) * 400,
-      player.y + (Math.random() - 0.5) * 400,
+      player.x - Math.cos(arcAngle) * ARM,
+      player.y - Math.sin(arcAngle) * ARM,
     );
     this._nodes = [node1, node2];
 

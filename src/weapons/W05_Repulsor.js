@@ -3,17 +3,20 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 /**
  * W05 Repulsor — pure knockback burst (Seismic Repulsor-style).
  *
- * Every 2-0.9 seconds, pushes all enemies within 200px outward from player.
- * No damage — utility only. Works best combined with other weapons.
- * Visual: expanding ring on aoeGraphics that grows 0->200px over 300ms.
- * Evolution (L5 + PS05): range increases to 350px and adds minor damage.
+ * L1: 200px radius, 2000ms, force 300 — small defensive bubble
+ * L2: 230px radius, 1800ms, force 350
+ * L3: 265px radius, 1500ms, force 400 — clearly wider
+ * L4: 305px radius, 1200ms, force 450
+ * L5: 350px radius,  900ms, force 550 — massive clear zone
+ * Evolution: adds minor damage (10) to each push.
  */
 export class W05_Repulsor extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this.evolved = false;
     this._intervals = [2000, 1800, 1500, 1200, 900];
-    this._forces = [300, 350, 400, 450, 550];
+    this._forces    = [300, 350, 400, 450, 550];
+    this._radii     = [200, 230, 265, 305, 350]; // scales per level (was always 200)
     // Visual ring animation state
     this._ringActive = false;
     this._ringRadius = 0;
@@ -29,8 +32,8 @@ export class W05_Repulsor extends WeaponSubsystem {
     const player = this.scene.player;
     if (!player?.active) return;
 
-    const force = this._forces[(this.level - 1)] ?? 300;
-    const radius = this.evolved ? 350 : 200;
+    const force  = this._forces[(this.level - 1)] ?? 300;
+    const radius = this._radii[(this.level - 1)] ?? 200;
     const evoDmg = this.evolved ? 10 : 0;
 
     const enemies = this.manager.getEnemiesInRadius(player.x, player.y, radius);

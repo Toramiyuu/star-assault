@@ -3,9 +3,12 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 /**
  * W02 PlasmaAura — constant damage aura (Vampire Survivors Garlic-style).
  *
- * No bullets — deals contact damage to all enemies within aura radius every tick.
- * Shows a pulsing circle around the player drawn on aoeGraphics.
- * Evolution (L5 + PS02): aura radius and damage both doubled.
+ * L1:  70px radius, 1000ms tick,  5 dmg  — small protective bubble
+ * L2:  90px radius,  800ms tick,  8 dmg
+ * L3: 115px radius,  600ms tick, 12 dmg  — clearly wider, faster
+ * L4: 145px radius,  400ms tick, 16 dmg
+ * L5: 180px radius,  200ms tick, 22 dmg  — large field, rapid ticks
+ * Evolution: radius and damage doubled.
  */
 export class W02_PlasmaAura extends WeaponSubsystem {
   constructor(scene, manager, id) {
@@ -13,8 +16,8 @@ export class W02_PlasmaAura extends WeaponSubsystem {
     this.evolved = false;
     this._damageAccum = 0;
     this._intervals = [1000, 800, 600, 400, 200];
-    this._radii = [80, 90, 100, 115, 130];
-    this._damages = [5, 8, 10, 14, 18];
+    this._radii  = [70, 90, 115, 145, 180];
+    this._damages = [5, 8, 12, 16, 22];
     // Visual pulse state
     this._pulseRadius = 0;
     this._pulsing = false;
@@ -67,8 +70,9 @@ export class W02_PlasmaAura extends WeaponSubsystem {
 
     const g = this.manager.aoeGraphics;
 
-    // Steady base ring
-    g.lineStyle(1, 0x00ffcc, 0.25);
+    // Ring thickness scales with level (L1=1px, L5=4px) for clear visual differentiation
+    const lineW = Math.max(1, Math.round(this.level * 0.8));
+    g.lineStyle(lineW, 0x00ffcc, 0.30);
     g.strokeCircle(player.x, player.y, effectiveRadius);
 
     // Pulse flash on damage tick
@@ -93,7 +97,8 @@ export class W02_PlasmaAura extends WeaponSubsystem {
     const radius = this._radii[(level - 1)] ?? 80;
     const effectiveRadius = this.evolved ? radius * 2 : radius;
 
-    graphics.lineStyle(1, 0x00ffcc, 0.25);
+    const lineW = Math.max(1, Math.round(this.level * 0.8));
+    graphics.lineStyle(lineW, 0x00ffcc, 0.30);
     graphics.strokeCircle(player.x, player.y, effectiveRadius);
   }
 

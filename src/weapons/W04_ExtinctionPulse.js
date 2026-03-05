@@ -3,16 +3,20 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 /**
  * W04 ExtinctionPulse — full-screen AoE wipe on long cooldown (Troll Bomb-style).
  *
- * Uses a 2000px radius to cover the entire 1080x1920 screen.
- * Visual: white camera flash on fire.
- * Evolution (L5 + PS04): EMP stun — surviving enemies are slowed 50% for 2s.
+ * L1: 12s cooldown, 30 dmg,  1 shockwave ring
+ * L2: 11s cooldown, 40 dmg,  1 shockwave ring
+ * L3:  9.5s cooldown, 55 dmg, 2 concentric shockwave rings
+ * L4:  8s cooldown, 70 dmg,  2 rings + brighter flash
+ * L5:  6s cooldown, 90 dmg,  3 rings + full white flash
+ * Evolution: surviving enemies slowed 50% for 2s.
  */
 export class W04_ExtinctionPulse extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this.evolved = false;
-    this._intervals = [12000, 11000, 9500, 8000, 6000];
-    this._damages = [30, 40, 55, 70, 90];
+    this._intervals  = [12000, 11000, 9500, 8000, 6000];
+    this._damages    = [30, 40, 55, 70, 90];
+    this._ringCounts = [1, 1, 2, 2, 3]; // visual shockwave rings per level
   }
 
   getBaseInterval() {
@@ -23,13 +27,34 @@ export class W04_ExtinctionPulse extends WeaponSubsystem {
     const player = this.scene.player;
     if (!player?.active) return;
 
-    const dmg = this._damages[(this.level - 1)] ?? 30;
+    const dmg   = this._damages[(this.level - 1)] ?? 30;
+    const rings  = this._ringCounts[(this.level - 1)] ?? 1;
 
     // Full-screen AoE (2000px radius covers 1080x1920 screen)
     this.manager.damageEnemiesInRadius(player.x, player.y, 2000, dmg);
 
-    // Camera flash
-    this.scene.cameras.main.flash(200, 255, 255, 255);
+    // Camera flash — more intense at higher levels
+    const flashIntensity = 150 + rings * 35; // 185/185/220/220/255
+    this.scene.cameras.main.flash(200 + rings * 40, flashIntensity, flashIntensity, 255);
+
+    // Expanding shockwave rings — more rings at higher levels
+    for (let r = 0; r < rings; r++) {
+      const delay = r * 80; // stagger rings
+      this.scene.time.delayedCall(delay, () => {
+        if (!player.active) return;
+        const ring = this.scene.add.circle(player.x, player.y, 60, 0xaaddff, 0.0)
+          .setStrokeStyle(3 + r, 0x88ccff).setDepth(25);
+        this.scene.tweens.add({
+          targets: ring,
+          scaleX: 12 - r * 2,
+          scaleY: 12 - r * 2,
+          alpha: 0,
+          duration: 500,
+          ease: 'Quad.easeOut',
+          onComplete: () => { if (ring?.scene) ring.destroy(); },
+        });
+      });
+    }
 
     // Sprite visual: weapon icon expands from player
     const img = this.scene.add.image(player.x, player.y, 'weapon_icon_W04')

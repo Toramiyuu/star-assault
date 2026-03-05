@@ -1,28 +1,30 @@
 /**
  * W30 RainStrike — Vampire Survivors Santa Water / Artillery style
  *
- * Shells fall from the top of the screen at random X positions.
- * Deals piercing damage as they travel, plus a ground explosion AoE at impact.
+ * Shells fall from the top of the screen into the enemy cluster zone.
+ * Each shell has a bright visual trail, then explodes on landing.
  *
  * Levels:
- *   L1: 2500ms interval, 1 shell, 30 dmg, 80px AoE
- *   L2: 2200ms interval, 1 shell, 40 dmg, 90px AoE
+ *   L1: 2500ms interval, 1 shell, 30 dmg,  80px AoE
+ *   L2: 2200ms interval, 1 shell, 40 dmg,  90px AoE
  *   L3: 1900ms interval, 2 shells, 52 dmg, 100px AoE
- *   L4: 1500ms interval, 2 shells, 67 dmg, 110px AoE
- *   L5: 1100ms interval, 3 shells, 85 dmg, 125px AoE
+ *   L4: 1500ms interval, 2 shells, 67 dmg, 115px AoE
+ *   L5: 1100ms interval, 3 shells, 85 dmg, 135px AoE
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
 import { killEnemy } from '../utils/CombatUtils.js';
 import { GAME } from '../config/constants.js';
 
-const INTERVALS   = [2500, 2200, 1900, 1500, 1100];
+const INTERVALS    = [2500, 2200, 1900, 1500, 1100];
 const SHELL_COUNTS = [1, 1, 2, 2, 3];
-const DAMAGES     = [30, 40, 52, 67, 85];
-const AOE_RADII   = [80, 90, 100, 110, 125];
+const DAMAGES      = [30, 40, 52, 67, 85];
+const AOE_RADII    = [80, 90, 100, 115, 135];
 
-const SHELL_SPEED    = 700; // px/s downward
-const IMPACT_Y_FUDGE = 80;  // px above GAME.HEIGHT to trigger impact AoE
+// Shell speed and travel time — shells land ~900px below spawn (inside enemy zone)
+const SHELL_SPEED      = 700;  // px/s downward
+const SHELL_TRAVEL_PX  = 920;  // px before impact (lands in mid-screen enemy zone)
+const SHELL_TRAVEL_MS  = Math.round((SHELL_TRAVEL_PX / SHELL_SPEED) * 1000); // ~1314ms
 
 export class W30_RainStrike extends WeaponSubsystem {
   constructor(scene, manager, id) {
@@ -37,15 +39,14 @@ export class W30_RainStrike extends WeaponSubsystem {
     const player = this.scene.player;
     if (!player?.active) return;
 
-    const count  = SHELL_COUNTS[this.level - 1] ?? 1;
-    const dmg    = DAMAGES[this.level - 1] ?? 30;
-    const aoeR   = AOE_RADII[this.level - 1] ?? 80;
+    const count = SHELL_COUNTS[this.level - 1] ?? 1;
+    const dmg   = DAMAGES[this.level - 1] ?? 30;
+    const aoeR  = AOE_RADII[this.level - 1] ?? 80;
 
     for (let i = 0; i < count; i++) {
       // Spread shells across the screen width, biased toward player X
-      const spread = (GAME.WIDTH * 0.6);
       const tx = Phaser.Math.Clamp(
-        player.x + (Math.random() - 0.5) * spread,
+        player.x + (Math.random() - 0.5) * GAME.WIDTH * 0.6,
         60,
         GAME.WIDTH - 60,
       );
@@ -54,32 +55,26 @@ export class W30_RainStrike extends WeaponSubsystem {
   }
 
   _spawnShell(targetX, dmg, aoeR) {
-    // Spawn bullet at top of screen, traveling downward
+    // Use tinted default bullet so the shell is clearly visible while falling
     const bullet = this.spawnBullet(targetX, -60, 0, SHELL_SPEED, {
-      textureKey: 'weapon_icon_W30',
+      tint: 0x66bbff,
       noRotation: true,
-      scale: 0.15,
+      scale: 0.18,
       damage: dmg,
       pierce: 2,
     });
 
     if (!bullet) return;
 
-    // Override bullet update to trigger impact AoE near the bottom
-    let impacted = false;
-    const origUpdate = bullet.update?.bind(bullet);
-    bullet.update = function () {
-      if (origUpdate) origUpdate();
-      // Impact check: when shell reaches impact zone
-      if (!impacted && this.active && this.y >= GAME.HEIGHT - IMPACT_Y_FUDGE) {
-        impacted = true;
-        // Trigger impact on the scene (captured via closure)
-        if (this._impactCallback) this._impactCallback(this.x, this.y);
-        this.setActive(false).setVisible(false);
-        if (this.body) this.body.enable = false;
-      }
-    };
-    bullet._impactCallback = (x, y) => this._spawnImpact(x, y, dmg, aoeR);
+    // Use delayedCall — reliable regardless of pool update-loop mechanics
+    this.scene.time.delayedCall(SHELL_TRAVEL_MS, () => {
+      if (!bullet.active) return;
+      const cx = bullet.x;
+      const cy = bullet.y;
+      bullet.setActive(false).setVisible(false);
+      if (bullet.body) bullet.body.enable = false;
+      this._spawnImpact(cx, cy, dmg, aoeR);
+    });
   }
 
   _spawnImpact(cx, cy, dmg, aoeR) {

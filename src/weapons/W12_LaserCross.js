@@ -34,14 +34,14 @@ export class W12_LaserCross extends WeaponSubsystem {
     const speed  = 900;
 
     // 4 directions: base, base+90°, base+180°, base+270°
+    // Use tinted default bullet (no textureKey) — avoids grey PNG background on icon
     for (let i = 0; i < 4; i++) {
       const a  = base + (Math.PI / 2) * i;
       const vx = Math.cos(a) * speed;
       const vy = Math.sin(a) * speed;
       this.spawnBullet(player.x, player.y, vx, vy, {
-        textureKey: 'weapon_icon_W12',
-        noRotation: true,
-        scale: 0.12,
+        tint: 0x00ffaa,
+        scale: 0.10,
         pierce: 99,
         damage: dmg,
       });

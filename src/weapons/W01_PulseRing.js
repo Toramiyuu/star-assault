@@ -3,28 +3,34 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 /**
  * W01 PulseRing — omnidirectional ring of bullets (Survivor.io Lightchaser-style).
  *
- * Fires a ring of 8/8/12/12/16 bullets in all directions every 600-300ms.
- * Evolution (L5 + PS01): adds knockback to nearby enemies on each ring fire.
+ * L1:  5 bullets, 1000ms, 8 dmg  — sparse ring, deliberate pace
+ * L2:  6 bullets,  850ms, 10 dmg
+ * L3:  8 bullets,  700ms, 12 dmg — visibly more bullets
+ * L4: 10 bullets,  550ms, 15 dmg
+ * L5: 14 bullets,  400ms, 20 dmg — dense storm every 0.4s
+ * Evolution: knockback nearby enemies on each ring fire.
  */
 export class W01_PulseRing extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this.evolved = false;
-    this._intervals = [600, 550, 480, 400, 300];
-    this._counts = [8, 8, 12, 12, 16];
-    this._speeds = [350, 365, 380, 400, 420];
+    this._intervals = [1000, 850, 700, 550, 400];
+    this._counts    = [5, 6, 8, 10, 14];
+    this._speeds    = [340, 355, 370, 390, 415];
+    this._damages   = [8, 10, 12, 15, 20];
   }
 
   getBaseInterval() {
-    return this._intervals[(this.level - 1)] ?? 600;
+    return this._intervals[(this.level - 1)] ?? 1000;
   }
 
   fire(time) {
     const player = this.scene.player;
     if (!player?.active) return;
 
-    const count = this._counts[(this.level - 1)] ?? 8;
-    const speed = this._speeds[(this.level - 1)] ?? 350;
+    const count = this._counts[(this.level - 1)] ?? 5;
+    const speed = this._speeds[(this.level - 1)] ?? 340;
+    const dmg   = this._damages[(this.level - 1)] ?? 8;
 
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2;
@@ -33,7 +39,8 @@ export class W01_PulseRing extends WeaponSubsystem {
       this.spawnBullet(player.x, player.y, vx, vy, {
         textureKey: 'weapon_icon_W01',
         noRotation: true,
-        scale: 0.12,
+        scale: 0.10,
+        damage: dmg,
       });
     }
 

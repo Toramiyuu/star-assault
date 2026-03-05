@@ -3,16 +3,20 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 /**
  * W03 IonStrike — lightning strike on a random enemy (Lightning Ring-style).
  *
- * Every 4-2 seconds, picks a random active enemy and deals high damage.
- * Draws a lightning bolt line from player to target; clears after 150ms.
- * Evolution (L5 + PS03): chain lightning — hits up to 3 enemies per strike.
+ * L1: 1 target, 4000ms, 25 dmg  — single focused strike
+ * L2: 1 target, 3500ms, 35 dmg
+ * L3: 2 targets, 3000ms, 45 dmg — chains to a second enemy!
+ * L4: 2 targets, 2500ms, 60 dmg
+ * L5: 3 targets, 2000ms, 80 dmg — triple chain
+ * Evolution: chains to 2 additional targets (5 total at L5).
  */
 export class W03_IonStrike extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this.evolved = false;
-    this._intervals = [4000, 3500, 3000, 2500, 2000];
-    this._damages = [25, 35, 45, 60, 80];
+    this._intervals  = [4000, 3500, 3000, 2500, 2000];
+    this._damages    = [25, 35, 45, 60, 80];
+    this._chainCount = [1, 1, 2, 2, 3]; // targets per strike (pre-evolution)
   }
 
   getBaseInterval() {
@@ -26,22 +30,23 @@ export class W03_IonStrike extends WeaponSubsystem {
     const activeEnemies = this.scene.enemies.getChildren().filter(e => e.active);
     if (activeEnemies.length === 0) return;
 
-    // Pick random enemy
+    // Pick random primary enemy
     const targets = [];
     const firstIdx = Math.floor(Math.random() * activeEnemies.length);
     targets.push(activeEnemies[firstIdx]);
 
-    // Evolution: chain to 2 more nearby enemies
-    if (this.evolved && activeEnemies.length > 1) {
+    // Chain additional targets per level (then more if evolved)
+    const baseChain  = (this._chainCount[this.level - 1] ?? 1) - 1; // extra after primary
+    const evoExtra   = this.evolved ? 2 : 0;
+    const chainExtra = baseChain + evoExtra;
+
+    if (chainExtra > 0 && activeEnemies.length > 1) {
       const primary = targets[0];
       const nearby = activeEnemies
         .filter(e => e !== primary)
-        .map(e => ({
-          e,
-          d: Math.hypot(e.x - primary.x, e.y - primary.y),
-        }))
+        .map(e => ({ e, d: Math.hypot(e.x - primary.x, e.y - primary.y) }))
         .sort((a, b) => a.d - b.d)
-        .slice(0, 2)
+        .slice(0, chainExtra)
         .map(o => o.e);
       targets.push(...nearby);
     }
