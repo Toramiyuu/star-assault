@@ -315,11 +315,15 @@ export class WeaponManager {
     if (!b) return null;
 
     b.setActive(true).setVisible(true);
+    // Use weapon-specific Nano Banana sprite if provided, else default bullet
+    if (opts.textureKey) b.setTexture(opts.textureKey);
+    else b.setTexture('player_bullet_1');
     b.setScale(opts.scale || 0.08);
     b.body.enable = true;
     b.setVelocity(vx, vy);
-    // +π/2 offset: bullet sprites are drawn pointing UP (not right), so compensate
-    b.setRotation(Math.atan2(vy, vx) + Math.PI / 2);
+    // Skip rotation for weapon sprites (effect images look fine at any angle)
+    if (!opts.noRotation) b.setRotation(Math.atan2(vy, vx) + Math.PI / 2);
+    else b.setRotation(0);
     spawnMuzzleFlash(this.scene, x, y, vx, vy);
     b.body.setSize(b.width * 0.4, b.height * 0.6);
 
