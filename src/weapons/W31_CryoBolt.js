@@ -41,8 +41,9 @@ export class W31_CryoBolt extends WeaponSubsystem {
     const b = this.spawnBullet(player.x, player.y, vx, vy, {
       damage: dmg,
       pierce: 3,
-      tint: 0x88ddff,
-      scale: 0.09,
+      textureKey: 'weapon_icon_W31',
+      noRotation: true,
+      scale: 0.12,
     });
 
     if (b) {

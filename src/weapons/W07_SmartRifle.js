@@ -59,8 +59,9 @@ export class W07_SmartRifle extends WeaponSubsystem {
         const vx = (dx / len) * speed;
         const vy = (dy / len) * speed;
         this.spawnBullet(player.x, player.y, vx, vy, {
-          tint: 0xff4400,
-          scale: 0.09,
+          textureKey: 'weapon_icon_W07',
+          noRotation: true,
+          scale: 0.12,
           damage: playerDamage * 1.5,
         });
       });

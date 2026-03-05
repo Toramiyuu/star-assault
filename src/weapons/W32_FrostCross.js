@@ -40,8 +40,9 @@ export class W32_FrostCross extends WeaponSubsystem {
       this.spawnBullet(player.x, player.y, vx, vy, {
         damage: dmg,
         pierce: 2,
-        tint: 0xaaeeff,
-        scale: 0.09,
+        textureKey: 'weapon_icon_W32',
+        noRotation: true,
+        scale: 0.12,
       });
     }
   }

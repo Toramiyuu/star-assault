@@ -52,8 +52,9 @@ export class W17_SeekingDisk extends WeaponSubsystem {
     const vy = Math.sin(angle) * DISK_SPEED;
 
     const disk = this.spawnBullet(player.x, player.y, vx, vy, {
-      tint: 0xffcc00,
-      scale: 0.11,
+      textureKey: 'weapon_icon_W17',
+      noRotation: true,
+      scale: 0.16,
       pierce: 2,
     });
 

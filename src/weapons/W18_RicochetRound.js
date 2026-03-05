@@ -45,8 +45,9 @@ export class W18_RicochetRound extends WeaponSubsystem {
     const vy = Math.sin(angle) * BULLET_SPEED;
 
     const bullet = this.spawnBullet(player.x, player.y, vx, vy, {
-      tint: 0xaa00ff,
-      scale: 0.09,
+      textureKey: 'weapon_icon_W18',
+      noRotation: true,
+      scale: 0.12,
       pierce: 999,
     });
 

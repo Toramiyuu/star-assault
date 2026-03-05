@@ -63,8 +63,9 @@ export class W38_Slipstream extends WeaponSubsystem {
 
     this.spawnBullet(player.x, player.y, vx, vy, {
       damage: dmg,
-      tint: 0x00ffaa,
-      scale: 0.07,
+      textureKey: 'weapon_icon_W38',
+      noRotation: true,
+      scale: 0.10,
     });
   }
 }

@@ -56,8 +56,9 @@ export class W30_RainStrike extends WeaponSubsystem {
   _spawnShell(targetX, dmg, aoeR) {
     // Spawn bullet at top of screen, traveling downward
     const bullet = this.spawnBullet(targetX, -60, 0, SHELL_SPEED, {
-      tint: 0x0088ff,
-      scale: 0.12,
+      textureKey: 'weapon_icon_W30',
+      noRotation: true,
+      scale: 0.15,
       damage: dmg,
       pierce: 2,
     });

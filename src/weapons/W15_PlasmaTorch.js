@@ -40,8 +40,9 @@ export class W15_PlasmaTorch extends WeaponSubsystem {
     const vy = Math.sin(finalAngle) * speed;
 
     const bullet = this.spawnBullet(player.x, player.y, vx, vy, {
-      tint: 0xff6600,
-      scale: 0.06,
+      textureKey: 'weapon_icon_W15',
+      noRotation: true,
+      scale: 0.10,
       damage: dmg,
     });
 

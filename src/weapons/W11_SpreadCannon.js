@@ -32,7 +32,7 @@ export class W11_SpreadCannon extends WeaponSubsystem {
       const spreadAngle = angle + (i / (count - 1) - 0.5) * spreadRad;
       const vx = Math.cos(spreadAngle) * speed;
       const vy = Math.sin(spreadAngle) * speed;
-      this.spawnBullet(player.x, player.y, vx, vy, { tint: 0xffaa00, scale: 0.09 });
+      this.spawnBullet(player.x, player.y, vx, vy, { textureKey: 'weapon_icon_W11', noRotation: true, scale: 0.12 });
     }
   }
 }

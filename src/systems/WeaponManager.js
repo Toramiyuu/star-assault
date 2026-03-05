@@ -325,7 +325,7 @@ export class WeaponManager {
     if (!opts.noRotation) b.setRotation(Math.atan2(vy, vx) + Math.PI / 2);
     else b.setRotation(0);
     spawnMuzzleFlash(this.scene, x, y, vx, vy);
-    b.body.setSize(b.width * 0.4, b.height * 0.6);
+    b.body.setSize(b.displayWidth * 0.4, b.displayHeight * 0.6);
 
     if (opts.tint) b.setTint(opts.tint);
     else b.clearTint();

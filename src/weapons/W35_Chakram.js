@@ -43,8 +43,9 @@ export class W35_Chakram extends WeaponSubsystem {
     const b = this.spawnBullet(player.x, player.y, vx, vy, {
       damage: dmg,
       pierce: 4,
-      tint: 0xdddd00,
-      scale: 0.18,
+      textureKey: 'weapon_icon_W35',
+      noRotation: true,
+      scale: 0.22,
     });
 
     if (!b) return;

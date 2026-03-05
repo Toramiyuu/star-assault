@@ -65,8 +65,9 @@ export class W40_ChargedBolt extends WeaponSubsystem {
       this.spawnBullet(player.x, player.y, vx, vy, {
         damage: dmg,
         pierce: 99,
-        tint: 0xffffff,
-        scale: 0.15,
+        textureKey: 'weapon_icon_W40',
+        noRotation: true,
+        scale: 0.20,
       });
 
       // Muzzle flash — big white burst

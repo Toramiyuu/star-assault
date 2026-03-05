@@ -33,8 +33,9 @@ export class W08_SeekerWand extends WeaponSubsystem {
     const vy = (dy / len) * speed;
 
     this.spawnBullet(player.x, player.y, vx, vy, {
-      tint: 0xcc00ff,
-      scale: 0.07,
+      textureKey: 'weapon_icon_W08',
+      noRotation: true,
+      scale: 0.12,
       pierce: this.evolved ? 1 : 0,
     });
   }

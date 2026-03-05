@@ -31,8 +31,9 @@ export class W01_PulseRing extends WeaponSubsystem {
       const vx = Math.cos(angle) * speed;
       const vy = Math.sin(angle) * speed;
       this.spawnBullet(player.x, player.y, vx, vy, {
-        tint: 0x00ccff,
-        scale: 0.07,
+        textureKey: 'weapon_icon_W01',
+        noRotation: true,
+        scale: 0.12,
       });
     }
 

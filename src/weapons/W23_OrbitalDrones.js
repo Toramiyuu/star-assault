@@ -43,10 +43,7 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
   _buildDrones() {
     this._destroyDrones();
     for (let i = 0; i < DRONE_COUNT; i++) {
-      const drone = this.scene.add.circle(0, 0, 12, 0x00ccff).setDepth(20);
-      // Inner bright core
-      const core = this.scene.add.circle(0, 0, 5, 0xffffff, 0.9).setDepth(21);
-      drone._core = core;
+      const drone = this.scene.add.image(0, 0, 'weapon_icon_W23').setScale(0.20).setDepth(20);
       this._drones.push(drone);
     }
     this._lastFire = new Array(DRONE_COUNT).fill(0);
@@ -78,11 +75,6 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
       drone.setPosition(player.x + dx, player.y + dy);
       drone.setVisible(true);
 
-      if (drone._core?.scene) {
-        drone._core.setPosition(drone.x, drone.y);
-        drone._core.setVisible(true);
-      }
-
       // Per-drone fire timer
       if (time - this._lastFire[i] >= fireInterval) {
         this._lastFire[i] = time;
@@ -104,8 +96,9 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
     const vy = (dy / dist) * BULLET_SPEED;
 
     this.spawnBullet(drone.x, drone.y, vx, vy, {
-      tint: 0x00ccff,
-      scale: 0.08,
+      textureKey: 'weapon_icon_W23',
+      noRotation: true,
+      scale: 0.12,
     });
 
     // Small fire flash at drone position
@@ -123,13 +116,11 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
   _hideDrones() {
     for (const drone of this._drones) {
       if (drone?.scene) drone.setVisible(false);
-      if (drone?._core?.scene) drone._core.setVisible(false);
     }
   }
 
   _destroyDrones() {
     for (const drone of this._drones) {
-      if (drone?._core?.scene) drone._core.destroy();
       if (drone?.scene) drone.destroy();
     }
     this._drones = [];

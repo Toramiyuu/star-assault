@@ -48,8 +48,9 @@ export class W06_TrackerBolts extends WeaponSubsystem {
       const fvy = vx * sin + vy * cos;
 
       const bullet = this.spawnBullet(player.x, player.y, fvx, fvy, {
-        tint: 0xff8800,
-        scale: 0.08,
+        textureKey: 'weapon_icon_W06',
+        noRotation: true,
+        scale: 0.12,
       });
 
       if (this.evolved && bullet) {

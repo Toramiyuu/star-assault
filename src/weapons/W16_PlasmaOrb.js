@@ -42,8 +42,9 @@ export class W16_PlasmaOrb extends WeaponSubsystem {
       const vy = Math.sin(angle) * ORB_SPEED;
 
       const orb = this.spawnBullet(player.x, player.y, vx, vy, {
-        tint: 0x00ffcc,
-        scale: 0.15,
+        textureKey: 'weapon_icon_W16',
+        noRotation: true,
+        scale: 0.22,
         pierce: 3,
       });
 

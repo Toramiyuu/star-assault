@@ -39,8 +39,9 @@ export class W12_LaserCross extends WeaponSubsystem {
       const vx = Math.cos(a) * speed;
       const vy = Math.sin(a) * speed;
       this.spawnBullet(player.x, player.y, vx, vy, {
-        tint: 0x00ff88,
-        scale: 0.07,
+        textureKey: 'weapon_icon_W12',
+        noRotation: true,
+        scale: 0.12,
         pierce: 99,
         damage: dmg,
       });

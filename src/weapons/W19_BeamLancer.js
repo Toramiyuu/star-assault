@@ -61,7 +61,7 @@ export class W19_BeamLancer extends WeaponSubsystem {
       player.x + perpX * PERP_OFFSET,
       player.y + perpY * PERP_OFFSET,
       vx, vy,
-      { tint: 0xff00aa, scale: 0.08, pierce: 99 }
+      { textureKey: 'weapon_icon_W19', noRotation: true, scale: 0.12, pierce: 99 }
     );
 
     // Bullet B — offset -perp
@@ -69,7 +69,7 @@ export class W19_BeamLancer extends WeaponSubsystem {
       player.x - perpX * PERP_OFFSET,
       player.y - perpY * PERP_OFFSET,
       vx, vy,
-      { tint: 0xff00aa, scale: 0.08, pierce: 99 }
+      { textureKey: 'weapon_icon_W19', noRotation: true, scale: 0.12, pierce: 99 }
     );
 
     // L5: 3rd center bullet
@@ -77,7 +77,7 @@ export class W19_BeamLancer extends WeaponSubsystem {
       this._lancer3 = this.spawnBullet(
         player.x, player.y,
         vx, vy,
-        { tint: 0xff00aa, scale: 0.08, pierce: 99 }
+        { textureKey: 'weapon_icon_W19', noRotation: true, scale: 0.12, pierce: 99 }
       );
     }
   }

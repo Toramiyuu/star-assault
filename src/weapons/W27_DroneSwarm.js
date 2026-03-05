@@ -46,9 +46,7 @@ export class W27_DroneSwarm extends WeaponSubsystem {
   }
 
   _spawnDrone(startX, startY, dmg) {
-    const drone = this.scene.add.circle(startX, startY, 8, 0x00aaff).setDepth(19);
-    // Inner highlight
-    const core = this.scene.add.circle(startX, startY, 3, 0x88eeff, 0.9).setDepth(20);
+    const drone = this.scene.add.image(startX, startY, 'weapon_icon_W27').setScale(0.15).setDepth(19);
 
     // Random direction scatter
     const angle = Math.random() * Math.PI * 2;
@@ -61,7 +59,7 @@ export class W27_DroneSwarm extends WeaponSubsystem {
     // Movement — drones use Phaser tweens to drift outward
     // then slow down after 1.5s (momentum-fade tween)
     this.scene.tweens.add({
-      targets: [drone, core],
+      targets: drone,
       x: startX + vx * (DRONE_LIFETIME / 1000) * 0.3,
       y: startY + vy * (DRONE_LIFETIME / 1000) * 0.3,
       duration: DRONE_LIFETIME * 0.4,
@@ -75,9 +73,6 @@ export class W27_DroneSwarm extends WeaponSubsystem {
       callback: () => {
         if (!alive || !drone.scene) return;
         elapsed += DRONE_TICK;
-
-        // Update core position
-        if (core?.scene) core.setPosition(drone.x, drone.y);
 
         // Damage nearest enemy within range
         const enemies = this.getEnemiesInRadius(drone.x, drone.y, DRONE_RANGE);
@@ -105,7 +100,6 @@ export class W27_DroneSwarm extends WeaponSubsystem {
           alive = false;
           attackTimer.remove();
           if (drone?.scene) drone.destroy();
-          if (core?.scene)  core.destroy();
         }
       },
     });
@@ -116,12 +110,11 @@ export class W27_DroneSwarm extends WeaponSubsystem {
       attackTimer.remove();
       if (drone?.scene) {
         this.scene.tweens.add({
-          targets: [drone, core],
+          targets: drone,
           alpha: 0,
           duration: 200,
           onComplete: () => {
             if (drone?.scene) drone.destroy();
-            if (core?.scene)  core.destroy();
           },
         });
       }

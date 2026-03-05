@@ -31,6 +31,19 @@ export class W04_ExtinctionPulse extends WeaponSubsystem {
     // Camera flash
     this.scene.cameras.main.flash(200, 255, 255, 255);
 
+    // Sprite visual: weapon icon expands from player
+    const img = this.scene.add.image(player.x, player.y, 'weapon_icon_W04')
+      .setScale(0.5).setDepth(25).setAlpha(0.85);
+    this.scene.tweens.add({
+      targets: img,
+      scaleX: 4.0,
+      scaleY: 4.0,
+      alpha: 0,
+      duration: 500,
+      ease: 'Quad.easeOut',
+      onComplete: () => { if (img?.scene) img.destroy(); },
+    });
+
     // Evolution: slow surviving enemies
     if (this.evolved) {
       const survivors = this.manager.getEnemiesInRadius(player.x, player.y, 2000);
