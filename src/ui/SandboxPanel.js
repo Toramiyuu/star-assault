@@ -167,7 +167,10 @@ export class SandboxPanel {
         <div id="sb-wid" style="font-size:10px;color:#888;font-weight:bold;">W01</div>
         ${this._btn('sb-next', '▶', 'width:28px;')}
       </div>
-      <div id="sb-wname" style="font-size:13px;font-weight:bold;color:#ff8800;margin-bottom:3px;text-align:center;">—</div>
+      <div id="sb-wname" style="font-size:13px;font-weight:bold;color:#ff8800;margin-bottom:4px;text-align:center;">—</div>
+      <div style="display:flex;justify-content:center;margin-bottom:4px;">
+        <img id="sb-wicon" src="" alt="" style="width:80px;height:80px;object-fit:contain;border-radius:6px;border:1px solid #333;background:#0a0a0a;" />
+      </div>
       <div id="sb-wdesc" style="font-size:10px;color:#aaa;line-height:1.4;min-height:32px;margin-bottom:6px;">—</div>
       <div style="display:flex;gap:3px;margin-bottom:6px;">
         ${[1,2,3,4,5].map(l => `<button class="sb-lvl" data-l="${l}" style="flex:1;background:#222;color:#ccc;border:1px solid #555;border-radius:3px;cursor:pointer;padding:3px 0;font-size:10px;">L${l}</button>`).join('')}
@@ -360,8 +363,15 @@ export class SandboxPanel {
     if (q('sb-wid'))   q('sb-wid').textContent   = w.id;
     if (q('sb-wname')) q('sb-wname').textContent = w.label;
     if (q('sb-wdesc')) q('sb-wdesc').textContent = WEAPON_DESC[w.id] || '—';
+    const icon = q('sb-wicon');
+    if (icon) {
+      const filename = `${w.id}_${w.label.replace(/ /g, '_')}.png`;
+      icon.src = `assets/weapons/${filename}`;
+      icon.alt = w.label;
+    }
     this._refreshLevelButtons();
     this._refreshEquipButton();
+    this._refreshGrid();
   }
 
   _refreshLevelButtons() {

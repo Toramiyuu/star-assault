@@ -15,8 +15,14 @@ export class MenuScene extends Scene {
     }
 
     this.arena = new ArenaManager();
-    const devMode =
-      new URLSearchParams(window.location.search).get("dev") === "1";
+    const params = new URLSearchParams(window.location.search);
+    const devMode = params.get("dev") === "1";
+
+    // Direct sandbox launch for automated testing: ?sandbox=1
+    if (params.get("sandbox") === "1") {
+      this.scene.start('Sandbox');
+      return;
+    }
     const canPlay = this.arena.canPlay() || devMode;
     const weekDisplay = this.arena.getWeekDisplay();
     const attemptNum = this.arena.getAttemptNumber();
@@ -178,7 +184,7 @@ export class MenuScene extends Scene {
 
       this.input.keyboard.on('keydown-S', () => {
         if (this._menuMusic) this.game.registry.set('menuMusic', this._menuMusic);
-        this.scene.start('Game', { seed, dev: true, starterKillId: 'K01' });
+        this.scene.start('Sandbox');
       });
     }
   }
