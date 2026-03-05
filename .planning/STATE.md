@@ -236,6 +236,6 @@ Progress: [██████████] 100%
 
 ## Session Continuity
 
-Last session: 2026-03-04
-Stopped at: Completed 13-08-PLAN.md — 4-edge spawning (25/25/25/25 equal split), 250-enemy density cap, FloatingTextManager expanded to 16 slots, spawnHit() for every-hit non-kill feedback. npm build PASSES. Plan 13-09 remaining.
+Last session: 2026-03-05
+Stopped at: Sprite wiring complete — all 40 weapon files updated with Nano Banana sprites as in-game visuals. WeaponManager hitbox fix (displayWidth). W23/W27 circle→image drone rewrites. W04 sprite overlay added. Build PASSES. User testing now.
 Resume file: None

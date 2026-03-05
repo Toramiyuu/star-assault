@@ -46,6 +46,7 @@ export class W35_Chakram extends WeaponSubsystem {
       textureKey: 'weapon_icon_W35',
       noRotation: true,
       scale: 0.22,
+      angularVelocity: 600,
     });
 
     if (!b) return;

@@ -56,6 +56,7 @@ export class W17_SeekingDisk extends WeaponSubsystem {
       noRotation: true,
       scale: 0.16,
       pierce: 2,
+      angularVelocity: 400,
     });
 
     if (!disk) return;

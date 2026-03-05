@@ -316,14 +316,21 @@ export class WeaponManager {
 
     b.setActive(true).setVisible(true);
     // Use weapon-specific Nano Banana sprite if provided, else default bullet
-    if (opts.textureKey) b.setTexture(opts.textureKey);
-    else b.setTexture('player_bullet_1');
+    if (opts.textureKey) {
+      b.setTexture(opts.textureKey);
+      b.setBlendMode(Phaser.BlendModes.ADD); // effect sprites have black BG — ADD makes black transparent
+    } else {
+      b.setTexture('player_bullet_1');
+      b.setBlendMode(Phaser.BlendModes.NORMAL);
+    }
     b.setScale(opts.scale || 0.08);
     b.body.enable = true;
     b.setVelocity(vx, vy);
     // Skip rotation for weapon sprites (effect images look fine at any angle)
     if (!opts.noRotation) b.setRotation(Math.atan2(vy, vx) + Math.PI / 2);
     else b.setRotation(0);
+    // Spinning projectiles (chakram, disk, orb)
+    b.body.setAngularVelocity(opts.angularVelocity || 0);
     spawnMuzzleFlash(this.scene, x, y, vx, vy);
     b.body.setSize(b.displayWidth * 0.4, b.displayHeight * 0.6);
 

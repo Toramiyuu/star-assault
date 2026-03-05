@@ -49,6 +49,7 @@ export class W18_RicochetRound extends WeaponSubsystem {
       noRotation: true,
       scale: 0.12,
       pierce: 999,
+      angularVelocity: 360,
     });
 
     if (!bullet) return;

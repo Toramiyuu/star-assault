@@ -46,6 +46,7 @@ export class W16_PlasmaOrb extends WeaponSubsystem {
         noRotation: true,
         scale: 0.22,
         pierce: 3,
+        angularVelocity: 180,
       });
 
       if (!orb) continue;
