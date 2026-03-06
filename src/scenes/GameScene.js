@@ -26,6 +26,7 @@ import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
 import { FloatingTextManager } from "../ui/FloatingTextManager.js";
 import { PauseMenu } from "../ui/PauseMenu.js";
+import { ScrapyardPanel } from "../ui/ScrapyardPanel.js";
 import { DialogueOverlay } from "../ui/DialogueOverlay.js";
 import { PassiveCCManager } from "../systems/PassiveCCManager.js";
 import { SandboxPanel } from "../ui/SandboxPanel.js";
@@ -35,8 +36,9 @@ import { ENEMY_TYPES } from "../config/waves.js";
 const ENEMY_BULLET_SCALE = 0.15;
 
 // Shield recharge constants
-const SHIELD_RECHARGE_COOLDOWN = 4000; // 4s after last damage
-const SHIELD_RECHARGE_RATE = 1000; // 1 charge per second
+const SHIELD_RECHARGE_COOLDOWN = 5000; // 5s after last damage (Megabonk-style)
+const SHIELD_RECHARGE_RATE = 50;      // tick every 50ms for smooth regen
+const SHIELD_REGEN_PER_SEC = 20;      // shield HP recovered per second
 
 export class GameScene extends Scene {
   constructor() {
@@ -52,6 +54,7 @@ export class GameScene extends Scene {
 
     this.scoreManager = new ScoreManager();
     this.score = 0;
+    this.credits = 0; // Scrapyard currency
     this.isInvulnerable = false;
     this.isGameOver = false;
     this.godMode = false;
@@ -80,6 +83,12 @@ export class GameScene extends Scene {
     this.shieldDamageCooldown = 0; // ms since last damage
     this.shieldRechargeTimer = 0;
     this.shieldRecharging = false;
+
+    // Near Miss + Dodge Meter (PRD Chunk E)
+    this.nearMissCount = 0;        // total near misses this run
+    this.dodgeMeterCharge = 0;     // 0-5 segments
+    this.dodgeBurstActive = false;
+    this._nearMissBullets = new Set(); // track bullets already counted
 
     this.audio = new AudioManager();
     this.audio.init(this);
@@ -111,8 +120,10 @@ export class GameScene extends Scene {
     this.powerups = new PowerUpManager(this, this.random);
     this.waveManager = new WaveManager(this, this.random);
     this.groundDrops = new GroundDropManager(this, this.random);
+    this.scrapyard = new ScrapyardPanel(this);
 
     this.floatingText = new FloatingTextManager(this);
+    this._dodgeMeterGfx = this.add.graphics().setDepth(20);
 
     this.setupInput();
     setupCollisions(this);
@@ -209,6 +220,20 @@ export class GameScene extends Scene {
     this._devKeyState = {};
     this._onDevKeyDown = (e) => {
       const key = e.key.toUpperCase();
+
+      // ESC/P toggles pause menu (guard: not during card selection, cutscene, or game over)
+      if (key === 'ESCAPE' || key === 'P') {
+        if (this.isGameOver || this.cutscenePlaying) return;
+        if (this.pauseMenu?.isActive) {
+          this.pauseMenu.hide();
+          return;
+        }
+        // Don't open pause during upgrade card selection
+        if (this.upgradePaused && !this.pauseMenu?.isActive) return;
+        this.pauseMenu?.show();
+        return;
+      }
+
       if (!this._devKeyState[key]) {
         this._devKeyState[key] = true;
         handleDevKey(this, key);
@@ -235,14 +260,20 @@ export class GameScene extends Scene {
     if (!b) return;
     b.setActive(true).setVisible(true);
     // Apply faction-appropriate bullet sprite (Phase 10-04)
-    const faction = enemy.getData('faction') || 'ufo';
-    const shotKey = `cp_${faction}_shot_1`;
-    if (this.textures.exists(shotKey)) {
-      b.setTexture(shotKey).clearTint();
-      b.setScale(0.08); // faction shots are larger PNGs; scale to ~20px effective size
+    // Red/gold factions reuse existing bullet sprites
+    const rawFaction = enemy.getData('faction') || 'ufo';
+    const bulletFaction = rawFaction === 'red' ? 'enemy' : rawFaction === 'gold' ? 'pirate' : rawFaction;
+    const shotPrefix = `cp_${bulletFaction}_shot`;
+    const firstKey = `${shotPrefix}_1`;
+    if (this.textures.exists(firstKey)) {
+      b.setTexture(firstKey).clearTint();
+      b.setScale(0.12);
+      // Animate through 5 faction bullet frames
+      b._bulletFrame = 1;
+      b._bulletPrefix = shotPrefix;
     } else {
-      // Fallback to tinted ellipse if texture not loaded
       b.setScale(ENEMY_BULLET_SCALE).setTintFill(0xFFAA00);
+      b._bulletPrefix = null;
     }
     b.body.enable = true;
     // Aim toward player
@@ -259,7 +290,8 @@ export class GameScene extends Scene {
       b.setRotation(0);
     }
     b.body.setSize(b.width * 0.5, b.height * 0.5);
-    b.update = function () {
+    b._bulletAnimTimer = 0;
+    b.update = function (_, delta) {
       if (
         this.y > GAME.HEIGHT + 50 ||
         this.y < -50 ||
@@ -268,11 +300,21 @@ export class GameScene extends Scene {
       ) {
         this.setActive(false).setVisible(false);
         this.body.enable = false;
+        return;
+      }
+      // Animate bullet sprite (5 frames at ~60ms each)
+      if (this._bulletPrefix) {
+        this._bulletAnimTimer = (this._bulletAnimTimer || 0) + (delta || 16);
+        if (this._bulletAnimTimer >= 60) {
+          this._bulletAnimTimer -= 60;
+          this._bulletFrame = (this._bulletFrame % 5) + 1;
+          this.setTexture(`${this._bulletPrefix}_${this._bulletFrame}`);
+        }
       }
     };
   }
 
-  damagePlayer() {
+  damagePlayer(amount = 10) {
     if (
       this.godMode ||
       this.isInvulnerable ||
@@ -293,19 +335,21 @@ export class GameScene extends Scene {
       this.killStreakBonus = 0;
     }
 
-    if (this.playerShieldCurrent > 0) {
-      this.playerShieldCurrent--;
-      this.showFloatingText(this.player.x, this.player.y - 60, 'BLOCKED!', '#44ffff');
-      this.audio.playShieldHit();
+    let remaining = amount;
 
-      // Camera shake on shield hit
+    // Shield absorbs first — damage cannot overflow from shield to HP (Megabonk rule)
+    if (this.playerShieldCurrent > 0) {
+      const absorbed = Math.min(remaining, this.playerShieldCurrent);
+      this.playerShieldCurrent -= absorbed;
+      remaining -= absorbed;
+      this.showFloatingText(this.player.x, this.player.y - 60, `-${absorbed} SH`, '#44ffff');
+      this.audio.playShieldHit();
       this.cameras.main.shake(180, 0.004);
 
       // Shield break effects
       if (this.playerShieldCurrent <= 0) {
         this.showFloatingText(this.player.x, this.player.y - 90, 'SHIELD DOWN!', '#ff4444');
         this.audio.playShieldBreak();
-        // Brief white flash
         const flash = this.add.graphics().setDepth(400).setScrollFactor(0);
         flash.fillStyle(0xffffff, 0.15);
         flash.fillRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
@@ -319,6 +363,7 @@ export class GameScene extends Scene {
           this.explosions.play(this.player.x, this.player.y, 'enemy_explosion', 9, 0.15);
         }
       }
+      // Megabonk: damage doesn't overflow from shield to HP
       return;
     }
     if (this.powerups.useShield()) return;
@@ -333,8 +378,7 @@ export class GameScene extends Scene {
       });
     }
 
-    this.hp--;
-    // VoidShroud (PA09) was PassiveCCManager — retired in Phase 11
+    this.hp = Math.max(0, this.hp - remaining);
     this.waveManager.markDamageTaken();
     this.audio.playPlayerHit();
     this.cameras.main.shake(180, 0.004);
@@ -360,15 +404,25 @@ export class GameScene extends Scene {
       return;
     }
     this.isInvulnerable = true;
-    this.tweens.add({
-      targets: this.player,
-      alpha: { from: 0.2, to: 1 },
-      duration: 150,
-      repeat: Math.floor(PLAYER.INVULNERABILITY_DURATION / 300),
-      onComplete: () => {
-        this.isInvulnerable = false;
-        this.player.setAlpha(1);
+    // White-red flash blink — stays visible on dark backgrounds (no alpha dimming)
+    let blinkOn = true;
+    const blinkTimer = this.time.addEvent({
+      delay: 150,
+      repeat: Math.floor(PLAYER.INVULNERABILITY_DURATION / 150),
+      callback: () => {
+        if (!this.player?.active) return;
+        blinkOn = !blinkOn;
+        this.player.setTint(blinkOn ? 0xff4444 : 0xffffff);
       },
+    });
+    this.player.setTint(0xff4444);
+    this.time.delayedCall(PLAYER.INVULNERABILITY_DURATION, () => {
+      blinkTimer.remove(false);
+      this.isInvulnerable = false;
+      if (this.player?.active) {
+        this.player.setAlpha(1);
+        this.player.setTint(0xdddddd); // restore default silver tint
+      }
     });
   }
 
@@ -393,12 +447,26 @@ export class GameScene extends Scene {
 
     if (this.shieldRechargeTimer >= SHIELD_RECHARGE_RATE) {
       this.shieldRechargeTimer -= SHIELD_RECHARGE_RATE;
+      const regenAmount = SHIELD_REGEN_PER_SEC * (SHIELD_RECHARGE_RATE / 1000);
       this.playerShieldCurrent = Math.min(
-        this.playerShieldCurrent + 1,
+        this.playerShieldCurrent + regenAmount,
         this.playerShield
       );
-      this.audio.playShieldRecharge();
       if (this.hud) this.hud.update(this.score, this.hp);
+    }
+  }
+
+  updateHPRegen(delta) {
+    if (this.isGameOver || !this.player?.active) return;
+    const regenPerMin = this.playerHPRegen || 0;
+    if (regenPerMin <= 0) return;
+    const maxHP = this.playerMaxHP || 100;
+    if (this.hp >= maxHP) return;
+    this._hpRegenAccum = (this._hpRegenAccum || 0) + (regenPerMin / 60000) * delta;
+    if (this._hpRegenAccum >= 1) {
+      const heal = Math.floor(this._hpRegenAccum);
+      this._hpRegenAccum -= heal;
+      this.hp = Math.min(this.hp + heal, maxHP);
     }
   }
 
@@ -423,11 +491,81 @@ export class GameScene extends Scene {
     });
   }
 
+  // ── Near Miss + Dodge Burst (PRD Chunk E) ─────────────────────────────
+  _onNearMiss(bx, by) {
+    this.nearMissCount++;
+    this.dodgeMeterCharge = Math.min(this.dodgeMeterCharge + 1, 5);
+
+    // "LUCKY!" floating text
+    const t = this.add.text(this.player.x, this.player.y - 50, 'LUCKY!', {
+      fontFamily: 'Arial', fontSize: '28px', color: '#FFC107',
+      fontStyle: 'bold', stroke: '#000000', strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(200).setScale(0);
+    this.tweens.add({
+      targets: t, scaleX: 1.2, scaleY: 1.2, duration: 100,
+      onComplete: () => this.tweens.add({
+        targets: t, scaleX: 1, scaleY: 1, y: t.y - 30, alpha: 0,
+        duration: 800, onComplete: () => t.destroy(),
+      }),
+    });
+
+    // 6 golden star particles
+    for (let i = 0; i < 6; i++) {
+      const angle = (Math.PI * 2 / 6) * i + Math.random() * 0.3;
+      const star = this.add.text(bx, by, '★', {
+        fontSize: '16px', color: '#FFD700',
+      }).setOrigin(0.5).setDepth(200);
+      this.tweens.add({
+        targets: star,
+        x: bx + Math.cos(angle) * 30,
+        y: by + Math.sin(angle) * 30,
+        alpha: 0, duration: 400,
+        onComplete: () => star.destroy(),
+      });
+    }
+
+    // Every 3 near misses: +3 effective rarity weight to GREEN+ pool
+    if (this.nearMissCount % 3 === 0 && this.upgradeManager) {
+      this.upgradeManager._nearMissRarityBonus = (this.upgradeManager._nearMissRarityBonus || 0) + 3;
+    }
+
+    // Check for Dodge Burst
+    if (this.dodgeMeterCharge >= 5) {
+      this._triggerDodgeBurst();
+    }
+  }
+
+  _triggerDodgeBurst() {
+    this.dodgeMeterCharge = 0;
+    this.dodgeBurstActive = true;
+
+    // "DODGE BURST!" text
+    this.showFloatingText(this.player.x, this.player.y - 80, 'DODGE BURST!', '#FFD700');
+
+    // White glow on ship
+    this.player.setTint(0xffffff);
+
+    // +60% speed for 1.5s
+    const speedBoost = (this.playerSpeed || 450) * 0.6;
+    this.playerStats?.addFlat?.('playerSpeed', speedBoost);
+
+    this.time.delayedCall(1500, () => {
+      this.dodgeBurstActive = false;
+      this.playerStats?.removeFlat?.('playerSpeed', speedBoost);
+      if (this.player?.active) {
+        this.player.setTint(0xdddddd); // restore silver-white tint
+      }
+    });
+  }
+
   drawEnemyHealthBars() {
     // Must redraw every frame — enemies move, so bar positions change even when HP doesn't.
     this.enemyHPBars.clear();
     this.enemies.getChildren().forEach(e => {
       if (!e.active) return;
+      // Only show HP bars for elites and bosses — regular enemies rely on
+      // white flash + death burst + screen shake for damage feedback
+      if (!e.getData('isElite')) return;
       const hp = e.getData('hp');
       const maxHP = e.getData('maxHP');
       if (!maxHP || hp <= 0) return;
@@ -597,8 +735,9 @@ export class GameScene extends Scene {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);
     });
 
-    // Shield recharge
+    // Shield recharge + HP regen
     this.updateShieldRecharge(delta);
+    this.updateHPRegen(delta);
 
     // Ground drops
     if (this.groundDrops) {
@@ -609,6 +748,7 @@ export class GameScene extends Scene {
     this.hud.update(this.score, this.hp);
     this.xpManager.update(time, delta);
     this.hud.updateStreak(this.killStreak || 0);
+    this.hud.updateCredits?.(this.credits || 0);
     if (this.upgradeManager) {
       this.upgradeManager.updateVoidShield(delta);
     }
@@ -626,6 +766,54 @@ export class GameScene extends Scene {
         this._bulletGlowGraphics.lineStyle(2, 0xffaa00, 0.7);
         this._bulletGlowGraphics.strokeCircle(b.x, b.y, 8);
       });
+    }
+
+    // ── Near Miss detection (PRD Chunk E) ──────────────────────────────
+    if (this.player?.active && !this.dodgeBurstActive) {
+      const px = this.player.x;
+      const py = this.player.y;
+      const NEAR_MISS_RADIUS = 30;
+      const COLLIDE_RADIUS = 18; // smaller than near-miss — actual hit zone
+
+      this.enemyBullets.getChildren().forEach(b => {
+        if (!b.active) return;
+        if (this._nearMissBullets.has(b)) return;
+        const dist = Math.hypot(b.x - px, b.y - py);
+        if (dist < NEAR_MISS_RADIUS && dist > COLLIDE_RADIUS) {
+          this._nearMissBullets.add(b);
+          this._onNearMiss(b.x, b.y);
+        }
+      });
+      // Purge deactivated bullets from tracking set
+      if (this._nearMissBullets.size > 50) {
+        for (const b of this._nearMissBullets) {
+          if (!b.active) this._nearMissBullets.delete(b);
+        }
+      }
+    }
+
+    // ── Dodge Meter visual (golden arc beneath player) ───────────────
+    if (this._dodgeMeterGfx && this.player?.active) {
+      this._dodgeMeterGfx.clear();
+      const px = this.player.x;
+      const py = this.player.y + 55;
+      const radius = 28;
+      const totalSegs = 5;
+      const segAngle = Math.PI / totalSegs;
+      const startAngle = Math.PI * 0.5 - (Math.PI * 0.5); // start from left
+
+      for (let i = 0; i < totalSegs; i++) {
+        const a1 = startAngle + i * segAngle + 0.04;
+        const a2 = startAngle + (i + 1) * segAngle - 0.04;
+        if (i < this.dodgeMeterCharge) {
+          this._dodgeMeterGfx.lineStyle(4, 0xFFD700, 0.9);
+        } else {
+          this._dodgeMeterGfx.lineStyle(3, 0x554400, 0.3);
+        }
+        this._dodgeMeterGfx.beginPath();
+        this._dodgeMeterGfx.arc(px, py, radius, a1, a2, false);
+        this._dodgeMeterGfx.strokePath();
+      }
     }
 
     // Kill streak bonus: fire rate boost

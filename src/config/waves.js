@@ -51,11 +51,31 @@ export const ENEMY_TYPES = {
     telegraphTime: 1200,
     aoeRadius: 180,
   },
+  // Crimson faction (red ships) — tanky aggressive, appears wave 6+
+  crimson: {
+    faction: 'red',
+    sprites: ['cp_red_ship_lv1', 'cp_red_ship_lv2', 'cp_red_ship_lv3'],
+    speed: 75,
+    hp: 60,
+    fireRate: 3500,
+    tint: 0xff4444,
+    shield: 1,
+  },
+  // Sentinel faction (yellow ships) — fast evasive, appears wave 9+
+  sentinel: {
+    faction: 'gold',
+    sprites: ['cp_gold_ship_lv1', 'cp_gold_ship_lv2', 'cp_gold_ship_lv3'],
+    speed: 150,
+    hp: 35,
+    fireRate: 2500,
+    tint: 0xffdd00,
+  },
 };
 
 // ── Phase 7 wave structure constants ─────────────────────────────────────────
 export const WAVE_COUNT = 12;
 export const BOSS_WAVES = [4, 8, 12];
+export const SWARM_TRIGGER_MS = 30000;          // 30s into wave — SWARM INCOMING burst
 export const CRESCENDO_START_MS = 50000;       // 50s into 75s wave
 export const CRESCENDO_SPAWN_MULTIPLIER = 0.5; // halve the spawnInterval at crescendo
 export const CLEAR_PAUSE_MS = 2500;            // between-wave pause duration
@@ -69,28 +89,28 @@ export const ANNOUNCE_DURATION_MS = 2000;      // Wave X text display time
 // Boss wave shape:
 //   waveNum, boss (key string), duration: 0, enemies: []
 
-// Spawn density targets (Phase 13 Survivor.io rebalance):
-//   Wave 1 goal: 3-4 enemies max — player has 1 weapon at L1, needs breathing room
-//   Wave 11 goal: ~40+ enemies, screen constantly full (player has 4-5 weapons by now)
+// Spawn density targets (Phase 14 density pass):
+//   Wave 1 goal: 4-5 enemies — player has 1 weapon at L1, needs some breathing room
+//   Wave 11 goal: ~50+ enemies, screen constantly full (player has 4-5 weapons by now)
 export const WAVE_CONFIGS = [
-  // ── Wave 1: Grunts only — very gentle start ───────────────────────────────
+  // ── Wave 1: Grunts only — gentle start ─────────────────────────────────────
   {
     waveNum: 1,
     duration: 75000,
-    spawnInterval: 3000,
-    minAlive: 3,
+    spawnInterval: 2500,
+    minAlive: 4,
     hpMultiplier: 1.0,
     contactRusherRatio: 0.0,
     enemies: [
       { type: 'grunt', weight: 1 },
     ],
   },
-  // ── Wave 2: Grunts — slightly more ────────────────────────────────────────
+  // ── Wave 2: Grunts — more pressure ────────────────────────────────────────
   {
     waveNum: 2,
     duration: 75000,
-    spawnInterval: 2500,
-    minAlive: 5,
+    spawnInterval: 2000,
+    minAlive: 7,
     hpMultiplier: 1.1,
     contactRusherRatio: 0.0,
     enemies: [
@@ -101,8 +121,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 3,
     duration: 75000,
-    spawnInterval: 2000,
-    minAlive: 8,
+    spawnInterval: 1600,
+    minAlive: 12,
     hpMultiplier: 1.2,
     contactRusherRatio: 0.1,
     enemies: [
@@ -122,8 +142,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 5,
     duration: 75000,
-    spawnInterval: 1800,
-    minAlive: 12,
+    spawnInterval: 1400,
+    minAlive: 18,
     hpMultiplier: 1.5,
     contactRusherRatio: 0.15,
     enemies: [
@@ -136,8 +156,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 6,
     duration: 75000,
-    spawnInterval: 1500,
-    minAlive: 16,
+    spawnInterval: 1100,
+    minAlive: 24,
     hpMultiplier: 2.0,
     contactRusherRatio: 0.2,
     enemies: [
@@ -145,14 +165,15 @@ export const WAVE_CONFIGS = [
       { type: 'zigzagger', weight: 2 },
       { type: 'diver', weight: 2 },
       { type: 'formation_leader', weight: 2 },
+      { type: 'crimson', weight: 2 },
     ],
   },
   // ── Wave 7: + Bombers — all 5 types ──────────────────────────────────────
   {
     waveNum: 7,
     duration: 75000,
-    spawnInterval: 1200,
-    minAlive: 20,
+    spawnInterval: 900,
+    minAlive: 30,
     hpMultiplier: 2.5,
     contactRusherRatio: 0.2,
     enemies: [
@@ -161,6 +182,7 @@ export const WAVE_CONFIGS = [
       { type: 'diver', weight: 2 },
       { type: 'formation_leader', weight: 2 },
       { type: 'bomber', weight: 2 },
+      { type: 'crimson', weight: 2 },
     ],
   },
   // ── Wave 8: boss_02 (Area Boss 2) ─────────────────────────────────────────
@@ -175,8 +197,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 9,
     duration: 75000,
-    spawnInterval: 900,
-    minAlive: 25,
+    spawnInterval: 650,
+    minAlive: 35,
     hpMultiplier: 3.0,
     contactRusherRatio: 0.25,
     enemies: [
@@ -185,14 +207,16 @@ export const WAVE_CONFIGS = [
       { type: 'diver', weight: 2 },
       { type: 'formation_leader', weight: 3 },
       { type: 'bomber', weight: 3 },
+      { type: 'crimson', weight: 2 },
+      { type: 'sentinel', weight: 2 },
     ],
   },
   // ── Wave 10 ────────────────────────────────────────────────────────────────
   {
     waveNum: 10,
     duration: 75000,
-    spawnInterval: 700,
-    minAlive: 30,
+    spawnInterval: 500,
+    minAlive: 40,
     hpMultiplier: 3.5,
     contactRusherRatio: 0.25,
     enemies: [
@@ -201,14 +225,16 @@ export const WAVE_CONFIGS = [
       { type: 'diver', weight: 2 },
       { type: 'formation_leader', weight: 3 },
       { type: 'bomber', weight: 3 },
+      { type: 'crimson', weight: 2 },
+      { type: 'sentinel', weight: 2 },
     ],
   },
   // ── Wave 11: Max density ──────────────────────────────────────────────────
   {
     waveNum: 11,
     duration: 75000,
-    spawnInterval: 550,
-    minAlive: 40,
+    spawnInterval: 400,
+    minAlive: 50,
     hpMultiplier: 4.0,
     contactRusherRatio: 0.3,
     enemies: [
@@ -217,6 +243,8 @@ export const WAVE_CONFIGS = [
       { type: 'diver', weight: 2 },
       { type: 'formation_leader', weight: 3 },
       { type: 'bomber', weight: 3 },
+      { type: 'crimson', weight: 3 },
+      { type: 'sentinel', weight: 3 },
     ],
   },
   // ── Wave 12: boss_aax (Final Boss Alex) ───────────────────────────────────

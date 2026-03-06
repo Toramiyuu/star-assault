@@ -6,6 +6,8 @@ const XP_PER_ENEMY = {
   diver: 15,
   formation_leader: 30,
   bomber: 20,
+  crimson: 18,
+  sentinel: 14,
   mine: 3,
   boss: 500,
 };
@@ -50,14 +52,14 @@ export class XPManager {
 
   _drawOrb(gfx, orb, time) {
     const pulse = 0.7 + 0.3 * Math.sin(time * 0.00785 + orb.x * 0.01);
-    // Outer glow (breathes with pulse)
-    gfx.fillStyle(0xFF6600, 0.15 * pulse);
+    // Outer glow (breathes with pulse) — cyan, distinct from orange enemy bullets
+    gfx.fillStyle(0x00CCFF, 0.15 * pulse);
     gfx.fillCircle(orb.x, orb.y, ORB_RADIUS * 2.5);
-    // Mid glow (steady — outer handles the breathe)
-    gfx.fillStyle(0xFF8800, 0.4);
+    // Mid glow
+    gfx.fillStyle(0x22DDFF, 0.4);
     gfx.fillCircle(orb.x, orb.y, ORB_RADIUS * 1.5);
-    // Core (warm amber)
-    gfx.fillStyle(0xFFAA44, 0.95);
+    // Core (bright cyan)
+    gfx.fillStyle(0x66EEFF, 0.95);
     gfx.fillCircle(orb.x, orb.y, ORB_RADIUS);
     // Bright center dot
     gfx.fillStyle(0xffffff, 0.8);
@@ -104,7 +106,7 @@ export class XPManager {
         const step = Math.min(1, (900 * dt) / Math.max(dist, 1));
         orb.x += dx * step;
         orb.y += dy * step;
-        this._gfx.lineStyle(2, 0xFF6600, 0.35);
+        this._gfx.lineStyle(2, 0x00CCFF, 0.35);
         this._gfx.lineBetween(orb.x, orb.y, orb.x + dx * 0.25, orb.y + dy * 0.25);
         this._drawOrb(this._gfx, orb, time);
         continue;
@@ -134,7 +136,7 @@ export class XPManager {
       // Draw magnet trail when being pulled
       if (dist < magnetRadius) {
         const trailAlpha = 0.15 + 0.15 * (1 - dist / magnetRadius);
-        this._gfx.lineStyle(2, 0xFF6600, trailAlpha);
+        this._gfx.lineStyle(2, 0x00CCFF, trailAlpha);
         this._gfx.lineBetween(orb.x, orb.y, orb.x + dx * 0.3, orb.y + dy * 0.3);
       }
 
@@ -153,9 +155,62 @@ export class XPManager {
   }
 
   onLevelUp() {
+    // Ship evolution: swap player sprite to next tier
+    this._evolveShip();
+
     if (this.scene.upgradeManager) {
       this.scene.upgradeManager.triggerCardSelection();
     }
+  }
+
+  /** Swap player ship sprite based on XP level tier. */
+  _evolveShip() {
+    const lv = this.level;
+    let tier;
+    if (lv >= 9)      tier = 5;
+    else if (lv >= 7)  tier = 4;
+    else if (lv >= 5)  tier = 3;
+    else if (lv >= 3)  tier = 2;
+    else               tier = 1;
+
+    const key = `cp_player_lv${tier}`;
+    const player = this.scene.player;
+    if (!player?.active) return;
+    if (player.texture.key === key) return; // already at this tier
+
+    if (!this.scene.textures.exists(key)) return;
+
+    // Save display size, swap texture, restore size
+    const savedW = player.displayWidth;
+    const savedH = player.displayHeight;
+    player.setTexture(key);
+    player.setDisplaySize(savedW, savedH);
+    player.body.setSize(player.width * 0.6, player.height * 0.7);
+
+    // Evolution flash effect
+    player.setTint(0xffffff);
+    const flash = this.scene.add.graphics().setDepth(400).setScrollFactor(0);
+    flash.fillStyle(0x44aaff, 0.15);
+    flash.fillRect(0, 0, 1080, 1920);
+    this.scene.tweens.add({
+      targets: flash, alpha: 0, duration: 300,
+      onComplete: () => flash.destroy(),
+    });
+
+    // "SHIP EVOLVED!" text
+    const txt = this.scene.add.text(player.x, player.y - 80, 'SHIP EVOLVED!', {
+      fontFamily: 'Arial', fontSize: '32px', color: '#44CCFF',
+      fontStyle: 'bold', stroke: '#000000', strokeThickness: 4,
+    }).setOrigin(0.5).setDepth(200);
+    this.scene.tweens.add({
+      targets: txt, y: txt.y - 60, alpha: 0, duration: 1200,
+      onComplete: () => txt.destroy(),
+    });
+
+    // Restore silver tint after brief white flash
+    this.scene.time.delayedCall(200, () => {
+      if (player.active) player.setTint(0xdddddd);
+    });
   }
 
   destroy() {

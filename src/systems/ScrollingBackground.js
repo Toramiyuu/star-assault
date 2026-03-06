@@ -25,12 +25,20 @@ const AREA_CONFIGS = {
     overlay_meteors: 'cp_vbg_2_meteors',
     baseTint: 0xFFFFFF,
   },
-  3: { // waves 9-11
+  3: { // waves 7, 9
     base: 'cp_map_3_base',
     overlay_bg: 'cp_vbg_3_bg',
     overlay_planets: 'cp_vbg_3_planets',
     overlay_stars: 'cp_vbg_3_stars',
     overlay_meteors: 'cp_vbg_3_meteors',
+    baseTint: 0xFFFFFF,
+  },
+  4: { // waves 10-11
+    base: 'cp_map_4_base',
+    overlay_bg: 'cp_vbg_4_bg',
+    overlay_planets: 'cp_vbg_4_planets',
+    overlay_stars: 'cp_vbg_4_stars',
+    overlay_meteors: 'cp_vbg_4_meteors',
     baseTint: 0xFFFFFF,
   },
   'boss_1': { // wave 4

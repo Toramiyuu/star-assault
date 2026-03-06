@@ -4,6 +4,7 @@ import {
   ENEMY_TYPES,
   WAVE_COUNT,
   BOSS_WAVES,
+  SWARM_TRIGGER_MS,
   CRESCENDO_START_MS,
   CRESCENDO_SPAWN_MULTIPLIER,
   CLEAR_PAUSE_MS,
@@ -33,6 +34,8 @@ const ENEMY_SCALES = {
   diver: 0.10,
   formation_leader: 0.12,
   bomber: 0.11,
+  crimson: 0.10,
+  sentinel: 0.09,
 };
 const DEFAULT_ENEMY_SCALE = 0.08;
 
@@ -57,6 +60,7 @@ export class WaveManager {
     // Spawn state
     this._currentSpawnInterval = 4000;
     this._inCrescendo = false;
+    this._swarmTriggered = false;
     this._clearingScreen = false;
 
     // Misc
@@ -140,9 +144,9 @@ export class WaveManager {
 
     const config = WAVE_CONFIGS[this.currentWave - 1];
 
-    // Background crossfade — area by wave group
+    // Background crossfade — cycle through all 4 VBG areas
     const w = this.currentWave;
-    const areaKey = w <= 3 ? 1 : w <= 7 ? 2 : 3;
+    const areaKey = w <= 3 ? 1 : w <= 6 ? 2 : w <= 9 ? 3 : 4;
     this.scene.bg?.setTheme?.(areaKey);
 
     // Music phase
@@ -164,6 +168,7 @@ export class WaveManager {
     this.waveElapsed = 0;
     this.spawnElapsed = 0;
     this._inCrescendo = false;
+    this._swarmTriggered = false;
     this._clearingScreen = false;
 
     const config = WAVE_CONFIGS[this.currentWave - 1];
@@ -210,10 +215,23 @@ export class WaveManager {
       this._showClearText('BOSS DEFEATED!');
     } else {
       this._showClearText(`WAVE ${this.currentWave + 1} INCOMING`);
+      // Open Scrapyard shop between non-boss waves (after wave 1)
+      if (this.currentWave >= 1 && this.scene.scrapyard) {
+        this.scene.time.delayedCall(1200, () => {
+          if (!this.scene.isGameOver) {
+            this.scene.scrapyard.open(() => {
+              this.startNextWave();
+            });
+          }
+        });
+      }
     }
   }
 
   _updateClearPause(delta) {
+    // If scrapyard is active, don't auto-advance — panel calls startNextWave on close
+    if (this.scene.scrapyard?.active) return;
+
     this.clearElapsed += delta;
     if (this.clearElapsed >= CLEAR_PAUSE_MS) {
       this.startNextWave();
@@ -281,6 +299,12 @@ export class WaveManager {
   _updateWaveTimer(delta) {
     this.waveElapsed += delta;
 
+    // Swarm burst: at 30s, rapid spawn burst from all sides
+    if (!this._swarmTriggered && this.waveElapsed >= SWARM_TRIGGER_MS && this.currentWave >= 2) {
+      this._swarmTriggered = true;
+      this._triggerSwarm();
+    }
+
     // Crescendo: at 50s, halve spawn interval
     if (!this._inCrescendo && this.waveElapsed >= CRESCENDO_START_MS) {
       this._inCrescendo = true;
@@ -291,6 +315,58 @@ export class WaveManager {
     // Wave ends at 75s
     if (this.waveElapsed >= 75000) {
       this._enterClear();
+    }
+  }
+
+  // ── Swarm burst ──────────────────────────────────────────────────────────
+
+  _triggerSwarm() {
+    const config = WAVE_CONFIGS[this.currentWave - 1];
+    if (!config) return;
+
+    // Swarm size scales with wave: 4 + wave * 1.5 (wave2=7, wave7=14, wave11=20)
+    // Reduced from 6+wave*2 after density bump made base spawns much heavier
+    const swarmCount = Math.min(Math.round(4 + this.currentWave * 1.5), 22);
+
+    // "SWARM INCOMING" announcement
+    const txt = this.scene.add.text(
+      GAME.WIDTH / 2, GAME.HEIGHT / 2 - 100,
+      'SWARM INCOMING!',
+      {
+        fontFamily: 'Arial Black, Arial',
+        fontSize: '60px',
+        color: '#FF4444',
+        fontStyle: 'bold',
+        stroke: '#000000',
+        strokeThickness: 6,
+      }
+    ).setOrigin(0.5).setDepth(200).setScale(0).setAlpha(1);
+
+    this.scene.tweens.add({
+      targets: txt,
+      scaleX: 1, scaleY: 1,
+      duration: 300,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        this.scene.tweens.add({
+          targets: txt,
+          alpha: 0,
+          delay: 1000,
+          duration: 300,
+          onComplete: () => txt.destroy(),
+        });
+      },
+    });
+
+    // Camera shake
+    this.scene.cameras.main.shake(300, 0.008);
+
+    // Rapid spawn burst — stagger over 1.5s
+    for (let i = 0; i < swarmCount; i++) {
+      this.scene.time.delayedCall(i * 50, () => {
+        if (this.scene.isGameOver || this.state === WaveState.CLEAR) return;
+        this.spawnEnemy(config, this.scene.time.now);
+      });
     }
   }
 
@@ -357,6 +433,19 @@ export class WaveManager {
       duration: ANNOUNCE_DURATION_MS,
       onComplete: () => txt.destroy(),
     });
+
+    if (isBoss) {
+      const bossNum = BOSS_WAVES.indexOf(this.currentWave) + 1;
+      const iconKey = `cp_boss_icon_${bossNum}`;
+      if (this.scene.textures.exists(iconKey)) {
+        const icon = this.scene.add.image(GAME.WIDTH / 2, 320, iconKey)
+          .setScale(0.5).setDepth(201).setAlpha(0);
+        this.scene.tweens.add({ targets: icon, alpha: 1, duration: 200 });
+        this.scene.time.delayedCall(ANNOUNCE_DURATION_MS - 400,
+          () => { this.scene.tweens.add({ targets: icon, alpha: 0, duration: 400,
+            onComplete: () => icon.destroy() }); });
+      }
+    }
   }
 
   _showClearText(message) {
@@ -454,7 +543,14 @@ export class WaveManager {
       });
     } else {
       enemy.setData('isElite', false);
-      if (typeDef.tint) { enemy.setTint(typeDef.tint); enemy.setData('baseTint', typeDef.tint); }
+      if (enemyTypeName === 'grunt') {
+        // Grunt variety: random warm tints so waves 1-2 aren't all identical teal
+        const GRUNT_TINTS = [null, 0xff6666, 0x66ff66, 0xffaa44, 0xdd88ff, 0x66ddff, 0xffff66];
+        const tint = GRUNT_TINTS[Math.floor(Math.random() * GRUNT_TINTS.length)];
+        if (tint) { enemy.setTint(tint); enemy.setData('baseTint', tint); }
+      } else if (typeDef.tint) {
+        enemy.setTint(typeDef.tint); enemy.setData('baseTint', typeDef.tint);
+      }
     }
 
     enemy.setScale(scale);
@@ -493,9 +589,11 @@ export class WaveManager {
     }
 
     // Exhaust sprite — positioned at ship rear, cycles faction frames
+    // Red/gold factions reuse existing exhaust sprites (enemy/pirate)
     const faction = typeDef.faction || 'ufo';
-    const frameCount = (faction === 'ufo') ? 7 : 10;
-    const exhSprite = this.scene.add.image(x, y, `cp_${faction}_exh_0`)
+    const exhaustFaction = faction === 'red' ? 'enem' : faction === 'gold' ? 'pir' : faction;
+    const frameCount = (exhaustFaction === 'ufo') ? 7 : 10;
+    const exhSprite = this.scene.add.image(x, y, `cp_${exhaustFaction}_exh_0`)
       .setDepth(8).setAlpha(0.85);
     const exhScale = isElite ? 0.15 : 0.12;
     exhSprite.setScale(exhScale);
@@ -503,6 +601,7 @@ export class WaveManager {
     enemy.setData('exhaustFrame', 0);
     enemy.setData('exhaustTimer', 0);
     enemy.setData('exhaustFrameCount', frameCount);
+    enemy.setData('exhaustFaction', exhaustFaction);
   }
 
   pickEnemyType(enemies) {
@@ -576,6 +675,11 @@ export class WaveManager {
     // SlowField/FrostVeil passive CC: read slowFactor before any velocity application
     const slowFactor = enemy.getData('slowFactor') ?? 1.0;
 
+    // Frozen enemies: skip all movement — W32 FrostCross / W20 ArcDischarge stun
+    if (enemy.getData('_frozen')) {
+      if (enemy.body) enemy.body.setVelocity(0, 0);
+      // Still update exhaust + rotation + firing below, but skip movement
+    } else {
     // Homing movement per enemy type
     switch (enemyType) {
       case 'zigzagger': {
@@ -660,6 +764,7 @@ export class WaveManager {
         );
         break;
     }
+    } // end frozen else
 
     // Rotate sprite to face movement direction
     enemy.setRotation(angle + Math.PI / 2);
@@ -679,7 +784,7 @@ export class WaveManager {
         exhTimer = 0;
         const fc = enemy.getData('exhaustFrameCount') || 10;
         const nextFrame = ((enemy.getData('exhaustFrame') || 0) + 1) % fc;
-        exh.setTexture(`cp_${enemy.getData('faction')}_exh_${nextFrame}`);
+        exh.setTexture(`cp_${enemy.getData('exhaustFaction') || enemy.getData('faction')}_exh_${nextFrame}`);
         enemy.setData('exhaustFrame', nextFrame);
       }
       enemy.setData('exhaustTimer', exhTimer);
@@ -762,7 +867,7 @@ export class WaveManager {
     if (scene.player?.active) {
       const pDist = Math.hypot(scene.player.x - x, scene.player.y - y);
       if (pDist < radius) {
-        scene.damagePlayer();
+        scene.damagePlayer(25); // bomber AoE damage
       }
     }
   }
