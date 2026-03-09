@@ -152,6 +152,87 @@ export class PreloadScene extends Scene {
     }
     // === END FACTION BULLET SPRITES ===
 
+    // === LUDO-GENERATED WEAPON SPRITESHEETS ===
+    this.load.spritesheet('w01_pulse_ring', 'assets/weapons/W01_PulseRing_spritesheet.png', {
+      frameWidth: 128, frameHeight: 128, // 6x6 grid, 36 frames
+    });
+    this.load.spritesheet('w23_orbital_drone', 'assets/weapons/W23_OrbitalDrones_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 6x6 grid, 36 frames (Ludo 2x rule)
+    });
+    this.load.spritesheet('w32_frost_cross', 'assets/weapons/W32_FrostCross_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 6x6 grid, 36 frames
+    });
+    this.load.spritesheet('w20_arc_node', 'assets/weapons/W20_ArcDischarge_spritesheet.png', {
+      frameWidth: 128, frameHeight: 128, // 5x5 grid, 25 frames
+    });
+    this.load.spritesheet('w14_plasma_whip', 'assets/weapons/W14_PlasmaWhip_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 5x5 grid, 25 frames
+    });
+    this.load.spritesheet('w06_tracker_bolt', 'assets/weapons/W06_TrackerBolts_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 4x4 grid, 16 frames (1024/4=256)
+    });
+    this.load.spritesheet('w10_railgun', 'assets/weapons/W10_Railgun_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 4x4 grid, 16 frames (1024/4=256)
+    });
+    this.load.spritesheet('w18_ricochet', 'assets/weapons/W18_RicochetRound_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 4x4 grid, 16 frames (1024/4=256)
+    });
+    this.load.spritesheet('w28_nova_bomb', 'assets/weapons/W28_NovaBomb_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 4x4 grid, 16 frames (1024/4=256)
+    });
+    this.load.spritesheet('w34_inferno', 'assets/weapons/W34_InfernoTrail_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 4x4 grid, 16 frames (1024/4=256)
+    });
+
+    // === LUDO-GENERATED VFX SPRITESHEETS ===
+    this.load.spritesheet('vfx_muzzle_flash', 'assets/vfx/muzzle_flash_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 3x3 grid, 9 frames (768/3=256)
+    });
+    this.load.spritesheet('vfx_bomb_shockwave', 'assets/vfx/bomb_shockwave_spritesheet.png', {
+      frameWidth: 512, frameHeight: 512, // 4x4 grid, 16 frames (2048/4=512)
+    });
+    this.load.spritesheet('vfx_magnet_pulse', 'assets/vfx/magnet_pulse_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 3x3 grid, 9 frames (768/3=256)
+    });
+    this.load.spritesheet('vfx_elite_ring', 'assets/vfx/elite_ring_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 3x3 grid, 9 frames (768/3=256)
+    });
+    this.load.spritesheet('vfx_fire_zone', 'assets/vfx/fire_zone_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256, // 4x4 grid, 16 frames (1024/4=256)
+    });
+    this.load.spritesheet('vfx_xp_orb', 'assets/vfx/xp_orb_spritesheet.png', {
+      frameWidth: 128, frameHeight: 128, // 4x4 grid, 16 frames (512/4=128)
+    });
+
+    // === LUDO VFX — COMBAT & ENEMY BEHAVIOR SPRITESHEETS ===
+    this.load.spritesheet('vfx_hit_spark', 'assets/vfx/vfx_hit_spark.png', {
+      frameWidth: 246, frameHeight: 246, // 3x3 grid, 9 frames (738/3=246)
+    });
+    this.load.spritesheet('vfx_shield_break', 'assets/vfx/vfx_shield_break.png', {
+      frameWidth: 242, frameHeight: 242, // 3x3 grid, 9 frames (726/3=242)
+    });
+    this.load.spritesheet('vfx_death_particles', 'assets/vfx/vfx_death_particles.png', {
+      frameWidth: 249, frameHeight: 249, // 3x3 grid, 9 frames (747/3=249)
+    });
+    this.load.spritesheet('vfx_crit_impact', 'assets/vfx/vfx_crit_impact.png', {
+      frameWidth: 202, frameHeight: 218, // 3x3 grid, 9 frames (606/3=202, 654/3=218)
+    });
+    this.load.spritesheet('vfx_cloak_shimmer', 'assets/vfx/vfx_cloak_shimmer.png', {
+      frameWidth: 346, frameHeight: 342, // 3x3 grid, 9 frames (1038/3=346, 1026/3=342)
+    });
+    this.load.spritesheet('vfx_phase_shift', 'assets/vfx/vfx_phase_shift.png', {
+      frameWidth: 244, frameHeight: 244, // 3x3 grid, 9 frames (732/3=244)
+    });
+    this.load.spritesheet('vfx_warning_pulse', 'assets/vfx/vfx_warning_pulse.png', {
+      frameWidth: 174, frameHeight: 184, // 3x3 grid, 9 frames (522/3=174, 552/3=184)
+    });
+    this.load.spritesheet('vfx_lightning_bolt', 'assets/vfx/vfx_lightning_bolt.png', {
+      frameWidth: 184, frameHeight: 142, // 3x3 grid, 9 frames (552/3=184, 426/3=142)
+    });
+    this.load.spritesheet('vfx_energy_trail', 'assets/vfx/vfx_energy_trail.png', {
+      frameWidth: 194, frameHeight: 178, // 3x3 grid, 9 frames (582/3=194, 534/3=178)
+    });
+
     // === CRAFTPIX PLAYER SHIP EXPLOSION (Ship_01) ===
     // 9-frame explosion used when player is destroyed
     for (let i = 0; i <= 8; i++) {

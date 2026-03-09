@@ -1,4 +1,33 @@
-import { killEnemy, flashEnemy } from '../utils/CombatUtils.js';
+import { killEnemy, flashEnemy, playVFX } from '../utils/CombatUtils.js';
+
+function spawnImpactSpark(scene, x, y, isCrit, bulletTexKey = '') {
+  // Animated missile impacts (W06 Tracker Bolts, W10 Railgun)
+  if (bulletTexKey.startsWith('cp_missile1')) {
+    scene.explosions.play(x, y, 'cp_missile1_expl', 9, isCrit ? 0.34 : 0.28);
+    return;
+  }
+  if (bulletTexKey.startsWith('cp_missile2')) {
+    scene.explosions.play(x, y, 'cp_missile2_expl', 9, isCrit ? 0.34 : 0.28);
+    return;
+  }
+  if (bulletTexKey.startsWith('cp_missile3') || bulletTexKey === 'cp_prop_missile_3') {
+    scene.explosions.play(x, y, 'cp_missile3_expl', 9, isCrit ? 0.34 : 0.28);
+    return;
+  }
+  // W01 Pulse Ring — ufo shot impacts use boss shot flare (orange energy burst)
+  if (bulletTexKey.startsWith('cp_ufo_shot')) {
+    scene.explosions.play(x, y, 'boss01_shot', 8, isCrit ? 0.10 : 0.07, 1);
+    return;
+  }
+  // W18 Ricochet Round — enemy/pirate shot impacts use boss explosion (kinetic burst)
+  if (bulletTexKey.startsWith('cp_enemy_shot') || bulletTexKey.startsWith('cp_pirate_shot')) {
+    scene.explosions.play(x, y, 'boss01_expl', 8, isCrit ? 0.09 : 0.06, 1);
+    return;
+  }
+  // Default fallback (player main gun, etc.)
+  const scale = isCrit ? 0.07 : 0.045;
+  scene.explosions.play(x, y, 'cp_ufo_expl', 8, scale);
+}
 
 export function setupCollisions(scene) {
   scene.physics.add.overlap(
@@ -55,6 +84,7 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   const isCrit = bullet.getData('isCrit') || false;
   const pierce = bullet.getData('pierce') || 0;
   const pierceCount = bullet.getData('pierceCount') || 0;
+  const bulletTexKey = bullet.texture?.key ?? '';
 
   // Pierce: don't deactivate if can still pierce
   if (pierceCount < pierce) {
@@ -65,6 +95,24 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   }
 
   scene.scoreManager.shotsHit++;
+
+  // Weapon-specific hit sound based on bullet element tag
+  const hitElement = bullet.getData('hitElement');
+  if (hitElement && scene.audio) {
+    const hitMap = {
+      electric: 'playHitElectric',
+      ice:      'playHitIce',
+      fire:     'playHitFire',
+      melee:    'playHitMelee',
+    };
+    const method = hitMap[hitElement] ?? 'playHitEnergy';
+    scene.audio[method]?.();
+  } else if (scene.audio) {
+    scene.audio.playHitEnergy?.();
+  }
+
+  // Impact visual at hit point
+  spawnImpactSpark(scene, bullet.x, bullet.y, isCrit, bulletTexKey);
 
   // Check enemy shields first
   let shield = enemy.getData('shield') || 0;
@@ -78,7 +126,29 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     return; // Shield absorbed the hit
   }
 
-  // W31 CryoBolt freeze: immobilize enemy for the specified duration
+  // Frost slow: reduce enemy speed for 2s (W32 Frost Cross)
+  const slowAmount = bullet.getData('slow');
+  if (slowAmount > 0 && !enemy.getData('_frozen')) {
+    const prevSlow = enemy.getData('slowFactor') ?? 1.0;
+    const newSlow = Math.max(prevSlow * (1 - slowAmount), 0.2); // floor at 20% speed
+    enemy.setData('slowFactor', newSlow);
+    enemy.setTint(0x88ddff); // ice tint
+    // Clear slow after 2s
+    scene.time.delayedCall(2000, () => {
+      if (enemy?.active) {
+        enemy.setData('slowFactor', 1.0);
+        if (!enemy.getData('_frozen')) {
+          if (enemy.getData('isElite')) enemy.setTint(0xffd700);
+          else {
+            const bt = enemy.getData('baseTint');
+            bt ? enemy.setTint(bt) : enemy.clearTint();
+          }
+        }
+      }
+    });
+  }
+
+  // W31 CryoBolt / W32 FrostCross freeze: immobilize enemy for the specified duration
   const freezeDuration = bullet.getData('freeze');
   if (freezeDuration > 0 && !enemy.getData('_frozen')) {
     enemy.setData('_frozen', true);
@@ -111,15 +181,15 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   // Notify weapon listeners (DebtCollector stacks, EchoChamber, SignalScramble, etc.) that this enemy was hit
   scene.events.emit('weaponHit', { enemy, damage });
 
-  // Track damage for life steal
+  // Track damage for life steal — heals lifesteal% of accumulated damage per 100 dmg threshold
   if (scene.playerLifeSteal > 0) {
     scene.lifeStealDmgAccum = (scene.lifeStealDmgAccum || 0) + damage;
     if (scene.lifeStealDmgAccum >= 100) {
       scene.lifeStealDmgAccum -= 100;
-      const healAmt = Math.max(1, Math.floor(scene.playerLifeSteal));
+      const healAmt = Math.max(1, Math.round(100 * scene.playerLifeSteal));
       if (scene.hp < scene.playerMaxHP) {
         scene.hp = Math.min(scene.hp + healAmt, scene.playerMaxHP);
-        scene.showFloatingText(scene.player.x, scene.player.y - 60, '+\u2665', '#00ff88');
+        scene.showFloatingText(scene.player.x, scene.player.y - 60, `+${healAmt}`, '#00ff88');
       }
     }
   }
@@ -137,8 +207,52 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     if (scene.floatingText) {
       const isElite = enemy.getData('isElite');
       const type = isElite ? 'elite' : (isCrit ? 'crit' : 'kill');
-      scene.floatingText.spawn(enemy.x, enemy.y, `-${Math.round(damage)}`, type);
+      scene.floatingText.spawn(enemy.x, enemy.y, damage, type);
     }
+
+    // L4 W06 split-on-kill: spawn 2 new homing darts from kill position
+    if (bullet.getData('splitOnKill') && scene.weaponManager) {
+      const w06 = scene.weaponManager.weapons.get('W06');
+      if (w06) {
+        const killX = enemy.x;
+        const killY = enemy.y;
+        const splitDmg = Math.round(damage * 0.6);
+        for (let si = 0; si < 2; si++) {
+          const newTarget = w06.getClosestEnemy();
+          if (!newTarget) break;
+          const sdx = newTarget.x - killX;
+          const sdy = newTarget.y - killY;
+          const slen = Math.sqrt(sdx * sdx + sdy * sdy) || 1;
+          const svx = (sdx / slen) * 320;
+          const svy = (sdy / slen) * 320;
+          const ox = (si === 0 ? -15 : 15);
+          const sb = w06.spawnBullet(killX + ox, killY, svx, svy, {
+            textureKey: 'cp_missile2_fly_0',
+            scale: 0.10,
+            blendMode: Phaser.BlendModes.ADD,
+            damage: splitDmg,
+          });
+          if (sb) {
+            sb.setTint(0x44ffaa);
+            // Homing on split dart
+            const sTarget = newTarget;
+            const sTimer = scene.time.addEvent({
+              delay: 50, loop: true,
+              callback: () => {
+                if (!sb.active) { sTimer.remove(); return; }
+                if (!sTarget.active) return;
+                const ex = sTarget.x - sb.x;
+                const ey = sTarget.y - sb.y;
+                const el = Math.sqrt(ex * ex + ey * ey) || 1;
+                sb.setVelocity((ex / el) * 320, (ey / el) * 320);
+                sb.setRotation(Math.atan2(ey, ex) + Math.PI / 2);
+              },
+            });
+          }
+        }
+      }
+    }
+
     killEnemy(scene, enemy);
   } else {
     // Hit flash: white for normal, red for elite (signals tankier); crit gets orange follow-up
@@ -146,6 +260,10 @@ function onBulletHitEnemy(scene, bullet, enemy) {
       flashEnemy(scene, enemy, 0xff2222, 50);
     } else {
       flashEnemy(scene, enemy, 0xffffff, 50);
+    }
+    // Crit impact VFX — golden starburst
+    if (isCrit) {
+      playVFX(scene, enemy.x, enemy.y, 'vfx_crit_impact', 9, 0.2, 35, 0xffd700);
     }
     // Crit: after flash resolves, briefly show orange/gold rim
     if (isCrit && !enemy.getData('isElite')) {
@@ -160,22 +278,53 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     }
     // Non-kill crit: show yellow crit number; non-crit hits show soft green hit number
     if (scene.floatingText && isCrit) {
-      scene.floatingText.spawn(enemy.x, enemy.y, `-${Math.round(damage)}`, 'crit', newRapidHits);
+      scene.floatingText.spawn(enemy.x, enemy.y, damage, 'crit', newRapidHits);
     } else if (scene.floatingText) {
       scene.floatingText.spawnHit(enemy.x, enemy.y - 20, damage);
     }
+    // Re-apply ice tint after hit flash if enemy is slowed or frozen
+    if (enemy.getData('_frozen') || (enemy.getData('slowFactor') ?? 1.0) < 1.0) {
+      scene.time.delayedCall(180, () => {
+        if (enemy?.active && (enemy.getData('_frozen') || (enemy.getData('slowFactor') ?? 1.0) < 1.0)) {
+          enemy.setTint(0x88ddff);
+        }
+      });
+    }
+
     // Knockback — push enemy 10px away from bullet
     const kbAngle = Math.atan2(enemy.y - bullet.y, enemy.x - bullet.x);
     enemy.x += Math.cos(kbAngle) * 10;
     enemy.y += Math.sin(kbAngle) * 10;
   }
+
+  // L4 splash damage — bullet explodes on hit, damaging nearby enemies
+  if (bullet.getData('splash') && scene.weaponManager) {
+    const splashR = bullet.getData('splashRadius') || 60;
+    const splashD = bullet.getData('splashDamage') || 10;
+    const hx = enemy.x || bullet.x;
+    const hy = enemy.y || bullet.y;
+    scene.weaponManager.damageEnemiesInRadius(hx, hy, splashR, splashD);
+    // Visual: small orange burst at hit point
+    const sg = scene.add.graphics().setDepth(18);
+    sg.fillStyle(0xff8800, 0.3);
+    sg.fillCircle(hx, hy, splashR);
+    sg.lineStyle(2, 0xffaa44, 0.6);
+    sg.strokeCircle(hx, hy, splashR);
+    scene.tweens.add({ targets: sg, alpha: 0, duration: 200, onComplete: () => sg.destroy() });
+  }
 }
 
 function onEnemyBulletHitPlayer(scene, bullet) {
   if (!bullet.active) return;
+  // Impact visual for boss missiles hitting player
+  const bulletTexKey = bullet.texture?.key ?? '';
+  if (bulletTexKey.startsWith('cp_missile')) {
+    spawnImpactSpark(scene, bullet.x, bullet.y, false, bulletTexKey);
+  }
   bullet.setActive(false).setVisible(false);
   bullet.body.enable = false;
-  scene.damagePlayer();
+  const dmg = bullet.getData('damage') || 10;
+  scene.damagePlayer(dmg);
 }
 
 function onEnemyHitPlayer(scene, enemy) {
@@ -189,7 +338,7 @@ function onEnemyHitPlayer(scene, enemy) {
   scene.explosions.play(enemy.x, enemy.y, explCfg.prefix, explCfg.frames, 0.12);
   enemy.destroy();
   scene.waveManager.onEnemyRemoved();
-  scene.damagePlayer();
+  scene.damagePlayer(15); // contact damage
 }
 
 // Inline faction explosion config to avoid circular import with CombatUtils
@@ -199,6 +348,8 @@ function _getFactionExplMap() {
       ufo:    { prefix: 'cp_ufo_expl',  frames: 8 },
       pirate: { prefix: 'cp_pir_expl',  frames: 7 },
       enemy:  { prefix: 'cp_enem_expl', frames: 8 },
+      red:    { prefix: 'cp_enem_expl', frames: 8 },
+      gold:   { prefix: 'cp_pir_expl',  frames: 7 },
     },
   };
 }

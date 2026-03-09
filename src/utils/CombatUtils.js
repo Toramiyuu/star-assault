@@ -10,6 +10,40 @@
  * doesn't cause visual stacking/flickering.
  */
 
+/**
+ * Play a one-shot Ludo VFX spritesheet at a position, then destroy it.
+ * Falls back silently if the texture doesn't exist.
+ *
+ * @param {Phaser.Scene} scene
+ * @param {number} x
+ * @param {number} y
+ * @param {string} textureKey - spritesheet key (e.g. 'vfx_hit_spark')
+ * @param {number} totalFrames - number of frames in the spritesheet
+ * @param {number} scale - display scale
+ * @param {number} [frameDelay=40] - ms between frames
+ * @param {number} [tint] - optional tint color
+ */
+export function playVFX(scene, x, y, textureKey, totalFrames, scale, frameDelay = 40, tint) {
+  if (!scene.textures.exists(textureKey)) return null;
+  const spr = scene.add.sprite(x, y, textureKey, 0)
+    .setScale(scale).setDepth(22).setBlendMode(Phaser.BlendModes.ADD);
+  if (tint !== undefined) spr.setTint(tint);
+  let f = 0;
+  const timer = scene.time.addEvent({
+    delay: frameDelay, loop: true,
+    callback: () => {
+      f++;
+      if (f >= totalFrames || !spr.active) {
+        timer.remove();
+        if (spr.scene) spr.destroy();
+        return;
+      }
+      spr.setFrame(f);
+    },
+  });
+  return spr;
+}
+
 // Per-faction explosion and fragment config — used by killEnemy()
 // frames = number of animation frames loaded (0-indexed keys)
 // frags  = number of distinct fragment sprites (1-indexed keys)
@@ -17,6 +51,8 @@ const FACTION_EXPL = {
   ufo:    { prefix: 'cp_ufo_expl',  frames: 8, fragPrefix: 'cp_ufo_frag',  frags: 4 },
   pirate: { prefix: 'cp_pir_expl',  frames: 7, fragPrefix: 'cp_pir_frag',  frags: 4 },
   enemy:  { prefix: 'cp_enem_expl', frames: 8, fragPrefix: 'cp_enem_frag', frags: 4 },
+  red:    { prefix: 'cp_enem_expl', frames: 8, fragPrefix: 'cp_enem_frag', frags: 4 },
+  gold:   { prefix: 'cp_pir_expl',  frames: 7, fragPrefix: 'cp_pir_frag',  frags: 4 },
 };
 
 /**
@@ -56,6 +92,9 @@ export function killEnemy(scene, enemy) {
   // Fragment scatter — faction-specific fragments radiate outward, fade + shrink
   _spawnFragments(scene, x, y, isElite ? 1.4 : 1.0, explCfg.fragPrefix, explCfg.frags);
 
+  // Death particles VFX — enhanced kill feedback ring
+  playVFX(scene, x, y, 'vfx_death_particles', 9, isElite ? 0.25 : 0.18, 45);
+
   // 5. Camera shake
   scene.cameras.main.shake(80, 0.003);
 
@@ -66,7 +105,13 @@ export function killEnemy(scene, enemy) {
   const pts = scene.scoreManager.addKill(killType, streakMult) * scene.powerups.getScoreMultiplier();
   scene.score = scene.scoreManager.score;
 
-  // 8. Kill streak + milestone voice chatter every 5 kills
+  // 7b. Credits (Scrapyard currency)
+  const CREDIT_TABLE = { grunt: 10, zigzagger: 20, diver: 25, formation_leader: 40, bomber: 80 };
+  const creditBase = CREDIT_TABLE[enemyType] || 10;
+  scene.credits = (scene.credits || 0) + (isElite ? 60 : creditBase);
+
+  // 8. Kill streak + total kills + milestone voice chatter every 5 kills
+  scene.totalKills = (scene.totalKills || 0) + 1;
   scene.killStreak = (scene.killStreak || 0) + 1;
   if (scene.killStreak % 5 === 0) {
     scene.voice?.fireChatter('kill_streak');
@@ -119,9 +164,10 @@ export function killEnemy(scene, enemy) {
  * @returns {number}
  */
 function _getExplosionScale(enemyType, isElite) {
-  if (enemyType === 'bomber') return isElite ? 0.16 : 0.08;
-  if (isElite) return 0.20;
-  return 0.14;
+  if (enemyType === 'bomber') return isElite ? 0.14 : 0.10;
+  if (isElite) return 0.16;
+  if (enemyType === 'diver') return 0.12;
+  return 0.10;
 }
 
 /**
@@ -179,6 +225,14 @@ function _spawnFragments(scene, x, y, scaleMultiplier, fragPrefix = 'cp_ufo_frag
  */
 export function flashEnemy(scene, enemy, flashColor, duration) {
   if (!enemy.active) return;
+
+  // Hit spark VFX — throttled to 1 per 120ms per enemy to avoid visual spam
+  const lastSpark = enemy.getData('_lastSparkTime') || 0;
+  const now = scene.time.now;
+  if (now - lastSpark >= 120) {
+    enemy.setData('_lastSparkTime', now);
+    playVFX(scene, enemy.x, enemy.y, 'vfx_hit_spark', 9, 0.12, 30);
+  }
 
   // Cancel any pending flash-restore timer
   const existingTimer = enemy.getData('_flashTimer');

@@ -12,6 +12,8 @@ import { createSeededRandom } from "../systems/SeededRandom.js";
 import {
   createPlayer,
   updateExhaust,
+  updateAimIndicator,
+  updatePlayerBars,
   updatePlayerDamageState,
   handleInput,
   playerDeath,
@@ -65,6 +67,8 @@ export class GameScene extends Scene {
     this._freezeEnemies = false;
     // Phase 13-03: directional weapons read this; default facing up
     this.facingAngle = -Math.PI / 2;
+    this.runElapsed = 0;   // total run time in ms
+    this.totalKills = 0;   // total enemies killed this run
 
     // Upgrade system
     this.playerStats = new PlayerStats(this);
@@ -187,16 +191,16 @@ export class GameScene extends Scene {
 
   createBulletGroups() {
     this.playerBullets = this.physics.add.group({
-      defaultKey: "player_bullet_1",
+      defaultKey: "cp_ufo_shot_1",
       maxSize: 100,
       runChildUpdate: true,
     });
     this.enemyBullets = this.physics.add.group({
-      defaultKey: "enemy_bullet_1",
+      defaultKey: "cp_ufo_shot_1",
       maxSize: 80,
       runChildUpdate: true,
     });
-    this._bulletGlowGraphics = this.add.graphics().setDepth(12);
+    // Bullet glow graphics removed — CraftPix bullet sprites already have visual presence
   }
 
   setupInput() {
@@ -267,7 +271,7 @@ export class GameScene extends Scene {
     const firstKey = `${shotPrefix}_1`;
     if (this.textures.exists(firstKey)) {
       b.setTexture(firstKey).clearTint();
-      b.setScale(0.12);
+      b.setScale(0.18);
       // Animate through 5 faction bullet frames
       b._bulletFrame = 1;
       b._bulletPrefix = shotPrefix;
@@ -350,6 +354,10 @@ export class GameScene extends Scene {
       if (this.playerShieldCurrent <= 0) {
         this.showFloatingText(this.player.x, this.player.y - 90, 'SHIELD DOWN!', '#ff4444');
         this.audio.playShieldBreak();
+        // Shield break VFX — Ludo spritesheet or fallback white flash
+        if (this.textures.exists('vfx_shield_break')) {
+          _playShieldBreakVFX(this, this.player.x, this.player.y);
+        }
         const flash = this.add.graphics().setDepth(400).setScrollFactor(0);
         flash.fillStyle(0xffffff, 0.15);
         flash.fillRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
@@ -360,7 +368,7 @@ export class GameScene extends Scene {
           const burstDmg = this.upgradeManager.pulsarBurstDamage;
           const radius = 150 * (this.playerBlastArea || 1);
           this.weaponManager?.damageEnemiesInRadius(this.player.x, this.player.y, radius, burstDmg);
-          this.explosions.play(this.player.x, this.player.y, 'enemy_explosion', 9, 0.15);
+          this.explosions.play(this.player.x, this.player.y, 'cp_ufo_expl', 8, 0.15);
         }
       }
       // Megabonk: damage doesn't overflow from shield to HP
@@ -582,24 +590,22 @@ export class GameScene extends Scene {
         const shieldBarH = 4;
         const shieldY = y - shieldBarH - 2;
         // Shield background
-        this.enemyHPBars.fillStyle(0x000000, 0.5);
-        this.enemyHPBars.fillRect(x - 1, shieldY - 1, barW + 2, shieldBarH + 2);
-        // Shield pips
+        this.enemyHPBars.fillStyle(0x000000, 0.6);
+        this.enemyHPBars.fillRoundedRect(x - 1, shieldY - 1, barW + 2, shieldBarH + 2, 2);
+        // Shield fill (continuous bar)
         if (shield > 0) {
-          const pipW = (barW / maxShield) - 1;
-          for (let i = 0; i < shield; i++) {
-            this.enemyHPBars.fillStyle(0x44ffff, 0.9);
-            this.enemyHPBars.fillRect(x + i * (pipW + 1), shieldY, pipW, shieldBarH);
-          }
+          const sRatio = shield / maxShield;
+          this.enemyHPBars.fillStyle(0x44ddff, 0.9);
+          this.enemyHPBars.fillRoundedRect(x, shieldY, barW * sRatio, shieldBarH, 2);
         }
       }
 
       // Health bar background
-      this.enemyHPBars.fillStyle(0x000000, 0.5);
-      this.enemyHPBars.fillRect(x - 1, y - 1, barW + 2, barH + 2);
-      const color = ratio > 0.5 ? 0x00ff00 : ratio > 0.25 ? 0xffff00 : 0xff0000;
+      this.enemyHPBars.fillStyle(0x000000, 0.6);
+      this.enemyHPBars.fillRoundedRect(x - 1, y - 1, barW + 2, barH + 2, 3);
+      const color = ratio > 0.5 ? 0x44cc44 : ratio > 0.25 ? 0xcccc44 : 0xff4444;
       this.enemyHPBars.fillStyle(color, 0.9);
-      this.enemyHPBars.fillRect(x, y, barW * ratio, barH);
+      if (ratio > 0.02) this.enemyHPBars.fillRoundedRect(x, y, barW * ratio, barH, 2);
     });
   }
 
@@ -720,6 +726,8 @@ export class GameScene extends Scene {
     this.bg.update(delta);
     handleInput(this, delta);
     updateExhaust(this, delta);
+    updatePlayerBars(this);
+    updateAimIndicator(this);
     updatePlayerDamageState(this);
     this.updateAimAngle();
 
@@ -735,6 +743,9 @@ export class GameScene extends Scene {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);
     });
 
+    // Separation forces — prevent enemy overlap (Survivor.io readability)
+    this.waveManager.applySeparationForces(delta);
+
     // Shield recharge + HP regen
     this.updateShieldRecharge(delta);
     this.updateHPRegen(delta);
@@ -745,10 +756,13 @@ export class GameScene extends Scene {
     }
 
     this.drawEnemyHealthBars();
-    this.hud.update(this.score, this.hp);
+
+    // Run timer + HUD updates
+    this.runElapsed += delta;
+    this.hud.updateTimer(this.runElapsed);
+    this.hud.updateKills(this.totalKills);
+    this.hud.updateCredits(this.credits || 0);
     this.xpManager.update(time, delta);
-    this.hud.updateStreak(this.killStreak || 0);
-    this.hud.updateCredits?.(this.credits || 0);
     if (this.upgradeManager) {
       this.upgradeManager.updateVoidShield(delta);
     }
@@ -756,17 +770,8 @@ export class GameScene extends Scene {
       this.hud.updateXPBar(this.xpManager.xp, this.xpManager.getThreshold(), this.xpManager.level);
     }
 
-    // Enemy bullet glow rings
-    if (this._bulletGlowGraphics) {
-      this._bulletGlowGraphics.clear();
-      this.enemyBullets.getChildren().forEach(b => {
-        if (!b.active) return;
-        this._bulletGlowGraphics.lineStyle(4, 0xff6600, 0.3);
-        this._bulletGlowGraphics.strokeCircle(b.x, b.y, 14);
-        this._bulletGlowGraphics.lineStyle(2, 0xffaa00, 0.7);
-        this._bulletGlowGraphics.strokeCircle(b.x, b.y, 8);
-      });
-    }
+    // Enemy bullet glow — removed; CraftPix faction bullet sprites already have
+    // sufficient visual presence at 0.18 scale. Graphics API rings were redundant.
 
     // ── Near Miss detection (PRD Chunk E) ──────────────────────────────
     if (this.player?.active && !this.dodgeBurstActive) {
@@ -806,9 +811,9 @@ export class GameScene extends Scene {
         const a1 = startAngle + i * segAngle + 0.04;
         const a2 = startAngle + (i + 1) * segAngle - 0.04;
         if (i < this.dodgeMeterCharge) {
-          this._dodgeMeterGfx.lineStyle(4, 0xFFD700, 0.9);
+          this._dodgeMeterGfx.lineStyle(3, 0xFFD700, 0.6);
         } else {
-          this._dodgeMeterGfx.lineStyle(3, 0x554400, 0.3);
+          this._dodgeMeterGfx.lineStyle(2, 0x554400, 0.15);
         }
         this._dodgeMeterGfx.beginPath();
         this._dodgeMeterGfx.arc(px, py, radius, a1, a2, false);
@@ -819,4 +824,15 @@ export class GameScene extends Scene {
     // Kill streak bonus: fire rate boost
     this.killStreakBonus = Math.min(0.5, (this.killStreak || 0) * 0.025);
   }
+}
+
+// Module-level helper — plays shield break VFX without circular import
+function _playShieldBreakVFX(scene, x, y) {
+  const spr = scene.add.sprite(x, y, 'vfx_shield_break', 0)
+    .setScale(0.35).setDepth(22).setBlendMode(Phaser.BlendModes.ADD);
+  let f = 0;
+  const t = scene.time.addEvent({
+    delay: 45, loop: true,
+    callback: () => { f++; if (f >= 9 || !spr.active) { t.remove(); if (spr.scene) spr.destroy(); return; } spr.setFrame(f); },
+  });
 }

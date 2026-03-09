@@ -29,18 +29,24 @@ export const WaveState = {
 };
 
 const ENEMY_SCALES = {
-  grunt: 0.08,
-  zigzagger: 0.09,
-  diver: 0.10,
-  formation_leader: 0.12,
-  bomber: 0.11,
-  crimson: 0.10,
-  sentinel: 0.09,
+  grunt: 0.06,
+  zigzagger: 0.065,
+  diver: 0.07,
+  formation_leader: 0.08,
+  bomber: 0.08,
+  crimson: 0.07,
+  sentinel: 0.065,
 };
-const DEFAULT_ENEMY_SCALE = 0.08;
+const DEFAULT_ENEMY_SCALE = 0.06;
 
-// Elite spawn chance (seeded)
-const ELITE_CHANCE = 0.08;
+// Separation force constants — prevents enemy overlap (Survivor.io readability)
+const SEP_RADIUS = 55;
+const SEP_RADIUS_SQ = SEP_RADIUS * SEP_RADIUS;
+const MAX_SEP_FORCE = 90;
+
+// Elite spawn chance (seeded) — bumped from 0.08 to ensure enough shooting threats
+// since only elites fire (Survivor.io horde-rush style)
+const ELITE_CHANCE = 0.12;
 
 export class WaveManager {
   constructor(scene, random) {
@@ -107,7 +113,7 @@ export class WaveManager {
       case WaveState.ESCALATE:
         this._updateSpawning(time);
         this._updateWaveTimer(delta);
-        this.scene.hud?.setWaveTimer?.(this.waveElapsed, 75000);
+        // Survivor.io: no visible wave timer — continuous flow
         break;
 
       case WaveState.CLEAR:
@@ -120,6 +126,45 @@ export class WaveManager {
 
   getAliveCount() {
     return this.scene.enemies.getChildren().filter((e) => e.active).length;
+  }
+
+  /**
+   * Pairwise separation — prevents enemy sprites from overlapping.
+   * Optimized: squared distance check avoids sqrt for distant pairs.
+   * At 150 enemies, ~11k pairs but most fail the cheap distSq check.
+   */
+  applySeparationForces(delta) {
+    const enemies = this.scene.enemies.getChildren();
+    const active = [];
+    for (let i = 0; i < enemies.length; i++) {
+      if (enemies[i].active) active.push(enemies[i]);
+    }
+    const n = active.length;
+    if (n < 2) return;
+
+    const dt = delta / 1000;
+    for (let i = 0; i < n; i++) {
+      let fx = 0, fy = 0;
+      const ai = active[i];
+      for (let j = i + 1; j < n; j++) {
+        const aj = active[j];
+        const dx = ai.x - aj.x;
+        const dy = ai.y - aj.y;
+        const distSq = dx * dx + dy * dy;
+        // Cheap squared-distance check — skip sqrt for distant pairs
+        if (distSq >= SEP_RADIUS_SQ || distSq < 0.01) continue;
+        const dist = Math.sqrt(distSq);
+        const force = (SEP_RADIUS - dist) / SEP_RADIUS;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        fx += nx * force;
+        fy += ny * force;
+        aj.x -= nx * force * MAX_SEP_FORCE * dt;
+        aj.y -= ny * force * MAX_SEP_FORCE * dt;
+      }
+      ai.x += fx * MAX_SEP_FORCE * dt;
+      ai.y += fy * MAX_SEP_FORCE * dt;
+    }
   }
 
   markDamageTaken() {
@@ -149,17 +194,11 @@ export class WaveManager {
     const areaKey = w <= 3 ? 1 : w <= 6 ? 2 : w <= 9 ? 3 : 4;
     this.scene.bg?.setTheme?.(areaKey);
 
-    // Music phase
-    this.scene.audio?.setMusicPhase?.('cruise');
+    // Music phase — Survivor.io: cruise early, combat from wave 3+
+    this.scene.audio?.setMusicPhase?.(this.currentWave <= 2 ? 'cruise' : 'combat');
 
-    // HUD wave label
-    this.scene.hud?.setWave?.(this.currentWave);
-    this.scene.hud?.setWaveAnnounce?.(this.currentWave);
-    // NOTE: HUD.setWaveAnnounce handles the on-screen text — do NOT also call
-    // _showAnnounceText here or the text appears twice.
-
-    // Wave start voice chatter
-    this.scene.voice?.fireChatter?.('wave_start');
+    // Survivor.io: no visible wave announcements — continuous flow
+    // Internal wave tracking still used for enemy type progression
   }
 
   _enterActive() {
@@ -173,9 +212,6 @@ export class WaveManager {
 
     const config = WAVE_CONFIGS[this.currentWave - 1];
     this._currentSpawnInterval = config.spawnInterval;
-
-    // Switch music to combat after announce settles
-    this.scene.audio?.setMusicPhase?.(this.currentWave <= 3 ? 'cruise' : 'combat');
   }
 
   _enterClear() {
@@ -183,13 +219,6 @@ export class WaveManager {
     this.clearElapsed = 0;
     this.waveActive = false;
     this._clearingScreen = false;
-
-    // Clear any uncollected ground drops (drops persist until wave-end, not 10s timer)
-    this.scene.groundDropManager?.clearAllDrops?.();
-
-    // Fill timer bar — wave is done
-    this.scene.hud?.setWaveTimer?.(75000, 75000);
-    this.scene.hud?.hideWaveTimer?.();
 
     // Wave-clear score bonus (500 × wave number)
     this.scene.scoreManager?.addWaveClear?.(this.currentWave);
@@ -205,33 +234,18 @@ export class WaveManager {
       );
     }
 
-    // Wave clear audio + voice
-    this.scene.audio?.playWaveComplete?.();
-    this.scene.voice?.fireChatter?.('wave_clear');
-
-    // Wave clear text
+    // Survivor.io: seamless transition — no pause, no shop, no wave text
+    // Boss defeated gets a brief celebration, regular waves flow instantly
     const isBoss = BOSS_WAVES.includes(this.currentWave);
     if (isBoss) {
       this._showClearText('BOSS DEFEATED!');
-    } else {
-      this._showClearText(`WAVE ${this.currentWave + 1} INCOMING`);
-      // Open Scrapyard shop between non-boss waves (after wave 1)
-      if (this.currentWave >= 1 && this.scene.scrapyard) {
-        this.scene.time.delayedCall(1200, () => {
-          if (!this.scene.isGameOver) {
-            this.scene.scrapyard.open(() => {
-              this.startNextWave();
-            });
-          }
-        });
-      }
+      this.scene.audio?.playWaveComplete?.();
     }
+    // CLEAR_PAUSE_MS = 0 → startNextWave fires immediately next frame
   }
 
   _updateClearPause(delta) {
-    // If scrapyard is active, don't auto-advance — panel calls startNextWave on close
-    if (this.scene.scrapyard?.active) return;
-
+    // Survivor.io: seamless — advance immediately (CLEAR_PAUSE_MS = 0)
     this.clearElapsed += delta;
     if (this.clearElapsed >= CLEAR_PAUSE_MS) {
       this.startNextWave();
@@ -260,9 +274,7 @@ export class WaveManager {
       }
     });
 
-    // HUD wave label
-    this.scene.hud?.setWave?.(this.currentWave);
-    this.scene.hud?.setWaveAnnounce?.(this.currentWave);
+    // Survivor.io: no wave number — just "BOSS INCOMING" announcement
     this.scene.hud?.hideWaveTimer?.();
 
     // Boss wave background — use boss-specific area keys so ScrollingBackground
@@ -331,7 +343,7 @@ export class WaveManager {
     // "SWARM INCOMING" announcement
     const txt = this.scene.add.text(
       GAME.WIDTH / 2, GAME.HEIGHT / 2 - 100,
-      'SWARM INCOMING!',
+      'HORDE INCOMING!',
       {
         fontFamily: 'Arial Black, Arial',
         fontSize: '60px',
@@ -386,6 +398,14 @@ export class WaveManager {
     const MAX_ENEMIES_ALIVE = 250;
     if (aliveCount >= MAX_ENEMIES_ALIVE) return;
 
+    // Intra-wave density ramp: lerp minAlive and spawnInterval over wave duration
+    // Survivor.io starts gentle and builds pressure within each wave
+    const duration = config.duration || 75000;
+    const t = Math.min(this.waveElapsed / duration, 1); // 0→1 over wave
+    const minStart = config.minAliveStart ?? config.minAlive;
+    const currentMinAlive = Math.round(minStart + (config.minAlive - minStart) * t);
+    const currentInterval = config.spawnInterval * (1.5 - 0.5 * t); // 1.5× at start → 1.0× at end
+
     // During crescendo, ignore minAlive floor — spawn aggressively on interval
     if (this._inCrescendo) {
       if (this.spawnElapsed >= this._currentSpawnInterval) {
@@ -395,15 +415,15 @@ export class WaveManager {
       return;
     }
 
-    // Enforce minimum alive — spawn immediately if below min
-    if (aliveCount < config.minAlive) {
+    // Enforce minimum alive — spawn immediately if below current ramp target
+    if (aliveCount < currentMinAlive) {
       this.spawnEnemy(config, time);
       this.spawnElapsed = 0;
       return;
     }
 
-    // Regular spawn interval
-    if (this.spawnElapsed >= this._currentSpawnInterval) {
+    // Regular spawn interval (ramped)
+    if (this.spawnElapsed >= currentInterval) {
       this.spawnElapsed = 0;
       this.spawnEnemy(config, time);
     }
@@ -518,18 +538,33 @@ export class WaveManager {
       enemy.setTint(0xffd700); // golden
       enemy.setData('isElite', true);
 
-      // Elite spawn warning flash
-      const flash = this.scene.add.graphics().setDepth(15);
-      flash.lineStyle(3, 0xffd700, 1);
-      flash.strokeCircle(x, y, 0);
-      this.scene.tweens.add({
-        targets: flash,
-        scaleX: 2,
-        scaleY: 2,
-        alpha: 0,
-        duration: 500,
-        onComplete: () => flash.destroy(),
-      });
+      // Elite spawn warning flash — Ludo sprite or Graphics fallback
+      if (this.scene.textures.exists('vfx_elite_ring')) {
+        const flash = this.scene.add.sprite(x, y, 'vfx_elite_ring', 0)
+          .setScale(0.3).setDepth(15).setBlendMode(Phaser.BlendModes.ADD);
+        let ef = 0;
+        const et = this.scene.time.addEvent({
+          delay: 55, loop: true,
+          callback: () => {
+            ef++;
+            if (ef >= 9 || !flash.active) { et.remove(); if (flash.scene) flash.destroy(); return; }
+            flash.setFrame(ef);
+            flash.setScale(0.3 + ef * 0.09);
+            flash.setAlpha(1 - ef / 9);
+          },
+        });
+      } else {
+        const flash = this.scene.add.graphics().setDepth(15);
+        flash.lineStyle(3, 0xffd700, 1);
+        flash.strokeCircle(x, y, 0);
+        this.scene.tweens.add({
+          targets: flash,
+          scaleX: 2, scaleY: 2,
+          alpha: 0,
+          duration: 500,
+          onComplete: () => flash.destroy(),
+        });
+      }
 
       // Elite warning text
       const warn = this.scene.add.text(x, y - 40, 'ELITE', {
@@ -703,7 +738,22 @@ export class WaveManager {
               (dx / dist) * speed * slowFactor,
               (dy / dist) * speed * slowFactor,
             );
-            fireDiveSpread(this.scene, enemy);
+            // Only elite divers fire spread shots
+            if (enemy.getData('isElite')) fireDiveSpread(this.scene, enemy);
+            // 3C: Afterimage trail during lunge — 3 fading copies
+            const sprKey = enemy.getData('spriteKey') || enemy.texture.key;
+            if (this.scene.textures.exists(sprKey)) {
+              for (let ai = 0; ai < 3; ai++) {
+                const delay = ai * 60;
+                this.scene.time.delayedCall(delay, () => {
+                  if (!enemy.active) return;
+                  const ghost = this.scene.add.image(enemy.x, enemy.y, sprKey)
+                    .setScale(enemy.scaleX).setRotation(enemy.rotation)
+                    .setAlpha(0.5 - ai * 0.15).setDepth(7).setTint(0xff6666);
+                  this.scene.tweens.add({ targets: ghost, alpha: 0, duration: 300, onComplete: () => ghost.destroy() });
+                });
+              }
+            }
           } else if (elapsed > 500) {
             enemy.setTint(0xff0000);
             const pulse = 1 + 0.15 * Math.sin(elapsed * 0.02);
@@ -743,6 +793,19 @@ export class WaveManager {
           enemy.setScale(baseScale * (isElite ? 1.4 : 1) * pulse);
           enemy.setTint(0xff6600);
 
+          // 3E: Warning pulse VFX every 400ms during telegraph
+          const lastWarn = enemy.getData('_lastWarnPulse') || 0;
+          if (time - lastWarn >= 400 && this.scene.textures.exists('vfx_warning_pulse')) {
+            enemy.setData('_lastWarnPulse', time);
+            const wp = this.scene.add.sprite(enemy.x, enemy.y, 'vfx_warning_pulse', 0)
+              .setScale(0.3).setDepth(14).setAlpha(0.7).setBlendMode(Phaser.BlendModes.ADD);
+            let wf = 0;
+            const wt = this.scene.time.addEvent({
+              delay: 50, loop: true,
+              callback: () => { wf++; if (wf >= 9 || !wp.active) { wt.remove(); if (wp.scene) wp.destroy(); return; } wp.setFrame(wf); wp.setScale(0.3 + wf * 0.06); wp.setAlpha(0.7 * (1 - wf / 9)); },
+            });
+          }
+
           if (tElapsed >= 1200) {
             enemy.setData('bomberState', 'detonate');
             this._bomberDetonate(enemy);
@@ -755,7 +818,93 @@ export class WaveManager {
           Math.cos(angle) * speed * slowFactor,
           Math.sin(angle) * speed * slowFactor,
         );
+        // 3D: Shield pulse — cyan ring every 3s when shielded
+        if ((enemy.getData('shield') || 0) > 0) {
+          const lastPulse = enemy.getData('_lastShieldPulse') || 0;
+          if (time - lastPulse >= 3000) {
+            enemy.setData('_lastShieldPulse', time);
+            if (this.scene.textures.exists('vfx_elite_ring')) {
+              const ring = this.scene.add.sprite(enemy.x, enemy.y, 'vfx_elite_ring', 0)
+                .setScale(0.15).setDepth(14).setAlpha(0.6).setTint(0x44ddff).setBlendMode(Phaser.BlendModes.ADD);
+              let rf = 0;
+              const rt = this.scene.time.addEvent({
+                delay: 55, loop: true,
+                callback: () => { rf++; if (rf >= 9 || !ring.active) { rt.remove(); if (ring.scene) ring.destroy(); return; } ring.setFrame(rf); ring.setScale(0.15 + rf * 0.04); ring.setAlpha(0.6 * (1 - rf / 9)); },
+              });
+            }
+          }
+        }
         break;
+      case 'sentinel': {
+        // 3A: Cloaking — fade to 0.15 alpha after 2s, decloak within 200px of player
+        const distToPlayer = Math.hypot(dx, dy);
+        const cloaked = enemy.getData('_cloaked') || false;
+        if (!cloaked && elapsed > 2000 && distToPlayer > 200) {
+          enemy.setData('_cloaked', true);
+          this.scene.tweens.add({ targets: enemy, alpha: 0.15, duration: 500 });
+          if (this.scene.textures.exists('vfx_cloak_shimmer')) {
+            const cs = this.scene.add.sprite(enemy.x, enemy.y, 'vfx_cloak_shimmer', 0)
+              .setScale(0.15).setDepth(14).setBlendMode(Phaser.BlendModes.ADD);
+            let cf = 0;
+            const ct = this.scene.time.addEvent({ delay: 50, loop: true, callback: () => { cf++; if (cf >= 9 || !cs.active) { ct.remove(); if (cs.scene) cs.destroy(); return; } cs.setFrame(cf); } });
+          }
+        } else if (cloaked && distToPlayer <= 200) {
+          enemy.setData('_cloaked', false);
+          this.scene.tweens.add({ targets: enemy, alpha: 1, duration: 300 });
+          if (this.scene.textures.exists('vfx_cloak_shimmer')) {
+            const cs2 = this.scene.add.sprite(enemy.x, enemy.y, 'vfx_cloak_shimmer', 0)
+              .setScale(0.15).setDepth(14).setBlendMode(Phaser.BlendModes.ADD);
+            let cf2 = 0;
+            const ct2 = this.scene.time.addEvent({ delay: 50, loop: true, callback: () => { cf2++; if (cf2 >= 9 || !cs2.active) { ct2.remove(); if (cs2.scene) cs2.destroy(); return; } cs2.setFrame(cf2); } });
+          }
+        }
+        enemy.body.setVelocity(Math.cos(angle) * speed * slowFactor, Math.sin(angle) * speed * slowFactor);
+        break;
+      }
+      case 'crimson': {
+        // 3B: Phase shift — teleport every 4s
+        const lastPhase = enemy.getData('_lastPhaseShift') || enemy.getData('spawnTime');
+        if (time - lastPhase >= 4000 && !enemy.getData('_phasing')) {
+          enemy.setData('_phasing', true);
+          enemy.setData('_lastPhaseShift', time);
+          // Departure VFX
+          if (this.scene.textures.exists('vfx_phase_shift')) {
+            const ps = this.scene.add.sprite(enemy.x, enemy.y, 'vfx_phase_shift', 0)
+              .setScale(0.2).setDepth(14).setBlendMode(Phaser.BlendModes.ADD);
+            let pf = 0;
+            const pt = this.scene.time.addEvent({ delay: 45, loop: true, callback: () => { pf++; if (pf >= 9 || !ps.active) { pt.remove(); if (ps.scene) ps.destroy(); return; } ps.setFrame(pf); } });
+          }
+          // Disappear
+          enemy.setAlpha(0);
+          if (enemy.body) enemy.body.enable = false;
+          // Reappear after 600ms at random position near player
+          this.scene.time.delayedCall(600, () => {
+            if (!enemy.active) return;
+            const rAngle = Math.random() * Math.PI * 2;
+            const rDist = 200 + Math.random() * 200;
+            const px = this.scene.player?.x || GAME.WIDTH / 2;
+            const py = this.scene.player?.y || GAME.HEIGHT / 2;
+            enemy.setPosition(
+              Phaser.Math.Clamp(px + Math.cos(rAngle) * rDist, 40, GAME.WIDTH - 40),
+              Phaser.Math.Clamp(py + Math.sin(rAngle) * rDist, 40, GAME.HEIGHT - 40),
+            );
+            enemy.setAlpha(1);
+            if (enemy.body) enemy.body.enable = true;
+            enemy.setData('_phasing', false);
+            // Arrival VFX
+            if (this.scene.textures.exists('vfx_phase_shift')) {
+              const ps2 = this.scene.add.sprite(enemy.x, enemy.y, 'vfx_phase_shift', 0)
+                .setScale(0.2).setDepth(14).setBlendMode(Phaser.BlendModes.ADD);
+              let pf2 = 0;
+              const pt2 = this.scene.time.addEvent({ delay: 45, loop: true, callback: () => { pf2++; if (pf2 >= 9 || !ps2.active) { pt2.remove(); if (ps2.scene) ps2.destroy(); return; } ps2.setFrame(pf2); } });
+            }
+          });
+        }
+        if (!enemy.getData('_phasing')) {
+          enemy.body.setVelocity(Math.cos(angle) * speed * slowFactor, Math.sin(angle) * speed * slowFactor);
+        }
+        break;
+      }
       default:
         // Grunt: pure homing (or contact rush)
         enemy.body.setVelocity(
@@ -797,8 +946,8 @@ export class WaveManager {
       enemy.y > -40 &&
       enemy.y < GAME.HEIGHT + 40;
 
-    // Only shooters fire — grunts/divers/bombers are pure rammers
-    if (onScreen && enemyType !== 'grunt' && enemyType !== 'diver' && enemyType !== 'bomber') {
+    // Survivor.io style: only elite enemies shoot — regular mobs are horde rushers
+    if (onScreen && enemy.getData('isElite')) {
       const fireRate = enemy.getData('fireRate');
       const lastFire = enemy.getData('lastFireTime');
       if (time - lastFire > fireRate) {
@@ -855,7 +1004,7 @@ export class WaveManager {
           let hp = e.getData('hp') - dmg;
           e.setData('hp', hp);
           if (hp <= 0) {
-            scene.explosions.play(e.x, e.y, 'enemy_explosion', 9, 0.12);
+            scene.explosions.play(e.x, e.y, 'cp_enem_expl', 8, 0.12);
             e.destroy();
             this.onEnemyRemoved();
           }

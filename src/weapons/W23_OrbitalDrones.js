@@ -1,30 +1,34 @@
 /**
- * W23 OrbitalDrones — Survivor.io Type-A/B Drone style
+ * W23 OrbitalDrones — King Bible / Shield Satellite style
  *
- * Drones orbit the player and fire homing shots at the nearest enemy.
- * Uses the same angle+trig orbit pattern as OrbitalCannon.js.
+ * Orbs orbit the player and deal contact damage to enemies they pass through.
+ * No projectiles — pure spinning protection ring.
  *
  * Levels:
- *   L1: 2 drones, orbitSpeed 1.5 rad/s, fire 2000ms, 35 dmg
- *   L2: 2 drones, orbitSpeed 2.0 rad/s, fire 1400ms, 55 dmg
- *   L3: 3 drones, orbitSpeed 2.5 rad/s, fire 1000ms, 75 dmg
+ *   L1: 2 orbs, orbitRadius 130, speed 2.0 rad/s, 15 dmg on contact (0.3s tick)
+ *   L2: 3 orbs, orbitRadius 150, speed 2.5 rad/s, 22 dmg
+ *   L3: 4 orbs, orbitRadius 170, speed 3.0 rad/s, 30 dmg
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
+import { flashEnemy } from '../utils/CombatUtils.js';
+import { killEnemy } from '../utils/CombatUtils.js';
 
-const ORBIT_SPEEDS   = [1.5, 2.0, 2.5]; // rad/s
-const FIRE_INTERVALS = [2000, 1400, 1000]; // ms
-const DRONE_DAMAGES  = [35, 55, 75];
-const DRONE_COUNTS   = [2, 2, 3]; // L3 gets 3 drones
-const ORBIT_RADIUS   = 100;
-const BULLET_SPEED   = 650;
+const ORB_COUNTS     = [2, 3, 4, 5];
+const ORBIT_RADII    = [130, 150, 170, 190];
+const ORBIT_SPEEDS   = [2.0, 2.5, 3.0, 3.5]; // rad/s
+const CONTACT_DMGS   = [15, 22, 30, 40];
+const HIT_RADIUS     = 32; // distance from orb center to register a hit
+const DAMAGE_TICK_MS = 300; // min time between hits on the same enemy
 
 export class W23_OrbitalDrones extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
-    this._drones     = [];
+    this._orbs       = [];
     this._orbitAngle = 0;
-    this._lastFire   = []; // per-drone fire timestamps
+    this._hitTimers  = new Map(); // enemy -> last hit timestamp
+    this._trailGfx   = null; // L4 damage trail graphics
+    this._trailPoints = []; // recent orb positions for trail
   }
 
   getBaseInterval() {
@@ -32,31 +36,45 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
   }
 
   onCreate() {
-    this._buildDrones();
+    this._buildOrbs();
   }
 
   onLevelChanged(level) {
-    // Rebuild drones when level changes (L3 adds a 3rd drone)
-    this._buildDrones();
+    this._buildOrbs();
   }
 
-  _buildDrones() {
-    this._destroyDrones();
-    const droneCount = DRONE_COUNTS[this.level - 1] ?? 2;
-    for (let i = 0; i < droneCount; i++) {
-      // Draw drone as a small glowing triangle (no PNG background issues)
-      const gfx = this.scene.add.graphics().setDepth(20);
-      const size = 10;
-      gfx.fillStyle(0x00ccff, 1.0);
-      gfx.fillTriangle(0, -size, -size * 0.7, size * 0.6, size * 0.7, size * 0.6);
-      gfx.lineStyle(1.5, 0xaaeeff, 0.7);
-      gfx.strokeTriangle(0, -size, -size * 0.7, size * 0.6, size * 0.7, size * 0.6);
-      // Soft glow ring
-      gfx.lineStyle(6, 0x00ccff, 0.18);
-      gfx.strokeCircle(0, 0, size * 1.1);
-      this._drones.push(gfx);
+  _buildOrbs() {
+    this._destroyOrbs();
+    const count = ORB_COUNTS[this.level - 1] ?? 2;
+    const hasSheet = this.scene.textures.exists('w23_orbital_drone');
+    for (let i = 0; i < count; i++) {
+      if (hasSheet) {
+        const spr = this.scene.add.sprite(0, 0, 'w23_orbital_drone', 0)
+          .setDepth(20).setScale(0.25).setBlendMode(Phaser.BlendModes.ADD);
+        // Animate: cycle 36 frames, stagger start per orb
+        let mf = Math.floor((i / count) * 36);
+        this.scene.time.addEvent({
+          delay: 55, loop: true,
+          callback: () => {
+            if (!spr.active) return;
+            mf = (mf + 1) % 36;
+            spr.setFrame(mf);
+          },
+        });
+        this._orbs.push(spr);
+      } else {
+        const gfx = this.scene.add.graphics().setDepth(20);
+        this._drawOrbFallback(gfx);
+        this._orbs.push(gfx);
+      }
     }
-    this._lastFire = new Array(droneCount).fill(0);
+  }
+
+  _drawOrbFallback(gfx) {
+    gfx.fillStyle(0xffaa22, 0.75);
+    gfx.fillCircle(0, 0, 8);
+    gfx.fillStyle(0xffdd66, 0.9);
+    gfx.fillCircle(0, 0, 4);
   }
 
   update(time, delta) {
@@ -64,82 +82,128 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
 
     const player = this.scene.player;
     if (!player?.active) {
-      this._hideDrones();
+      this._hideOrbs();
       return;
     }
 
-    const dt           = delta / 1000;
-    const orbitSpeed   = ORBIT_SPEEDS[this.level - 1] ?? 1.5;
-    const fireInterval = FIRE_INTERVALS[this.level - 1] ?? 2000;
-    const droneCount   = this._drones.length;
+    const dt         = delta / 1000;
+    const orbitSpeed = ORBIT_SPEEDS[this.level - 1] ?? 2.0;
+    const radius     = ORBIT_RADII[this.level - 1] ?? 90;
+    const orbCount   = this._orbs.length;
+    const dmg        = CONTACT_DMGS[this.level - 1] ?? 15;
 
     this._orbitAngle += orbitSpeed * dt;
 
-    for (let i = 0; i < this._drones.length; i++) {
-      const drone = this._drones[i];
-      if (!drone?.scene) continue;
+    // Position orbs and check contact damage
+    for (let i = 0; i < orbCount; i++) {
+      const orb = this._orbs[i];
+      if (!orb?.scene) continue;
 
-      const angleI = this._orbitAngle + (i / droneCount) * Math.PI * 2;
-      const dx = Math.cos(angleI) * ORBIT_RADIUS;
-      const dy = Math.sin(angleI) * ORBIT_RADIUS;
+      const angle = this._orbitAngle + (i / orbCount) * Math.PI * 2;
+      const ox = player.x + Math.cos(angle) * radius;
+      const oy = player.y + Math.sin(angle) * radius;
 
-      drone.setPosition(player.x + dx, player.y + dy);
-      drone.setRotation(angleI + Math.PI / 2); // point outward from orbit center
-      drone.setVisible(true);
+      orb.setPosition(ox, oy);
+      orb.setVisible(true);
 
-      // Per-drone fire timer
-      if (time - this._lastFire[i] >= fireInterval) {
-        this._lastFire[i] = time;
-        this._fireDrone(drone);
+      // Contact damage check against all active enemies
+      this._checkContactDamage(ox, oy, dmg, time);
+
+      // L4: spawn trail sprites behind each orb
+      if (this.level >= 4 && this.scene.textures.exists('vfx_energy_trail')) {
+        // Throttle: only spawn trail every 80ms per orb
+        const trailKey = `_trailTime_${i}`;
+        const lastTrail = this[trailKey] || 0;
+        if (time - lastTrail >= 80) {
+          this[trailKey] = time;
+          const trail = this.scene.add.sprite(ox, oy, 'vfx_energy_trail', 0)
+            .setScale(0.12).setDepth(19).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD);
+          let tf = 0;
+          const tt = this.scene.time.addEvent({
+            delay: 45, loop: true,
+            callback: () => {
+              tf++;
+              if (tf >= 9 || !trail.active) { tt.remove(); if (trail.scene) trail.destroy(); return; }
+              trail.setFrame(tf);
+              trail.setAlpha(0.6 * (1 - tf / 9));
+              trail.setScale(0.12 * (1 - tf * 0.06));
+            },
+          });
+        }
+      }
+    }
+
+    // Purge stale hit timers
+    if (this._hitTimers.size > 50) {
+      for (const [e, t] of this._hitTimers) {
+        if (!e.active || time - t > 2000) this._hitTimers.delete(e);
       }
     }
   }
 
-  _fireDrone(drone) {
-    const target = this.getClosestEnemy();
-    if (!target?.active) return;
+  _checkContactDamage(ox, oy, dmg, time) {
+    const enemies = this.scene.enemies.getChildren();
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e.active) continue;
 
-    const dx   = target.x - drone.x;
-    const dy   = target.y - drone.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    if (dist < 1) return;
+      const dx = e.x - ox;
+      const dy = e.y - oy;
+      if (dx * dx + dy * dy > HIT_RADIUS * HIT_RADIUS) continue;
 
-    const vx = (dx / dist) * BULLET_SPEED;
-    const vy = (dy / dist) * BULLET_SPEED;
-    const dmg = DRONE_DAMAGES[this.level - 1] ?? 35;
+      // Rate-limit damage per enemy
+      const lastHit = this._hitTimers.get(e) || 0;
+      if (time - lastHit < DAMAGE_TICK_MS) continue;
+      this._hitTimers.set(e, time);
 
-    this.spawnBullet(drone.x, drone.y, vx, vy, {
-      textureKey: 'cp_prop_missile_1',
-      scale: 0.12,
-      damage: dmg,
-    });
+      // Deal damage
+      const shield = e.getData('shield') || 0;
+      if (shield > 0) {
+        e.setData('shield', shield - 1);
+        flashEnemy(this.scene, e, 0x44ffff, 80);
+        continue;
+      }
 
-    // Small fire flash at drone position
-    const flash = this.scene.add.graphics().setDepth(22);
-    flash.fillStyle(0x00ccff, 0.7);
-    flash.fillCircle(drone.x, drone.y, 10);
-    this.scene.tweens.add({
-      targets: flash,
-      alpha: 0,
-      duration: 120,
-      onComplete: () => { if (flash && flash.scene) flash.destroy(); },
-    });
-  }
+      let hp = e.getData('hp') - dmg;
+      e.setData('hp', hp);
+      flashEnemy(this.scene, e, 0xffaa00, 60);
 
-  _hideDrones() {
-    for (const drone of this._drones) {
-      if (drone?.scene) drone.setVisible(false);
+      if (hp <= 0) {
+        killEnemy(this.scene, e);
+      }
+    }
+
+    // Boss contact check
+    const boss = this.scene.boss?.aaxBoss;
+    if (boss?.sprite?.active) {
+      const bdx = boss.sprite.x - ox;
+      const bdy = boss.sprite.y - oy;
+      if (bdx * bdx + bdy * bdy <= HIT_RADIUS * HIT_RADIUS * 4) {
+        const lastBossHit = this._hitTimers.get(boss) || 0;
+        if (time - lastBossHit >= DAMAGE_TICK_MS) {
+          this._hitTimers.set(boss, time);
+          boss.hp -= dmg;
+          if (boss.hp <= 0) boss.defeat();
+        }
+      }
     }
   }
 
-  _destroyDrones() {
-    for (const drone of this._drones) {
-      if (drone?.scene) drone.destroy();
+  _hideOrbs() {
+    for (const orb of this._orbs) {
+      if (orb?.scene) orb.setVisible(false);
     }
-    this._drones = [];
+  }
+
+  _destroyOrbs() {
+    for (const orb of this._orbs) {
+      if (orb?.scene) orb.destroy();
+    }
+    this._orbs = [];
+    this._hitTimers.clear();
   }
 
   onDestroy() {
-    this._destroyDrones();
+    this._destroyOrbs();
   }
 }
