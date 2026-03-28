@@ -177,11 +177,74 @@ export class TotemManager {
         pulsePhase: this.random() * Math.PI * 2, // stagger pulse animations
         rewardType: null,
         _ambientEmitter: null,
+        _sprite: null,        // Phaser.GameObjects.Sprite — canvas-generated totem art
+        _idleTween: null,     // idle bob/breathe tween (killed on DORMANT)
       };
       this.totems.push(newTotem);
 
+      // Phase 28-02: Create sprite-based totem visual (replaces old Graphics circles)
+      this._createTotemSprite(newTotem);
+
       // PART-06: Start ambient particles for READY totems immediately
       this._startAmbientParticles(newTotem);
+    }
+  }
+
+  // LUDO ART REQUEST (trigger: user says "call Ludo now"):
+  // Generate 3 totem sprite variants at 64x64:
+  // 1. Ready: Glowing sci-fi obelisk/crystal, teal energy (0x00ffcc), dark space backdrop
+  // 2. Activating: Same shape, orange/gold energy (0xffaa00), intensified glow
+  // 3. Dormant: Same shape, greyed out, no glow, spent appearance
+  // Style: Top-down space game, additive-blend friendly, dark background
+  // After generation: replace canvas textures in PreloadScene.js with Ludo assets
+
+  /**
+   * Create the Phaser sprite for a totem and start its idle animation.
+   * Replaces the old Graphics-based concentric circle rendering.
+   */
+  _createTotemSprite(totem) {
+    const sprite = this.scene.add.sprite(totem.x, totem.y, 'totem_sprite_ready');
+    sprite.setScale(TOTEM.SPRITE_SCALE);
+    sprite.setDepth(TOTEM.SPRITE_DEPTH);
+    sprite.setScrollFactor(1); // world-space
+    totem._sprite = sprite;
+
+    // Start idle bob/breathe animation for READY totems
+    this._startIdleAnimation(totem);
+  }
+
+  /**
+   * Idle animation: gentle bob (+/-3px Y), slight rotation (+/-5deg),
+   * and breathing alpha (0.85-1.0). Staggered by pulsePhase per totem.
+   */
+  _startIdleAnimation(totem) {
+    if (!totem._sprite?.scene) return;
+
+    const stagger = totem.pulsePhase * 300; // spread start times across totems
+
+    totem._idleTween = this.scene.tweens.add({
+      targets: totem._sprite,
+      y: { from: totem.y - 3, to: totem.y + 3 },
+      angle: { from: -5, to: 5 },
+      alpha: { from: 0.85, to: 1.0 },
+      duration: 2000,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+      delay: stagger,
+    });
+  }
+
+  /** Stop the idle tween and reset sprite to neutral position. */
+  _stopIdleAnimation(totem) {
+    if (totem._idleTween) {
+      totem._idleTween.destroy();
+      totem._idleTween = null;
+    }
+    // Reset sprite position to totem origin (tween may have left it offset)
+    if (totem._sprite?.scene) {
+      totem._sprite.y = totem.y;
+      totem._sprite.angle = 0;
     }
   }
 
@@ -311,6 +374,9 @@ export class TotemManager {
     const reward = TOTEM_REWARDS[Math.floor(this.random() * TOTEM_REWARDS.length)];
     totem.rewardType = reward.type;
 
+    // Stop idle animation — totem is now in GRANTING state
+    this._stopIdleAnimation(totem);
+
     // Apply the reward effect
     reward.apply(this.scene);
 
@@ -385,38 +451,48 @@ export class TotemManager {
     }
   }
 
-  /** Render a single totem based on its current state. */
+  /**
+   * Render a single totem based on its current state.
+   * Phase 28-02: Sprite replaces concentric Graphics circles.
+   * Graphics still used for: radius circle (READY/ACTIVATING) and progress bar (ACTIVATING).
+   */
   _drawTotem(totem, time) {
     const { x, y, state, pulsePhase } = totem;
 
-    if (state === TotemState.DORMANT) {
-      // Grey, no animation — visually signals "already used". No radius circle.
-      this.gfx.fillStyle(TOTEM.DORMANT_COLOR, 0.4);
-      this.gfx.fillCircle(x, y, 20);
-      this.gfx.fillStyle(0x666666, 0.3);
-      this.gfx.fillCircle(x, y, 12);
-      return;
+    // ── Update sprite texture based on state ──
+    if (totem._sprite?.scene) {
+      if (state === TotemState.DORMANT) {
+        totem._sprite.setTexture('totem_sprite_dormant');
+        totem._sprite.setAlpha(0.5);
+        // No radius circle for dormant totems
+        return;
+      }
+
+      if (state === TotemState.GRANTING) {
+        // Brief flash: activating texture, white tint, scale burst
+        totem._sprite.setTexture('totem_sprite_activating');
+        totem._sprite.setTint(0xffffff);
+        totem._sprite.setScale(TOTEM.SPRITE_SCALE * 1.3);
+        // No radius circle during brief GRANTING flash
+        return;
+      }
+
+      // READY or ACTIVATING
+      const textureKey = state === TotemState.ACTIVATING
+        ? 'totem_sprite_activating'
+        : 'totem_sprite_ready';
+      totem._sprite.setTexture(textureKey);
+      totem._sprite.clearTint();
+      totem._sprite.setScale(TOTEM.SPRITE_SCALE);
     }
 
-    if (state === TotemState.GRANTING) {
-      // Bright flash — larger glow, high alpha (brief state before dormant)
-      this.gfx.fillStyle(0xffffff, 0.3);
-      this.gfx.fillCircle(x, y, TOTEM.OUTER_GLOW_RADIUS * 1.5);
-      this.gfx.fillStyle(0xffffff, 0.5);
-      this.gfx.fillCircle(x, y, TOTEM.MID_GLOW_RADIUS);
-      this.gfx.fillStyle(0xffffff, 0.9);
-      this.gfx.fillCircle(x, y, TOTEM.CORE_RADIUS);
-      return;
-    }
-
-    // READY or ACTIVATING — pulsing concentric circles
+    // ── Radius circle (READY and ACTIVATING only) ──
     const pulse = 0.5 + 0.5 * Math.sin(time * 0.003 + pulsePhase);
     const color = state === TotemState.ACTIVATING ? TOTEM.ACTIVATING_COLOR : TOTEM.READY_COLOR;
 
-    // ── Radius circle (drawn FIRST so it renders behind the totem glow) ──
     // Semi-transparent ground-plane area indicating activation range
     const circleAlpha = state === TotemState.ACTIVATING
-      ? TOTEM.RADIUS_CIRCLE_ALPHA * (0.8 + 0.2 * pulse)  // pulse during activation
+      ? TOTEM.RADIUS_CIRCLE_ALPHA * (0.8 + 0.2 * pulse)
       : TOTEM.RADIUS_CIRCLE_ALPHA;
     this.gfx.fillStyle(color, circleAlpha);
     this.gfx.fillCircle(x, y, TOTEM.ACTIVATION_RANGE);
@@ -427,24 +503,6 @@ export class TotemManager {
       : TOTEM.RADIUS_CIRCLE_STROKE_ALPHA;
     this.gfx.lineStyle(TOTEM.RADIUS_CIRCLE_STROKE_WIDTH, color, strokeAlpha);
     this.gfx.strokeCircle(x, y, TOTEM.ACTIVATION_RANGE);
-
-    // ── Concentric glow circles (drawn on top of radius circle) ──
-
-    // Outer glow ring (visible from distance)
-    this.gfx.fillStyle(color, 0.08 * pulse);
-    this.gfx.fillCircle(x, y, TOTEM.OUTER_GLOW_RADIUS);
-
-    // Mid glow
-    this.gfx.fillStyle(color, 0.15 * pulse);
-    this.gfx.fillCircle(x, y, TOTEM.MID_GLOW_RADIUS);
-
-    // Core
-    this.gfx.fillStyle(color, 0.6 + 0.3 * pulse);
-    this.gfx.fillCircle(x, y, TOTEM.CORE_RADIUS);
-
-    // Center bright dot
-    this.gfx.fillStyle(0xffffff, 0.7);
-    this.gfx.fillCircle(x, y, TOTEM.CENTER_RADIUS);
 
     // ── Progress bar during ACTIVATING state ──
     if (state === TotemState.ACTIVATING) {
@@ -471,8 +529,13 @@ export class TotemManager {
   // ── Cleanup ─────────────────────────────────────────────────────────────
 
   destroy() {
-    // PART-06: Clean up all ambient particle emitters
+    // Clean up sprites, tweens, and ambient particle emitters for all totems
     for (const totem of this.totems) {
+      this._stopIdleAnimation(totem);
+      if (totem._sprite?.scene) {
+        totem._sprite.destroy();
+      }
+      totem._sprite = null;
       this._stopAmbientParticles(totem);
     }
 

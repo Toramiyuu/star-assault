@@ -735,6 +735,7 @@ export class PreloadScene extends Scene {
     this._generatePortraitPlaceholders(); // narrative system placeholder portraits
     this._generateParticleTextures(); // ART-02: placeholder particle textures for Phase 25
     this._generateAmbientTextures(); // ART-04: ambient nebula & debris textures for Phase 27
+    this._generateTotemTextures();   // TOTEM-13: procedural totem sprite textures for Phase 28
     this.scene.start("Menu");
   }
 
@@ -1145,6 +1146,158 @@ export class PreloadScene extends Scene {
       ctx.lineWidth = 1;
       ctx.stroke();
       this.textures.addCanvas('debris_ambient', canvas);
+    }
+  }
+
+  // TOTEM-13: Canvas-generated totem sprite textures — sci-fi obelisk/crystal design.
+  // Generates 3 variants: ready (teal glow), activating (orange energy), dormant (grey, no glow).
+  // Will be replaced with Ludo-generated art when user says "call Ludo now".
+  _generateTotemTextures() {
+    const SIZE = 64;
+
+    // ── Helper: draw the obelisk shape + optional energy effects ──
+    const drawTotem = (ctx, baseColor, glowColor, energyColor, isDormant) => {
+      const cx = SIZE / 2;
+      const cy = SIZE / 2;
+
+      // --- Dark base hexagon (wider bottom, narrower top) for 3D monolith feel ---
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, cy + 22);  // bottom-left
+      ctx.lineTo(cx + 14, cy + 22);  // bottom-right
+      ctx.lineTo(cx + 10, cy - 24);  // top-right
+      ctx.lineTo(cx, cy - 28);       // apex
+      ctx.lineTo(cx - 10, cy - 24);  // top-left
+      ctx.closePath();
+
+      // Gradient fill: darker at bottom, lighter at top
+      const bodyGrad = ctx.createLinearGradient(cx, cy + 22, cx, cy - 28);
+      bodyGrad.addColorStop(0, baseColor.dark);
+      bodyGrad.addColorStop(0.5, baseColor.mid);
+      bodyGrad.addColorStop(1, baseColor.light);
+      ctx.fillStyle = bodyGrad;
+      ctx.fill();
+      ctx.restore();
+
+      if (isDormant) {
+        // Dormant: no glow, no conduits, just the silhouette at reduced alpha
+        return;
+      }
+
+      // --- Inner glow gradient from center ---
+      const glowGrad = ctx.createRadialGradient(cx, cy - 4, 0, cx, cy - 4, 24);
+      glowGrad.addColorStop(0, glowColor.center);
+      glowGrad.addColorStop(0.6, glowColor.mid);
+      glowGrad.addColorStop(1, glowColor.edge);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = glowGrad;
+      ctx.fillRect(0, 0, SIZE, SIZE);
+      ctx.globalCompositeOperation = 'source-over';
+
+      // --- Energy conduit lines (3-4 glowing lines along surface) ---
+      ctx.strokeStyle = energyColor;
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.8;
+
+      // Left conduit
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, cy + 12);
+      ctx.lineTo(cx - 6, cy - 4);
+      ctx.lineTo(cx - 4, cy - 16);
+      ctx.stroke();
+
+      // Right conduit
+      ctx.beginPath();
+      ctx.moveTo(cx + 8, cy + 12);
+      ctx.lineTo(cx + 6, cy - 4);
+      ctx.lineTo(cx + 4, cy - 16);
+      ctx.stroke();
+
+      // Center conduit
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 14);
+      ctx.lineTo(cx, cy - 18);
+      ctx.stroke();
+
+      // Small energy dots along conduits
+      ctx.globalAlpha = 1.0;
+      ctx.fillStyle = energyColor;
+      const dots = [
+        [cx - 6, cy + 2], [cx + 6, cy + 2],
+        [cx, cy - 8], [cx - 3, cy - 14],
+      ];
+      for (const [dx, dy] of dots) {
+        ctx.beginPath();
+        ctx.arc(dx, dy, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // --- Bright core highlight at upper third (focal point) ---
+      const coreGrad = ctx.createRadialGradient(cx, cy - 10, 0, cx, cy - 10, 8);
+      coreGrad.addColorStop(0, 'rgba(255,255,255,0.9)');
+      coreGrad.addColorStop(0.4, glowColor.center);
+      coreGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = coreGrad;
+      ctx.fillRect(0, 0, SIZE, SIZE);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1.0;
+    };
+
+    // 1. totem_sprite_ready — Teal sci-fi obelisk with energy conduits
+    if (!this.textures.exists('totem_sprite_ready')) {
+      const canvas = document.createElement('canvas');
+      canvas.width = SIZE;
+      canvas.height = SIZE;
+      const ctx = canvas.getContext('2d');
+      drawTotem(ctx,
+        { dark: '#0a2a2a', mid: '#1a4a4a', light: '#2a6a5a' },
+        { center: 'rgba(0,255,204,0.6)', mid: 'rgba(0,255,204,0.2)', edge: 'rgba(0,255,204,0)' },
+        '#00ffcc',
+        false,
+      );
+      this.textures.addCanvas('totem_sprite_ready', canvas);
+    }
+
+    // 2. totem_sprite_activating — Orange/gold energy buildup
+    if (!this.textures.exists('totem_sprite_activating')) {
+      const canvas = document.createElement('canvas');
+      canvas.width = SIZE;
+      canvas.height = SIZE;
+      const ctx = canvas.getContext('2d');
+      drawTotem(ctx,
+        { dark: '#2a1a0a', mid: '#4a3a1a', light: '#6a5a2a' },
+        { center: 'rgba(255,170,0,0.7)', mid: 'rgba(255,170,0,0.3)', edge: 'rgba(255,170,0,0)' },
+        '#ffcc44',
+        false,
+      );
+      // Additional outer glow ring to simulate energy buildup
+      const outerGlow = ctx.createRadialGradient(SIZE / 2, SIZE / 2, 20, SIZE / 2, SIZE / 2, 32);
+      outerGlow.addColorStop(0, 'rgba(255,170,0,0)');
+      outerGlow.addColorStop(0.5, 'rgba(255,170,0,0.15)');
+      outerGlow.addColorStop(1, 'rgba(255,170,0,0)');
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = outerGlow;
+      ctx.fillRect(0, 0, SIZE, SIZE);
+      ctx.globalCompositeOperation = 'source-over';
+      this.textures.addCanvas('totem_sprite_activating', canvas);
+    }
+
+    // 3. totem_sprite_dormant — Grey, desaturated, no glow
+    if (!this.textures.exists('totem_sprite_dormant')) {
+      const canvas = document.createElement('canvas');
+      canvas.width = SIZE;
+      canvas.height = SIZE;
+      const ctx = canvas.getContext('2d');
+      ctx.globalAlpha = 0.6; // Lower overall alpha for "spent" look
+      drawTotem(ctx,
+        { dark: '#1a1a1a', mid: '#333333', light: '#444444' },
+        {}, // not used when dormant
+        '',  // not used when dormant
+        true,
+      );
+      ctx.globalAlpha = 1.0;
+      this.textures.addCanvas('totem_sprite_dormant', canvas);
     }
   }
 

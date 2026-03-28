@@ -84,6 +84,9 @@ export const TOTEM = {
     RADIUS_CIRCLE_ALPHA: 0.12,       // fill alpha for the activation radius circle
     RADIUS_CIRCLE_STROKE_ALPHA: 0.25,// stroke ring alpha at circle edge
     RADIUS_CIRCLE_STROKE_WIDTH: 2,   // stroke width in px
+    // Sprite rendering (Phase 28-02)
+    SPRITE_SCALE: 1.5,       // 64px * 1.5 = 96px effective — larger than old 16px core
+    SPRITE_DEPTH: 10,        // above radius circle (5), below progress bar (15)
     // Colors
     READY_COLOR: 0x00ffcc,
     ACTIVATING_COLOR: 0xffaa00,
