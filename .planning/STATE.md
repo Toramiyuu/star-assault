@@ -7,8 +7,8 @@ last_updated: "2026-03-28"
 progress:
   total_phases: 9
   completed_phases: 0
-  total_plans: 12
-  completed_plans: 12
+  total_plans: 13
+  completed_plans: 13
 ---
 
 # Project State
@@ -23,18 +23,18 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 20 of 22 (Totem System)
-Plan: 1 of 3
+Plan: 2 of 3
 Status: executing
-Last activity: 2026-03-28 — Completed 20-01-PLAN.md (TotemManager core: placement, proximity, state machine, visuals)
+Last activity: 2026-03-28 — Completed 20-02-PLAN.md (Totem rewards, spawn surge, GameScene wiring)
 
-Progress: [████████████] 100% (12/12 plans completed)
+Progress: [████████████] 100% (13/13 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 12 (v2.0 milestone)
+- Total plans completed: 13 (v2.0 milestone)
 - Average duration: 5min
-- Total execution time: 61min
+- Total execution time: 66min
 
 **By Phase:**
 
@@ -46,7 +46,7 @@ Progress: [████████████] 100% (12/12 plans completed)
 | 17 | 1/1 | 5min | 5min |
 | 18 | 2/2 | 11min | 5.5min |
 | 19 | 2/2 | 6min | 3min |
-| 20 | 1/3 | 3min | 3min |
+| 20 | 2/3 | 8min | 4min |
 
 *Updated after each plan completion*
 
@@ -85,6 +85,8 @@ Progress: [████████████] 100% (12/12 plans completed)
 - EventHorizon vortex follows player (100px above) — player-relative weapon, not screen-center
 - TotemManager uses single Graphics object batch-draw (no per-totem GameObjects) — GPU efficient, matches XPManager pattern
 - Totem Graphics layers: gfx at depth 5 (bodies), progressGfx at depth 15 (progress bars above enemies, below HUD)
+- Totem spawn surge only affects regular interval spawn path (not crescendo or minAlive enforcement)
+- weapon_upgrade and new_weapon rewards both call triggerWeaponOnlySelection() — pool filtering handled by UpgradeManager
 
 ### Pending Todos
 
@@ -102,5 +104,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 20-01-PLAN.md (TotemManager core: placement, proximity, state machine, visuals)
+Stopped at: Completed 20-02-PLAN.md (Totem rewards, spawn surge, GameScene wiring)
 Resume file: None
