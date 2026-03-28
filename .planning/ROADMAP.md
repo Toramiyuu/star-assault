@@ -160,7 +160,10 @@ Plans:
   3. Totem dots are color-coded by state — green for ready, yellow for activating, grey for dormant — and their positions match their actual world locations
   4. When a boss is active, a pulsing red dot appears on the minimap at the boss's world position
   5. The world boundary rectangle is visible on the minimap — the player can see how much of the world remains unexplored
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 21-01-PLAN.md — MinimapManager class + MINIMAP constants + GameScene wiring
+- [ ] 21-02-PLAN.md — Puppeteer smoke tests + visual verification checkpoint
 
 ### Phase 22: Boss World-Space + Virtual Joystick
 **Goal**: Bosses spawn in world space relative to the player's position with a warning indicator, the camera zooms out on boss entry and restores on death, and virtual joystick input is fully functional for landscape mobile play
@@ -191,5 +194,5 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | 18. World-Space Enemy Spawning | 2/2 | Complete    | 2026-03-28 | - |
 | 19. Diagnostic Logger | 2/2 | Complete    | 2026-03-28 | - |
 | 20. Totem System | 3/3 | Complete    | 2026-03-28 | - |
-| 21. Minimap | v2.0 | 0/TBD | Not started | - |
+| 21. Minimap | v2.0 | 0/2 | Not started | - |
 | 22. Boss World-Space + Virtual Joystick | v2.0 | 0/TBD | Not started | - |
