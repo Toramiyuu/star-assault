@@ -100,6 +100,31 @@ export function killEnemy(scene, enemy) {
   // Death particles VFX — enhanced kill feedback ring
   playVFX(scene, x, y, 'vfx_death_particles', 9, isElite ? 0.25 : 0.18, 45);
 
+  // PART-01: Death particle burst — color-matched, 8-15 particles, 300-500ms
+  // Complements the spritesheet VFX above with physics-based particle scatter.
+  // Faction palette uses warm tones that match each faction's explosion aesthetic.
+  if (scene.particles) {
+    const FACTION_COLORS = {
+      ufo:    [0xff4400, 0xff8800, 0xffcc00],
+      pirate: [0xff2200, 0xff6600, 0xffaa00],
+      enemy:  [0xff4400, 0xff8800, 0xffcc00],
+      red:    [0xff2200, 0xff4400, 0xff8800],
+      gold:   [0xffaa00, 0xffdd00, 0xffffff],
+    };
+    const colors = FACTION_COLORS[faction] || FACTION_COLORS.ufo;
+    const count = isElite ? 15 : Phaser.Math.Between(8, 12);
+    scene.particles.burst(x, y, {
+      texture: 'particle_circle',
+      count,
+      lifespan: { min: 300, max: 500 },
+      speed: { min: 50, max: 200 },
+      scale: { start: isElite ? 0.5 : 0.35, end: 0 },
+      alpha: { start: 1, end: 0 },
+      tint: colors,
+      angle: { min: 0, max: 360 },
+    });
+  }
+
   // 5. Camera shake
   scene.cameras.main.shake(80, 0.003);
 
@@ -257,6 +282,22 @@ export function flashEnemy(scene, enemy, flashColor, duration) {
   if (now - lastSpark >= 120) {
     enemy.setData('_lastSparkTime', now);
     playVFX(scene, enemy.x, enemy.y, 'vfx_hit_spark', 9, 0.12, 30);
+
+    // PART-02: Hit spark particles — 3-5 tiny white/yellow sparks, 80-120ms
+    // Layered on top of the spritesheet VFX above for sizzle. Inside the
+    // same 120ms throttle gate so it doesn't spam during rapid fire.
+    if (scene.particles) {
+      scene.particles.burst(enemy.x, enemy.y, {
+        texture: 'particle_spark',
+        count: Phaser.Math.Between(3, 5),
+        lifespan: { min: 80, max: 120 },
+        speed: { min: 200, max: 400 },
+        scale: { start: 0.3, end: 0 },
+        alpha: { start: 1, end: 0 },
+        tint: [0xffffff, 0xffff88, 0xffffcc],
+        angle: { min: 0, max: 360 },
+      });
+    }
   }
 
   // Cancel any pending flash-restore timer
