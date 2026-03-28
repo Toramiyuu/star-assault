@@ -250,8 +250,8 @@ Plans:
   5. Completing a totem activation triggers a combined celebration: hitstop + shockwave + camera flash + particle burst + reward text popup — the payoff feels proportional to the risk the player took
 **Plans:** 2/2 plans complete
 Plans:
-- [ ] 28-01-PLAN.md — Activation radius circle + progress bar + gradual decay (TOTEM-10, TOTEM-11, TOTEM-12)
-- [ ] 28-02-PLAN.md — Canvas totem art + activation celebration (TOTEM-13, ART-01, TOTEM-14)
+- [x] 28-01-PLAN.md — Activation radius circle + progress bar + gradual decay (TOTEM-10, TOTEM-11, TOTEM-12)
+- [x] 28-02-PLAN.md — Canvas totem art + activation celebration (TOTEM-13, ART-01, TOTEM-14)
 
 ### Phase 29: Minimap Overhaul + Boss Arena
 **Goal**: The minimap rewards exploration with fog of war that reveals as the player moves, and boss encounters create a visible containment arena that traps the player in a Survivor.io-style fight-or-die boundary
@@ -263,7 +263,10 @@ Plans:
   3. XP drops and loot left behind show as indicators on the minimap — the player can navigate back to uncollected rewards
   4. When a boss spawns, a visible containment boundary ring forms around the combat area; the boundary appears as an energy wall or mine line that the player can see
   5. Touching the boss arena boundary damages the player — fleeing is punished, and the arena dissolves when the boss dies, freeing the player
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 29-01-PLAN.md — Minimap fog of war + totem discovery markers + loot indicators (MAP-10, MAP-11, MAP-12)
+- [ ] 29-02-PLAN.md — Boss arena containment ring with energy wall visuals and boundary damage (ARENA-01, ARENA-02, ARENA-03, ARENA-04, ARENA-05)
 
 ### Phase 30: Final Polish + Performance
 **Goal**: The remaining visual polish items tie the whole experience together — weapon upgrades feel powerful, death is dramatic, scene transitions are smooth, enemy variety uses existing Craftpix assets, and the game runs at 55+ FPS with 100+ enemies verified by metrics
@@ -294,5 +297,5 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 26. Game Feel | 2/2 | Complete    | 2026-03-28 | - |
 | 27. UI Polish + Ambient Atmosphere | 3/3 | Complete    | 2026-03-28 | - |
 | 28. Totem UX Overhaul | 2/2 | Complete    | 2026-03-28 | - |
-| 29. Minimap Overhaul + Boss Arena | v2.1 | 0/TBD | Not started | - |
+| 29. Minimap Overhaul + Boss Arena | v2.1 | 0/2 | Not started | - |
 | 30. Final Polish + Performance | v2.1 | 0/TBD | Not started | - |
