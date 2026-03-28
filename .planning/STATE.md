@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: "Phase B: Visual Polish & Game Feel"
-status: ready-to-plan
+status: executing
 last_updated: "2026-03-28"
 progress:
   total_phases: 8
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 3
+  completed_plans: 1
 ---
 
 # Project State
@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 23 of 30 (Additive Blending + Glow Foundation)
-Plan: — (not yet planned)
-Status: Ready to plan
-Last activity: 2026-03-28 — v2.1 roadmap created (8 phases, 50 requirements)
+Plan: 1 of 3
+Status: Executing
+Last activity: 2026-03-28 — Completed 23-01 (Additive blending + glow foundation)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] 12%
 
 ## Performance Metrics
 
@@ -50,6 +50,8 @@ Progress: [░░░░░░░░░░] 0%
 | 21 | 2/2 | 6min | 3min |
 | 22 | 3/3 | 33min | 11min |
 
+| 23 | 1/3 | 6min | 6min |
+
 *Updated after each plan completion*
 
 ## Accumulated Context
@@ -64,6 +66,7 @@ Recent decisions affecting current work:
 - Ambient space effects (ART-04) grouped with UI Polish — both are atmosphere/polish layer
 - Boss arena and minimap overhaul combined — both are spatial/world-level features
 - Phase 26 (Game Feel) depends on both Phase 24 (shaders) AND Phase 25 (particles) — shake/flash/hitstop integrate with both
+- preFX glow pattern: addGlow() + tween outerStrength with yoyo for breathing; guard with if (sprite.preFX) for WebGL safety; store fx ref on game object
 
 ### Pending Todos
 
@@ -79,5 +82,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: v2.1 roadmap created — 8 phases (23-30) covering 50 requirements
+Stopped at: Completed 23-01-PLAN.md
 Resume file: None
