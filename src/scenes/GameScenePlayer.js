@@ -373,6 +373,13 @@ export function firePlayerBullet(scene) {
 
     b.body.setSize(b.width * 0.4, b.height * 0.6);
 
+    // Light blue glow on legacy player bullets (VFX-03)
+    // preFX is WebGL-only; guard prevents crash on Canvas renderer fallback
+    if (b.preFX) {
+      b.preFX.clear(); // Clear previous glow from recycled bullet
+      b.preFX.addGlow(0x88ccff, 3, 0, false, 0.1, 12);
+    }
+
     // Damage calculation — preserve crit/pierce logic
     const dmg = scene.playerDamage || 10;
     const critChance = scene.playerCrit || 0.05;

@@ -10,6 +10,7 @@
  */
 
 // GAME import removed — bullet cleanup now uses camera.worldView (Phase 18-02)
+import { WEAPON_CONFIGS } from '../config/weapons.js';
 import { WeaponSubsystem } from '../weapons/WeaponSubsystem.js';
 import { W01_PulseRing } from '../weapons/W01_PulseRing.js';
 import { W06_TrackerBolts } from '../weapons/W06_TrackerBolts.js';
@@ -255,6 +256,19 @@ export class WeaponManager {
 
     if (opts.tint) b.setTint(opts.tint);
     else b.clearTint();
+
+    // Weapon-distinct bullet glow (VFX-03) — auto-resolve from weapon config if not explicit
+    // preFX is WebGL-only; guard prevents crash on Canvas renderer fallback
+    if (b.preFX) {
+      const glowColor = opts.glowColor
+        || (opts.weaponId && WEAPON_CONFIGS[opts.weaponId]?.glowColor)
+        || null;
+      if (glowColor) {
+        // Clear any previous glow from recycled bullet to prevent shader stacking
+        b.preFX.clear();
+        b.preFX.addGlow(glowColor, 3, 0, false, 0.1, 12);
+      }
+    }
 
     const isCrit = opts.isCrit !== undefined ? opts.isCrit : this.rollCrit();
     let damage;

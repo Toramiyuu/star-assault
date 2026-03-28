@@ -47,7 +47,7 @@ export class MainGun extends WeaponSubsystem {
         px, py,
         Math.cos(angle) * speed,
         Math.sin(angle) * speed,
-        { useMainPool: true },
+        { useMainPool: true, glowColor: 0x88ccff }, // light blue MainGun glow (VFX-03)
       );
       this.scene.scoreManager.shotsFired++;
     }
