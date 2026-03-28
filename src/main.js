@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import VirtualJoystickPlugin from 'phaser3-rex-plugins/plugins/virtualjoystick-plugin.js';
 import { BootScene } from './scenes/BootScene.js';
 import { PreloadScene } from './scenes/PreloadScene.js';
 import { MenuScene } from './scenes/MenuScene.js';
@@ -6,11 +7,13 @@ import { StarterSelectScene } from './scenes/StarterSelectScene.js';
 import { GameScene } from './scenes/GameScene.js';
 import { ResultsScene } from './scenes/ResultsScene.js';
 import { SandboxScene } from './scenes/SandboxScene.js';
+import { PrologueScene } from './narrative/PrologueScene.js';
+import { EpilogueScene } from './narrative/EpilogueScene.js';
 
 const config = {
     type: Phaser.AUTO,
-    width: 1080,
-    height: 1920,
+    width: 1920,
+    height: 1080,
     scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -22,15 +25,22 @@ const config = {
             debug: false,
         },
     },
+    plugins: {
+        global: [{
+            key: 'rexVirtualJoystick',
+            plugin: VirtualJoystickPlugin,
+            start: true,
+        }],
+    },
     backgroundColor: '#000000',
-    scene: [BootScene, PreloadScene, MenuScene, StarterSelectScene, SandboxScene, GameScene, ResultsScene],
+    scene: [BootScene, PreloadScene, MenuScene, StarterSelectScene, SandboxScene, PrologueScene, GameScene, EpilogueScene, ResultsScene],
 };
 
 const game = new Phaser.Game(config);
 window.__GAME__ = game;
 
 // Position HUD bars to overlay the canvas edges — always visible regardless of letterbox
-const HUD_TOP_H = 84;   // px — 3 rows: shield + hp + xp
+const HUD_TOP_H = 56;   // px — 2 rows: controls + XP bar
 
 function fitHudBars() {
     const canvas = document.querySelector('canvas');
@@ -50,3 +60,19 @@ function fitHudBars() {
 
 game.events.on('ready', () => requestAnimationFrame(fitHudBars));
 window.addEventListener('resize', fitHudBars);
+
+// ── Fullscreen toggle ────────────────────────────────────────────────────
+window.__toggleFullscreen = () => {
+    const btn = document.getElementById('fullscreen-btn');
+    if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+        document.exitFullscreen().catch(() => {});
+    }
+};
+
+document.addEventListener('fullscreenchange', () => {
+    const btn = document.getElementById('fullscreen-btn');
+    if (btn) btn.textContent = document.fullscreenElement ? '⊟' : '⛶';
+    fitHudBars();
+});

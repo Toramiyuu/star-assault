@@ -1,6 +1,6 @@
 {
   "name": "star-assault",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "",
   "type": "module",
   "scripts": {
@@ -12,7 +12,8 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "phaser": "^4.0.0-rc.6"
+    "phaser": "3.90.0",
+    "phaser3-rex-plugins": "1.80.19"
   },
   "devDependencies": {
     "playwright": "^1.58.2",

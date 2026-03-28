@@ -1,4 +1,5 @@
 import { Scene } from "phaser";
+import { GAME } from "../config/constants.js";
 import { UPGRADES } from "../config/upgrades.js";
 
 export class PreloadScene extends Scene {
@@ -7,19 +8,21 @@ export class PreloadScene extends Scene {
   }
 
   preload() {
+    this.load.maxParallelDownloads = 12;
+
     const barW = 600;
     const barH = 40;
-    const barX = 540 - barW / 2;
-    const barY = 960;
+    const barX = GAME.WIDTH / 2 - barW / 2;
+    const barY = GAME.HEIGHT / 2;
 
     const progressBox = this.add.graphics();
     progressBox.fillStyle(0x222222, 0.8);
-    progressBox.fillRect(barX, barY, barW, barH);
+    progressBox.fillRoundedRect(barX, barY, barW, barH, 12);
 
     const progressBar = this.add.graphics();
 
     const loadingText = this.add
-      .text(540, barY - 60, "LOADING...", {
+      .text(GAME.WIDTH / 2, barY - 60, "LOADING...", {
         fontFamily: "Arial",
         fontSize: "36px",
         color: "#ffffff",
@@ -29,7 +32,7 @@ export class PreloadScene extends Scene {
     this.load.on("progress", (value) => {
       progressBar.clear();
       progressBar.fillStyle(0x3399ff, 1);
-      progressBar.fillRect(barX + 4, barY + 4, (barW - 8) * value, barH - 8);
+      progressBar.fillRoundedRect(barX + 4, barY + 4, (barW - 8) * value, barH - 8, 10);
     });
 
     this.load.on("complete", () => {
@@ -71,11 +74,20 @@ export class PreloadScene extends Scene {
     for (let lv = 1; lv <= 5; lv++) {
       this.load.image(`cp_player_lv${lv}`, SPC + `Ship_01/Ship_LVL_${lv}.png`);
     }
+    this.load.image('cp_player_lv6', SPC + 'Ship_01/Ship_LVL_Final.png');
     this.load.image('cp_player', SPC + 'Ship_01/Ship_LVL_1.png'); // legacy alias
     for (let i = 0; i < 10; i++) {
       const n = String(i).padStart(3, '0');
       this.load.image(`cp_player_exh_${i}`, SPC + 'Ship_Effects/Exhaust/Exhaust_1_' + n + '.png');
     }
+
+    // Ship evolution transition spritesheets (6-col grids)
+    const SHIP_SHEET = CP + 'Spaceship-2d-game-sprites/';
+    this.load.image('ship_trans_1_2', SHIP_SHEET + 'shiplv1-2.png');
+    this.load.image('ship_trans_2_3', SHIP_SHEET + 'shiplv2-3.png');
+    this.load.image('ship_trans_3_4', SHIP_SHEET + 'shiplv3-4.png');
+    this.load.image('ship_trans_4_5', SHIP_SHEET + 'shiplv4-5.png');
+    this.load.image('ship_trans_5_6', SHIP_SHEET + 'shiplv5-6.png');
 
     // Red faction ships (Ship_02) — 5 levels
     for (let lv = 1; lv <= 5; lv++) {
@@ -233,6 +245,17 @@ export class PreloadScene extends Scene {
       frameWidth: 194, frameHeight: 178, // 3x3 grid, 9 frames (582/3=194, 534/3=178)
     });
 
+    // === LUDO BULLET VFX SPRITESHEETS (6x6 grids, 36 frames, 640px per frame) ===
+    this.load.spritesheet('vfx_enemy_bullet', 'assets/vfx/enemy_bullet_spritesheet.png', {
+      frameWidth: 640, frameHeight: 640,
+    });
+    this.load.spritesheet('vfx_boss_missile', 'assets/vfx/boss_missile_spritesheet.png', {
+      frameWidth: 640, frameHeight: 640,
+    });
+    this.load.spritesheet('vfx_boss_laser', 'assets/vfx/boss_laser_spritesheet.png', {
+      frameWidth: 640, frameHeight: 640,
+    });
+
     // === CRAFTPIX PLAYER SHIP EXPLOSION (Ship_01) ===
     // 9-frame explosion used when player is destroyed
     for (let i = 0; i <= 8; i++) {
@@ -380,6 +403,8 @@ export class PreloadScene extends Scene {
       this.load.image(`boss03_atk2_${i}`,   BOSS_BASE + `Boss_03/Boss_Sprites/Attack_02_${n}.png`);
       this.load.image(`boss03_atk3_${i}`,   BOSS_BASE + `Boss_03/Boss_Sprites/Attack_03_${n}.png`);
       this.load.image(`boss03_atk4_${i}`,   BOSS_BASE + `Boss_03/Boss_Sprites/Attack_04_${n}.png`);
+      this.load.image(`boss03_idle1_${i}`,  BOSS_BASE + `Boss_03/Boss_Sprites/Idle_01_${n}.png`);
+      this.load.image(`boss03_idle2_${i}`,  BOSS_BASE + `Boss_03/Boss_Sprites/Idle_02_${n}.png`);
       this.load.image(`boss03_death_${i}`,  BOSS_BASE + `Boss_03/Boss_Sprites/Death_${n}.png`);
     }
     // Boss_03 effect sprite sequences
@@ -426,6 +451,15 @@ export class PreloadScene extends Scene {
     this.load.image('gui_you_win_header',  GUI_BASE + 'You_Win/Header.png');
     this.load.image('gui_you_lose_window', GUI_BASE + 'You_Lose/Window.png');
     this.load.image('gui_you_lose_header', GUI_BASE + 'You_Lose/Header.png');
+
+    // Card UI GUI elements
+    this.load.image('gui_card_panel',  GUI_BASE + 'Hangar/Table_01.png');       // 370x611 card bg
+    this.load.image('gui_star_gold',   GUI_BASE + 'Level_Menu/Star_03.png');    // 292x280 filled
+    this.load.image('gui_star_empty',  GUI_BASE + 'Level_Menu/Star_01.png');    // 292x280 empty
+    this.load.image('gui_btn_table',   GUI_BASE + 'Upgrade/Price_BTN_Table.png'); // 211x101 button
+    this.load.image('gui_inv_hex',     GUI_BASE + 'Shop/Table_01.png');         // 421x171 hex slot
+    this.load.image('gui_portrait_frame', GUI_BASE + 'Ship_Shop/Table_01.png'); // portrait border for dialogue
+    this.load.image('gui_dialogue_window', GUI_BASE + 'Accept/Window.png');     // 940x780 dialogue box bg
     // === END CRAFTPIX BACKGROUND SYSTEM ===
 
     for (let i = 1; i <= 6; i++) {
@@ -442,7 +476,6 @@ export class PreloadScene extends Scene {
     this.load.image('drop_magnet',      BONUS + 'Magnet_Bonus.png');
     this.load.image('drop_boost',       BONUS + 'Rockets_Bonus.png');
     this.load.image('drop_bomb',        PROPS + 'Bomb_01.png');
-    this.load.image('drop_elite_shard', OBJ_BASE + 'Sprites/Bombs/Bomb_3_Idle_000.png');
 
     // Weapon card icons — the 10 active weapons (AI-generated PNGs with transparent backgrounds)
     for (const wid of ['W01','W06','W10','W14','W18','W20','W23','W28','W32','W34']) {
@@ -474,9 +507,12 @@ export class PreloadScene extends Scene {
       'hit_impact',
       'death_grunt', 'death_zigzagger', 'death_diver', 'death_leader', 'death_bomber',
       'enemy_bullet_fire',
-      'pickup_heart', 'pickup_shield', 'pickup_bomb', 'pickup_magnet', 'pickup_boost', 'pickup_elite_shard',
+      'pickup_heart', 'pickup_shield', 'pickup_bomb', 'pickup_magnet', 'pickup_boost',
       'bomb_detonate', 'xp_collect', 'magnet_activate',
       'shield_hit', 'shield_break', 'shield_recharge', 'zone_stinger',
+      'level_up', 'card_appear', 'ship_evolve',
+      'wave_complete', 'player_death', 'victory_stinger',
+      'elite_spawn', 'card_select', 'ui_click',
     ];
     // Phase 14 SFX — weapon fire, weapon hits, boss attacks, boss states
     const PHASE14_SFX_KEYS = [
@@ -559,13 +595,21 @@ export class PreloadScene extends Scene {
     }
 
     // Ship computer lines — one per unique upgrade name (generated by generate-sfx-phase5.js)
-    // No radio filter applied to computer lines — calm neutral AI voice.
-    const seenUpgradeNames = new Set();
-    for (const upg of UPGRADES) {
-      const sanitized = upg.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-      if (seenUpgradeNames.has(sanitized)) continue;
-      seenUpgradeNames.add(sanitized);
-      this.load.audio(`computer_${sanitized}`, `assets/audio/voice/computer_${sanitized}.mp3`);
+    // Only load files that actually exist on disk to avoid decode errors.
+    const COMPUTER_VOICE_FILES = [
+      'black_hole_grenade', 'bullet_storm', 'chrono_capacitor', 'combat_stims',
+      'cosmic_rebirth', 'crit_cascade', 'dark_matter_core', 'death_nova',
+      'dual_burner', 'event_horizon', 'galactic_arsenal', 'god_mode_core',
+      'gravity_coil', 'hull_patch', 'ion_refractor', 'lucky_charm', 'lucky_stars',
+      'max_hp_upgrade', 'micro_shield', 'nebula_rounds', 'orbital_cannon',
+      'overcharged_cell', 'photon_devastator', 'plasma_burst', 'pulsar_shield',
+      'quantum_phase', 'reactor_tick', 'rear_guard', 'seeker_drone',
+      'singularity_engine', 'spread_cannon', 'supernova_form', 'targeting_ai',
+      'targeting_lens', 'thruster_tweak', 'twin_laser_array', 'undying_protocol',
+      'void_shield', 'warp_boosters', 'warp_strike',
+    ];
+    for (const name of COMPUTER_VOICE_FILES) {
+      this.load.audio(`computer_${name}`, `assets/audio/voice/computer_${name}.mp3`);
     }
 
     this.load.image("damage_bonus", "assets/powerups/damage_bonus.png");
@@ -576,6 +620,71 @@ export class PreloadScene extends Scene {
       "assets/powerups/enemy_destroy_bonus.png",
     );
     this.load.image("magnet_bonus", "assets/powerups/magnet_bonus.png");
+
+    // ── Narrative portraits (animated spritesheets) ────────────────────────
+    this.load.spritesheet('figgykun_nervous', 'assets/portraits/figgykun_nervous_spritesheet.png', {
+      frameWidth: 256, frameHeight: 256,  // 1024/4 = 256
+    });
+    this.load.spritesheet('figgykun_normal', 'assets/portraits/figgykunnormal.png', {
+      frameWidth: 362, frameHeight: 616,  // 2172/6=362, 3696/6=616, 6x6=36 frames
+    });
+    // Dialogue portrait spritesheets for talk/blink animation
+    this.load.spritesheet('figgykun_normal2', 'assets/portraits/figgykunnormal2.png', {
+      frameWidth: 366, frameHeight: 616,  // 2196/6=366, 3696/6=616, 6x6=36 frames
+    });
+    this.load.spritesheet('figgykun_blink', 'assets/portraits/figgykunblink.png', {
+      frameWidth: 480, frameHeight: 836,  // 2880/6=480, 5016/6=836, 6x6=36 frames
+    });
+    this.load.spritesheet('figgykun_scared', 'assets/portraits/figgykunscared.png', {
+      frameWidth: 368, frameHeight: 658,  // 2208/6=368, 3948/6=658, 6x6=36 frames
+    });
+    // FiGGY-KUN before helmet (nervous, no helmet)
+    this.load.spritesheet('figgykun_beforehelmet', 'assets/portraits/figgykunbeforehelmet.png', {
+      frameWidth: 368, frameHeight: 654,  // 2208/6=368, 3924/6=654, 6x6=36 frames
+    });
+    // FiGGY-KUN helmet-on transition + helmet talking spritesheets (boss intro)
+    this.load.spritesheet('figgykun_helmeton', 'assets/portraits/figgykunhelmeton.png', {
+      frameWidth: 362, frameHeight: 864,  // 2172/6=362, 5184/6=864, 6x6=36 frames
+    });
+    this.load.spritesheet('figgykun_helmettalking1', 'assets/portraits/figgykunhelmettalking1.png', {
+      frameWidth: 496, frameHeight: 864,  // 2976/6=496, 5184/6=864, 6x6=36 frames
+    });
+    this.load.spritesheet('figgykun_helmettalking2', 'assets/portraits/figgykunhelmettalking2.png', {
+      frameWidth: 496, frameHeight: 864,  // 2976/6=496, 5184/6=864, 6x6=36 frames
+    });
+    // FiGGY-KUN broken helmet talking (post-defeat)
+    this.load.spritesheet('figgykun_brokenhelmettalk', 'assets/portraits/figgykunbrokenhelmettalk.png', {
+      frameWidth: 496, frameHeight: 864,  // 3968/8=496, 6912/8=864, 8x8=64 frames
+    });
+    // FiGGY-KUN helmet explosion video — NOT preloaded into Phaser cache
+    // (DOM <video> streams it directly to avoid memory bloat)
+    // ── Jose portrait spritesheets ──────────────────────────────────────────
+    this.load.spritesheet('jose_talk1', 'assets/portraits/josetalk1.png', {
+      frameWidth: 496, frameHeight: 864,  // 2976/6=496, 5184/6=864, 6x6=36 frames
+    });
+    this.load.spritesheet('jose_talk2', 'assets/portraits/josetalk2.png', {
+      frameWidth: 496, frameHeight: 864,
+    });
+    this.load.spritesheet('jose_blink', 'assets/portraits/joseblink.png', {
+      frameWidth: 496, frameHeight: 864,  // only first row (6 frames) used for blink
+    });
+    this.load.spritesheet('jose_helmeton', 'assets/portraits/josehelmeton.png', {
+      frameWidth: 496, frameHeight: 864,
+    });
+    this.load.spritesheet('jose_helmetbroken', 'assets/portraits/josehelmetbroken.png', {
+      frameWidth: 496, frameHeight: 864,
+    });
+    this.load.spritesheet('jose_brokentalk1', 'assets/portraits/josebrokenhelmettalk1.png', {
+      frameWidth: 496, frameHeight: 864,
+    });
+    this.load.spritesheet('jose_brokentalk2', 'assets/portraits/josebrokenhelmettalke2.png', {
+      frameWidth: 496, frameHeight: 864,
+    });
+
+    // ── Nanobot swarm spritesheet ─────────────────────────────────────────
+    this.load.spritesheet('nanobot_swarm', 'assets/nanobots/nanobotswarmanimation.png', {
+      frameWidth: 640, frameHeight: 640,  // 3840/6=640 (6x6 grid, 36 frames)
+    });
   }
 
   create() {
@@ -610,16 +719,27 @@ export class PreloadScene extends Scene {
       }
     }
 
+    // Remove white background from MK-VI Omega ship sprite (Ship_LVL_Final.png)
+    if (this.textures.exists('cp_player_lv6')) {
+      const lv6Src = this.textures.get('cp_player_lv6').source[0];
+      if (lv6Src.width > 32) {
+        const cleaned = this._removeWhiteBG(lv6Src.image);
+        this.textures.remove('cp_player_lv6');
+        this.textures.addImage('cp_player_lv6', cleaned);
+      }
+    }
+
     this._processDropPNGs();      // strip solid backgrounds from AI-generated PNGs
     this._generateDropTextures(); // programmatic fallback for any that didn't load
     this._processUpgradeIcons();  // circle-clip AI-generated upgrade icons
+    this._generatePortraitPlaceholders(); // narrative system placeholder portraits
     this.scene.start("Menu");
   }
 
   // Strip solid backgrounds from AI-generated drop PNGs.
   // Uses corner-flood-fill so it handles any BG color (black, white, grey).
   _processDropPNGs() {
-    for (const type of ['heart', 'shield', 'bomb', 'magnet', 'boost', 'elite_shard']) {
+    for (const type of ['heart', 'shield', 'bomb', 'magnet', 'boost']) {
       const srcKey = `drop_${type}_src`;
       if (!this.textures.exists(srcKey)) continue;
       const src = this.textures.get(srcKey).source[0];
@@ -727,7 +847,6 @@ export class PreloadScene extends Scene {
       bomb:         { draw: this._drawBomb.bind(this),        backing: 0x221100 },
       magnet:       { draw: this._drawMagnet.bind(this),      backing: 0x003322 },
       boost:        { draw: this._drawBoost.bind(this),       backing: 0x221100 },
-      elite_shard:  { draw: this._drawEliteShard.bind(this),  backing: 0x220033 },
     };
 
     for (const [type, cfg] of Object.entries(types)) {
@@ -847,28 +966,50 @@ export class PreloadScene extends Scene {
     gfx.fillPath();
   }
 
-  _drawEliteShard(gfx) {
-    const cx = 40, cy = 40;
-    // Purple gem body
-    gfx.fillStyle(0xAA44FF, 1);
-    gfx.beginPath();
-    gfx.moveTo(cx,      cy - 28);
-    gfx.lineTo(cx + 16, cy -  8);
-    gfx.lineTo(cx + 18, cy +  8);
-    gfx.lineTo(cx,      cy + 28);
-    gfx.lineTo(cx - 18, cy +  8);
-    gfx.lineTo(cx - 16, cy -  8);
-    gfx.closePath();
-    gfx.fillPath();
-    // Gold inner facet
-    gfx.fillStyle(0xFFCC00, 0.6);
-    gfx.beginPath();
-    gfx.moveTo(cx,     cy - 14);
-    gfx.lineTo(cx + 8, cy);
-    gfx.lineTo(cx,     cy + 10);
-    gfx.lineTo(cx - 8, cy);
-    gfx.closePath();
-    gfx.fillPath();
+  // Generate canvas-drawn placeholder portraits for narrative system.
+  // Flat colored squares with character initial — replaced by real art later.
+  _generatePortraitPlaceholders() {
+    const portraits = {
+      darian_neutral:    { bg: 0x1A3A5C, label: 'D',  border: 0x4FC3F7 },
+      darian_open:       { bg: 0x1A3A5C, label: 'D+', border: 0x4FC3F7 },
+      figgykun_normal:   { bg: 0x1A4C1A, label: 'F',  border: 0x66BB6A },
+      figgykun_beforehelmet: { bg: 0x1A4C1A, label: 'F',  border: 0x66BB6A },
+      figgykun_nervous:  { bg: 0x1A4C1A, label: 'F',  border: 0x66BB6A },
+      figgykun_scared:   { bg: 0x3C2A00, label: 'F!', border: 0x66BB6A },
+      figgykun_cracked:  { bg: 0x3C2A00, label: 'F!', border: 0x66BB6A },
+      figgykun_defeated: { bg: 0x1A3A1A, label: 'F~', border: 0x66BB6A },
+      jose_steady:       { bg: 0x0A3A3A, label: 'J',  border: 0x00BCD4 },
+      jose_bright:       { bg: 0x0A4A4A, label: 'J+', border: 0x00BCD4 },
+      jose_flicker:      { bg: 0x0A2A3A, label: 'J~', border: 0x00BCD4 },
+      jose_dark:         { bg: 0x0A1A2A, label: 'J-', border: 0x00BCD4 },
+      aax_calm:          { bg: 0x3A1A0A, label: 'A',  border: 0xFF5722 },
+      aax_smug:          { bg: 0x4A2A0A, label: 'A;', border: 0xFF5722 },
+      aax_rage:          { bg: 0x5A0A0A, label: 'A!', border: 0xFF5722 },
+      aax_unhinged:      { bg: 0x5A2A0A, label: 'A*', border: 0xFF5722 },
+    };
+
+    const SIZE = 80;
+    for (const [key, cfg] of Object.entries(portraits)) {
+      if (this.textures.exists(key)) continue; // skip if real art exists
+      const gfx = this.make.graphics({ x: 0, y: 0, add: false });
+      gfx.fillStyle(cfg.bg, 1);
+      gfx.fillRect(0, 0, SIZE, SIZE);
+      gfx.lineStyle(2, cfg.border, 1);
+      gfx.strokeRect(1, 1, SIZE - 2, SIZE - 2);
+      gfx.generateTexture(key, SIZE, SIZE);
+      gfx.destroy();
+
+      // Add character label via a small text rendered to canvas
+      const canvas = this.textures.get(key).source[0].image;
+      if (canvas?.getContext) {
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 32px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cfg.label, SIZE / 2, SIZE / 2);
+      }
+    }
   }
 
   _removeWhiteBG(image) {

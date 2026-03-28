@@ -1,13 +1,13 @@
 export const GAME = {
-    WIDTH: 1080,
-    HEIGHT: 1920,
+    WIDTH: 1920,
+    HEIGHT: 1080,
     BACKGROUND_SCROLL_SPEED: 1,
 };
 
 export const PLAYER = {
     SPEED: 8,
     MAX_HP: 5,
-    INVULNERABILITY_DURATION: 2500,
+    INVULNERABILITY_DURATION: 400,
     FIRE_RATE: 200,
     BULLET_SPEED: -800,
     // DAMAGE_CAP and DMG_MULT_CAP removed in Phase 10 (10-02).
