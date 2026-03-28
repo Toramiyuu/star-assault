@@ -1,4 +1,4 @@
-import { GAME, SCORING } from "../config/constants.js";
+import { GAME, WORLD, SCORING } from "../config/constants.js";
 import {
   WAVE_CONFIGS,
   ENEMY_TYPES,
@@ -189,6 +189,9 @@ export class WaveManager {
 
     const config = WAVE_CONFIGS[this.currentWave - 1];
 
+    // Update HUD wave indicator
+    this.scene.hud?.setWave?.(this.currentWave);
+
     // Background crossfade — cycle through all 4 VBG areas
     const w = this.currentWave;
     const areaKey = w <= 3 ? 1 : w <= 6 ? 2 : w <= 9 ? 3 : 4;
@@ -234,17 +237,33 @@ export class WaveManager {
       );
     }
 
+    // Wave complete SFX for all waves
+    this.scene.audio?.playWaveCompleteSFX?.();
+
     // Survivor.io: seamless transition — no pause, no shop, no wave text
     // Boss defeated gets a brief celebration, regular waves flow instantly
     const isBoss = BOSS_WAVES.includes(this.currentWave);
     if (isBoss) {
       this._showClearText('BOSS DEFEATED!');
-      this.scene.audio?.playWaveComplete?.();
+    }
+
+    // Ship evolution check — pause wave progression if evolution triggers
+    if (this.scene.shipEvolution?.checkEvolution(this.currentWave)) {
+      this._evolutionPending = true;
+      return; // Don't advance to next wave — evolution overlay will resume
     }
     // CLEAR_PAUSE_MS = 0 → startNextWave fires immediately next frame
   }
 
   _updateClearPause(delta) {
+    // Wait for evolution overlay to finish before advancing
+    if (this._evolutionPending) {
+      if (!this.scene.shipEvolution?._evolving) {
+        this._evolutionPending = false;
+        this.startNextWave();
+      }
+      return;
+    }
     // Survivor.io: seamless — advance immediately (CLEAR_PAUSE_MS = 0)
     this.clearElapsed += delta;
     if (this.clearElapsed >= CLEAR_PAUSE_MS) {
@@ -257,16 +276,14 @@ export class WaveManager {
     this._clearingScreen = true;
     this.waveActive = false;
 
-    // Kill all regular enemies
-    this.scene.enemies?.getChildren?.().forEach(e => {
-      if (e.active) {
-        const exh = e.getData?.('exhaustSprite');
-        if (exh) exh.destroy();
-        e.destroy();
-      }
-    });
+    // Cancel any stale boss wait timer from a previous skip
+    if (this._bossWaitTimer) {
+      this._bossWaitTimer.remove();
+      this._bossWaitTimer = null;
+    }
 
-    // Clear all enemy bullets
+    // Stop spawning new enemies — let player clear remaining ones
+    // Clear enemy bullets immediately for fairness
     this.scene.enemyBullets?.getChildren?.().forEach(b => {
       if (b.active) {
         b.setActive(false).setVisible(false);
@@ -274,11 +291,32 @@ export class WaveManager {
       }
     });
 
-    // Survivor.io: no wave number — just "BOSS INCOMING" announcement
-    this.scene.hud?.hideWaveTimer?.();
+    // Show "CLEAR REMAINING ENEMIES" if any are alive
+    const aliveCount = this.getAliveCount();
+    if (aliveCount > 0) {
+      this._showAnnounceText('CLEAR ALL ENEMIES!', false);
+      // Poll until all enemies are dead, then spawn boss
+      this._bossWaitTimer = this.scene.time.addEvent({
+        delay: 200, loop: true,
+        callback: () => {
+          if (this.scene.isGameOver) { this._bossWaitTimer?.remove(); return; }
+          if (this.getAliveCount() <= 0) {
+            this._bossWaitTimer.remove();
+            this._spawnBossSequence();
+          }
+        },
+      });
+    } else {
+      this._spawnBossSequence();
+    }
+  }
 
-    // Boss wave background — use boss-specific area keys so ScrollingBackground
-    // can apply Map_04 base with a distinct tint for each boss encounter
+  _spawnBossSequence() {
+    console.log('[DEBUG] spawning boss sequence, wave:', this.currentWave);
+    // Update HUD
+    this.scene.hud?.setWave?.(this.currentWave);
+
+    // Boss wave background
     const bossAreaKeys = { 4: 'boss_1', 8: 'boss_2', 12: 'boss_3' };
     const bossAreaKey = bossAreaKeys[this.currentWave];
     if (bossAreaKey !== undefined) this.scene.bg?.setTheme?.(bossAreaKey);
@@ -289,11 +327,13 @@ export class WaveManager {
 
     // Boss incoming announcement
     this._showAnnounceText('BOSS INCOMING', true);
+    console.log(`[WaveManager] BOSS_ENTRY wave ${this.currentWave} — spawning boss in 1500ms`);
 
     // Spawn boss after delay
     const config = WAVE_CONFIGS[this.currentWave - 1];
     this.scene.time.delayedCall(1500, () => {
       if (!this.scene.isGameOver) {
+        console.log(`[WaveManager] Spawning boss: ${config.boss} (HP: ${config.bossHP || 'N/A'})`);
         this.scene.spawnBoss?.(config.boss, config.bossHP || 0);
         this.state = WaveState.BOSS_ACTIVE;
       }
@@ -446,26 +486,33 @@ export class WaveManager {
       },
     ).setOrigin(0.5).setDepth(200);
 
-    this.scene.tweens.add({
-      targets: txt,
-      alpha: 0,
-      y: txt.y - 60,
-      duration: ANNOUNCE_DURATION_MS,
-      onComplete: () => txt.destroy(),
-    });
+    // Boss announcements always visible (1500ms); regular wave announcements use config
+    const announceDur = isBoss ? 1500 : ANNOUNCE_DURATION_MS;
 
+    // Scale-in entrance for boss announcement
     if (isBoss) {
-      const bossNum = BOSS_WAVES.indexOf(this.currentWave) + 1;
-      const iconKey = `cp_boss_icon_${bossNum}`;
-      if (this.scene.textures.exists(iconKey)) {
-        const icon = this.scene.add.image(GAME.WIDTH / 2, 320, iconKey)
-          .setScale(0.5).setDepth(201).setAlpha(0);
-        this.scene.tweens.add({ targets: icon, alpha: 1, duration: 200 });
-        this.scene.time.delayedCall(ANNOUNCE_DURATION_MS - 400,
-          () => { this.scene.tweens.add({ targets: icon, alpha: 0, duration: 400,
-            onComplete: () => icon.destroy() }); });
-      }
+      txt.setScale(0);
+      this.scene.tweens.add({
+        targets: txt, scaleX: 1, scaleY: 1,
+        duration: 300, ease: 'Back.easeOut',
+        onComplete: () => {
+          this.scene.tweens.add({
+            targets: txt, alpha: 0, y: txt.y - 60,
+            delay: announceDur - 500, duration: 500,
+            onComplete: () => txt.destroy(),
+          });
+        },
+      });
+      this.scene.cameras.main.shake(300, 0.01);
+    } else {
+      this.scene.tweens.add({
+        targets: txt, alpha: 0, y: txt.y - 60,
+        duration: announceDur,
+        onComplete: () => txt.destroy(),
+      });
     }
+
+    // Boss icon removed — CraftPix pirate portrait doesn't fit the game's characters
   }
 
   _showClearText(message) {
@@ -537,6 +584,7 @@ export class WaveManager {
       scale *= 1.4;
       enemy.setTint(0xffd700); // golden
       enemy.setData('isElite', true);
+      this.scene.audio?.playEliteSpawn?.();
 
       // Elite spawn warning flash — Ludo sprite or Graphics fallback
       if (this.scene.textures.exists('vfx_elite_ring')) {
@@ -650,20 +698,35 @@ export class WaveManager {
   }
 
   getEdgeSpawnPosition() {
-    // Survivor.io: equal 25% probability from all 4 edges.
-    // Creates 360° pressure — players can no longer camp one side.
+    // World-space spawning: enemies appear in a ring around the camera viewport,
+    // not around (0,0). Adapts automatically to zoom changes (worldView resizes).
+    const cam = this.scene.cameras.main;
+    const wv = cam.worldView;
+    const margin = 80;
     const roll = this.random();
     let x, y;
 
     if (roll < 0.25) {
-      x = this.random() * GAME.WIDTH; y = -60;               // top
+      // Top edge — just above viewport
+      x = wv.x + this.random() * wv.width;
+      y = wv.y - margin;
     } else if (roll < 0.50) {
-      x = this.random() * GAME.WIDTH; y = GAME.HEIGHT + 60;  // bottom
+      // Bottom edge — just below viewport
+      x = wv.x + this.random() * wv.width;
+      y = wv.y + wv.height + margin;
     } else if (roll < 0.75) {
-      x = -60; y = this.random() * GAME.HEIGHT;              // left
+      // Left edge — just left of viewport
+      x = wv.x - margin;
+      y = wv.y + this.random() * wv.height;
     } else {
-      x = GAME.WIDTH + 60; y = this.random() * GAME.HEIGHT;  // right
+      // Right edge — just right of viewport
+      x = wv.x + wv.width + margin;
+      y = wv.y + this.random() * wv.height;
     }
+
+    // Clamp to world bounds so enemies never spawn outside the map
+    x = Phaser.Math.Clamp(x, 20, WORLD.WIDTH - 20);
+    y = Phaser.Math.Clamp(y, 20, WORLD.HEIGHT - 20);
 
     // Safety exclusion: never spawn within 150px of player
     if (this.scene.player?.active) {
@@ -882,11 +945,11 @@ export class WaveManager {
             if (!enemy.active) return;
             const rAngle = Math.random() * Math.PI * 2;
             const rDist = 200 + Math.random() * 200;
-            const px = this.scene.player?.x || GAME.WIDTH / 2;
-            const py = this.scene.player?.y || GAME.HEIGHT / 2;
+            const px = this.scene.player?.x || WORLD.CENTER_X;
+            const py = this.scene.player?.y || WORLD.CENTER_Y;
             enemy.setPosition(
-              Phaser.Math.Clamp(px + Math.cos(rAngle) * rDist, 40, GAME.WIDTH - 40),
-              Phaser.Math.Clamp(py + Math.sin(rAngle) * rDist, 40, GAME.HEIGHT - 40),
+              Phaser.Math.Clamp(px + Math.cos(rAngle) * rDist, 40, WORLD.WIDTH - 40),
+              Phaser.Math.Clamp(py + Math.sin(rAngle) * rDist, 40, WORLD.HEIGHT - 40),
             );
             enemy.setAlpha(1);
             if (enemy.body) enemy.body.enable = true;
@@ -939,12 +1002,13 @@ export class WaveManager {
       enemy.setData('exhaustTimer', exhTimer);
     }
 
-    // Firing logic — only fire when reasonably on-screen
+    // Firing logic — only fire when reasonably on-screen (camera-relative)
+    const wv = this.scene.cameras.main.worldView;
     const onScreen =
-      enemy.x > -40 &&
-      enemy.x < GAME.WIDTH + 40 &&
-      enemy.y > -40 &&
-      enemy.y < GAME.HEIGHT + 40;
+      enemy.x > wv.x - 40 &&
+      enemy.x < wv.x + wv.width + 40 &&
+      enemy.y > wv.y - 40 &&
+      enemy.y < wv.y + wv.height + 40;
 
     // Survivor.io style: only elite enemies shoot — regular mobs are horde rushers
     if (onScreen && enemy.getData('isElite')) {
@@ -962,13 +1026,13 @@ export class WaveManager {
       }
     }
 
-    // Safety cleanup: destroy enemies that wander far off any edge.
-    // 4-edge spawning means bottom-spawners can drift off the top too.
+    // Safety cleanup: destroy enemies that wander far from the visible viewport.
+    // Uses camera.worldView so cleanup works regardless of player world position.
     if (
-      enemy.x < -600 ||
-      enemy.x > GAME.WIDTH + 600 ||
-      enemy.y < -600 ||
-      enemy.y > GAME.HEIGHT + 600
+      enemy.x < wv.x - 600 ||
+      enemy.x > wv.x + wv.width + 600 ||
+      enemy.y < wv.y - 600 ||
+      enemy.y > wv.y + wv.height + 600
     ) {
       const marginExh = enemy.getData('exhaustSprite');
       if (marginExh) marginExh.destroy();
@@ -989,34 +1053,32 @@ export class WaveManager {
     enemy.destroy();
     this.onEnemyRemoved();
 
-    // Play bomb drama if GroundDropManager exists
-    if (scene.groundDrops?._playBombDrama) {
-      scene.groundDrops._playBombDrama(x, y);
-    } else {
-      // Fallback: simple AoE
-      scene.cameras.main.shake(400, 0.012);
-      const dmg = (scene.playerDamage || 10) * 20;
-      scene.enemies.getChildren().forEach(e => {
-        if (!e.active) return;
-        const edx = e.x - x;
-        const edy = e.y - y;
-        if (Math.sqrt(edx * edx + edy * edy) < radius) {
-          let hp = e.getData('hp') - dmg;
-          e.setData('hp', hp);
-          if (hp <= 0) {
-            scene.explosions.play(e.x, e.y, 'cp_enem_expl', 8, 0.12);
-            e.destroy();
-            this.onEnemyRemoved();
-          }
-        }
+    // Visual-only explosion (bomber detonation does NOT damage other enemies)
+    scene.cameras.main.shake(300, 0.01);
+    scene.audio?.playBombDetonate?.();
+
+    // Expanding ring visual
+    if (scene.textures.exists('vfx_bomb_shockwave')) {
+      const ring = scene.add.sprite(x, y, 'vfx_bomb_shockwave', 0)
+        .setScale(0.15).setDepth(300).setBlendMode(Phaser.BlendModes.ADD);
+      let sf = 0;
+      const st = scene.time.addEvent({
+        delay: 30, loop: true,
+        callback: () => {
+          sf++;
+          if (sf >= 16 || !ring.active) { st.remove(); if (ring.scene) ring.destroy(); return; }
+          ring.setFrame(sf);
+          ring.setScale(0.15 + sf * 0.05);
+          ring.setAlpha(1 - sf / 16);
+        },
       });
     }
 
-    // Damage player if within AoE
+    // Damage player only if within AoE
     if (scene.player?.active) {
       const pDist = Math.hypot(scene.player.x - x, scene.player.y - y);
       if (pDist < radius) {
-        scene.damagePlayer(25); // bomber AoE damage
+        scene.damagePlayer(25, 'bomberAoE'); // bomber AoE damage
       }
     }
   }
