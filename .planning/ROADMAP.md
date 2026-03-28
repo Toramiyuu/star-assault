@@ -201,7 +201,7 @@ Plans:
   3. The player ship emits a continuous thrust trail that scales with movement speed — standing still shows minimal particles, moving shows a visible blue-to-white plume
   4. Totems emit slow drifting ambient particles visible from a distance, and boss spawn warnings show 3-4 expanding red particle rings over 2 seconds
   5. DebugLogger warns at 1000 active particles, alerts at 2000, and hard-caps at 3000 — particle effects degrade gracefully under load instead of crashing
-**Plans:** 1/3 plans executed
+**Plans:** 2/3 plans executed
 Plans:
 - [ ] 25-01-PLAN.md — ParticleManager foundation + placeholder textures + performance budget (PART-08, ART-02)
 - [ ] 25-02-PLAN.md — Combat particles: death bursts, hit sparks, thrust trail (PART-01, PART-02, PART-03)
@@ -280,7 +280,7 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 14-22. v2.0 Migration | v2.0 | 19/19 | Complete | 2026-03-28 |
 | 23. Additive Blending + Glow Foundation | 3/3 | Complete    | 2026-03-28 | - |
 | 24. Shaders + Camera Effects | 3/3 | Complete    | 2026-03-28 | - |
-| 25. Particle System | 1/3 | In Progress|  | - |
+| 25. Particle System | 2/3 | In Progress|  | - |
 | 26. Game Feel | v2.1 | 0/TBD | Not started | - |
 | 27. UI Polish + Ambient Atmosphere | v2.1 | 0/TBD | Not started | - |
 | 28. Totem UX Overhaul | v2.1 | 0/TBD | Not started | - |

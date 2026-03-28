@@ -96,9 +96,9 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 
 ### Particles
 
-- [ ] **PART-01**: Every enemy death has visible particle burst (8-15 particles, 300-500ms, color-matched, additive)
-- [ ] **PART-02**: Hit sparks on bullet impact (3-5 tiny white/yellow particles, 80-120ms, very fast)
-- [ ] **PART-03**: Player ship thrust trail (continuous, blue-to-white, scales with movement/idle)
+- [x] **PART-01**: Every enemy death has visible particle burst (8-15 particles, 300-500ms, color-matched, additive)
+- [x] **PART-02**: Hit sparks on bullet impact (3-5 tiny white/yellow particles, 80-120ms, very fast)
+- [x] **PART-03**: Player ship thrust trail (continuous, blue-to-white, scales with movement/idle)
 - [ ] **PART-04**: XP gem collection implosion effect (5-8 particles toward player, color-matched)
 - [ ] **PART-05**: Weapon-specific bullet trails (1 per 30-50ms, same color as weapon glow, maxParticles cap 8-10)
 - [ ] **PART-06**: Totem ambient particles (slow drift/orbit, 1 per 200ms, 2s lifespan, visible from distance)
@@ -243,9 +243,9 @@ Deferred beyond v2.1:
 | VFX-09 | Phase 24 | Complete |
 | VFX-10 | Phase 24 | Complete |
 | VFX-11 | Phase 24 | Complete |
-| PART-01 | Phase 25 | Pending |
-| PART-02 | Phase 25 | Pending |
-| PART-03 | Phase 25 | Pending |
+| PART-01 | Phase 25 | Complete |
+| PART-02 | Phase 25 | Complete |
+| PART-03 | Phase 25 | Complete |
 | PART-04 | Phase 25 | Pending |
 | PART-05 | Phase 25 | Pending |
 | PART-06 | Phase 25 | Pending |

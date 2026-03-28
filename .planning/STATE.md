@@ -8,7 +8,7 @@ progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 3
-  completed_plans: 4
+  completed_plans: 5
 ---
 
 # Project State
@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 25 of 30 (Particle System)
-Plan: 1 of 3
+Plan: 2 of 3
 Status: Executing
-Last activity: 2026-03-28 — Completed 25-01 (Particle foundation + ParticleManager + placeholder textures)
+Last activity: 2026-03-28 — Completed 25-02 (Combat particle effects: death bursts, hit sparks, thrust trail)
 
 Progress: [█████░░░░░] 50%
 
@@ -55,6 +55,7 @@ Progress: [█████░░░░░] 50%
 
 *Updated after each plan completion*
 | Phase 25 P01 | 5min | 2 tasks | 4 files |
+| Phase 25 P02 | 4min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,8 @@ Recent decisions affecting current work:
 - [Phase 24-03]: SceneTransitionManager.dissolveToScene() is the standard utility for all gameplay scene transitions (800ms dissolve)
 - [Phase 25]: Canvas-based texture generation for particle placeholders — radial gradients for smooth alpha falloff
 - [Phase 25]: ParticleManager: soft degradation for continuous emitters (reduced frequency) vs hard block for burst emitters when budget capped
+- [Phase 25]: Thrust trail uses position-delta speed detection (not physics velocity) — works for keyboard, touch, and joystick input
+- [Phase 25]: Hit spark particles share existing 120ms throttle gate in flashEnemy() — avoids visual spam without extra bookkeeping
 
 ### Pending Todos
 
@@ -96,5 +99,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 25-01-PLAN.md
+Stopped at: Completed 25-02-PLAN.md
 Resume file: None
