@@ -72,7 +72,10 @@ Plans:
   2. Camera follows the player smoothly with lerp 0.08 — no jerky tracking, no instant lock
   3. Walking the player to any world edge stops movement at the boundary — no black space or wrap-around visible
   4. camera.worldView is correctly populated and readable (prerequisite for all downstream phases)
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 15-01-PLAN.md — Smoke tests + WORLD constants + physics/camera bounds + player spawn + camera follow + input fixes
+- [ ] 15-02-PLAN.md — Edge-case verification, fixes, and human visual verification of camera/bounds behavior
 
 ### Phase 16: HUD Audit + Landscape Layout
 **Goal**: Every HUD element stays fixed on screen regardless of player position, and all UI is repositioned and sized for the 1920x1080 landscape layout
@@ -166,7 +169,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 |-------|-----------|----------------|--------|-----------|
 | 1-13. v1.0 UX Overhaul | v1.0 | see details | Complete | 2026-03-28 |
 | 14. Phaser 3 Migration + Landscape Foundation | 2/2 | Complete    | 2026-03-28 | - |
-| 15. Camera Follow + World Bounds | v2.0 | 0/TBD | Not started | - |
+| 15. Camera Follow + World Bounds | v2.0 | 0/2 | Planned | - |
 | 16. HUD Audit + Landscape Layout | v2.0 | 0/TBD | Not started | - |
 | 17. Parallax Starfield Background | v2.0 | 0/TBD | Not started | - |
 | 18. World-Space Enemy Spawning | v2.0 | 0/TBD | Not started | - |
