@@ -149,7 +149,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 
 ### Phase Overview
 
-- [ ] **Phase 23: Additive Blending + Glow Foundation** - Additive blend mode on energy objects, preFX glow on player/bullets/pickups, weapon-distinct bullet colors
+- [x] **Phase 23: Additive Blending + Glow Foundation** - Additive blend mode on energy objects, preFX glow on player/bullets/pickups, weapon-distinct bullet colors (completed 2026-03-28)
 - [ ] **Phase 24: Shaders + Camera Effects** - Rexrainbow shaders (shockwave, outline, drop shadow, dissolve), camera vignette, bloom on big kills
 - [ ] **Phase 25: Particle System** - Death explosions, hit sparks, thrust trail, XP collection, bullet trails, totem ambient, boss warning rings, performance budget, particle textures
 - [ ] **Phase 26: Game Feel** - Screen shake, camera flash, hitstop/freeze frames, damage numbers, enemy knockback, boss camera integration
@@ -169,7 +169,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
   2. The player ship has a subtle blue glow visible against the starfield; taking damage triggers a red flash for 300ms; invulnerability shows a distinct shine effect
   3. Each of the 9 weapon types fires bullets with a distinct glow color — a player can visually distinguish weapon types by bullet color alone
   4. XP gems and pickups pulse with glow intensity over time — they are visually magnetic and eye-catching, not flat static sprites
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 Plans:
 - [ ] 23-01-PLAN.md — Additive blending on explosions + XP/pickup pulsing glow (VFX-01, VFX-05)
 - [ ] 23-02-PLAN.md — Player ship glow + weapon-distinct bullet colors (VFX-02, VFX-03)
@@ -270,7 +270,7 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 |-------|-----------|----------------|--------|-----------|
 | 1-13. v1.0 UX Overhaul | v1.0 | see details | Complete | 2026-03-28 |
 | 14-22. v2.0 Migration | v2.0 | 19/19 | Complete | 2026-03-28 |
-| 23. Additive Blending + Glow Foundation | 2/3 | In Progress|  | - |
+| 23. Additive Blending + Glow Foundation | 3/3 | Complete   | 2026-03-28 | - |
 | 24. Shaders + Camera Effects | v2.1 | 0/TBD | Not started | - |
 | 25. Particle System | v2.1 | 0/TBD | Not started | - |
 | 26. Game Feel | v2.1 | 0/TBD | Not started | - |

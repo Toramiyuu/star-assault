@@ -85,7 +85,7 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 - [x] **VFX-01**: Additive blending on all projectiles, particles, energy pickups, explosions (not player/enemies/UI/background)
 - [x] **VFX-02**: Player ship has subtle preFX glow (blue); damage flash (red, 300ms); invulnerability shine effect
 - [x] **VFX-03**: Each of 9 weapons has distinct glow color on bullets via preFX.addGlow
-- [ ] **VFX-04**: Enemy bullets have red/orange danger glow
+- [x] **VFX-04**: Enemy bullets have red/orange danger glow
 - [x] **VFX-05**: XP gems/pickups have pulsing glow intensity tween
 - [ ] **VFX-06**: Subtle camera vignette (always on); intensifies + red tint when HP < 25%
 - [ ] **VFX-07**: Brief camera bloom on boss kill and large enemy group kills (250ms)
@@ -235,7 +235,7 @@ Deferred beyond v2.1:
 | VFX-01 | Phase 23 | Complete |
 | VFX-02 | Phase 23 | Complete |
 | VFX-03 | Phase 23 | Complete |
-| VFX-04 | Phase 23 | Pending |
+| VFX-04 | Phase 23 | Complete |
 | VFX-05 | Phase 23 | Complete |
 | VFX-06 | Phase 24 | Pending |
 | VFX-07 | Phase 24 | Pending |
