@@ -101,7 +101,9 @@ Plans:
   2. Moving the player in any direction shows correct parallax depth — far layer moves slowest, near layer moves fastest, creating a sense of 3D space
   3. No star layer obscures game objects — all three layers render behind the player, enemies, projectiles, and HUD
   4. ScrollingBackground is completely removed — no import references or instantiation remain in the codebase
-**Plans**: TBD
+**Plans:** 1 plan
+Plans:
+- [ ] 17-01-PLAN.md — ParallaxBackground creation, scene integration, ScrollingBackground removal, visual verification
 
 ### Phase 18: World-Space Enemy Spawning
 **Goal**: Enemies spawn in a ring outside the camera viewport at the player's current world position, all 9 weapons fire correctly, and physics collisions work as expected after the migration
@@ -175,7 +177,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | 14. Phaser 3 Migration + Landscape Foundation | 2/2 | Complete    | 2026-03-28 | - |
 | 15. Camera Follow + World Bounds | 2/2 | Complete    | 2026-03-28 | - |
 | 16. HUD Audit + Landscape Layout | 3/3 | Complete    | 2026-03-28 | - |
-| 17. Parallax Starfield Background | v2.0 | 0/TBD | Not started | - |
+| 17. Parallax Starfield Background | v2.0 | 0/1 | Planned | - |
 | 18. World-Space Enemy Spawning | v2.0 | 0/TBD | Not started | - |
 | 19. Diagnostic Logger | v2.0 | 0/TBD | Not started | - |
 | 20. Totem System | v2.0 | 0/TBD | Not started | - |
