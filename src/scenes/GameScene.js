@@ -27,6 +27,7 @@ import { UpgradeManager } from "../systems/UpgradeManager.js";
 import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
 import { TotemManager } from "../systems/TotemManager.js";
+import { MinimapManager } from "../systems/MinimapManager.js";
 import { FloatingTextManager } from "../ui/FloatingTextManager.js";
 import { PauseMenu } from "../ui/PauseMenu.js";
 import { RunStatLogger } from "../systems/RunStatLogger.js";
@@ -146,6 +147,10 @@ export class GameScene extends Scene {
     this._totemXPMultiplier = 1.0; // XPManager reads this for totem XP surge reward
     this.totemManager = new TotemManager(this, this.random);
     this.totemManager.init();
+
+    // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
+    // Created after totemManager so it can read totems array for dot positions
+    this.minimapManager = new MinimapManager(this);
 
     this.scrapyard = new ScrapyardPanel(this);
 
@@ -768,6 +773,11 @@ export class GameScene extends Scene {
       this.joystick.destroy();
       this.joystick = null;
     }
+    // Phase 21: clean up minimap Graphics on scene shutdown
+    if (this.minimapManager) {
+      this.minimapManager.destroy();
+      this.minimapManager = null;
+    }
     window.__pauseGame = null;
     this.pauseMenu = null;
     if (this.sandboxPanel) { this.sandboxPanel.destroy(); this.sandboxPanel = null; }
@@ -917,6 +927,9 @@ export class GameScene extends Scene {
 
     // Totem proximity checks + visuals (after waveManager so spawn surge reads same frame)
     if (this.totemManager) this.totemManager.update(time, delta);
+
+    // Phase 21: Minimap overlay — only during active gameplay (not during countdown)
+    if (this.gameStarted && this.minimapManager) this.minimapManager.update(time, delta);
 
     this.boss.update(time, delta);
     this.enemies.getChildren().forEach((e) => {
