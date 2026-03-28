@@ -1,4 +1,4 @@
-import { GAME } from '../config/constants.js';
+import { GAME, WORLD } from '../config/constants.js';
 
 /**
  * Parallax speed multipliers applied to camera scroll position.
@@ -51,6 +51,10 @@ export class ParallaxBackground {
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(DEPTHS.NEAR);
+
+    // Ambient drifting sprites — non-interactive, purely visual atmosphere
+    this._spawnNebulae(scene);
+    this._spawnDebris(scene);
   }
 
   // ── Texture generation (private) ─────────────────────────────────────────
@@ -182,6 +186,63 @@ export class ParallaxBackground {
     tex.refresh();
   }
 
+  // ── Ambient sprite spawning (private) ─────────────────────────────────────
+
+  /**
+   * Spawn 5 semi-transparent nebula sprites scattered across the world.
+   * Placed at the far parallax depth with additive blending for a luminous look.
+   * Each stores drift velocity and rotation speed as custom data.
+   */
+  _spawnNebulae(scene) {
+    /** @type {Phaser.GameObjects.Image[]} */
+    this._nebulae = [];
+
+    const NEBULA_COUNT = 5;
+    for (let i = 0; i < NEBULA_COUNT; i++) {
+      const nx = Math.random() * WORLD.WIDTH;
+      const ny = Math.random() * WORLD.HEIGHT;
+      const nebula = scene.add.image(nx, ny, 'nebula_ambient')
+        .setDepth(DEPTHS.FAR + 0.5)              // Between far stars and mid stars
+        .setAlpha(0.1 + Math.random() * 0.1)     // 0.1–0.2 alpha per spec
+        .setScale(3 + Math.random() * 4)          // Large, soft (384–896px displayed)
+        .setScrollFactor(PARALLAX.FAR)            // Move at far parallax rate
+        .setBlendMode(Phaser.BlendModes.ADD);     // Additive for luminous glow
+
+      // Slow drift velocity (px/sec) — cosmetic only
+      nebula.setData('driftX', (Math.random() - 0.5) * 4);   // -2 to +2
+      nebula.setData('driftY', (Math.random() - 0.5) * 3);   // -1.5 to +1.5
+      nebula.setData('rotSpeed', (Math.random() - 0.5) * 0.0005); // very slow spin
+      this._nebulae.push(nebula);
+    }
+  }
+
+  /**
+   * Spawn 12 small debris pieces scattered across the world at mid parallax depth.
+   * Slightly faster drift than nebulae to reinforce depth layering.
+   */
+  _spawnDebris(scene) {
+    /** @type {Phaser.GameObjects.Image[]} */
+    this._debris = [];
+
+    const DEBRIS_COUNT = 12;
+    for (let i = 0; i < DEBRIS_COUNT; i++) {
+      const dx = Math.random() * WORLD.WIDTH;
+      const dy = Math.random() * WORLD.HEIGHT;
+      const piece = scene.add.image(dx, dy, 'debris_ambient')
+        .setDepth(DEPTHS.MID + 0.5)              // Between mid and near star layers
+        .setAlpha(0.15 + Math.random() * 0.15)   // 0.15–0.3 alpha
+        .setScale(0.8 + Math.random() * 1.2)     // Varied small sizes
+        .setRotation(Math.random() * Math.PI * 2)
+        .setScrollFactor(PARALLAX.MID);           // Move at mid parallax rate
+
+      // Slightly faster drift than nebulae (px/sec)
+      piece.setData('driftX', (Math.random() - 0.5) * 8);    // -4 to +4
+      piece.setData('driftY', (Math.random() - 0.5) * 6);    // -3 to +3
+      piece.setData('rotSpeed', (Math.random() - 0.5) * 0.002);
+      this._debris.push(piece);
+    }
+  }
+
   // ── Update (camera-driven) ───────────────────────────────────────────────
 
   /**
@@ -199,6 +260,32 @@ export class ParallaxBackground {
 
     this._near.tilePositionX = cam.scrollX * PARALLAX.NEAR;
     this._near.tilePositionY = cam.scrollY * PARALLAX.NEAR;
+
+    // Ambient drift animation — approximate frame delta in seconds
+    const dt = 1 / 60;
+
+    // Nebulae: slow world-space drift with wrap-around
+    for (const neb of this._nebulae) {
+      neb.x += neb.getData('driftX') * dt;
+      neb.y += neb.getData('driftY') * dt;
+      neb.rotation += neb.getData('rotSpeed');
+      // Wrap around world bounds to prevent drift-away
+      if (neb.x < -200) neb.x = WORLD.WIDTH + 200;
+      if (neb.x > WORLD.WIDTH + 200) neb.x = -200;
+      if (neb.y < -200) neb.y = WORLD.HEIGHT + 200;
+      if (neb.y > WORLD.HEIGHT + 200) neb.y = -200;
+    }
+
+    // Debris: slightly faster drift at mid parallax layer
+    for (const deb of this._debris) {
+      deb.x += deb.getData('driftX') * dt;
+      deb.y += deb.getData('driftY') * dt;
+      deb.rotation += deb.getData('rotSpeed');
+      if (deb.x < -100) deb.x = WORLD.WIDTH + 100;
+      if (deb.x > WORLD.WIDTH + 100) deb.x = -100;
+      if (deb.y < -100) deb.y = WORLD.HEIGHT + 100;
+      if (deb.y > WORLD.HEIGHT + 100) deb.y = -100;
+    }
   }
 
   // ── Compatibility stubs ──────────────────────────────────────────────────
@@ -221,6 +308,12 @@ export class ParallaxBackground {
     if (this._far) { this._far.destroy(); this._far = null; }
     if (this._mid) { this._mid.destroy(); this._mid = null; }
     if (this._near) { this._near.destroy(); this._near = null; }
+
+    // Destroy ambient nebula and debris sprites
+    this._nebulae?.forEach(n => n.destroy());
+    this._debris?.forEach(d => d.destroy());
+    this._nebulae = [];
+    this._debris = [];
 
     // Clean up generated canvas textures so they don't persist across restarts
     const texMgr = this._scene?.textures;
