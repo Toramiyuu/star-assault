@@ -1,6 +1,6 @@
 import { Scene } from "phaser";
 import { GAME, WORLD, PLAYER, ENEMIES } from "../config/constants.js";
-import { ScrollingBackground } from "../systems/ScrollingBackground.js";
+import { ParallaxBackground } from "../systems/ParallaxBackground.js";
 import { HUD } from "../systems/HUD.js";
 import { Explosions } from "../systems/Explosions.js";
 import { WaveManager } from "../systems/WaveManager.js";
@@ -108,7 +108,7 @@ export class GameScene extends Scene {
     PauseMenu.loadFromLocalStorage(this.audio);
     this.pauseMenu = new PauseMenu(this, this.audio);
     window.__pauseGame = () => this.pauseMenu?.show();
-    this.bg = new ScrollingBackground(this);
+    this.bg = new ParallaxBackground(this);
     this.explosions = new Explosions(this);
     this.hud = new HUD(this);
     // Phase 12: DialogueOverlay — reusable JRPG-style portrait+dialogue overlay
@@ -871,7 +871,7 @@ export class GameScene extends Scene {
     // Check nanobot collection even when paused (nanobots float during wave clear)
     this.shipEvolution?.update();
     if (this.upgradePaused) return;
-    this.bg.update(delta);
+    this.bg.update();
 
     // Narrative system — poll wave changes, trigger story events
     this.narrative?.update();

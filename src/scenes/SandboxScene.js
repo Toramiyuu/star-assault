@@ -12,7 +12,7 @@
 import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { createSeededRandom } from '../systems/SeededRandom.js';
-import { ScrollingBackground } from '../systems/ScrollingBackground.js';
+import { ParallaxBackground } from '../systems/ParallaxBackground.js';
 import { AudioManager } from '../systems/AudioManager.js';
 import { Explosions } from '../systems/Explosions.js';
 import { PlayerStats } from '../systems/PlayerStats.js';
@@ -87,8 +87,8 @@ export class SandboxScene extends Scene {
     this.audio = new AudioManager();
     this.audio.init(this);
 
-    this.bg = new ScrollingBackground(this);
-    this.bg.setTheme?.(1); // deep_space static — no transitions in sandbox
+    this.bg = new ParallaxBackground(this);
+    this.bg.setTheme?.(1); // no-op — ParallaxBackground uses procedural textures
 
     this.explosions = new Explosions(this);
     this.scoreManager = new ScoreManager();
@@ -482,7 +482,7 @@ export class SandboxScene extends Scene {
       const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
       const BULLET_SPEED = 280;
       b.setVelocity(Math.cos(angle) * BULLET_SPEED, Math.sin(angle) * BULLET_SPEED);
-      b.setRotation(angle - Math.PI / 2);
+      b.setRotation(angle + Math.PI / 2);
     } else {
       b.setVelocityY(280);
       b.setRotation(0);
@@ -581,7 +581,7 @@ export class SandboxScene extends Scene {
     if (this.isGameOver) return;
     if (this.upgradePaused) return;
 
-    this.bg.update(delta);
+    this.bg.update();
     handleInput(this, delta);
     updateExhaust(this, delta);
     updatePlayerDamageState(this);
