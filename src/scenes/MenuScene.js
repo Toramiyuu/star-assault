@@ -29,10 +29,11 @@ export class MenuScene extends Scene {
     const highScore = this.arena.getHighScore();
     const seed = this.arena.getSeed();
 
-    this.bg = this.add.image(540, 960, "bg_base");
+    // Centre background for landscape 1920x1080 viewport
+    this.bg = this.add.image(GAME.WIDTH / 2, GAME.HEIGHT / 2, "bg_base");
 
     this.add
-      .text(GAME.WIDTH / 2, 500, "STAR ASSAULT", {
+      .text(GAME.WIDTH / 2, GAME.HEIGHT * 0.12, "STAR ASSAULT", {
         fontFamily: "Arial",
         fontSize: "90px",
         color: "#ffffff",
@@ -43,7 +44,7 @@ export class MenuScene extends Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(GAME.WIDTH / 2, 650, "Daily Arena Challenge", {
+      .text(GAME.WIDTH / 2, GAME.HEIGHT * 0.22, "Daily Arena Challenge", {
         fontFamily: "Arial",
         fontSize: "36px",
         color: "#ffffff",
@@ -53,7 +54,7 @@ export class MenuScene extends Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(GAME.WIDTH / 2, 740, `Week: ${weekDisplay}`, {
+      .text(GAME.WIDTH / 2, GAME.HEIGHT * 0.30, `Week: ${weekDisplay}`, {
         fontFamily: "Arial",
         fontSize: "30px",
         color: "#dddddd",
@@ -66,7 +67,7 @@ export class MenuScene extends Scene {
       this.add
         .text(
           GAME.WIDTH / 2,
-          850,
+          GAME.HEIGHT * 0.38,
           `Best This Week: ${highScore.toLocaleString()}`,
           {
             fontFamily: "Arial",
@@ -83,7 +84,7 @@ export class MenuScene extends Scene {
     const attempts = this.arena.getAttemptsThisWeek();
     if (attempts.length > 0) {
       this.add
-        .text(GAME.WIDTH / 2, 930, `Attempts: ${attempts.length}`, {
+        .text(GAME.WIDTH / 2, GAME.HEIGHT * 0.48, `Attempts: ${attempts.length}`, {
           fontFamily: "Arial",
           fontSize: "28px",
           color: "#888888",
@@ -93,7 +94,7 @@ export class MenuScene extends Scene {
 
     if (canPlay) {
       this.add
-        .text(GAME.WIDTH / 2, 1050, `Attempt #${attemptNum}`, {
+        .text(GAME.WIDTH / 2, GAME.HEIGHT * 0.55, `Attempt #${attemptNum}`, {
           fontFamily: "Arial",
           fontSize: "32px",
           color: "#88ff88",
@@ -101,7 +102,7 @@ export class MenuScene extends Scene {
         .setOrigin(0.5);
 
       const playBtn = this.add
-        .text(GAME.WIDTH / 2, 1180, "[ TAP TO PLAY ]", {
+        .text(GAME.WIDTH / 2, GAME.HEIGHT * 0.68, "[ TAP TO PLAY ]", {
           fontFamily: "Arial",
           fontSize: "48px",
           color: "#ffcc00",
@@ -120,12 +121,12 @@ export class MenuScene extends Scene {
       this.input.once("pointerdown", () => {
         // Store music reference so StarterSelectScene can stop it just before game starts
         if (this._menuMusic) this.game.registry.set('menuMusic', this._menuMusic);
-        // Phase 11: Route through StarterSelectScene for Kill weapon selection
-        this.scene.start("StarterSelectScene", { seed, dev: devMode });
+        // Prologue first, then weapon selection
+        this.scene.start("Prologue", { seed, dev: devMode });
       });
     } else {
       this.add
-        .text(GAME.WIDTH / 2, 1050, "Today's attempt complete!", {
+        .text(GAME.WIDTH / 2, GAME.HEIGHT * 0.55, "Today's attempt complete!", {
           fontFamily: "Arial",
           fontSize: "36px",
           color: "#ff8844",
@@ -134,7 +135,7 @@ export class MenuScene extends Scene {
         .setOrigin(0.5);
 
       this.add
-        .text(GAME.WIDTH / 2, 1130, "Press D to play again (dev)", {
+        .text(GAME.WIDTH / 2, GAME.HEIGHT * 0.62, "Press D to play again (dev)", {
           fontFamily: "Arial",
           fontSize: "28px",
           color: "#888888",
@@ -146,7 +147,7 @@ export class MenuScene extends Scene {
         this.add
           .text(
             GAME.WIDTH / 2,
-            1220,
+            GAME.HEIGHT * 0.70,
             `Today's Score: ${lastAttempt.score.toLocaleString()}`,
             {
               fontFamily: "Arial",
@@ -161,14 +162,14 @@ export class MenuScene extends Scene {
 
       this.input.keyboard.once("keydown-D", () => {
         if (this._menuMusic) this.game.registry.set('menuMusic', this._menuMusic);
-        // Phase 11: Route through StarterSelectScene for Kill weapon selection
-        this.scene.start("StarterSelectScene", { seed, dev: devMode });
+        // Prologue first, then weapon selection
+        this.scene.start("Prologue", { seed, dev: devMode });
       });
-      this.showLeaderboard(1350);
+      this.showLeaderboard(GAME.HEIGHT * 0.80);
     }
 
     if (canPlay && attempts.length > 0) {
-      this.showLeaderboard(1300);
+      this.showLeaderboard(GAME.HEIGHT * 0.80);
     }
 
     // Dev: press S to open Sandbox testing studio

@@ -29,13 +29,11 @@ export class ResultsScene extends Scene {
             arena.recordAttempt(breakdown);
         }
 
-        // ── Letter grade ──────────────────────────────────────────────────────
-        // Create a temporary ScoreManager to use getLetterGradeObj() logic cleanly.
+        // ── Letter grade (waves-based) ──────────────────────────────────────
         const tempSM = new ScoreManager();
-        // S requires a win — cap losses at A
-        const rawGrade = tempSM.getLetterGradeObj(finalScore);
-        const grade = (!victory && rawGrade.grade === 'S') ? 'A' : rawGrade.grade;
-        const gradeColor = (!victory && rawGrade.grade === 'S') ? '#44FF44' : rawGrade.color;
+        const gradeObj = tempSM.getLetterGradeObj(wavesCleared);
+        const grade = gradeObj.grade;
+        const gradeColor = gradeObj.color;
 
         // ── Craftpix panel background ─────────────────────────────────────────
         // Keys loaded by PreloadScene: gui_you_win_window / gui_you_lose_window
@@ -43,7 +41,7 @@ export class ResultsScene extends Scene {
         const headerKey = victory ? 'gui_you_win_header' : 'gui_you_lose_header';
 
         if (this.textures.exists(panelKey)) {
-            const panel = this.add.image(GAME.WIDTH / 2, 960, panelKey)
+            const panel = this.add.image(GAME.WIDTH / 2, GAME.HEIGHT / 2, panelKey)
                 .setDepth(10)
                 .setOrigin(0.5);
             // Scale panel to fit width (1080px), maintain aspect ratio
@@ -52,7 +50,7 @@ export class ResultsScene extends Scene {
         }
 
         if (this.textures.exists(headerKey)) {
-            const header = this.add.image(GAME.WIDTH / 2, 160, headerKey)
+            const header = this.add.image(GAME.WIDTH / 2, GAME.HEIGHT * 0.10, headerKey)
                 .setDepth(11)
                 .setOrigin(0.5);
             const hScale = Math.min((GAME.WIDTH * 0.8) / header.width, 200 / header.height);
@@ -60,9 +58,9 @@ export class ResultsScene extends Scene {
         }
 
         // ── Letter grade — most visually dominant element ─────────────────────
-        this.add.text(GAME.WIDTH / 2, 480, grade, {
+        this.add.text(GAME.WIDTH / 2, GAME.HEIGHT * 0.28, grade, {
             fontFamily: 'Arial',
-            fontSize: '240px',
+            fontSize: '140px',
             color: gradeColor,
             fontStyle: 'bold',
             stroke: '#000000',
@@ -77,7 +75,7 @@ export class ResultsScene extends Scene {
 
         const lineStyle = {
             fontFamily: 'Arial',
-            fontSize: '44px',
+            fontSize: '32px',
             color: '#FFFFFF',
             fontStyle: 'bold',
             stroke: '#000000',
@@ -92,8 +90,8 @@ export class ResultsScene extends Scene {
             `Accuracy: ${accuracy}%`,
         ];
 
-        const LINE_SPACING = 70;
-        let lineY = 800;
+        const LINE_SPACING = 42;
+        let lineY = GAME.HEIGHT * 0.44;
         for (const line of lines) {
             this.add.text(GAME.WIDTH / 2, lineY, line, lineStyle)
                 .setOrigin(0.5)
@@ -162,18 +160,18 @@ export class ResultsScene extends Scene {
         }
 
         // ── "See you tomorrow!" messaging — NO Retry button ───────────────────
-        this.add.text(GAME.WIDTH / 2, 1580, 'See you tomorrow!', {
+        this.add.text(GAME.WIDTH / 2, GAME.HEIGHT * 0.88, 'See you tomorrow!', {
             fontFamily: 'Arial',
-            fontSize: '56px',
+            fontSize: '36px',
             color: '#FFFFFF',
             fontStyle: 'italic',
             stroke: '#000000',
             strokeThickness: 3,
         }).setOrigin(0.5).setDepth(20);
 
-        this.add.text(GAME.WIDTH / 2, 1680, 'Tap anywhere to return to menu', {
+        this.add.text(GAME.WIDTH / 2, GAME.HEIGHT * 0.94, 'Tap anywhere to return to menu', {
             fontFamily: 'Arial',
-            fontSize: '36px',
+            fontSize: '32px',
             color: '#AAAAAA',
             stroke: '#000000',
             strokeThickness: 2,
