@@ -15,6 +15,14 @@
 
 import { GAME } from '../config/constants.js';
 
+// Per-sheet display sizes — exact ratios from measured frame dims (187x333, 139x333, 191x333)
+const DIALOGUE_SIZES = {
+  figgykun_beforehelmet:    { w: 179, h: 320 },
+  figgykun_helmeton:        { w: 134, h: 320 },
+  figgykun_helmettalking1:  { w: 183, h: 320 },
+  figgykun_helmettalking2:  { w: 183, h: 320 },
+};
+
 export class DialogueOverlay {
   constructor(scene) {
     this.scene = scene;
@@ -64,9 +72,19 @@ export class DialogueOverlay {
     // ── Portrait ──────────────────────────────────────────────────────────────
     let portraitObj;
     if (portrait && scene.textures.exists(portrait)) {
-      portraitObj = scene.add.image(BOX_X + 90, BOX_Y + BOX_H / 2, portrait)
-        .setDisplaySize(160, 160)
-        .setDepth(DEPTH + 1)
+      portraitObj = scene.add.image(BOX_X + 90, BOX_Y + BOX_H / 2, portrait);
+      const pds = DIALOGUE_SIZES[portrait];
+      if (pds) {
+        portraitObj.setDisplaySize(pds.w, pds.h);
+      } else {
+        // Scale to fit 160x160 while preserving aspect ratio
+        const frame = portraitObj.frame;
+        const srcW = frame.width;
+        const srcH = frame.height;
+        const scale = Math.min(160 / srcW, 160 / srcH);
+        portraitObj.setDisplaySize(srcW * scale, srcH * scale);
+      }
+      portraitObj.setDepth(DEPTH + 1)
         .setScrollFactor(0);
     } else {
       // Fallback: plain rectangle placeholder
@@ -124,15 +142,26 @@ export class DialogueOverlay {
       BOX_Y + BOX_H - 20,
       'TAP TO CONTINUE',
       {
-        fontFamily: 'Arial',
-        fontSize: '20px',
-        color: '#888888',
+        fontFamily: 'Arial Black, Arial',
+        fontSize: '22px',
+        color: '#ffcc00',
+        stroke: '#000',
+        strokeThickness: 3,
       }
     )
       .setOrigin(1, 1)
       .setDepth(DEPTH + 1)
       .setScrollFactor(0);
     this._objects.push(tapHint);
+
+    // Pulse the hint so it's clearly interactive
+    scene.tweens.add({
+      targets: tapHint,
+      alpha: 0.3,
+      duration: 600,
+      yoyo: true,
+      repeat: -1,
+    });
 
     // ── Slide-in animation ────────────────────────────────────────────────────
     // Shift all objects down by 80px, then tween back up
@@ -148,11 +177,27 @@ export class DialogueOverlay {
       });
     }
 
-    // ── Dismiss input (500ms grace period) ───────────────────────────────────
-    scene.time.delayedCall(500, () => {
-      if (!this._visible) return; // dismissed during grace period (edge case)
+    // ── Dismiss input (800ms grace period) ───────────────────────────────────
+    // In a mobile shooter the player is often holding the screen, so we ONLY
+    // listen for a fresh pointerdown (not pointerup — that fires immediately
+    // when the held finger lifts). scene.time.delayedCall auto-cleans on
+    // scene shutdown, preventing soft-locks from stale timers.
+    this._graceTimer = scene.time.delayedCall(800, () => {
+      if (!this._visible) return;
       this._dismissHandler = () => this.dismiss(onDismiss);
       scene.input.once('pointerdown', this._dismissHandler);
+      // Keyboard dismiss — any key press
+      this._keyDismissHandler = () => this.dismiss(onDismiss);
+      scene.input.keyboard.once('keydown', this._keyDismissHandler);
+    });
+
+    // ── Auto-dismiss safety net (60s) ────────────────────────────────────────
+    // Very long fallback so the game can never be permanently soft-locked,
+    // but the player always has time to read.
+    this._autoDismissTimer = scene.time.delayedCall(60000, () => {
+      if (this._visible) {
+        this.dismiss(onDismiss);
+      }
     });
   }
 
@@ -164,11 +209,18 @@ export class DialogueOverlay {
     if (!this._visible) return;
     this._visible = false;
 
-    // Safety cleanup for dismiss handler
+    // Safety cleanup for dismiss handlers
     if (this._dismissHandler) {
       this.scene.input.off('pointerdown', this._dismissHandler);
       this._dismissHandler = null;
     }
+    if (this._keyDismissHandler) {
+      this.scene.input.keyboard.off('keydown', this._keyDismissHandler);
+      this._keyDismissHandler = null;
+    }
+    // Cancel Phaser timers (remove(false) prevents callback from firing)
+    if (this._graceTimer) { this._graceTimer.remove(false); this._graceTimer = null; }
+    if (this._autoDismissTimer) { this._autoDismissTimer.remove(false); this._autoDismissTimer = null; }
 
     // Destroy all overlay objects
     for (const obj of this._objects) {

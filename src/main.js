@@ -58,7 +58,11 @@ function fitHudBars() {
     top.style.height = HUD_TOP_H + 'px';
 }
 
-game.events.on('ready', () => requestAnimationFrame(fitHudBars));
+game.events.on('ready', () => {
+  // Best-effort orientation lock — CSS overlay is the reliable fallback
+  try { game.scale.lockOrientation('landscape'); } catch (e) { /* not supported */ }
+  requestAnimationFrame(fitHudBars);
+});
 window.addEventListener('resize', fitHudBars);
 
 // ── Fullscreen toggle ────────────────────────────────────────────────────

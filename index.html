@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Star Assault</title>
+    <link rel="preload" href="assets/portraits/figgykunhelmetexplosion.mp4" as="video" type="video/mp4">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body {
@@ -13,174 +14,400 @@
             font-family: Arial, Helvetica, sans-serif;
         }
 
-        /* ── HUD BARS — overlay canvas edges, positioned + sized by JS ── */
-        #hud-top, #hud-bottom {
+        /* ── Survivor.io-style HUD — clean top bar ── */
+        #hud-top {
             position: fixed;
-            /* top/left/width/height all set by fitHudBars() in main.js */
-            background: rgba(0, 0, 0, 0.82);
-            display: flex;
-            align-items: center;
-            padding: 0 12px;
-            z-index: 100;
-            overflow: hidden;
-            /* Start hidden; JS positions them once canvas is ready */
-            top: -200px;
-        }
-        #hud-top    { border-bottom: 1px solid #1a1a1a; gap: 10px; }
-        #hud-bottom { border-top:    1px solid #1a1a1a; gap: 8px;  }
-
-        /* Pip group (left side of top bar) */
-        .bar-group {
+            background: rgba(0, 0, 0, 0.55);
             display: flex;
             flex-direction: column;
-            gap: 5px;
-            flex: 1;
-            max-width: 55%;
+            z-index: 100;
+            overflow: hidden;
+            top: -200px;
         }
-        .bar-row { display: flex; align-items: center; gap: 5px; }
-        .bar-label {
-            font-size: 10px;
-            font-weight: bold;
-            width: 16px;
-            text-align: right;
-            flex-shrink: 0;
-            letter-spacing: 0.5px;
-        }
-        #shield-label { color: #4488ff; }
-        #hp-label     { color: #ff4444; }
 
-        /* Pips container */
-        .pip-row {
+        /* Row 1: pause | timer | kills+coins | fullscreen */
+        #hud-row1 {
             display: flex;
             align-items: center;
-            gap: 3px;
-            flex: 1;
-            flex-wrap: nowrap;
-        }
-        .pip {
-            width: 18px;
-            height: 13px;
-            border-radius: 3px;
-            border: 1px solid rgba(255,255,255,0.2);
-            flex-shrink: 0;
-            transition: background 0.1s ease-out, opacity 0.1s ease-out;
-        }
-        .pip.empty         { background: #1e1e1e; }
-        .pip.filled-shield { background: #4488ff; }
-        .pip.filled-hp     { background: #44cc44; } /* overridden inline for color gradient */
-
-        /* Low-HP pip pulse */
-        @keyframes hp-pip-pulse {
-            0%, 100% { opacity: 1; }
-            50%       { opacity: 0.3; }
-        }
-        .pip.filled-hp.low-hp { animation: hp-pip-pulse 0.45s ease-in-out infinite; }
-
-        /* Shield recharge pulse */
-        @keyframes shield-pip-pulse {
-            0%, 100% { opacity: 1; }
-            50%       { opacity: 0.45; }
-        }
-        .pip.filled-shield.recharging { animation: shield-pip-pulse 0.7s ease-in-out infinite; }
-
-        /* Wave label */
-        #wave-text {
-            font-size: 12px;
-            font-weight: bold;
-            color: #777;
-            white-space: nowrap;
+            padding: 6px 14px 2px;
+            gap: 8px;
+            height: 34px;
         }
 
-        /* Score */
-        #score-text {
-            font-size: 12px;
-            font-weight: bold;
-            color: #fff;
-            white-space: nowrap;
+        /* Row 2: full-width XP bar */
+        #hud-row2 {
+            display: flex;
+            align-items: center;
+            padding: 2px 14px 8px;
+            gap: 8px;
+            height: 28px;
         }
 
-        /* Streak */
-        #streak-text {
-            font-size: 11px;
-            font-weight: bold;
-            color: #fff;
-            white-space: nowrap;
-        }
-
-        /* Pause button */
+        /* Pause button — minimal */
         #pause-btn {
             background: transparent;
-            border: 1px solid rgba(255,255,255,0.25);
-            border-radius: 6px;
-            color: #fff;
-            font-size: 14px;
+            border: none;
+            color: rgba(255,255,255,0.7);
+            font-size: 18px;
             line-height: 1;
-            padding: 4px 8px;
+            padding: 2px 6px;
             cursor: pointer;
-            opacity: 0.8;
-        }
-        #pause-btn:active { opacity: 0.5; }
-
-        /* XP row (inside top bar, below HP pips) */
-        #xp-label { color: #FF8800; }
-        #xp-level {
-            font-size: 10px;
-            font-weight: bold;
-            color: #FF8800;
-            white-space: nowrap;
-            width: 16px;
-            text-align: right;
             flex-shrink: 0;
+        }
+        #pause-btn:active { opacity: 0.4; }
+
+        /* Fullscreen button — minimal */
+        #fullscreen-btn {
+            background: transparent;
+            border: none;
+            color: rgba(255,255,255,0.7);
+            font-size: 18px;
+            line-height: 1;
+            padding: 2px 6px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        #fullscreen-btn:active { opacity: 0.4; }
+
+        /* Timer (center) — survivor.io style */
+        #timer-text {
+            font-size: 20px;
+            font-weight: bold;
+            color: rgba(255,255,255,0.9);
+            white-space: nowrap;
+            flex: 1;
+            text-align: center;
+            letter-spacing: 2px;
+        }
+
+        /* Right group: kills + coins */
+        .hud-right-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        #kills-text {
+            font-size: 14px;
+            font-weight: bold;
+            color: rgba(255,255,255,0.65);
+            white-space: nowrap;
+        }
+
+        #coins-text {
+            font-size: 14px;
+            font-weight: bold;
+            color: #FFB800;
+            white-space: nowrap;
+        }
+
+        /* XP bar — survivor.io green, full width, thick rounded */
+        #xp-level {
+            font-size: 13px;
+            font-weight: bold;
+            color: #66FF88;
+            white-space: nowrap;
+            flex-shrink: 0;
+            min-width: 42px;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.5);
         }
         #xp-track {
             flex: 1;
-            height: 8px;
-            background: #1e1e1e;
-            border-radius: 4px;
+            height: 16px;
+            background: rgba(30, 40, 30, 0.7);
+            border-radius: 8px;
             overflow: hidden;
-            border: 1px solid rgba(255,136,0,0.3);
+            border: 1px solid rgba(80,200,80,0.2);
         }
         #xp-fill {
             height: 100%;
             width: 0%;
-            background: linear-gradient(90deg, #FF6600, #FF8800);
-            border-radius: 4px;
+            background: linear-gradient(90deg, #22CC44, #44EE66);
+            border-radius: 8px;
             transition: width 0.2s ease-out;
+            box-shadow: 0 0 8px rgba(68, 238, 102, 0.3);
+        }
+        #xp-fill.xp-near-full {
+            background: linear-gradient(90deg, #44EE66, #AAFF44);
+            box-shadow: 0 0 14px rgba(170, 255, 68, 0.7);
+            animation: xpPulse 0.6s ease-in-out infinite alternate;
+        }
+        @keyframes xpPulse {
+            from { box-shadow: 0 0 8px rgba(170, 255, 68, 0.5); }
+            to   { box-shadow: 0 0 18px rgba(170, 255, 68, 0.9); }
         }
 
-        /* Right group: wave + score + pause — all right-justified */
-        .hud-right-group {
+        /* ── Ship Evolution Overlay ── */
+        #ship-evolution-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 9999;
             display: flex;
             align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+        #ship-evolution-overlay.evo-visible {
+            opacity: 1;
+            pointer-events: all;
+        }
+        #ship-evolution-overlay.evo-dismissing {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .evo-backdrop {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 5, 20, 0.85);
+        }
+        .evo-panel {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0;
+            transform: scale(0.9);
+            transition: transform 0.4s ease;
+            max-width: 480px;
+            width: 90%;
+        }
+        .evo-visible .evo-panel {
+            transform: scale(1);
+        }
+        .evo-header {
+            position: relative;
+            width: 80%;
+            text-align: center;
+            margin-bottom: -10px;
+            z-index: 2;
+        }
+        .evo-header-bg {
+            width: 100%;
+            height: auto;
+            display: block;
+            opacity: 0;
+        }
+        .evo-title {
+            font-family: 'Arial Black', Arial, sans-serif;
+            font-size: 28px;
+            font-weight: 900;
+            color: #c0e8ff;
+            text-shadow: 0 0 20px rgba(100,200,255,0.6), 0 2px 4px rgba(0,0,0,0.8);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+        .evo-window {
+            position: relative;
+            width: 100%;
+        }
+        .evo-window-bg {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 8px;
+        }
+        .evo-content {
+            position: absolute;
+            top: 8%;
+            left: 5%;
+            right: 5%;
+            bottom: 5%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
             gap: 8px;
-            margin-left: auto;
+        }
+        .evo-subtitle {
+            font-family: 'Arial Black', Arial, sans-serif;
+            font-size: 18px;
+            color: #88ddff;
+            text-shadow: 0 0 10px rgba(100,200,255,0.4);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .evo-ship-frame {
+            position: relative;
+            width: 60%;
+            max-width: 320px;
+            aspect-ratio: 1 / 1;
             flex-shrink: 0;
+        }
+        .evo-frame-bg {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        .evo-ship-container {
+            position: absolute;
+            top: 5%; left: 5%; right: 5%; bottom: 5%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #evo-ship-canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        #evo-nanobot-canvas {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .evo-nanobot-msg {
+            font-family: 'Arial Black', Arial, sans-serif;
+            font-size: 15px;
+            color: #00eeff;
+            text-align: center;
+            text-shadow: 0 0 12px rgba(0,200,255,0.6);
+            margin-bottom: 8px;
+            animation: nanobotPulse 2s ease-in-out infinite;
+        }
+        @keyframes nanobotPulse {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+        .evo-detail {
+            font-family: Arial, sans-serif;
+            font-size: 16px;
+            color: #66ff88;
+            font-weight: bold;
+            text-shadow: 0 0 8px rgba(100,255,136,0.4);
+        }
+        .evo-ship-name {
+            font-family: 'Arial Black', Arial, sans-serif;
+            font-size: 22px;
+            color: #ffffff;
+            text-shadow: 0 0 12px rgba(200,220,255,0.5);
+            letter-spacing: 3px;
+        }
+        .evo-slot-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 4px;
+        }
+        .evo-dot {
+            width: 50px;
+            height: 34px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            color: rgba(255,255,255,0.5);
+            border: 2px solid rgba(100,200,255,0.2);
+            background: rgba(20,30,60,0.6);
+        }
+        .evo-dot.filled {
+            border-color: rgba(100,200,255,0.6);
+            background: rgba(40,80,140,0.6);
+            color: #88ccff;
+        }
+        .evo-dot.new {
+            border-color: #66ff88;
+            background: rgba(40,140,80,0.4);
+            color: #66ff88;
+            animation: evo-dot-pulse 0.8s ease-in-out infinite;
+        }
+        @keyframes evo-dot-pulse {
+            0%, 100% { box-shadow: 0 0 4px rgba(100,255,136,0.3); }
+            50% { box-shadow: 0 0 16px rgba(100,255,136,0.7); }
+        }
+        .evo-upgrade-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 12px;
+            padding: 12px 32px;
+            border: 2px solid rgba(100,200,255,0.5);
+            border-radius: 10px;
+            background: linear-gradient(180deg, rgba(30,60,120,0.9), rgba(15,30,60,0.95));
+            color: #c0e8ff;
+            font-family: 'Arial Black', Arial, sans-serif;
+            font-size: 20px;
+            letter-spacing: 3px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-shadow: 0 0 10px rgba(100,200,255,0.4);
+        }
+        .evo-upgrade-btn:hover {
+            background: linear-gradient(180deg, rgba(40,80,160,0.95), rgba(20,40,80,0.95));
+            border-color: rgba(130,220,255,0.8);
+            box-shadow: 0 0 20px rgba(100,200,255,0.3);
+        }
+        .evo-upgrade-btn:active, .evo-btn-pressed {
+            transform: scale(0.95);
+        }
+        .evo-btn-icon {
+            width: 36px;
+            height: 36px;
+            object-fit: contain;
+        }
+        .evo-btn-complete {
+            border-color: #66ff88 !important;
+            color: #66ff88 !important;
+            pointer-events: auto;
+        }
+
+        /* ── Orientation Lock Overlay ── */
+        #rotate-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 10000;
+            background: #000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-family: Arial, Helvetica, sans-serif;
+            text-align: center;
+        }
+        @media (orientation: portrait) and (max-width: 1024px) {
+            #rotate-overlay { display: flex; }
+        }
+        @media (orientation: landscape) {
+            #rotate-overlay { display: none !important; }
+        }
+        .rotate-content { padding: 20px; }
+        .rotate-icon { font-size: 60px; margin-bottom: 20px; }
+        .rotate-message {
+            font-size: 20px;
+            color: rgba(255,255,255,0.9);
+            line-height: 1.5;
         }
 
     </style>
 </head>
 <body>
-    <div id="hud-top">
-        <div class="bar-group">
-            <div class="bar-row">
-                <span class="bar-label" id="shield-label">SH</span>
-                <div class="pip-row" id="shield-pips"></div>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label" id="hp-label">HP</span>
-                <div class="pip-row" id="hp-pips"></div>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label" id="xp-label">LV</span>
-                <div id="xp-track"><div id="xp-fill"></div></div>
-                <span id="xp-level">0</span>
-            </div>
+    <div id="rotate-overlay">
+        <div class="rotate-content">
+            <div class="rotate-icon">&#x1F504;</div>
+            <p class="rotate-message">Please rotate your device to landscape</p>
         </div>
-        <div class="hud-right-group">
-            <div id="wave-text">WAVE 1</div>
-            <div id="score-text">0</div>
-            <div id="streak-text"></div>
+    </div>
+
+    <div id="hud-top">
+        <div id="hud-row1">
             <button id="pause-btn" onclick="window.__pauseGame?.()">⏸</button>
+            <div id="wave-text" style="font-size:13px;font-weight:bold;color:rgba(170,187,204,0.9);white-space:nowrap;flex-shrink:0;min-width:70px;"></div>
+            <div id="timer-text">00:00</div>
+            <div class="hud-right-group">
+                <div id="kills-text">0</div>
+                <div id="coins-text"></div>
+            </div>
+            <button id="fullscreen-btn" onclick="window.__toggleFullscreen?.()">⛶</button>
+        </div>
+        <div id="hud-row2">
+            <span id="xp-level">Lv.1</span>
+            <div id="xp-track"><div id="xp-fill"></div></div>
         </div>
     </div>
 
