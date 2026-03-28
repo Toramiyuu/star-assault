@@ -42,13 +42,13 @@ Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 
 ### Totems
 
-- [ ] **TOTEM-01**: 8-12 totems/stations scattered across world map
-- [ ] **TOTEM-02**: Proximity activation (200px range starts progress timer)
+- [x] **TOTEM-01**: 8-12 totems/stations scattered across world map
+- [x] **TOTEM-02**: Proximity activation (200px range starts progress timer)
 - [ ] **TOTEM-03**: Enemy spawn rate increases dramatically during activation (risk)
 - [ ] **TOTEM-04**: Full activation after 8-10 seconds grants random powerful upgrade (reward)
 - [ ] **TOTEM-05**: 6 reward types: weapon upgrade, temp shield, XP multiplier, speed boost, screen-clear bomb, new weapon unlock
-- [ ] **TOTEM-06**: Visual pulse/glow effect visible from distance
-- [ ] **TOTEM-07**: Dormant state after activation (greyed out, no glow)
+- [x] **TOTEM-06**: Visual pulse/glow effect visible from distance
+- [x] **TOTEM-07**: Dormant state after activation (greyed out, no glow)
 
 ### Minimap
 
@@ -136,13 +136,13 @@ Deferred to v2.1 (Phase B — Visual Polish & Effects):
 | BG-03 | Phase 17 | Complete |
 | BG-04 | Phase 17 | Complete |
 | BG-05 | Phase 17 | Complete |
-| TOTEM-01 | Phase 20 | Pending |
-| TOTEM-02 | Phase 20 | Pending |
+| TOTEM-01 | Phase 20 | Complete |
+| TOTEM-02 | Phase 20 | Complete |
 | TOTEM-03 | Phase 20 | Pending |
 | TOTEM-04 | Phase 20 | Pending |
 | TOTEM-05 | Phase 20 | Pending |
-| TOTEM-06 | Phase 20 | Pending |
-| TOTEM-07 | Phase 20 | Pending |
+| TOTEM-06 | Phase 20 | Complete |
+| TOTEM-07 | Phase 20 | Complete |
 | MAP-01 | Phase 21 | Pending |
 | MAP-02 | Phase 21 | Pending |
 | MAP-03 | Phase 21 | Pending |
