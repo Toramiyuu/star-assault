@@ -14,6 +14,101 @@ export const TotemState = {
   DORMANT: 'DORMANT',
 };
 
+// ── Reward definitions ──────────────────────────────────────────────────────
+// Each reward has a type, display label, color for floating text, and an
+// apply() function that uses existing game systems to grant the reward.
+const TOTEM_REWARDS = [
+  {
+    type: 'weapon_upgrade',
+    label: 'WEAPON UPGRADE',
+    color: '#ff8800',
+    apply(scene) {
+      // Guard: if upgrade UI is already open, retry after a short delay
+      if (scene.upgradePaused) {
+        scene.time.delayedCall(500, () => scene.upgradeManager?.triggerWeaponOnlySelection());
+      } else {
+        scene.upgradeManager?.triggerWeaponOnlySelection();
+      }
+    },
+  },
+  {
+    type: 'temp_shield',
+    label: 'SHIELD BARRIER',
+    color: '#44ffff',
+    apply(scene) {
+      // Refill shield + grant 100 bonus HP for 15 seconds
+      scene.playerShieldCurrent = scene.playerShield + 100;
+      scene.hud?.update?.();
+      scene.time.delayedCall(15000, () => {
+        // After 15s, clamp shield back to base value
+        scene.playerShieldCurrent = Math.min(scene.playerShieldCurrent, scene.playerShield);
+        scene.hud?.update?.();
+      });
+    },
+  },
+  {
+    type: 'xp_multiplier',
+    label: 'XP SURGE x2',
+    color: '#66ff88',
+    apply(scene) {
+      // Double XP collection for 30 seconds
+      scene._totemXPMultiplier = 2.0;
+      scene.time.delayedCall(30000, () => {
+        scene._totemXPMultiplier = 1.0;
+      });
+    },
+  },
+  {
+    type: 'speed_boost',
+    label: 'HYPERDRIVE',
+    color: '#ffff00',
+    apply(scene) {
+      // +50% speed for 20 seconds via PlayerStats flat modifier
+      const boost = scene.playerSpeed * 0.5;
+      scene.playerStats?.addFlat('playerSpeed', boost);
+      scene.time.delayedCall(20000, () => {
+        scene.playerStats?.removeFlat('playerSpeed', boost);
+      });
+    },
+  },
+  {
+    type: 'screen_clear',
+    label: 'SUPERNOVA BOMB',
+    color: '#ff4444',
+    apply(scene) {
+      // Destroy all active enemies with visual feedback
+      const children = scene.enemies?.getChildren() || [];
+      for (let i = children.length - 1; i >= 0; i--) {
+        const e = children[i];
+        if (!e.active) continue;
+        // Clean up exhaust sprite
+        const exh = e.getData('exhaustSprite');
+        if (exh) { exh.destroy(); e.setData('exhaustSprite', null); }
+        // Explosion VFX at enemy position
+        scene.explosions?.play(e.x, e.y, 'cp_enem_expl', 8, 0.15);
+        e.destroy();
+        scene.totalKills = (scene.totalKills || 0) + 1;
+      }
+      // Camera effects — dramatic flash and shake
+      scene.cameras.main.flash(300, 255, 255, 255);
+      scene.cameras.main.shake(500, 0.015);
+    },
+  },
+  {
+    type: 'new_weapon',
+    label: 'NEW WEAPON',
+    color: '#cc66ff',
+    apply(scene) {
+      // Same as weapon_upgrade — triggerWeaponOnlySelection handles pool filtering
+      if (scene.upgradePaused) {
+        scene.time.delayedCall(500, () => scene.upgradeManager?.triggerWeaponOnlySelection());
+      } else {
+        scene.upgradeManager?.triggerWeaponOnlySelection();
+      }
+    },
+  },
+];
+
 export class TotemManager {
   constructor(scene, random) {
     this.scene = scene;
@@ -150,31 +245,60 @@ export class TotemManager {
     totem.state = TotemState.GRANTING;
     this.activeTotemIndex = -1;
     this._onActivationEnd();
-
-    // Grant reward then transition to DORMANT after a brief flash
     this._grantReward(index);
   }
 
-  // ── Placeholder hooks for Plan 02 wiring ────────────────────────────────
+  // ── Spawn surge coordination ────────────────────────────────────────────
 
-  /** Called when a totem starts activating — will trigger spawn surge. */
-  _onActivationStart(_index) {
-    // Plan 02: start spawn surge via WaveManager multiplier
+  /** Start spawn surge — triple enemy spawn rate via WaveManager multiplier. */
+  _onActivationStart(index) {
+    const totem = this.totems[index];
+    this.spawnSurgeActive = true;
+
+    // Set WaveManager multiplier to 3x (read by _updateSpawning interval logic)
+    if (this.scene.waveManager) {
+      this.scene.waveManager._totemSpawnMultiplier = TOTEM.SPAWN_SURGE_MULTIPLIER;
+    }
+
+    window.debugLog?.log('GAME', 'TOTEM_ACTIVATE_START', {
+      index, x: totem.x, y: totem.y,
+    });
   }
 
-  /** Called when activation ends (complete or cancelled) — will stop spawn surge. */
+  /** Stop spawn surge — reset WaveManager multiplier to 1x. */
   _onActivationEnd() {
-    // Plan 02: stop spawn surge, reset WaveManager multiplier
+    this.spawnSurgeActive = false;
+
+    if (this.scene.waveManager) {
+      this.scene.waveManager._totemSpawnMultiplier = 1.0;
+    }
+
+    window.debugLog?.log('GAME', 'TOTEM_ACTIVATE_END', {});
   }
 
-  /** Grant the totem's reward. Placeholder — transitions to DORMANT after 500ms. */
+  // ── Reward system ──────────────────────────────────────────────────────
+
+  /** Select a random reward and apply it via existing game systems. */
   _grantReward(index) {
     const totem = this.totems[index];
 
-    // Plan 02+03: actual reward selection and application
-    // For now, just transition to DORMANT after a brief GRANTING flash
+    // Pick random reward from pool using seeded random
+    const reward = TOTEM_REWARDS[Math.floor(this.random() * TOTEM_REWARDS.length)];
+    totem.rewardType = reward.type;
+
+    // Apply the reward effect
+    reward.apply(this.scene);
+
+    // Show floating text announcing the reward
+    this.scene.showFloatingText?.(totem.x, totem.y - 80, reward.label, reward.color);
+
+    // Transition to DORMANT after a brief GRANTING flash (500ms)
     this.scene.time.delayedCall(500, () => {
       totem.state = TotemState.DORMANT;
+    });
+
+    window.debugLog?.log('GAME', 'TOTEM_REWARD', {
+      index, type: reward.type, label: reward.label,
     });
   }
 

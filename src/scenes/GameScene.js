@@ -26,6 +26,7 @@ import { XPManager } from "../systems/XPManager.js";
 import { UpgradeManager } from "../systems/UpgradeManager.js";
 import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
+import { TotemManager } from "../systems/TotemManager.js";
 import { FloatingTextManager } from "../ui/FloatingTextManager.js";
 import { PauseMenu } from "../ui/PauseMenu.js";
 import { RunStatLogger } from "../systems/RunStatLogger.js";
@@ -140,6 +141,12 @@ export class GameScene extends Scene {
     this.powerups = new PowerUpManager(this, this.random);
     this.waveManager = new WaveManager(this, this.random);
     this.groundDrops = new GroundDropManager(this, this.random);
+
+    // Phase 20: Totem system — risk/reward power-up stations scattered across world
+    this._totemXPMultiplier = 1.0; // XPManager reads this for totem XP surge reward
+    this.totemManager = new TotemManager(this, this.random);
+    this.totemManager.init();
+
     this.scrapyard = new ScrapyardPanel(this);
 
     this.floatingText = new FloatingTextManager(this);
@@ -907,6 +914,10 @@ export class GameScene extends Scene {
     if (this.gameStarted) this.weaponManager.update(time, delta);
 
     this.waveManager.update(time, delta);
+
+    // Totem proximity checks + visuals (after waveManager so spawn surge reads same frame)
+    if (this.totemManager) this.totemManager.update(time, delta);
+
     this.boss.update(time, delta);
     this.enemies.getChildren().forEach((e) => {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);
