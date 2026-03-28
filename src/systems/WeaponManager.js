@@ -290,6 +290,37 @@ export class WeaponManager {
     if (opts.hitElement) b.setData('hitElement', opts.hitElement);
     if (opts.weaponId) b.setData('weaponId', opts.weaponId);
 
+    // PART-05: Weapon-specific bullet trail — color-matched, maxParticles capped
+    if (this.scene.particles && !opts.noTrail) {
+      const trailColor = opts.glowColor
+        || (opts.weaponId && WEAPON_CONFIGS[opts.weaponId]?.glowColor)
+        || 0xffffff;
+
+      // Clean up any previous trail from recycled bullet
+      const prevTrail = b.getData('_trailEmitter');
+      if (prevTrail?.scene) {
+        prevTrail.destroy();
+        this.scene.particles._untrack(prevTrail);
+      }
+
+      const trail = this.scene.particles.continuous(b.x, b.y, {
+        texture: 'particle_circle',
+        lifespan: { min: 100, max: 150 },
+        speed: { min: 5, max: 15 },
+        scale: { start: (opts.scale || 0.08) * 0.3, end: 0 },
+        alpha: { start: 0.6, end: 0 },
+        tint: trailColor,
+        frequency: 35,
+        quantity: 1,
+        maxParticles: 8, // Performance cap — prevents explosion with many active bullets
+      });
+
+      if (trail) {
+        trail.setDepth(13); // Just below bullet depth (14)
+        b.setData('_trailEmitter', trail);
+      }
+    }
+
     // Camera-relative cleanup — bullets recycled when 200px beyond visible viewport
     const _scene = this.scene;
     b.update = function () {
@@ -397,6 +428,42 @@ export class WeaponManager {
       if (d < minDist) { minDist = d; closest = areaBoss.sprite; }
     }
     return closest;
+  }
+
+  // ─── PART-05: Bullet trail position sync + deactivation cleanup ──────────
+
+  /**
+   * Called every frame from GameScene.update() — sync trail emitter positions
+   * to active bullets, and clean up trails when bullets deactivate.
+   */
+  updateBulletTrails() {
+    this._syncTrails(this.weaponBullets);
+    this._syncTrails(this.scene.playerBullets);
+  }
+
+  /** Sync trail positions for all bullets in a group, clean up inactive trails. */
+  _syncTrails(pool) {
+    if (!pool) return;
+    const bullets = pool.getChildren();
+    for (let i = 0; i < bullets.length; i++) {
+      const b = bullets[i];
+      const trail = b.getData('_trailEmitter');
+      if (!trail?.scene) continue;
+
+      if (b.active) {
+        trail.setPosition(b.x, b.y);
+      } else {
+        // Bullet deactivated — stop emitting, let remaining particles fade out
+        trail.stop();
+        this.scene.time.delayedCall(200, () => {
+          if (trail.scene) {
+            trail.destroy();
+            this.scene.particles?._untrack(trail);
+          }
+        });
+        b.setData('_trailEmitter', null);
+      }
+    }
   }
 
   destroy() {

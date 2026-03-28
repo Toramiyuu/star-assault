@@ -160,6 +160,7 @@ export class ParticleManager {
       quantity,
       gravityY = 0,
       angle,
+      maxParticles,
     } = config;
 
     const emitterCfg = {
@@ -177,6 +178,7 @@ export class ParticleManager {
     if (angle !== undefined) emitterCfg.angle = angle;
     if (frame !== undefined) emitterCfg.frame = frame;
     if (quantity !== undefined) emitterCfg.quantity = quantity;
+    if (maxParticles !== undefined) emitterCfg.maxParticles = maxParticles;
 
     const emitter = this.scene.add.particles(x, y, texture, emitterCfg);
 

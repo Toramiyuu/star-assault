@@ -132,6 +132,24 @@ export class XPManager {
 
       if (dist < COLLECT_DISTANCE) {
         this.scene.audio?.playXPCollect();
+
+        // PART-04: XP collection implosion — particles fan toward the player
+        if (this.scene.particles) {
+          const orbTint = orb.sprite?.tintTopLeft || 0x00ff88;
+          const angleToPlayer = Phaser.Math.RadToDeg(Math.atan2(py - orb.y, px - orb.x));
+          this.scene.particles.burst(orb.x, orb.y, {
+            texture: 'particle_circle',
+            count: Phaser.Math.Between(5, 8),
+            lifespan: 200,
+            speed: { min: 80, max: 160 },
+            scale: { start: 0.2, end: 0 },
+            alpha: { start: 0.8, end: 0 },
+            tint: [orbTint, 0x88ffcc, 0xffffff],
+            // 60-degree spread centered on the player direction — "sucked in" effect
+            angle: { min: angleToPlayer - 30, max: angleToPlayer + 30 },
+          });
+        }
+
         this.addXP(orb.xp);
         if (orb.sprite?.scene) orb.sprite.destroy();
         this.orbs.splice(i, 1);

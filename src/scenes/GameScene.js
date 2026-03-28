@@ -971,6 +971,9 @@ export class GameScene extends Scene {
     // Phase 25: update particle count + performance budget every frame
     this.particles?.update();
 
+    // Phase 25: sync bullet trail emitter positions + cleanup inactive trails
+    this.weaponManager?.updateBulletTrails();
+
     // Freeze gameplay during dialogue/cutscenes (enemies, weapons, timer, drops all pause)
     if (this.cutscenePlaying) {
       this._wasCutscenePlaying = true;
