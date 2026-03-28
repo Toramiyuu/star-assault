@@ -217,7 +217,7 @@ Plans:
   3. Boss kills, multi-kills (5+), player lethal damage, and totem activation trigger brief hitstop (50-120ms) — time freezes momentarily on impactful events, creating a "punch" sensation
   4. Damage numbers appear at hit positions with font size proportional to damage, yellow for crits (1.3x), tweening up 40px and fading over 600ms — the player sees exactly how much damage each hit deals
   5. Enemies visibly recoil on taking damage with velocity proportional to hit damage; heavy/boss enemies show reduced knockback (0.2x) — hits feel like they have physical impact
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 Plans:
 - [ ] 26-01-PLAN.md — CameraFXManager extensions: shake, flash, hitstop + combat/progression wiring (FEEL-01, FEEL-02, FEEL-03, FEEL-06)
 - [ ] 26-02-PLAN.md — Damage number refinement + velocity-based enemy knockback (FEEL-04, FEEL-05)
@@ -284,7 +284,7 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 23. Additive Blending + Glow Foundation | 3/3 | Complete    | 2026-03-28 | - |
 | 24. Shaders + Camera Effects | 3/3 | Complete    | 2026-03-28 | - |
 | 25. Particle System | 3/3 | Complete    | 2026-03-28 | - |
-| 26. Game Feel | v2.1 | 0/2 | Planned | - |
+| 26. Game Feel | 1/2 | In Progress|  | - |
 | 27. UI Polish + Ambient Atmosphere | v2.1 | 0/TBD | Not started | - |
 | 28. Totem UX Overhaul | v2.1 | 0/TBD | Not started | - |
 | 29. Minimap Overhaul + Boss Arena | v2.1 | 0/TBD | Not started | - |

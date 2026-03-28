@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Phase 25 — Particle System
+**Current focus:** Phase 26 — Game Feel
 
 ## Current Position
 
-Phase: 25 of 30 (Particle System)
-Plan: 3 of 3
+Phase: 26 of 30 (Game Feel)
+Plan: 1 of 2
 Status: Executing
-Last activity: 2026-03-28 — Completed 25-03 (World-interaction particle effects: XP implosion, bullet trails, totem ambient, boss warning rings)
+Last activity: 2026-03-28 — Completed 26-01 (Centralized screen shake, camera flash, and hitStop/freeze-frame in CameraFXManager)
 
-Progress: [█████░░░░░] 50%
+Progress: [█████░░░░░] 53%
 
 ## Performance Metrics
 
@@ -57,6 +57,7 @@ Progress: [█████░░░░░] 50%
 | Phase 25 P01 | 5min | 2 tasks | 4 files |
 | Phase 25 P02 | 4min | 2 tasks | 2 files |
 | Phase 25 P03 | 6min | 2 tasks | 6 files |
+| Phase 26 P01 | 5min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -87,6 +88,9 @@ Recent decisions affecting current work:
 - [Phase 25]: Hit spark particles share existing 120ms throttle gate in flashEnemy() — avoids visual spam without extra bookkeeping
 - [Phase 25]: Bullet trails: maxParticles: 8 cap per emitter (50 bullets x 8 = 400 max trail particles within 3000 budget)
 - [Phase 25]: Totem ambient particles start at placement (not lazily) for immediate visual presence; destroyed on DORMANT transition
+- [Phase 26]: hitStop uses scene.time.delayedCall (not setTimeout) for Phaser time-scale compatibility
+- [Phase 26]: Boss attack-specific shakes left as raw camera.shake() — intentional per-attack tuning, not centralized
+- [Phase 26]: CameraFXManager static presets pattern: all FX call sites use CameraFXManager.SHAKE/FLASH/HITSTOP constants
 
 ### Pending Todos
 
@@ -102,5 +106,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 25-03-PLAN.md
+Stopped at: Completed 26-01-PLAN.md
 Resume file: None

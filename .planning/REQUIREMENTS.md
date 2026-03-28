@@ -107,12 +107,12 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 
 ### Game Feel
 
-- [ ] **FEEL-01**: Screen shake scaled to event: bullet hit 0.003, player damage 0.015, enemy death 0.005, multi-kill 0.01, boss hit 0.008, boss death 0.035
-- [ ] **FEEL-02**: Camera flash: boss death (white 200ms), level-up (blue 150ms), totem activation (green 150ms)
-- [ ] **FEEL-03**: Hitstop: boss kill 80ms, multi-kill 5+ 50ms, player lethal damage 120ms, totem activation 60ms
+- [x] **FEEL-01**: Screen shake scaled to event: bullet hit 0.003, player damage 0.015, enemy death 0.005, multi-kill 0.01, boss hit 0.008, boss death 0.035
+- [x] **FEEL-02**: Camera flash: boss death (white 200ms), level-up (blue 150ms), totem activation (green 150ms)
+- [x] **FEEL-03**: Hitstop: boss kill 80ms, multi-kill 5+ 50ms, player lethal damage 120ms, totem activation 60ms
 - [ ] **FEEL-04**: Damage numbers at hit position: white normal, yellow 1.3x crit, font scales with damage, tween up 40px + fade over 600ms, object pooled
 - [ ] **FEEL-05**: Enemy knockback on damage: velocity impulse proportional to damage, heavy/boss enemies 0.2x knockback
-- [ ] **FEEL-06**: Boss camera zoom preserved from v2.0 (0.85 on spawn, 1.0 on death) + integrated with new shake/flash
+- [x] **FEEL-06**: Boss camera zoom preserved from v2.0 (0.85 on spawn, 1.0 on death) + integrated with new shake/flash
 
 ### UI Polish
 
@@ -252,12 +252,12 @@ Deferred beyond v2.1:
 | PART-07 | Phase 25 | Complete |
 | PART-08 | Phase 25 | Complete |
 | ART-02 | Phase 25 | Complete |
-| FEEL-01 | Phase 26 | Pending |
-| FEEL-02 | Phase 26 | Pending |
-| FEEL-03 | Phase 26 | Pending |
+| FEEL-01 | Phase 26 | Complete |
+| FEEL-02 | Phase 26 | Complete |
+| FEEL-03 | Phase 26 | Complete |
 | FEEL-04 | Phase 26 | Pending |
 | FEEL-05 | Phase 26 | Pending |
-| FEEL-06 | Phase 26 | Pending |
+| FEEL-06 | Phase 26 | Complete |
 | UIPOL-01 | Phase 27 | Pending |
 | UIPOL-02 | Phase 27 | Pending |
 | UIPOL-03 | Phase 27 | Pending |
