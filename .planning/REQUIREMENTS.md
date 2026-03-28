@@ -1,95 +1,171 @@
-# Requirements: Star Assault UX Overhaul
+# Requirements: Star Assault v2.0
 
-**Defined:** 2026-02-26
-**Core Value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text.
+**Defined:** 2026-03-28
+**Core Value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
 
-## v1 Requirements
+## v2.0 Requirements
 
-Requirements for the UX overhaul milestone. All map to roadmap phases.
+Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 
-### Visual Clarity
+### Migration
 
-- [x] **VISC-01**: Player can distinguish XP orbs from nebula backgrounds because orbs are orange/gold (not green)
-- [x] **VISC-02**: Player can identify ground drop type at a glance via visual icon (heart, shield, bomb, magnet, boost, shard) — no text labels
-- [x] **VISC-03**: Bottom stat bar (DMG/RATE/SPD/SH/HP/CRIT/PIER/STK) is removed from the gameplay HUD
+- [ ] **MIG-01**: Game runs on Phaser 3.90+ with zero console errors
+- [ ] **MIG-02**: Phaser 4 monkey-patches removed (ScenePlugin.start, Clock.delayedCall)
+- [ ] **MIG-03**: phaser3-rex-plugins installed and VirtualJoystick verified working
+- [ ] **MIG-04**: All 9 weapons fire correctly after migration
+- [ ] **MIG-05**: All physics collisions work (bullets, enemies, XP orbs, drops)
 
-### Combat Feedback
+### Landscape
 
-- [x] **CMBT-01**: Player sees a brief white flash on an enemy when their bullet lands (hit confirmation within 100ms)
-- [x] **CMBT-02**: Enemy health bars visibly drain in real-time during twin laser beam contact (health drain tug animation)
-- [x] **CMBT-03**: Enemy deaths produce a particle burst (5-8 colored particles) — enemies do not silently disappear
-- [x] **CMBT-04**: TwinLaser and bomb kills correctly trigger kill streak, ground drop spawns, and XP orb rewards (AoE kill logic consolidated)
+- [ ] **LAND-01**: Game runs at 1920x1080 base resolution in 16:9 landscape
+- [ ] **LAND-02**: Mobile orientation lock shows "rotate device" in portrait
+- [ ] **LAND-03**: All UI elements repositioned for landscape (percentage-based)
+- [ ] **LAND-04**: Touch input adapted for landscape (left-third movement zone)
+- [ ] **LAND-05**: Virtual joystick on left side for mobile movement
 
-### Polish
+### Open World
 
-- [x] **POL-01**: Level-up upgrade cards slide in from the bottom of the screen with a bounce easing animation
-- [x] **POL-02**: Floating damage numbers appear on kill and critical hit events (not on every laser tick)
-- [x] **POL-03**: The twin laser shows a sustained glow/highlight on the enemy currently being targeted by the beam
+- [ ] **WORLD-01**: World bounds set to 19200x10800 with physics bounds
+- [ ] **WORLD-02**: Player starts at world center (9600, 5400)
+- [ ] **WORLD-03**: Center-lock camera follows player with smooth lerp (0.08)
+- [ ] **WORLD-04**: Camera bounds match world bounds
+- [ ] **WORLD-05**: Enemies spawn in world-space ring outside camera viewport
+- [ ] **WORLD-06**: Enemy spawn uses camera.worldView (adapts to zoom changes)
 
-## v1 Phase 5–6 Requirements
+### Background
 
-### Sound Overhaul
+- [ ] **BG-01**: 3-layer parallax starfield with procedurally generated textures
+- [ ] **BG-02**: Far layer: tiny dim stars, scrollFactor(0) + tilePosition * 0.05
+- [ ] **BG-03**: Mid layer: medium stars with color tints, tilePosition * 0.2
+- [ ] **BG-04**: Near layer: bright stars + faint nebula patches, tilePosition * 0.5
+- [ ] **BG-05**: All layers render behind game objects in display list
 
-- [x] **SND-01**: Each weapon type plays a distinct sound effect — main gun, twin laser, orbital cannon, rear guard, and homing missiles all sound different
-- [x] **SND-02**: Contextual SFX play for pickups and hazards — magnet pull suction sound, heart/shield/bomb/boost pickup sounds, bomb detonation, shield break/recharge
-- [x] **SND-03**: ElevenLabs-generated voice lines for key moments — boss taunts (entry, 50% HP, death), level-up upgrade callouts, kill streak milestones
-- [x] **SND-04**: Music has meaningful variation — at minimum 2 distinct in-game tracks plus boss battle track, with smooth crossfade transitions at zone/wave changes
+### Totems
 
-### Mobile Controls
+- [ ] **TOTEM-01**: 8-12 totems/stations scattered across world map
+- [ ] **TOTEM-02**: Proximity activation (200px range starts progress timer)
+- [ ] **TOTEM-03**: Enemy spawn rate increases dramatically during activation (risk)
+- [ ] **TOTEM-04**: Full activation after 8-10 seconds grants random powerful upgrade (reward)
+- [ ] **TOTEM-05**: 6 reward types: weapon upgrade, temp shield, XP multiplier, speed boost, screen-clear bomb, new weapon unlock
+- [ ] **TOTEM-06**: Visual pulse/glow effect visible from distance
+- [ ] **TOTEM-07**: Dormant state after activation (greyed out, no glow)
 
-- [ ] **MOB-01**: Mobile touch input uses Survivor.io-style virtual joystick — player can place finger anywhere on screen; a visible joystick ring appears at touch origin; ship moves relative to finger offset
-- [ ] **MOB-02**: Control scheme automatically detects platform — mouse-follow on desktop, virtual joystick on mobile/touch; no manual toggle required
+### Minimap
 
-## v2 Requirements
+- [ ] **MAP-01**: Small minimap in bottom-right corner
+- [ ] **MAP-02**: Player position always centered on minimap
+- [ ] **MAP-03**: Totem locations shown as colored dots
+- [ ] **MAP-04**: Boss location shown when boss active
+- [ ] **MAP-05**: World boundary indicators visible
 
-Deferred to future milestones. Not in current roadmap.
+### Diagnostics
 
-### PRD v4 Remaining Chunks
+- [ ] **DIAG-01**: DebugLogger singleton with timestamped entries and categories (ERROR/WARN/PERF/GAME/SPAWN/PHYSICS/FX)
+- [ ] **DIAG-02**: Auto-captures console.error, console.warn, and unhandled exceptions with stack traces
+- [ ] **DIAG-03**: Game state snapshot included with every error entry
+- [ ] **DIAG-04**: game-metrics.json written on session end (death/quit/crash)
+- [ ] **DIAG-05**: Performance monitor every 2s (FPS, entity count, particle count)
+- [ ] **DIAG-06**: Auto-warns when FPS drops below 30 with full context
+- [ ] **DIAG-07**: window.debugLog accessible + F9 keyboard dump + localStorage auto-save on crash
 
-- **PRD-E**: Near miss detection and dodge meter system (PRD Section 14)
-- **PRD-G**: Scrapyard between-wave shop with upgrade purchasing (PRD Section 10)
-- **PRD-H**: Full life steal + vampire core passive (PRD Section 3)
-- **PRD-J**: Boss taunts and voice lines (PRD Section J)
+### Boss
 
-### Nice-to-Have UX
+- [ ] **BOSS-01**: Bosses spawn in world space approaching from specific direction
+- [ ] **BOSS-02**: Camera zooms out to 0.85 on boss spawn (1000ms), back to 1.0 on death (500ms)
+- [ ] **BOSS-03**: Boss warning indicator before spawn (screen edge arrow, warning text)
+- [ ] **BOSS-04**: Boss health bar at top of screen (UI layer, not world space)
+- [ ] **BOSS-05**: Boss encounters logged in debug system (spawn time, health, damage, time-to-kill)
 
-- **UX-A**: Arena/weekly challenge badge displayed in HUD during seeded runs
-- **UX-B**: HUD fill bar dirty-flag optimization (performance improvement, not user-visible feature)
-- **UX-C**: Zone palette influence on XP orb tint and particle colors per zone
+## Future Requirements
+
+Deferred to v2.1 (Phase B — Visual Polish & Effects):
+
+### Visual FX
+- **VFX-01**: Additive blending on all projectiles, particles, energy pickups, explosions
+- **VFX-02**: Built-in Phaser 3 preFX/postFX (glow on player/weapons/gems, vignette, bloom)
+- **VFX-03**: Rexrainbow shader plugins (shockwave, outline, drop-shadow, dissolve)
+- **VFX-04**: Particle effects (enemy death, hit sparks, thrust, gem collection, bullet trails, totem ambient, boss warning)
+
+### Game Feel
+- **FEEL-01**: Screen shake scaled to event significance
+- **FEEL-02**: Camera flash on boss death, level-up, totem activation
+- **FEEL-03**: Hitstop/freeze frames on significant kills and events
+- **FEEL-04**: Damage numbers with pooled text objects
+- **FEEL-05**: Enemy knockback on damage
+
+### UI Polish
+- **UI-01**: Kill counter with combo system (escalating visual feedback)
+- **UI-02**: XP bar smooth tween animation + level-up burst
+- **UI-03**: Health bar damage ghost + low-health pulse
+- **UI-04**: Screen-edge enemy indicators (red arrows for nearby off-screen enemies)
 
 ## Out of Scope
 
 | Feature | Reason |
 |---------|--------|
-| Text labels on ground drops | Confirmed anti-feature — text too small on mobile; icons replace them |
-| Damage numbers on every laser tick | Visual noise — throttled to kill/crit events only |
-| HUD elements at screen center | Obscures gameplay — all HUD at screen edges |
-| Raw stat display during combat (DMG: 45, RATE: 1.2) | Players don't process this mid-combat; belongs in results/pause only |
-| Screen shake on every kill | Accumulates to nausea; reserved for HP damage, bombs, and boss attacks only |
-| Multiplayer / co-op | Scope too large |
-| IAP / monetization | Out of product focus |
-| Separate UIScene for HUD | No architectural benefit; single-scene HUD correct for this game |
+| Multiplayer / co-op | Complexity too high, single-player focus |
+| IAP / monetization | Gameplay-first, no paywall |
+| Backend services | All local, seeded RNG for determinism |
+| Native mobile build | Browser-based, responsive scaling via Phaser |
+| CRT shader effect | Doesn't fit space aesthetic (per phase-b-prompt.md) |
+| preFX/postFX effects | Deferred to v2.1 — requires stable v2.0 foundation first |
+| Particle system overhaul | Deferred to v2.1 — performance budget needs v2.0 diagnostics first |
 
 ## Traceability
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| VISC-01 | Phase 1 — HUD Foundations + XP Orb Clarity | Complete |
-| VISC-03 | Phase 1 — HUD Foundations + XP Orb Clarity | Complete |
-| VISC-02 | Phase 2 — Ground Drop Icon System | Complete |
-| CMBT-01 | Phase 3 — Weapon Visual Feedback | Complete |
-| CMBT-02 | Phase 3 — Weapon Visual Feedback | Complete |
-| CMBT-03 | Phase 3 — Weapon Visual Feedback | Complete |
-| CMBT-04 | Phase 3 — Weapon Visual Feedback | Complete |
-| POL-03 | Phase 3 — Weapon Visual Feedback | Complete |
-| POL-01 | Phase 4 — Floating Text + Combat Polish | Complete |
-| POL-02 | Phase 4 — Floating Text + Combat Polish | Complete |
+| MIG-01 | TBD | Pending |
+| MIG-02 | TBD | Pending |
+| MIG-03 | TBD | Pending |
+| MIG-04 | TBD | Pending |
+| MIG-05 | TBD | Pending |
+| LAND-01 | TBD | Pending |
+| LAND-02 | TBD | Pending |
+| LAND-03 | TBD | Pending |
+| LAND-04 | TBD | Pending |
+| LAND-05 | TBD | Pending |
+| WORLD-01 | TBD | Pending |
+| WORLD-02 | TBD | Pending |
+| WORLD-03 | TBD | Pending |
+| WORLD-04 | TBD | Pending |
+| WORLD-05 | TBD | Pending |
+| WORLD-06 | TBD | Pending |
+| BG-01 | TBD | Pending |
+| BG-02 | TBD | Pending |
+| BG-03 | TBD | Pending |
+| BG-04 | TBD | Pending |
+| BG-05 | TBD | Pending |
+| TOTEM-01 | TBD | Pending |
+| TOTEM-02 | TBD | Pending |
+| TOTEM-03 | TBD | Pending |
+| TOTEM-04 | TBD | Pending |
+| TOTEM-05 | TBD | Pending |
+| TOTEM-06 | TBD | Pending |
+| TOTEM-07 | TBD | Pending |
+| MAP-01 | TBD | Pending |
+| MAP-02 | TBD | Pending |
+| MAP-03 | TBD | Pending |
+| MAP-04 | TBD | Pending |
+| MAP-05 | TBD | Pending |
+| DIAG-01 | TBD | Pending |
+| DIAG-02 | TBD | Pending |
+| DIAG-03 | TBD | Pending |
+| DIAG-04 | TBD | Pending |
+| DIAG-05 | TBD | Pending |
+| DIAG-06 | TBD | Pending |
+| DIAG-07 | TBD | Pending |
+| BOSS-01 | TBD | Pending |
+| BOSS-02 | TBD | Pending |
+| BOSS-03 | TBD | Pending |
+| BOSS-04 | TBD | Pending |
+| BOSS-05 | TBD | Pending |
 
 **Coverage:**
-- v1 requirements: 10 total
-- Mapped to phases: 10
-- Unmapped: 0
+- v2.0 requirements: 40 total
+- Mapped to phases: 0
+- Unmapped: 40
 
 ---
-*Requirements defined: 2026-02-26*
-*Last updated: 2026-02-26 — 01-03 complete: VISC-03 confirmed (gap-01 closure — HUD bar tween proxy fix ships the animation behavior VISC-03 requires)*
+*Requirements defined: 2026-03-28*
+*Last updated: 2026-03-28 after initial definition*

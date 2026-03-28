@@ -14,8 +14,8 @@ The game must feel polished and satisfying to play — clear visual feedback on 
 
 **Target features:**
 - Phaser 4 → Phaser 3 migration (preFX/postFX + rexrainbow plugin ecosystem)
-- 16:9 landscape orientation (1280x720 base, orientation lock, UI redesign)
-- Open world map (12800x7200) with center-lock camera and world-space spawning
+- 16:9 landscape orientation (1920x1080 base, orientation lock, UI redesign)
+- Open world map (19200x10800) with center-lock camera and world-space spawning
 - Parallax starfield background (3-layer, procedurally generated)
 - Megabonk-style totem/station risk-reward power-up system
 - Minimap showing player, totems, bosses, world bounds
@@ -48,9 +48,9 @@ The game must feel polished and satisfying to play — clear visual feedback on 
 
 - [ ] Phaser 4 RC → Phaser 3.86+ migration (all source files audited, game runs)
 - [ ] rexrainbow plugin ecosystem installed and available (phaser3-rex-plugins)
-- [ ] 16:9 landscape mode (1280x720 base) with orientation lock for mobile
+- [ ] 16:9 landscape mode (1920x1080 base) with orientation lock for mobile
 - [ ] All UI elements redesigned for landscape layout (percentage-based positioning)
-- [ ] Open world map (12800x7200) with physics world bounds
+- [ ] Open world map (19200x10800) with physics world bounds
 - [ ] Center-lock camera with smooth lerp follow (player always at screen center)
 - [ ] Enemy spawning converted to world-space (ring outside camera viewport)
 - [ ] 3-layer parallax starfield (procedurally generated, different scroll factors)
@@ -84,7 +84,7 @@ The game must feel polished and satisfying to play — clear visual feedback on 
 ## Constraints
 
 - **Tech stack**: Phaser 3.86+ + Vite + vanilla JS + phaser3-rex-plugins — no framework changes
-- **Resolution**: 1280x720 landscape (16:9), must look good on mobile and desktop
+- **Resolution**: 1920x1080 landscape (16:9), must look good on mobile and desktop
 - **No test framework**: Verification is manual playtesting via `?dev=1`
 - **No external assets CDN**: All assets bundled locally
 - **Performance**: Must run 60fps on mobile browsers with dozens of enemies + projectiles on screen
@@ -103,7 +103,7 @@ The game must feel polished and satisfying to play — clear visual feedback on 
 | Icons for ground drops (not text) | Text too small to read on mobile | — Pending |
 | Phaser 4 → Phaser 3 downgrade | v4 RC broke preFX/postFX + all rexrainbow plugins; Phase B requires heavy FX | — Pending |
 | Portrait → 16:9 landscape | VS-style open world needs landscape; matches reference games | — Pending |
-| Open world (12800x7200) + center-lock | VS-style exploration with totems; fixed screen too limiting | — Pending |
+| Open world (19200x10800) + center-lock | VS-style exploration with totems; fixed screen too limiting | — Pending |
 | Diagnostic logging for Claude Code | Machine-readable debug.log + game-metrics.json so Claude can self-diagnose | — Pending |
 | Phase A/B split into v2.0/v2.1 | Sequential milestones with verification between them | — Pending |
 
