@@ -1,369 +1,374 @@
 import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { UPGRADES } from '../config/upgrades.js';
-import { WEAPON_CONFIGS } from '../config/weapons.js';
+import { WEAPON_CONFIGS, WEAPON_STATS, WEAPON_RATINGS } from '../config/weapons.js';
 
-// Card constants — match UpgradeCardUI exactly for visual consistency
-const CARD_W   = 920;
-const CARD_H   = 380;
-const CARD_GAP = 16;
-const BAND_H   = 54;
-const ICON_CX  = -CARD_W / 2 + 126;   // icon circle centre X (relative to card centre)
-const ICON_R   = 100;
-const CONTENT_X  = ICON_CX + ICON_R + 28;
-const CONTENT_RX = CARD_W / 2 - 28;
-const CONTENT_W  = CONTENT_RX - CONTENT_X;
-// Rarity accent colors for weapon cards
-const RARITY_HEX = {
-  common: 0x4CAF50,
-  rare:   0x2196F3,
-  epic:   0x9C27B0,
+// ── Card layout — 3 vertical cards, vertically centred on 1920x1080 landscape ─
+const CARD_W   = 310;
+const CARD_H   = 420;     // reduced from 620 to fit 1080px viewport height
+const CARD_GAP = 24;
+const STAR_DISPLAY = 34;   // display size for star images (scaled down for landscape)
+
+// Spritesheet lookup for weapon card animations
+const WEAPON_SPRITES = {
+  W01: { key: 'w01_pulse_ring',    frames: 36 },
+  W06: { key: 'w06_tracker_bolt',  frames: 16 },
+  W10: { key: 'w10_railgun',       frames: 16 },
+  W14: { key: 'w14_plasma_whip',   frames: 25 },
+  W18: { key: 'w18_ricochet',      frames: 16 },
+  W20: { key: 'w20_arc_node',      frames: 25 },
+  W23: { key: 'w23_orbital_drone', frames: 36 },
+  W28: { key: 'w28_nova_bomb',     frames: 16 },
+  W32: { key: 'w32_frost_cross',   frames: 36 },
+  W34: { key: 'w34_inferno',       frames: 16 },
 };
-const DEFAULT_ACCENT = 0x4CAF50; // fallback
 
-/**
- * StarterSelectScene — Phase 13-03 (Survivor.io weapon overhaul)
- *
- * Shows 3 vertically-stacked RNG-drawn weapon cards from the full 40-weapon pool.
- * Layout mirrors UpgradeCardUI: rarity band, icon circle, content zone.
- * Player taps a card to select, then taps START RUN.
- *
- * Key: 'StarterSelectScene'
- * Routes to: 'Game' via this.scene.start('Game', { starterWeaponId, seed, dev })
- */
 export class StarterSelectScene extends Scene {
-  constructor() {
-    super('StarterSelectScene');
-  }
+  constructor() { super('StarterSelectScene'); }
 
   create(data) {
     this._seed    = data?.seed || 'starassault-default';
     this._devMode = data?.dev  || false;
-
-    // Per-run random seed so weapon selection changes every game
     const dailySeed = Math.floor(Math.random() * 2147483647);
     this._rng = mulberry32(dailySeed);
-
     this._selectedId  = null;
-    this._cardObjects = []; // { container, weaponId, bg }
-
+    this._cardObjects = [];
+    this._animSprites = [];
     this._buildUI();
   }
 
   _buildUI() {
-    // ── Background ─────────────────────────────────────────────────────────
+    // ── Background ───────────────────────────────────────────────────
     this.add.rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x000000);
-
-    // Star field
     for (let i = 0; i < 60; i++) {
-      const sx   = Phaser.Math.Between(0, GAME.WIDTH);
-      const sy   = Phaser.Math.Between(0, GAME.HEIGHT);
-      const size = Phaser.Math.FloatBetween(0.5, 2.5);
-      this.add.circle(sx, sy, size, 0xffffff, Phaser.Math.FloatBetween(0.2, 0.7));
+      this.add.circle(
+        Phaser.Math.Between(0, GAME.WIDTH),
+        Phaser.Math.Between(0, GAME.HEIGHT),
+        Phaser.Math.FloatBetween(0.5, 2.5),
+        0xffffff, Phaser.Math.FloatBetween(0.15, 0.5)
+      );
     }
 
-    // ── Title ──────────────────────────────────────────────────────────────
-    this.add.text(GAME.WIDTH / 2, 180, 'CHOOSE YOUR WEAPON', {
-      fontFamily: 'Arial Black, Arial',
-      fontSize:   '56px',
-      color:      '#ffffff',
-      fontStyle:  'bold',
-      stroke:     '#000000',
-      strokeThickness: 5,
-    }).setOrigin(0.5);
+    // ── Measure total content height, then centre vertically ─────────
+    // Layout slots: ship(120) + gap(16) + title(52) + subtitle(32) + gap(12) +
+    //   cards(CARD_H) + gap(16) + hint(24) + gap(20) + button(54) + gap(16) + subhint(20)
+    const SHIP_H = 120;
+    const TITLE_H = 52;
+    const SUBTITLE_H = 32;
+    const HINT_H = 24;
+    const BTN_H = 54;
+    const SUBHINT_H = 20;
+    const totalContentH = SHIP_H + 16 + TITLE_H + SUBTITLE_H + 12 + CARD_H + 16 + HINT_H + 20 + BTN_H + 16 + SUBHINT_H;
+    const topPad = Math.max(20, (GAME.HEIGHT - totalContentH) / 2);
+    let cy = topPad;
 
-    this.add.text(GAME.WIDTH / 2, 270, 'Select your starting weapon — auto-fires every run', {
-      fontFamily: 'Arial',
-      fontSize:   '30px',
-      color:      '#dddddd',
-      stroke:     '#000000',
-      strokeThickness: 3,
-    }).setOrigin(0.5);
+    // ── Player ship showcase ────────────────────────────────────────
+    const shipKey = 'cp_player_lv1';
+    if (this.textures.exists(shipKey)) {
+      // Ship label ABOVE ship in prominent text
+      this.add.text(GAME.WIDTH / 2, cy, 'MK-I Scout', {
+        fontFamily: 'Arial Black, Arial', fontSize: '22px', color: '#88CCEE',
+        fontStyle: 'bold', stroke: '#000', strokeThickness: 4,
+      }).setOrigin(0.5, 0);
+      const labelH = 30;
+      const shipImg = this.add.image(GAME.WIDTH / 2, cy + labelH + (SHIP_H - labelH) / 2, shipKey)
+        .setScale(0.12).setDepth(5);
+      this.tweens.add({
+        targets: shipImg, y: shipImg.y - 6,
+        duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+      });
+    }
+    cy += SHIP_H + 16;
 
-    // ── Card draw — full 40-weapon pool ───────────────────────────────────
-    const allWeapons = UPGRADES.filter(u => u.type === 'weapon' && WEAPON_CONFIGS[u.id]?.starterEligible !== false);
-    const shuffled   = shuffleSeeded(allWeapons, this._rng);
-    const chosen     = shuffled.slice(0, 3);
+    // ── Title — "Weapon Choice" ──────────────────────────────────────
+    this.add.text(GAME.WIDTH / 2, cy, 'Weapon Choice', {
+      fontFamily: 'Arial Black, Arial', fontSize: '40px', color: '#FFD700',
+      fontStyle: 'bold', stroke: '#000000', strokeThickness: 5,
+    }).setOrigin(0.5, 0);
+    cy += TITLE_H;
 
-    // Vertical stack — 3 cards centred
-    const totalH  = chosen.length * CARD_H + (chosen.length - 1) * CARD_GAP;
-    const startY  = 380; // top edge of first card
-    const cardCX  = GAME.WIDTH / 2;
+    this.add.text(GAME.WIDTH / 2, cy, 'Select your starting weapon', {
+      fontFamily: 'Arial', fontSize: '22px', color: '#CCDDEE',
+    }).setOrigin(0.5, 0);
+    cy += SUBTITLE_H + 12;
+
+    // ── 3 weapon cards ───────────────────────────────────────────────
+    const allWeapons = UPGRADES.filter(u =>
+      u.type === 'weapon' && !u.disabled && WEAPON_CONFIGS[u.id]?.starterEligible !== false
+    );
+    const chosen = shuffleSeeded(allWeapons, this._rng).slice(0, 3);
+
+    const numCards = chosen.length;
+    const totalW = numCards * CARD_W + (numCards - 1) * CARD_GAP;
+    const startX = (GAME.WIDTH - totalW) / 2 + CARD_W / 2;
+    const cardCY = cy + CARD_H / 2;
 
     chosen.forEach((weapon, idx) => {
-      const cardCY = startY + CARD_H / 2 + idx * (CARD_H + CARD_GAP);
-      const { container, bg, accentHex } = this._buildCard(cardCX, cardCY, weapon);
-      this._cardObjects.push({ container, weaponId: weapon.id, bg, accentHex });
+      this._buildCard(startX + idx * (CARD_W + CARD_GAP), cardCY, weapon);
     });
+    cy += CARD_H + 16;
 
-    // ── START RUN button (simple rect + hit zone, NOT a Container) ─────────
-    const btnY = startY + totalH + 80;
-    this._startBtnY    = btnY;
-    this._startBtnGfx  = this.add.graphics().setAlpha(0);
-    this._startBtnGfx.fillStyle(0x2a7a2a, 1);
-    this._startBtnGfx.fillRoundedRect(GAME.WIDTH / 2 - 220, btnY - 44, 440, 88, 14);
-    this._startBtnGfx.lineStyle(3, 0x44ff44, 1);
-    this._startBtnGfx.strokeRoundedRect(GAME.WIDTH / 2 - 220, btnY - 44, 440, 88, 14);
+    // ── "Select a weapon to learn" ───────────────────────────────────
+    this.add.text(GAME.WIDTH / 2, cy, 'Select a weapon to learn', {
+      fontFamily: 'Arial', fontSize: '20px', color: '#CCDDEE',
+    }).setOrigin(0.5, 0);
+    cy += HINT_H + 20;
+
+    // ── START RUN button (CraftPix btn_table) ────────────────────────
+    const btnY = cy + BTN_H / 2;
+    this._startBtnY = btnY;
+
+    const btnW = 240;
+    const hasBtn = this.textures.exists('gui_btn_table');
+    this._startBtnGfx = hasBtn
+      ? this.add.image(GAME.WIDTH / 2, btnY, 'gui_btn_table').setDisplaySize(btnW, BTN_H).setAlpha(0)
+      : this.add.graphics().setAlpha(0);
+    if (!hasBtn) {
+      this._startBtnGfx.fillStyle(0x2a7a2a, 1);
+      this._startBtnGfx.fillRoundedRect(GAME.WIDTH / 2 - btnW / 2, btnY - BTN_H / 2, btnW, BTN_H, 12);
+    }
 
     this._startBtnLabel = this.add.text(GAME.WIDTH / 2, btnY, 'START RUN', {
-      fontFamily: 'Arial Black, Arial',
-      fontSize:   '44px',
-      color:      '#ffffff',
-      fontStyle:  'bold',
+      fontFamily: 'Arial Black, Arial', fontSize: '26px', color: '#ffffff',
+      fontStyle: 'bold', stroke: '#000000', strokeThickness: 3,
     }).setOrigin(0.5).setAlpha(0);
 
-    // Interactive zone as a plain Rectangle (no Container = no hitAreaCallback crash)
-    this._startBtnHit = this.add.rectangle(GAME.WIDTH / 2, btnY, 440, 88, 0x000000, 0);
-    this._startBtnHit.setInteractive({ useHandCursor: true });
-    this._startBtnHit.setAlpha(0);
+    this._startBtnHit = this.add.rectangle(GAME.WIDTH / 2, btnY, btnW, BTN_H, 0x000000, 0)
+      .setInteractive({ useHandCursor: true }).setAlpha(0);
     this._startBtnHit.on('pointerdown', () => this._onStartRun());
+    cy += BTN_H + 16;
 
-    // Hint
-    this.add.text(GAME.WIDTH / 2, btnY + 80, 'More weapons unlock as you level up during the run', {
-      fontFamily: 'Arial',
-      fontSize:   '26px',
-      color:      '#888888',
-      stroke:     '#000000',
-      strokeThickness: 2,
-    }).setOrigin(0.5);
+    // Sub hint
+    this.add.text(GAME.WIDTH / 2, cy, 'More weapons unlock as you level up', {
+      fontFamily: 'Arial', fontSize: '18px', color: '#AABBCC',
+    }).setOrigin(0.5, 0);
   }
 
-  // ── Card builder ────────────────────────────────────────────────────────
+  // ── Card builder ────────────────────────────────────────────────────
 
   _buildCard(cx, cy, weapon) {
-    const accentHex = RARITY_HEX[weapon.rarity] ?? DEFAULT_ACCENT;
-
     const container = this.add.container(cx, cy);
-
-    // Background (rarity-styled)
-    const bg = this.add.graphics();
-    this._drawCardBg(bg, accentHex, false);
-    container.add(bg);
-
-    // Icon zone background
-    const iconYOffset = BAND_H / 2 + 8;
-    const iconBg = this.add.graphics();
-    iconBg.fillStyle(0x010108, 0.95);
-    iconBg.fillCircle(ICON_CX, iconYOffset, ICON_R);
-    container.add(iconBg);
-
-    // Weapon image or coloured-circle fallback
-    const texKey    = `upgrade_${weapon.id}`;
-    const hasTexture = this.textures.exists(texKey) &&
-                       this.textures.get(texKey).source[0]?.width > 4;
-    if (hasTexture) {
-      const icon = this.add.image(ICON_CX, iconYOffset, texKey);
-      icon.setDisplaySize(ICON_R * 2, ICON_R * 2);
-      container.add(icon);
-    } else {
-      const circ = this.add.graphics();
-      circ.fillStyle(accentHex, 0.6);
-      circ.fillCircle(ICON_CX, iconYOffset, ICON_R - 8);
-      container.add(circ);
-      const lt = this.add.text(ICON_CX, iconYOffset, weapon.name[0] || 'W', {
-        fontFamily: 'Arial', fontSize: '72px', color: '#ffffff', fontStyle: 'bold',
-      }).setOrigin(0.5);
-      container.add(lt);
-    }
-
-    // Rarity ring over icon
-    const ring = this.add.graphics();
-    ring.lineStyle(4, accentHex, 0.95);
-    ring.strokeCircle(ICON_CX, iconYOffset, ICON_R);
-    ring.lineStyle(8, accentHex, 0.20);
-    ring.strokeCircle(ICON_CX, iconYOffset, ICON_R + 6);
-    container.add(ring);
-
-    // ── Content zone ───────────────────────────────────────────────────────
-    const bandBottom = -CARD_H / 2 + BAND_H;
-    const contentTop = bandBottom + 16;
-
-    // Rarity label left-aligned in band
-    const rarityLabel = (weapon.rarity || 'common').toUpperCase();
-    const badgeBg = this.add.graphics();
-    badgeBg.fillStyle(accentHex, 1.0);
-    badgeBg.fillRoundedRect(-CARD_W / 2 + 10, -CARD_H / 2 + 8, rarityLabel.length * 12 + 20, 30, 6);
-    container.add(badgeBg);
-    container.add(this.add.text(-CARD_W / 2 + 20 + (rarityLabel.length * 6), -CARD_H / 2 + 23, rarityLabel, {
-      fontSize: '16px', fontStyle: 'bold', color: '#FFFFFF',
-      stroke: '#000000', strokeThickness: 2,
-    }).setOrigin(0.5));
-
-    // WEAPON label right-aligned in band
-    container.add(this.add.text(CONTENT_RX, -CARD_H / 2 + BAND_H / 2, 'WEAPON', {
-      fontFamily: 'Arial Black, Arial', fontSize: '18px', color: '#000000', fontStyle: 'bold',
-    }).setOrigin(1, 0.5));
-
-    // Weapon name
-    container.add(this.add.text(CONTENT_X, contentTop, weapon.name, {
-      fontFamily: 'Arial Black, Arial',
-      fontSize:   '36px',
-      color:      '#FFFFFF',
-      fontStyle:  'bold',
-      wordWrap:   { width: CONTENT_W - 80 },
-    }).setOrigin(0, 0));
-
-    // Level stat (hero line)
-    container.add(this.add.text(CONTENT_X, contentTop + 52, 'LEVEL 1', {
-      fontFamily: 'Arial Black, Arial',
-      fontSize:   '38px',
-      color:      '#EF9A9A',
-      fontStyle:  'bold',
-      stroke:     '#000000',
-      strokeThickness: 4,
-    }).setOrigin(0, 0));
-
-    // Description — anchored to bottom
-    const l1Desc = weapon.levels?.[0]?.description || weapon.description || '';
-    container.add(this.add.text(CONTENT_X, CARD_H / 2 - 16, l1Desc, {
-      fontFamily: 'Arial',
-      fontSize:   '21px',
-      color:      '#B8CDE0',
-      wordWrap:   { width: CONTENT_W },
-      lineSpacing: 4,
-    }).setOrigin(0, 1));
-
-    // Synergy hint
-    if (weapon.synergy) {
-      container.add(this.add.text(CONTENT_RX, CARD_H / 2 - 12, `Synergy: ${weapon.synergy}`, {
-        fontFamily: 'Arial', fontSize: '17px', color: '#446688',
-      }).setOrigin(1, 1));
-    }
-
-    // ── Hit zone (plain Rectangle inside container — reliable in Phaser 3) ─
-    const hitZone = this.add.rectangle(0, 0, CARD_W, CARD_H, 0x000000, 0);
-    hitZone.setInteractive({ useHandCursor: true });
-    hitZone.on('pointerover', () => {
-      if (this._selectedId === weapon.id) return;
-      bg.clear();
-      this._drawCardBg(bg, accentHex, true);
-      this.tweens.add({ targets: container, scaleX: 1.02, scaleY: 1.02, duration: 80 });
-    });
-    hitZone.on('pointerout', () => {
-      if (this._selectedId === weapon.id) return;
-      bg.clear();
-      this._drawCardBg(bg, accentHex, false);
-      this.tweens.add({ targets: container, scaleX: 1, scaleY: 1, duration: 80 });
-    });
-    hitZone.on('pointerdown', () => this._selectCard(weapon.id, accentHex));
-    container.add(hitZone);
-
-    return { container, bg, accentHex };
-  }
-
-  _drawCardBg(bg, rarityHex, highlighted) {
     const hw = CARD_W / 2;
     const hh = CARD_H / 2;
 
-    if (highlighted) {
-      bg.lineStyle(28, rarityHex, 0.18);
-      bg.strokeRoundedRect(-hw - 12, -hh - 12, CARD_W + 24, CARD_H + 24, 24);
-      bg.lineStyle(14, rarityHex, 0.38);
-      bg.strokeRoundedRect(-hw - 6, -hh - 6, CARD_W + 12, CARD_H + 12, 20);
-      bg.lineStyle(5, rarityHex, 0.65);
-      bg.strokeRoundedRect(-hw - 1, -hh - 1, CARD_W + 2, CARD_H + 2, 16);
+    // ── CraftPix panel background ────────────────────────────────────
+    const hasPanel = this.textures.exists('gui_card_panel');
+    let panelImg = null;
+    if (hasPanel) {
+      panelImg = this.add.image(0, 0, 'gui_card_panel').setDisplaySize(CARD_W, CARD_H);
+      container.add(panelImg);
     } else {
-      bg.lineStyle(20, rarityHex, 0.08);
-      bg.strokeRoundedRect(-hw - 8, -hh - 8, CARD_W + 16, CARD_H + 16, 24);
-      bg.lineStyle(10, rarityHex, 0.18);
-      bg.strokeRoundedRect(-hw - 4, -hh - 4, CARD_W + 8, CARD_H + 8, 20);
-      bg.lineStyle(3, rarityHex, 0.40);
-      bg.strokeRoundedRect(-hw - 1, -hh - 1, CARD_W + 2, CARD_H + 2, 16);
+      const bg = this.add.graphics();
+      bg.fillStyle(0x111528, 0.95);
+      bg.fillRoundedRect(-hw, -hh, CARD_W, CARD_H, 12);
+      bg.lineStyle(2, 0x44aadd, 0.5);
+      bg.strokeRoundedRect(-hw, -hh, CARD_W, CARD_H, 12);
+      container.add(bg);
     }
 
-    // Card body
-    bg.fillStyle(highlighted ? 0x0e0e2a : 0x09091e, 0.98);
-    bg.fillRoundedRect(-hw, -hh, CARD_W, CARD_H, 16);
+    // ── Header area — weapon name ────────────────────────────────────
+    const headerY = -hh + 30;
+    const nameT = this.add.text(0, headerY, weapon.name, {
+      fontFamily: 'Arial Black, Arial', fontSize: '20px', color: '#FFFFFF',
+      fontStyle: 'bold', stroke: '#000000', strokeThickness: 3, align: 'center',
+      wordWrap: { width: CARD_W - 40 },
+    }).setOrigin(0.5);
+    container.add(nameT);
 
-    // Rarity header band
-    bg.fillStyle(rarityHex, highlighted ? 0.92 : 0.82);
-    bg.fillRoundedRect(-hw, -hh, CARD_W, BAND_H, { tl: 16, tr: 16, bl: 0, br: 0 });
+    // ── "New!" badge ─────────────────────────────────────────────────
+    const badgeX = hw - 8;
+    const badgeY = -hh - 4;
+    const newBg = this.add.graphics();
+    newBg.fillStyle(0xFF3333, 0.95);
+    newBg.fillRoundedRect(badgeX - 42, badgeY - 12, 48, 24, 6);
+    container.add(newBg);
+    container.add(this.add.text(badgeX - 18, badgeY, 'New!', {
+      fontFamily: 'Arial Black', fontSize: '14px', color: '#FFFFFF', fontStyle: 'bold',
+    }).setOrigin(0.5));
 
-    // Diagonal stripe texture on band
-    bg.lineStyle(1, 0xffffff, highlighted ? 0.12 : 0.07);
-    for (let sx = -hw - BAND_H; sx < hw + BAND_H; sx += 36) {
-      bg.lineBetween(sx, -hh + BAND_H, sx + BAND_H, -hh);
+    // ── Animated weapon sprite (centred in card) ─────────────────────
+    const iconY = -hh + 80 + 70; // push into the main body (adjusted for landscape card)
+    const iconSize = 120;
+    const spriteInfo = WEAPON_SPRITES[weapon.id];
+    if (spriteInfo && this.textures.exists(spriteInfo.key)) {
+      const animKey = `starter_anim_${weapon.id}`;
+      if (!this.anims.exists(animKey)) {
+        this.anims.create({
+          key: animKey,
+          frames: this.anims.generateFrameNumbers(spriteInfo.key, {
+            start: 0, end: spriteInfo.frames - 1,
+          }),
+          frameRate: 12, repeat: -1,
+        });
+      }
+      const spr = this.add.sprite(0, iconY, spriteInfo.key, 0)
+        .setDisplaySize(iconSize, iconSize).play(animKey);
+      container.add(spr);
+      this._animSprites.push(spr);
+    } else {
+      const iconKey = `wicon_${weapon.id}`;
+      if (this.textures.exists(iconKey)) {
+        const src = this.textures.get(iconKey).source[0];
+        const scale = iconSize / Math.max(src.width, src.height);
+        container.add(this.add.image(0, iconY, iconKey).setScale(scale));
+      }
     }
 
-    // Rarity wash on body
-    bg.fillStyle(rarityHex, highlighted ? 0.12 : 0.07);
-    bg.fillRoundedRect(-hw, -hh + BAND_H, CARD_W, CARD_H - BAND_H, { tl: 0, tr: 0, bl: 16, br: 16 });
+    // ── Stat ratings (DMG/SPD/RNG/AOE) with numeric values ─────────
+    const ratings = WEAPON_RATINGS[weapon.id];
+    const wStats = WEAPON_STATS[weapon.id];
+    const descY = iconY + iconSize / 2 + 16;
+    if (ratings) {
+      const labels = ['DMG', 'SPD', 'RNG', 'AOE'];
+      const keys   = ['dmg', 'spd', 'rng', 'aoe'];
+      const colors = [0xFF6644, 0x44CC88, 0x44AAFF, 0xFFCC44];
+      const colorHex = ['#FF6644', '#44CC88', '#44AAFF', '#FFCC44'];
+      const labelW = 50;
+      const pipSize = 10;
+      const pipGap = 4;
+      const rowH = 26;
+      const barStartX = -hw + 14;
 
-    // Separator above description
-    const sepY = CARD_H / 2 - 72;
-    bg.lineStyle(1, rarityHex, highlighted ? 0.50 : 0.30);
-    bg.lineBetween(CONTENT_X, sepY, hw - 28, sepY);
+      // Build stat value strings from level 1 data
+      const lv1 = wStats?.levels?.[0];
+      const statValues = [
+        lv1 ? `${lv1.dmg}` : '',
+        lv1 ? `${lv1.interval}s` : '',
+        '', // RNG — rating pips only
+        '', // AOE — use special text
+      ];
+      if (lv1?.special) {
+        statValues[3] = lv1.special.split(',')[0].trim();
+      }
 
-    // Border
-    bg.lineStyle(highlighted ? 3 : 2, highlighted ? 0xffffff : rarityHex, highlighted ? 0.95 : 0.80);
-    bg.strokeRoundedRect(-hw, -hh, CARD_W, CARD_H, 16);
+      labels.forEach((lbl, ri) => {
+        const ry = descY + ri * rowH;
+        // Label
+        container.add(this.add.text(barStartX + labelW - 4, ry, lbl, {
+          fontFamily: 'Arial Black', fontSize: '14px', color: '#88AABB',
+          fontStyle: 'bold',
+        }).setOrigin(1, 0.5));
+        // Pips
+        const val = ratings[keys[ri]] || 0;
+        const g = this.add.graphics();
+        const pipsEndX = barStartX + labelW + 6;
+        for (let p = 0; p < 5; p++) {
+          const px = pipsEndX + p * (pipSize * 2 + pipGap);
+          if (p < val) {
+            g.fillStyle(colors[ri], 1);
+            g.fillRoundedRect(px, ry - pipSize / 2, pipSize * 2, pipSize, 4);
+          } else {
+            g.fillStyle(0x222233, 0.8);
+            g.fillRoundedRect(px, ry - pipSize / 2, pipSize * 2, pipSize, 4);
+          }
+        }
+        container.add(g);
+        // Numeric value after pips — clip to card width
+        const numX = pipsEndX + 5 * (pipSize * 2 + pipGap) + 6;
+        if (statValues[ri]) {
+          const maxTextW = hw - numX - 4; // stay inside card border
+          container.add(this.add.text(numX, ry, statValues[ri], {
+            fontFamily: 'Arial Black', fontSize: '11px', color: colorHex[ri],
+            fontStyle: 'bold', maxLines: 1,
+          }).setOrigin(0, 0.5).setCrop(0, 0, maxTextW, 26));
+        }
+      });
+    }
+
+    // ── Description ──────────────────────────────────────────────────
+    const descTextY = descY + (ratings ? 108 : 0);
+    const desc = weapon.description || '';
+    container.add(this.add.text(0, descTextY, desc, {
+      fontFamily: 'Arial', fontSize: '15px', color: '#CCDDEE',
+      wordWrap: { width: CARD_W - 44 }, align: 'center', lineSpacing: 1,
+    }).setOrigin(0.5, 0));
+
+    // ── Star rating (bottom of card) ─────────────────────────────────
+    const maxLevel = weapon.maxLevel || 4;
+    const totalStars = Math.min(maxLevel, 4);
+    const starsY = hh - 36;
+    const starsW = totalStars * (STAR_DISPLAY + 5) - 5;
+    const starsStartX = -starsW / 2 + STAR_DISPLAY / 2;
+
+    const hasGold  = this.textures.exists('gui_star_gold');
+    const hasEmpty = this.textures.exists('gui_star_empty');
+    for (let s = 0; s < totalStars; s++) {
+      const sx = starsStartX + s * (STAR_DISPLAY + 5);
+      if (s < 1 && hasGold) {
+        container.add(this.add.image(sx, starsY, 'gui_star_gold')
+          .setDisplaySize(STAR_DISPLAY, STAR_DISPLAY));
+      } else if (hasEmpty) {
+        container.add(this.add.image(sx, starsY, 'gui_star_empty')
+          .setDisplaySize(STAR_DISPLAY, STAR_DISPLAY));
+      }
+    }
+
+    // ── Hit zone ─────────────────────────────────────────────────────
+    const hitZone = this.add.rectangle(0, 0, CARD_W, CARD_H, 0x000000, 0)
+      .setInteractive({ useHandCursor: true });
+    hitZone.on('pointerover', () => {
+      if (this._selectedId === weapon.id) return;
+      this.tweens.add({ targets: container, scaleX: 1.04, scaleY: 1.04, duration: 100 });
+    });
+    hitZone.on('pointerout', () => {
+      if (this._selectedId === weapon.id) return;
+      this.tweens.add({ targets: container, scaleX: 1, scaleY: 1, duration: 100 });
+    });
+    hitZone.on('pointerdown', () => this._selectCard(weapon.id));
+    container.add(hitZone);
+
+    this._cardObjects.push({ container, weaponId: weapon.id });
   }
 
-  // ── Selection logic ────────────────────────────────────────────────────
+  // ── Selection ──────────────────────────────────────────────────────
 
-  _selectCard(weaponId, _accentHex) {
+  _selectCard(weaponId) {
     this._selectedId = weaponId;
-
-    this._cardObjects.forEach(({ container, weaponId: wid, bg, accentHex: cardAccent }) => {
+    this._cardObjects.forEach(({ container, weaponId: wid }) => {
       if (wid === weaponId) {
-        bg.clear();
-        this._drawCardBg(bg, cardAccent, true);
-        this.tweens.add({ targets: container, scaleX: 1.03, scaleY: 1.03, duration: 100 });
+        this.tweens.add({ targets: container, scaleX: 1.06, scaleY: 1.06, duration: 120 });
         container.setAlpha(1.0);
       } else {
-        bg.clear();
-        this._drawCardBg(bg, cardAccent, false);
-        this.tweens.add({ targets: container, scaleX: 1, scaleY: 1, duration: 100 });
-        container.setAlpha(0.45);
+        this.tweens.add({ targets: container, scaleX: 1, scaleY: 1, duration: 120 });
+        container.setAlpha(0.4);
       }
     });
 
-    // Show START RUN button if not yet visible
     if (this._startBtnGfx.alpha === 0) {
       this.tweens.add({
         targets: [this._startBtnGfx, this._startBtnLabel, this._startBtnHit],
-        alpha: 1,
-        duration: 220,
+        alpha: 1, duration: 220,
       });
-      // Pulse tween on label
       this.tweens.add({
         targets: this._startBtnLabel,
-        scaleX: { from: 1, to: 1.04 },
-        scaleY: { from: 1, to: 1.04 },
-        duration: 600,
-        yoyo: true,
-        repeat: -1,
-        delay: 250,
+        scaleX: { from: 1, to: 1.04 }, scaleY: { from: 1, to: 1.04 },
+        duration: 600, yoyo: true, repeat: -1, delay: 250,
       });
     }
   }
 
   _onStartRun() {
     if (!this._selectedId) return;
-    // Stop menu music that carried over from MenuScene
+    this._animSprites.forEach(s => { if (s?.anims) s.stop(); });
     this.game.registry.get('menuMusic')?.stop();
     this.game.registry.remove('menuMusic');
+    // Prologue already shown before weapon select — go directly to Game
     this.scene.start('Game', {
-      seed:            this._seed,
-      dev:             this._devMode,
-      starterWeaponId: this._selectedId,
+      seed: this._seed, dev: this._devMode, starterWeaponId: this._selectedId,
     });
   }
 }
 
 // ── Utilities ──────────────────────────────────────────────────────────────
-
 function mulberry32(seed) {
   let s = seed >>> 0;
   return function () {
-    s |= 0;
-    s = s + 0x6d2b79f5 | 0;
+    s |= 0; s = s + 0x6d2b79f5 | 0;
     let t = Math.imul(s ^ s >>> 15, 1 | s);
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
 }
-
 function shuffleSeeded(arr, rng) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {

@@ -192,18 +192,18 @@ export class UpgradeCardUI {
       this._objects.push(bg);
     }
 
-    const label = this.scene.add.text(GAME.WIDTH / 2, y + btnH / 2 - 4,
+    const label = this.scene.add.text(GAME.WIDTH / 2, y + btnH / 2 - 3,
       canRefresh ? 'Refresh' : 'No Refreshes', {
-        fontFamily: 'Arial Black', fontSize: '22px',
+        fontFamily: 'Arial Black', fontSize: '18px',
         color: canRefresh ? '#FFFFFF' : '#555566', fontStyle: 'bold',
         stroke: canRefresh ? '#000000' : undefined, strokeThickness: canRefresh ? 2 : 0,
       }).setOrigin(0.5).setDepth(351).setScrollFactor(0);
     this._objects.push(label);
 
     if (canRefresh) {
-      const sub = this.scene.add.text(GAME.WIDTH / 2, y + btnH / 2 + 16,
+      const sub = this.scene.add.text(GAME.WIDTH / 2, y + btnH / 2 + 14,
         `Refreshes left: ${this.upgradeManager.refreshesLeft}`, {
-          fontFamily: 'Arial', fontSize: '14px', color: '#AABB99',
+          fontFamily: 'Arial', fontSize: '12px', color: '#AABB99',
         }).setOrigin(0.5).setDepth(351).setScrollFactor(0);
       this._objects.push(sub);
 
