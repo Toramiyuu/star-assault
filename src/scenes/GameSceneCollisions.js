@@ -325,10 +325,23 @@ function onBulletHitEnemy(scene, bullet, enemy) {
       CameraFXManager.SHAKE.BULLET_HIT.intensity,
     );
 
-    // Knockback — push enemy 10px away from bullet
-    const kbAngle = Math.atan2(enemy.y - bullet.y, enemy.x - bullet.x);
-    enemy.x += Math.cos(kbAngle) * 10;
-    enemy.y += Math.sin(kbAngle) * 10;
+    // FEEL-05: Velocity-based knockback proportional to damage dealt.
+    // Additive impulse — enemy AI re-asserts movement direction on next tick,
+    // naturally overcoming the knockback within 100-200ms.
+    if (enemy.body) {
+      const kbAngle = Math.atan2(enemy.y - bullet.y, enemy.x - bullet.x);
+      const baseForceMult = 0.8;
+      const isBossEnemy = enemy.getData('isBoss') || enemy.getData('bossRef');
+      const isHeavy = enemy.getData('isElite') || isBossEnemy;
+      // Heavy/boss enemies: 0.2x knockback so they feel tanky (FEEL-05 spec)
+      const weightMult = isHeavy ? 0.2 : 1.0;
+      const knockbackForce = damage * baseForceMult * weightMult;
+      // Cap at 300 to prevent enemies from flying off-screen on massive crits
+      const cappedForce = Math.min(knockbackForce, 300);
+
+      enemy.body.velocity.x += Math.cos(kbAngle) * cappedForce;
+      enemy.body.velocity.y += Math.sin(kbAngle) * cappedForce;
+    }
   }
 
   // L4 splash damage — bullet explodes on hit, damaging nearby enemies
