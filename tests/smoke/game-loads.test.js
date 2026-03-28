@@ -4,7 +4,7 @@
 
 import puppeteer from 'puppeteer';
 
-const DEV_URL = 'http://localhost:5173';
+const DEV_URL = 'http://localhost:5181';
 const TIMEOUT = 8000; // ms to wait for canvas
 
 (async () => {
@@ -25,7 +25,17 @@ const TIMEOUT = 8000; // ms to wait for canvas
       process.exit(1);
     }
 
-    console.log('PASS: Game loads, canvas renders, no JS errors');
+    // Validate canvas dimensions are 1920x1080 (landscape)
+    const canvasSize = await page.evaluate(() => {
+      const canvas = document.querySelector('canvas');
+      return { width: canvas.width, height: canvas.height };
+    });
+    if (canvasSize.width !== 1920 || canvasSize.height !== 1080) {
+      console.error(`FAIL: Canvas is ${canvasSize.width}x${canvasSize.height}, expected 1920x1080`);
+      process.exit(1);
+    }
+
+    console.log('PASS: Game loads, canvas renders at 1920x1080, no JS errors');
     process.exit(0);
   } catch (err) {
     console.error('FAIL:', err.message);
