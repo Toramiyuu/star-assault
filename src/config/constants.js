@@ -70,6 +70,8 @@ export const TOTEM = {
     MIN_SPACING: 1500,           // minimum distance between totems
     MARGIN: 500,                 // distance from world edges
     PLACEMENT_ATTEMPTS: 50,      // rejection sampling limit per totem
+    // Decay — gradual progress loss when player leaves range (~3s full drain)
+    DECAY_DURATION_MS: 3000,         // full progress bar decays to zero in 3000ms
     // Visual
     OUTER_GLOW_RADIUS: 60,
     MID_GLOW_RADIUS: 35,
@@ -77,10 +79,15 @@ export const TOTEM = {
     CENTER_RADIUS: 6,
     PROGRESS_BAR_WIDTH: 60,
     PROGRESS_BAR_HEIGHT: 6,
-    PROGRESS_BAR_OFFSET_Y: -45,  // above totem center
+    PROGRESS_BAR_OFFSET_Y: -55,  // above totem center (raised for radius circle clearance)
+    // Radius circle — semi-transparent ground indicator for activation range
+    RADIUS_CIRCLE_ALPHA: 0.12,       // fill alpha for the activation radius circle
+    RADIUS_CIRCLE_STROKE_ALPHA: 0.25,// stroke ring alpha at circle edge
+    RADIUS_CIRCLE_STROKE_WIDTH: 2,   // stroke width in px
     // Colors
     READY_COLOR: 0x00ffcc,
     ACTIVATING_COLOR: 0xffaa00,
+    DECAY_COLOR: 0xff4444,           // red-orange "losing progress" indicator
     DORMANT_COLOR: 0x444444,
 };
 

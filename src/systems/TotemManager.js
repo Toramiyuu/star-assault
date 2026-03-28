@@ -3,10 +3,12 @@ import { WaveState } from './WaveManager.js';
 import { CameraFXManager } from './CameraFXManager.js';
 
 // ── Totem state machine ─────────────────────────────────────────────────────
-// READY       -> player enters range -> ACTIVATING
-// ACTIVATING  -> timer complete      -> GRANTING
-// ACTIVATING  -> player leaves range -> READY (cancellation)
-// GRANTING    -> reward applied      -> DORMANT
+// READY       -> player enters range  -> ACTIVATING
+// ACTIVATING  -> timer complete       -> GRANTING
+// ACTIVATING  -> player leaves range  -> ACTIVATING (decaying — gradual drain)
+// ACTIVATING  -> decay reaches 0      -> READY (full reset)
+// ACTIVATING  -> player re-enters     -> ACTIVATING (resume — tension moment)
+// GRANTING    -> reward applied        -> DORMANT
 // DORMANT     -> (terminal)
 export const TotemState = {
   READY: 'READY',
@@ -217,11 +219,17 @@ export class TotemManager {
         if (totem.state === TotemState.READY && this.activeTotemIndex < 0) {
           // Start activation — only if no other totem is already activating
           totem.state = TotemState.ACTIVATING;
+          totem._decaying = false;
           this.activeTotemIndex = i;
           this._onActivationStart(i);
         }
 
         if (totem.state === TotemState.ACTIVATING && this.activeTotemIndex === i) {
+          // Player re-entered range while decaying — resume accumulation (Megabonk tension moment)
+          if (totem._decaying) {
+            totem._decaying = false;
+          }
+
           // Continue accumulating progress
           totem.activationProgress += delta;
           if (totem.activationProgress >= TOTEM.ACTIVATION_TIME_MS) {
@@ -229,19 +237,29 @@ export class TotemManager {
           }
         }
       } else if (totem.state === TotemState.ACTIVATING && this.activeTotemIndex === i) {
-        // Player left range — cancel activation, reset progress
-        this._cancelActivation();
+        // Player left range — start gradual decay instead of instant reset
+        totem._decaying = true;
+
+        // Decay: progress drains at a rate that empties full bar in DECAY_DURATION_MS
+        const decayAmount = delta * (TOTEM.ACTIVATION_TIME_MS / TOTEM.DECAY_DURATION_MS);
+        totem.activationProgress -= decayAmount;
+
+        if (totem.activationProgress <= 0) {
+          // Decay reached zero — full reset to READY
+          this._cancelActivation();
+        }
       }
     }
   }
 
-  /** Cancel the currently-activating totem: reset to READY, clear progress. */
+  /** Cancel the currently-activating totem: reset to READY, clear progress and decay flag. */
   _cancelActivation() {
     if (this.activeTotemIndex < 0) return;
 
     const totem = this.totems[this.activeTotemIndex];
     totem.state = TotemState.READY;
     totem.activationProgress = 0;
+    totem._decaying = false;
     this.activeTotemIndex = -1;
     this._onActivationEnd();
   }
