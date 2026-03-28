@@ -154,7 +154,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 - [x] **Phase 25: Particle System** - Death explosions, hit sparks, thrust trail, XP collection, bullet trails, totem ambient, boss warning rings, performance budget, particle textures (completed 2026-03-28)
 - [x] **Phase 26: Game Feel** - Screen shake, camera flash, hitstop/freeze frames, damage numbers, enemy knockback, boss camera integration (completed 2026-03-28)
 - [x] **Phase 27: UI Polish + Ambient Atmosphere** - Kill combo counter, XP bar animation, health bar ghost, screen-edge indicators, ambient space nebula/debris (completed 2026-03-28)
-- [ ] **Phase 28: Totem UX Overhaul** - Activation radius circle, progress bar, gradual decay, Ludo totem art, activation celebration
+- [x] **Phase 28: Totem UX Overhaul** - Activation radius circle, progress bar, gradual decay, Ludo totem art, activation celebration (completed 2026-03-28)
 - [ ] **Phase 29: Minimap Overhaul + Boss Arena** - Fog of war, undiscovered totem markers, loot indicators, boss containment ring with boundary damage
 - [ ] **Phase 30: Final Polish + Performance** - Weapon power-up feedback, death animation with slow-mo, scene dissolve transitions, Craftpix enemy variety, 55+ FPS verification
 
@@ -248,7 +248,7 @@ Plans:
   3. Leaving totem range starts gradual decay (not instant reset) — the player has a brief grace period to return, creating Megabonk-style tension about whether to flee or stay
   4. Totems use Ludo-generated sprite art with idle animations instead of procedural Graphics API circles — they look like real game objects, not programmer art
   5. Completing a totem activation triggers a combined celebration: hitstop + shockwave + camera flash + particle burst + reward text popup — the payoff feels proportional to the risk the player took
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 28-01-PLAN.md — Activation radius circle + progress bar + gradual decay (TOTEM-10, TOTEM-11, TOTEM-12)
 - [ ] 28-02-PLAN.md — Canvas totem art + activation celebration (TOTEM-13, ART-01, TOTEM-14)
@@ -293,6 +293,6 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 25. Particle System | 3/3 | Complete    | 2026-03-28 | - |
 | 26. Game Feel | 2/2 | Complete    | 2026-03-28 | - |
 | 27. UI Polish + Ambient Atmosphere | 3/3 | Complete    | 2026-03-28 | - |
-| 28. Totem UX Overhaul | 1/2 | In Progress|  | - |
+| 28. Totem UX Overhaul | 2/2 | Complete   | 2026-03-28 | - |
 | 29. Minimap Overhaul + Boss Arena | v2.1 | 0/TBD | Not started | - |
 | 30. Final Polish + Performance | v2.1 | 0/TBD | Not started | - |

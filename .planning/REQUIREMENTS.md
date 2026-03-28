@@ -126,8 +126,8 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 - [x] **TOTEM-10**: Visible activation radius circle on ground (200px, semi-transparent ring)
 - [x] **TOTEM-11**: Progress bar above totem during activation (fills over 9s)
 - [x] **TOTEM-12**: Gradual decay when leaving range (not instant reset — Megabonk-style tension)
-- [ ] **TOTEM-13**: Ludo-generated totem art replacing procedural Graphics API visuals
-- [ ] **TOTEM-14**: Totem activation celebration: hitstop + shockwave + camera flash + particle burst + reward text popup
+- [x] **TOTEM-13**: Ludo-generated totem art replacing procedural Graphics API visuals
+- [x] **TOTEM-14**: Totem activation celebration: hitstop + shockwave + camera flash + particle burst + reward text popup
 
 ### Minimap Overhaul
 
@@ -145,7 +145,7 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 
 ### Art & Assets
 
-- [ ] **ART-01**: Ludo-generated totem sprites with idle animations
+- [x] **ART-01**: Ludo-generated totem sprites with idle animations
 - [x] **ART-02**: Ludo-generated particle textures for key effects (explosions, shockwave, energy)
 - [ ] **ART-03**: Craftpix ship sprites utilized for enemy variety (unused assets in assets/craftpix-*)
 - [x] **ART-04**: Ambient space effects: drifting semi-transparent nebula sprites at far layer, debris at mid layer
@@ -266,9 +266,9 @@ Deferred beyond v2.1:
 | TOTEM-10 | Phase 28 | Complete |
 | TOTEM-11 | Phase 28 | Complete |
 | TOTEM-12 | Phase 28 | Complete |
-| TOTEM-13 | Phase 28 | Pending |
-| TOTEM-14 | Phase 28 | Pending |
-| ART-01 | Phase 28 | Pending |
+| TOTEM-13 | Phase 28 | Complete |
+| TOTEM-14 | Phase 28 | Complete |
+| ART-01 | Phase 28 | Complete |
 | MAP-10 | Phase 29 | Pending |
 | MAP-11 | Phase 29 | Pending |
 | MAP-12 | Phase 29 | Pending |

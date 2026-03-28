@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 28 of 30 (Totem UX Overhaul)
-Plan: 1 of 2
+Plan: 2 of 2
 Status: executing
-Last activity: 2026-03-28 — Completed 28-01 (Radius circle, progress bar, gradual decay)
+Last activity: 2026-03-28 — Completed 28-02 (Totem sprites + activation celebration)
 
 Progress: [██████░░░░] 62%
 
@@ -63,6 +63,7 @@ Progress: [██████░░░░] 62%
 | Phase 27 P03 | 4min | 2 tasks | 2 files |
 | Phase 27 P02 | 7min | 2 tasks | 3 files |
 | Phase 28-01 P01 | 4min | 2 tasks | 2 files |
+| Phase 28-02 P02 | 6min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -108,6 +109,8 @@ Recent decisions affecting current work:
 - [Phase 27]: EdgeIndicatorManager: single Graphics redraw per frame, 8 max arrows, 1.5x viewport range
 - [Phase 28]: Decay uses _decaying flag on ACTIVATING state instead of new enum value -- simpler, progress bar already renders during ACTIVATING
 - [Phase 28]: Radius circle drawn before glow circles on same Graphics object for correct layering
+- [Phase 28]: Canvas-generated 64x64 obelisk shape with layered geometry for totem sprites; idle animation via Phaser tween staggered by pulsePhase
+- [Phase 28]: Scale-bounce reward text popup (0->1.3->1.0->hold->fadeUp) replaces small showFloatingText; particle burst uses 20 particles in reward color
 
 ### Pending Todos
 
@@ -123,5 +126,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 28-01-PLAN.md
+Stopped at: Completed 28-02-PLAN.md
 Resume file: None
