@@ -169,7 +169,11 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
   2. The player ship has a subtle blue glow visible against the starfield; taking damage triggers a red flash for 300ms; invulnerability shows a distinct shine effect
   3. Each of the 9 weapon types fires bullets with a distinct glow color — a player can visually distinguish weapon types by bullet color alone
   4. XP gems and pickups pulse with glow intensity over time — they are visually magnetic and eye-catching, not flat static sprites
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 23-01-PLAN.md — Additive blending on explosions + XP/pickup pulsing glow (VFX-01, VFX-05)
+- [ ] 23-02-PLAN.md — Player ship glow + weapon-distinct bullet colors (VFX-02, VFX-03)
+- [ ] 23-03-PLAN.md — Enemy bullet danger glow + visual verification (VFX-04)
 
 ### Phase 24: Shaders + Camera Effects
 **Goal**: Rexrainbow shader plugins add cinematic punch (shockwave, player outline, HUD shadows, scene transitions) and the camera provides constant atmospheric vignette plus dramatic bloom on high-impact events
@@ -266,7 +270,7 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 |-------|-----------|----------------|--------|-----------|
 | 1-13. v1.0 UX Overhaul | v1.0 | see details | Complete | 2026-03-28 |
 | 14-22. v2.0 Migration | v2.0 | 19/19 | Complete | 2026-03-28 |
-| 23. Additive Blending + Glow Foundation | v2.1 | 0/TBD | Not started | - |
+| 23. Additive Blending + Glow Foundation | v2.1 | 0/3 | In progress | - |
 | 24. Shaders + Camera Effects | v2.1 | 0/TBD | Not started | - |
 | 25. Particle System | v2.1 | 0/TBD | Not started | - |
 | 26. Game Feel | v2.1 | 0/TBD | Not started | - |
