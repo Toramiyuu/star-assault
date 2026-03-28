@@ -114,7 +114,10 @@ Plans:
   2. Spawn ring adapts correctly when the camera is zoomed — enemies never spawn inside the visible viewport during boss zoom at 0.85x
   3. All 9 weapons fire and deal damage correctly with no JavaScript errors after migration to Phaser 3
   4. Physics collisions between bullets, enemies, XP orbs, and drops all function correctly — no silent misses or phantom hits
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 18-01-PLAN.md -- WaveManager world-space migration (spawning, enemy AI, text overlays)
+- [ ] 18-02-PLAN.md -- Weapon + entity cleanup migration (bullets, XP, drops, ricochet, event horizon)
 
 ### Phase 19: Diagnostic Logger
 **Goal**: A DebugLogger singleton captures timestamped errors, warnings, and performance metrics throughout the session, with machine-readable output accessible to Claude Code for self-diagnosis
@@ -178,7 +181,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | 15. Camera Follow + World Bounds | 2/2 | Complete    | 2026-03-28 | - |
 | 16. HUD Audit + Landscape Layout | 3/3 | Complete    | 2026-03-28 | - |
 | 17. Parallax Starfield Background | v2.0 | Complete    | 2026-03-28 | 2026-03-28 |
-| 18. World-Space Enemy Spawning | v2.0 | 0/TBD | Not started | - |
+| 18. World-Space Enemy Spawning | v2.0 | 0/2 | Planned | - |
 | 19. Diagnostic Logger | v2.0 | 0/TBD | Not started | - |
 | 20. Totem System | v2.0 | 0/TBD | Not started | - |
 | 21. Minimap | v2.0 | 0/TBD | Not started | - |
