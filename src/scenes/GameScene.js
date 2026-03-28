@@ -39,6 +39,7 @@ import { NarrativeManager } from "../narrative/NarrativeManager.js";
 import { SandboxPanel } from "../ui/SandboxPanel.js";
 import { UPGRADES } from "../config/upgrades.js";
 import { ENEMY_TYPES } from "../config/waves.js";
+import { applyEnemyBulletGlow } from "../utils/CombatUtils.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -407,6 +408,8 @@ export class GameScene extends Scene {
       b._bulletPrefix = null;
     }
     }
+    // Red/orange danger glow — communicates threat, distinct from player blue/green
+    applyEnemyBulletGlow(b);
     b.body.enable = true;
     // Aim toward player
     const player = this.player;

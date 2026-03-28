@@ -1,5 +1,6 @@
 // Boss coordinates are camera.worldView-relative (Phase 22).
 // GAME import removed — all positioning uses camera.worldView read fresh each frame.
+import { applyEnemyBulletGlow } from '../utils/CombatUtils.js';
 
 const ENEMY_BULLET_SCALE = 0.15;
 const BOSS_BULLET_SPEED = 420; // Boss bullets faster than regular enemies (280)
@@ -1417,6 +1418,7 @@ export class AreaBoss {
               const eb = this.scene.enemyBullets.get(b.x, b.y);
               if (eb) {
                 eb.setActive(true).setVisible(true).setScale(b.scale).setTint(0xff4400);
+                applyEnemyBulletGlow(eb);
                 eb.body.enable = true;
                 eb.setData('damage', 15);
                 eb.setVelocity(b.body.velocity.x, Math.abs(b.body.velocity.y));
@@ -1866,6 +1868,7 @@ export class AreaBoss {
     } else {
       b.setScale(ENEMY_BULLET_SCALE * 1.2).setTintFill(0xFF6600);
     }
+    applyEnemyBulletGlow(b);
 
     b.body.enable = true;
     b.setData('damage', 30);
@@ -2252,6 +2255,7 @@ export class AreaBoss {
         b.setScale(ENEMY_BULLET_SCALE).setTintFill(0xFFAA00);
       }
     }
+    applyEnemyBulletGlow(b);
     b.body.enable = true;
     b.setData('damage', 25);
     b.setVelocity(vx, vy);

@@ -1,5 +1,6 @@
 // AAXBossAttacks coordinates are camera.worldView-relative (Phase 22).
 // GAME import removed — all positioning uses camera.worldView read fresh each frame.
+import { applyEnemyBulletGlow } from '../utils/CombatUtils.js';
 
 function spawnBullet(boss, x, y, angle, speed, scale, tint, animCfg) {
   const b = boss.scene.enemyBullets.get(x, y);
@@ -52,6 +53,7 @@ function spawnBullet(boss, x, y, angle, speed, scale, tint, animCfg) {
   } else {
     b.setTintFill(tint);
   }
+  applyEnemyBulletGlow(b);
   b.body.enable = true;
   b.setData('damage', 25); // boss bullet damage
   b.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
@@ -220,6 +222,7 @@ export function fireDualLaserCross(boss) {
     const b = boss.scene.enemyBullets.get(cx + vx * 0.1, cy);
     if (!b) continue;
     b.setActive(true).setVisible(true).setScale(0.35).setTintFill(0xff2200);
+    applyEnemyBulletGlow(b);
     b.body.enable = true;
     b.setData('damage', 25); // boss jaw cannon damage
     b.setVelocity(vx, speed);

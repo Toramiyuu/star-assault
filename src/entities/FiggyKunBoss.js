@@ -1,5 +1,6 @@
 // FiggyKunBoss coordinates are camera.worldView-relative (Phase 22).
 // GAME import removed — all positioning uses camera.worldView read fresh each frame.
+import { applyEnemyBulletGlow } from '../utils/CombatUtils.js';
 
 const BOSS_BULLET_SPEED = 450;
 const ENEMY_BULLET_SCALE = 0.15;
@@ -1340,6 +1341,7 @@ export class FiggyKunBoss {
     } else {
       b.setScale(ENEMY_BULLET_SCALE * 1.5).setTintFill(0xff6600);
     }
+    applyEnemyBulletGlow(b);
 
     b.body.enable = true;
     b.setData('damage', 20);
@@ -1562,6 +1564,7 @@ export class FiggyKunBoss {
         b.setScale(ENEMY_BULLET_SCALE).setTintFill(0xFFAA00);
       }
     }
+    applyEnemyBulletGlow(b);
 
     b.body.enable = true;
     b.setData('damage', 25);

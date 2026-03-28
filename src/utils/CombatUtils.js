@@ -66,6 +66,11 @@ const FACTION_EXPL = {
 export function killEnemy(scene, enemy) {
   // 1. Double-call guard — prevent double-kill from TwinLaser lingering
   if (!enemy.active) return;
+  // Boss guard — NEVER destroy boss sprites via killEnemy; they use takeDamage/_die
+  if (enemy.getData('isBoss')) return;
+  const areaBoss = scene.boss?._activeAreaBoss;
+  if (areaBoss && areaBoss.sprite === enemy) return;
+  if (scene.boss?.aaxBoss?.sprite === enemy) return;
   enemy.setActive(false).setVisible(false);
 
   // 2. Capture position before deactivation
@@ -110,9 +115,10 @@ export function killEnemy(scene, enemy) {
   const creditBase = CREDIT_TABLE[enemyType] || 10;
   scene.credits = (scene.credits || 0) + (isElite ? 60 : creditBase);
 
-  // 8. Kill streak + total kills + milestone voice chatter every 5 kills
+  // 8. Kill streak + total kills + stat logging + milestone voice chatter every 5 kills
   scene.totalKills = (scene.totalKills || 0) + 1;
   scene.killStreak = (scene.killStreak || 0) + 1;
+  scene.statLogger?.logKill(scene.waveManager?.currentWave ?? 0, isElite);
   if (scene.killStreak % 5 === 0) {
     scene.voice?.fireChatter('kill_streak');
   }
@@ -203,6 +209,23 @@ function _spawnFragments(scene, x, y, scaleMultiplier, fragPrefix = 'cp_ufo_frag
       ease: 'Quad.easeOut',
       onComplete: () => frag.destroy(),
     });
+  }
+}
+
+// ─── Enemy Bullet Glow ──────────────────────────────────────────────────────
+
+/**
+ * Apply a red/orange danger glow to an enemy bullet via preFX.
+ * Clears any existing preFX first to prevent shader stacking on
+ * recycled pooled bullets. The glow color (0xff2200) contrasts with
+ * the player weapon palette (blue/green/purple) for instant threat readability.
+ *
+ * @param {Phaser.GameObjects.Sprite} bullet - the enemy bullet sprite
+ */
+export function applyEnemyBulletGlow(bullet) {
+  if (bullet?.preFX) {
+    bullet.preFX.clear();
+    bullet.preFX.addGlow(0xff2200, 3, 0, false, 0.1, 10);
   }
 }
 

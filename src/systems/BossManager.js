@@ -3,6 +3,7 @@ import { AAXBoss } from "../entities/AAXBoss.js";
 import { AreaBoss } from "../entities/Boss.js";
 import { FiggyKunBoss } from "../entities/FiggyKunBoss.js";
 import { triggerVictory } from "../scenes/GameScenePlayer.js";
+import { applyEnemyBulletGlow } from "../utils/CombatUtils.js";
 
 const BOSS_SCALE = 0.5;
 const BOSS_02_SCALE = 0.65;
@@ -526,6 +527,7 @@ export class BossManager {
         } else {
           b.setScale(ENEMY_BULLET_SCALE * 1.3).setTintFill(0xFFAA00);
         }
+        applyEnemyBulletGlow(b);
         b.body.enable = true;
         b.setData('damage', 20);
         b.setVelocity(Math.cos(angle) * 350, Math.sin(angle) * 350);

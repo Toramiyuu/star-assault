@@ -1,4 +1,5 @@
 // GAME import removed — bullet cleanup now uses camera.worldView (Phase 18-02)
+import { applyEnemyBulletGlow } from '../utils/CombatUtils.js';
 
 /**
  * Diver dive-bomb spread fire — fires 3 bullets in a fan toward the player.
@@ -30,6 +31,7 @@ export function fireDiveSpread(scene, enemy) {
     } else {
       b.setScale(0.15).setTintFill(0xFFAA00);
     }
+    applyEnemyBulletGlow(b);
     b.body.enable = true;
     const angle = baseAngle + i * 0.3;
     b.setVelocity(Math.cos(angle) * 260, Math.sin(angle) * 260);
@@ -76,6 +78,7 @@ export function fireAimedBullet(scene, enemy) {
     b.setScale(0.15).setTintFill(0xFFAA00);
   }
   }
+  applyEnemyBulletGlow(b);
   b.body.enable = true;
   const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
   b.setVelocity(Math.cos(angle) * 220, Math.sin(angle) * 220);
