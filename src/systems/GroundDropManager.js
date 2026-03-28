@@ -31,8 +31,8 @@ const MAX_DROPS   = 12;
 const MAX_PER_TYPE = 2;  // Cap per drop type on screen at a time
 const LIFETIME    = 10000;
 const FADE_TIME   = 2000;
-const ATTRACT_DIST = 60;
-const COLLECT_DIST = 40;
+const ATTRACT_DIST = 200;   // increased for open world — player flies past drops fast
+const COLLECT_DIST = 50;
 
 // Bob constants (flicker removed — drops persist until wave-end or collection)
 const BOB_AMPLITUDE = 8;
@@ -201,8 +201,10 @@ export class GroundDropManager {
 
       if (dist < ATTRACT_DIST) {
         drop.attracting = true;
-        drop.x += dx * 0.1;
-        drop.y += dy * 0.1;
+        // Stronger attraction — accelerates as drops get closer
+        const pullStrength = 0.08 + 0.12 * (1 - dist / ATTRACT_DIST);
+        drop.x += dx * pullStrength;
+        drop.y += dy * pullStrength;
         drop.sprite.setPosition(drop.x, drop.y);
       } else {
         // Float downward at 30px/s — creates pressure to collect

@@ -106,17 +106,17 @@ export const BOSS_ENCOUNTER = {
 // Minimap HUD overlay — Phase 21 MAP-01 through MAP-05
 // 16:9 aspect ratio (160x90) matches WORLD (19200x10800) — no distortion
 export const MINIMAP = {
-    WIDTH: 160,            // px -- minimap width on screen
-    HEIGHT: 90,            // px -- 16:9 to match WORLD aspect ratio
+    WIDTH: 240,            // px -- enlarged for visibility
+    HEIGHT: 135,           // px -- 16:9 to match WORLD aspect ratio
     MARGIN: 16,            // px from bottom-right corner
-    BG_COLOR: 0x000000,
-    BG_ALPHA: 0.4,         // semi-transparent dark background
+    BG_COLOR: 0x0a0a1a,
+    BG_ALPHA: 0.6,         // more opaque for readability
     BORDER_COLOR: 0x4488aa,
-    BORDER_ALPHA: 0.6,
-    PLAYER_RADIUS: 3,
+    BORDER_ALPHA: 0.8,
+    PLAYER_RADIUS: 4,
     PLAYER_COLOR: 0x44ff44,
-    TOTEM_RADIUS: 2.5,
-    BOSS_RADIUS: 3.5,
+    TOTEM_RADIUS: 3,
+    BOSS_RADIUS: 4.5,
     BOSS_COLOR: 0xff4444,
     BOSS_PULSE_SPEED: 0.005,
     DEPTH: 95,             // above game objects (0-22), below HUD text (100+)

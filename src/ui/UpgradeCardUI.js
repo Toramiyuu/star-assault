@@ -428,7 +428,12 @@ export class UpgradeCardUI {
     }
 
     // ── Hit zone ─────────────────────────────────────────────────────
-    const hitZone = this.scene.add.rectangle(0, 0, CARD_W, CARD_H, 0x000000, 0)
+    // IMPORTANT: In Phaser 3, interactive objects inside containers with
+    // setScrollFactor(0) break when the camera is scrolled (e.g. open world).
+    // Fix: add the hit zone directly to the scene (not container) at the same
+    // screen-space position, with its own setScrollFactor(0).
+    const hitZone = this.scene.add.rectangle(x, y, CARD_W, CARD_H, 0x000000, 0)
+      .setDepth(351).setScrollFactor(0)
       .setInteractive({ useHandCursor: true });
     hitZone.on('pointerover', () => {
       if (!this.active) return;
@@ -443,7 +448,7 @@ export class UpgradeCardUI {
       this.active = false;
       this._onCardSelected(container, data);
     });
-    container.add(hitZone);
+    this._objects.push(hitZone);
 
     // Slide up from bottom
     this.scene.tweens.add({

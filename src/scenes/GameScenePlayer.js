@@ -314,23 +314,24 @@ export function handleInput(scene, delta) {
   }
   // When stationary: keep last facingAngle (initialised to -PI/2 = facing up)
 
-  // --- Player tilt/bank ---
-  const BANK_MAX   = 12 * (Math.PI / 180);   // 12 degrees max
-  const BANK_SPEED = 6;                       // radians per second interpolation
+  // --- Ship rotation to face movement direction ---
+  // The ship rotates smoothly toward the direction of travel.
+  // When stationary, it keeps its last heading (defaults to facing up = -PI/2).
+  const ROTATION_SPEED = 8; // radians/sec interpolation — snappy but not instant
 
-  let targetBank = 0;
-  if (kbX !== 0) {
-    targetBank = BANK_MAX * Math.sign(kbX);
-  } else if (joystickActive) {
-    // Bank based on joystick horizontal direction
-    if (Math.abs(joystickMoveX) > 0.1) targetBank = BANK_MAX * Math.sign(joystickMoveX);
-  } else if (scene.touchTarget) {
-    const dxTouch = scene.touchTarget.x - scene.player.x;
-    if (Math.abs(dxTouch) > 10) targetBank = BANK_MAX * Math.sign(dxTouch);
+  if (Math.abs(moveX) > 0.01 || Math.abs(moveY) > 0.01) {
+    // Target angle: atan2 gives angle from right axis; ship sprite faces UP so offset by +PI/2
+    const targetAngle = Math.atan2(moveY, moveX) + Math.PI / 2;
+    const currentAngle = scene.player.rotation;
+
+    // Shortest angular distance (handles wrapping around ±PI)
+    let angleDiff = targetAngle - currentAngle;
+    while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
+    while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
+
+    const rotDelta = angleDiff * Math.min(1, ROTATION_SPEED * delta / 1000);
+    scene.player.setRotation(currentAngle + rotDelta);
   }
-  const currentBank = scene.player.rotation;
-  const bankDelta   = (targetBank - currentBank) * Math.min(1, BANK_SPEED * delta / 1000);
-  scene.player.setRotation(currentBank + bankDelta);
 }
 
 export function firePlayerBullet(scene) {

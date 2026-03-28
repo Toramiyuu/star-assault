@@ -3,30 +3,36 @@ import { PLAYER } from '../config/constants.js';
 const DEFAULTS = {
   playerDamage: 10,
   playerFireRate: 1.0,
-  playerSpeed: 450,
-  playerShield: 1,
-  playerMaxHP: 5,
-  playerMagnet: 80,
+  playerSpeed: 320,
+  playerShield: 50,      // Megabonk: 50 base shield, upgrades add more
+  playerMaxHP: 100,      // Megabonk: 100 base HP
+  playerHPRegen: 10,     // Megabonk: 10 HP per minute passive regen
+  playerMagnet: 200,     // increased for open world — 80px was too small at 300px/s movement
   playerCrit: 0.05,
   playerPierce: 0,
   playerSpread: 0,  // 0 = 3-shot base only; upgrades add 1, 2, 3 additional shots
   playerCooldown: 0,
   playerBlastArea: 1.0,
   playerLifeSteal: 0,
+  playerLuck: 0,         // Rarity draw bonus for upgrade cards
+  playerArmor: 0,        // Damage reduction percentage (0.10 = 10% reduction)
 };
 
 const CAPS = {
   playerSpeed: 700,
   playerFireRate: 8.0,
-  playerShield: 8,
-  playerMaxHP: 10,
-  playerMagnet: 400,
+  playerShield: 500,
+  playerMaxHP: 500,
+  playerHPRegen: 120,    // 120 HP/min max
+  playerMagnet: 600,     // cap increased proportionally with base
   playerCrit: 0.80,
   playerPierce: 5,
   playerSpread: 7,
   playerCooldown: 0.6,
   playerBlastArea: 2.5,
-  playerLifeSteal: 0.3,
+  playerLifeSteal: 0.15,
+  playerLuck: 10,
+  playerArmor: 0.50,     // Max 50% damage reduction
 };
 
 export class PlayerStats {

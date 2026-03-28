@@ -165,8 +165,12 @@ export class GameScene extends Scene {
     this.enemyHPBars = this.add.graphics().setDepth(50);
 
     // Phase 16-03: VirtualJoystick for mobile landscape touch input
-    // Positioned in left third of screen — Survivor.io convention for VS-style games
-    this.isMobile = !!(this.sys.game.device.input.touch);
+    // Only show on actual mobile/tablet — NOT on desktop with touchscreens.
+    // Check for narrow screen OR lack of mouse (pointer:coarse) as better mobile signals.
+    const hasTouchOnly = !!(this.sys.game.device.input.touch)
+      && window.matchMedia('(pointer: coarse)').matches
+      && window.matchMedia('(max-width: 1366px)').matches;
+    this.isMobile = hasTouchOnly;
     if (this.isMobile) {
       this._createVirtualJoystick();
     } else {
@@ -274,26 +278,35 @@ export class GameScene extends Scene {
       return;
     }
 
-    // Semi-transparent base and thumb circles pinned to viewport
+    // Dynamic joystick — hidden by default, appears at thumb position on touch
     const baseRadius = 100;
     const thumbRadius = 40;
-    const baseCircle = this.add.circle(0, 0, baseRadius, 0x888888, 0.3)
-      .setDepth(500)
-      .setScrollFactor(0);
-    const thumbCircle = this.add.circle(0, 0, thumbRadius, 0xcccccc, 0.6)
-      .setDepth(501)
-      .setScrollFactor(0);
+    const baseCircle = this.add.circle(-200, -200, baseRadius, 0x888888, 0.3)
+      .setDepth(500).setScrollFactor(0).setVisible(false);
+    const thumbCircle = this.add.circle(-200, -200, thumbRadius, 0xcccccc, 0.6)
+      .setDepth(501).setScrollFactor(0).setVisible(false);
 
     this.joystick = joystickPlugin.add(this, {
-      x: GAME.WIDTH * 0.15,      // 15% from left edge — well within left third
-      y: GAME.HEIGHT * 0.7,       // 70% from top — comfortable thumb zone
+      x: -200, y: -200, // start off-screen
       radius: baseRadius,
       base: baseCircle,
       thumb: thumbCircle,
       dir: '8dir',
-      forceMin: 16,               // Dead zone — prevents micro-drift from resting thumbs
-      fixed: false,               // Joystick appears where user first touches (within radius)
+      forceMin: 16,
+      fixed: false,
       enable: true,
+    });
+
+    // Show joystick at touch position, hide on release
+    this.input.on('pointerdown', (pointer) => {
+      if (this.upgradePaused || this.cutscenePlaying) return;
+      baseCircle.setPosition(pointer.x, pointer.y).setVisible(true);
+      thumbCircle.setPosition(pointer.x, pointer.y).setVisible(true);
+      this.joystick.setPosition(pointer.x, pointer.y);
+    });
+    this.input.on('pointerup', () => {
+      baseCircle.setVisible(false);
+      thumbCircle.setVisible(false);
     });
   }
 
