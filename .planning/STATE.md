@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 24 of 30 (Shaders + Camera Effects)
-Plan: 1 of 3
+Plan: 2 of 3
 Status: Executing
-Last activity: 2026-03-28 — Completed 24-01 (Camera FX foundation + rex plugin registration)
+Last activity: 2026-03-28 — Completed 24-02 (Shockwave on boss/totem + player outline)
 
 Progress: [████░░░░░░] 40%
 
@@ -54,6 +54,7 @@ Progress: [████░░░░░░] 40%
 | 24 | 1/3 | 6min | 6min |
 
 *Updated after each plan completion*
+| Phase 24 P02 | 4min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -74,6 +75,8 @@ Recent decisions affecting current work:
 - CameraFXManager pattern: centralized postFX manager (vignette, bloom, health tint) accessed via scene.cameraFX
 - Camera effects use Phaser built-in postFX (addVignette/addBloom/addColorMatrix), not rexrainbow — rexrainbow reserved for sprite-level effects
 - All 4 rexrainbow pipeline plugins (shockwave, outline, drop-shadow, dissolve) validated at build time on Phaser 3.90
+- [Phase 24]: Shockwave uses waveRadius tween (0 to viewport max) over 600ms with Sine.easeOut
+- [Phase 24]: Player outline via rexOutlinePipeline — applied once at createPlayer(), persists automatically
 
 ### Pending Todos
 
@@ -89,5 +92,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 24-01-PLAN.md
+Stopped at: Completed 24-02-PLAN.md
 Resume file: None

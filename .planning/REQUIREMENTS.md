@@ -89,8 +89,8 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 - [x] **VFX-05**: XP gems/pickups have pulsing glow intensity tween
 - [x] **VFX-06**: Subtle camera vignette (always on); intensifies + red tint when HP < 25%
 - [x] **VFX-07**: Brief camera bloom on boss kill and large enemy group kills (250ms)
-- [ ] **VFX-08**: Rexrainbow shockwave on boss death and totem activation (600ms expanding ring)
-- [ ] **VFX-09**: Rexrainbow 2px outline on player ship (cyan, maintains readability in particle chaos)
+- [x] **VFX-08**: Rexrainbow shockwave on boss death and totem activation (600ms expanding ring)
+- [x] **VFX-09**: Rexrainbow 2px outline on player ship (cyan, maintains readability in particle chaos)
 - [ ] **VFX-10**: Rexrainbow drop shadow on HUD elements (health bar, XP bar, score text)
 - [ ] **VFX-11**: Rexrainbow dissolve transition between menu and game scene (800ms)
 
@@ -239,8 +239,8 @@ Deferred beyond v2.1:
 | VFX-05 | Phase 23 | Complete |
 | VFX-06 | Phase 24 | Complete |
 | VFX-07 | Phase 24 | Complete |
-| VFX-08 | Phase 24 | Pending |
-| VFX-09 | Phase 24 | Pending |
+| VFX-08 | Phase 24 | Complete |
+| VFX-09 | Phase 24 | Complete |
 | VFX-10 | Phase 24 | Pending |
 | VFX-11 | Phase 24 | Pending |
 | PART-01 | Phase 25 | Pending |
