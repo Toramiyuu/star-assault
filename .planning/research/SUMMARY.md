@@ -1,17 +1,17 @@
 # Project Research Summary
 
-**Project:** Star Assault — UX Overhaul Milestone
-**Domain:** Mobile horde-survivor game UX polish (Phaser 4 RC6, WebGL, portrait 1080x1920)
-**Researched:** 2026-02-24 to 2026-02-26
-**Confidence:** HIGH
+**Project:** Star Assault v2.0 — Phaser 3 Migration & Open World Architecture
+**Domain:** Horde-survivor game (browser, mobile-first 16:9 landscape)
+**Researched:** 2026-03-28
+**Confidence:** HIGH (core APIs verified against official sources; one MEDIUM gap noted)
 
 ## Executive Summary
 
-Star Assault is a Phaser 4 mobile horde-survivor with a strong mechanical foundation — roguelite upgrades, elite enemies, a boss fight, ground drops, and zone-based backgrounds — but its visual feedback layer does not yet match the polish of genre leaders like Survivor.io and Vampire Survivors. The UX overhaul milestone targets the gap between mechanics being implemented and mechanics being communicated: players need to read XP orb collection, weapon hit confirmation, shield/health state changes, and drop pickups at a glance during dense combat. Every feature needed already exists in Phaser 4's built-in APIs; no new dependencies are required.
+Star Assault v2.0 is a migration milestone combined with an architectural expansion. The game currently runs on Phaser 4 RC6 in portrait mode with a fixed 1080x1920 canvas. The v2.0 goal is to downgrade to stable Phaser 3.90, rotate to 16:9 landscape (1280x720), expand to a 12800x7200 open world with center-lock camera follow, replace the portrait scrolling background with a 3-layer parallax TileSprite starfield, add a totem risk/reward system as the primary gameplay differentiator, add a minimap, and wire in a diagnostic logging singleton for AI-assisted self-diagnosis. All of this runs on the existing Vite + vanilla JS stack — no new build tooling required. The only new runtime dependencies are `phaser@^3.90.0` (replacing RC6) and `phaser3-rex-plugins@^1.80.19` (for the virtual joystick).
 
-The recommended approach sequences work by dependency: HUD layout and icon foundations first, then XP orb and ground drop visual fixes (which depend on HUD being stable), then weapon feedback polish (which depends on weapon architecture being stable), then floating text and combat feedback last (which touches all other systems). This order is supported by the build-order analysis in ARCHITECTURE.md and avoids rework from building on unstable foundations. Every technique in scope — glow effects via `preFX.addGlow()`, smooth bar tweens via `scaleX`, particle bursts via `explode()`, floating text via BitmapText pools — has HIGH confidence from official Phaser documentation.
+The recommended approach is strict sequential step ordering driven by a single architectural dependency chain: orientation and canvas dimensions must be confirmed first, then the Phaser 3 migration verified, then the camera follow system established — and every subsequent system (spawning, background, HUD, totems, boss, minimap) is layered on top of that verified camera foundation. Attempting to parallelize steps before the camera is confirmed working is the primary delivery risk. The codebase has 305 references to `GAME.WIDTH=1080` and `GAME.HEIGHT=1920` — changing constants without incremental per-subsystem verification triggers simultaneous failures everywhere. Work through the class hierarchy from the bottom up, running the game and checking visually after each subsystem fix before moving to the next.
 
-The single most important risk is the existing per-frame `Graphics.clear()` pattern used in three hot paths (XP orbs, enemy HP bars, HUD fill bars). This pattern is already causing frame budget overruns at wave 5+ based on the performance analysis in PITFALLS.md. Any phase that touches these systems must fix the dirty-flag redraw pattern before adding additional visual complexity. The second risk is visual noise overload: adding individual effects in isolation without stress-testing all effects firing simultaneously. The orb color change from green to orange must happen early because green orbs are currently invisible against nebula backgrounds — this is an active gameplay clarity failure, not just a polish issue.
+The three critical risks are: (1) the portrait-to-landscape constant cascade affecting 305 reference sites, (2) every HUD element needing `setScrollFactor(0)` after center-lock camera is enabled (objects at world position 640,200 are invisible when the player is at world center 6400,3600), and (3) enemy spawn code using screen-space coordinates that will cluster all enemies at the world origin far from the player. Each risk has a well-documented prevention strategy with exact code patterns. The `phaser3-rex-plugins` compatibility with Phaser 3.90 is the only area of MEDIUM confidence and should be smoke-tested immediately after the package swap before any other work proceeds.
 
 ---
 
@@ -19,181 +19,183 @@ The single most important risk is the existing per-frame `Graphics.clear()` patt
 
 ### Recommended Stack
 
-The stack is locked: Phaser 4.0.0-rc.6, Vite 7.3.1, vanilla ES2022+. No new runtime dependencies should be added for this milestone. All UX techniques needed are available in Phaser 4's built-in API surface, including the FX pipeline (`preFX.addGlow()`, `postFX.addVignette()`), Tween Manager (`tweens.chain()`, `tweens.add()`), Particle Emitter (`add.particles()`, `explode()`), Camera effects (`shake()`, `flash()`), BitmapText, and the Layer API (`add.layer()`).
+The stack change is minimal. Swap `phaser@^4.0.0-rc.6` for `phaser@^3.90.0` and add `phaser3-rex-plugins@^1.80.19` for the virtual joystick. Vite 7.3.1 requires no changes. The migration removes two monkey-patches from `main.js` that worked around genuine Phaser 4 RC6 bugs: a `scene.start()` auto-stop patch (lines 33-39) and a `time.delayedCall()` patch (lines 42-52). Both must be removed — they cause double-stop bugs and broken timer behavior in Phaser 3. Moving back to Phaser 3 also restores `preFX`/`postFX` (glow, bloom, blur, shadow) which are absent in Phaser 4 and are required for Phase B (v2.1 FX polish).
 
-All listed APIs have been in Phaser since 3.60 and carry forward to Phaser 4 RC6 without breaking changes. RC6 is confirmed production-ready by the Phaser team.
+**Core technologies:**
+- `phaser@^3.90.0`: Game engine — latest and likely final Phaser 3 release; restores preFX/postFX; rexrainbow ecosystem requires >= 3.80; drop-in from 3.88; fixes Chrome 134 text rendering bug
+- `phaser3-rex-plugins@^1.80.19`: Virtual joystick — use standalone class import (`virtualjoystick.js`), not the plugin registry, for Phase A simplicity
+- `vite@^7.3.1`: Already installed, zero changes required
+- `JavaScript ES2022+`: No TypeScript migration; vanilla JS continues throughout
 
-**Core techniques (all zero install cost):**
-- `preFX.addGlow()` — enemy hit flash, pickup hover glow; isolates from existing elite/boss tints unlike `setTint()`
-- `scene.tweens.add()` with `scaleX` — smooth HUD bar transitions without per-frame GPU texture re-uploads
-- `scene.add.particles()` with `explode()` mode — weapon impact sparks, enemy death bursts; hard-cap `maxParticles` for mobile
-- `camera.shake()` / `camera.flash()` — calibrated to 1080x1920: 80ms/0.003 for bullet hits, 150ms/0.006 for HP damage, 300ms/0.012 for bombs
-- `scene.add.bitmapText()` pooled — floating damage numbers, no Canvas2D text rendering overhead
-- `add.layer()` at depth 200 — HUD containment guarantee for new elements; don't refactor existing HUD, apply to new additions only
-- `Graphics.generateTexture()` at preload — bake drop icons to GPU texture once; 10-20x cheaper than per-frame Graphics draws
-- `physics.world.pause()` for 40-80ms — hitstop on boss slams and bomb explosions only (2-4 events per session maximum)
-
-**ADD blend mode warning:** Limit to 1-2 emitters with ADD blend per scene. Each ADD emitter causes a WebGL batch flush, multiplying draw calls. Use NORMAL blend for death sparks, XP collect effects, and most particles.
-
-**Mobile performance ceiling:** 6-8 total active particle emitters, ~150 particles alive simultaneously, max 3 Graphics clear/redraw per frame.
-
----
+**Do NOT use:**
+- `phaser@^4.0.0-rc.6`: preFX/postFX removed; rexrainbow broken; two runtime bugs requiring monkey-patches
+- TileSprites sized to world dimensions (12800x7200): catastrophic VRAM usage; keep at 1280x720
+- `setScrollFactor(N)` alone for TileSprite parallax: broken with center-lock camera (Phaser issue #6128); use `setScrollFactor(0)` + manual `tilePositionX/Y` in update
 
 ### Expected Features
 
-Research against Survivor.io, Vampire Survivors, Brotato, and 20 Minutes Till Dawn confirms the following feature expectations for the genre.
+All Phase A features are mandatory P1 requirements — explicitly specified in `phase-a-prompt.md`. There are no optional or deferred items for v2.0.
 
-**Must have (table stakes — players leave without these):**
-- Orange/gold XP orbs — the current green blends with nebula backgrounds; this is a confirmed active failure, not a future polish item
-- Ground drop icons with distinct silhouettes — text labels are too small at 1080px portrait on a physical device; icon-first with color coding (red=HP, blue=shield, orange=utility) is genre standard
-- Enemy hit flash — brief white flash (80-100ms) confirming shots land; without it, weapons feel unresponsive
-- Health bar visible drain during sustained damage — critical for the twin laser; players cannot tell if the laser is working without real-time bar feedback
-- Kill confirmation — particle burst on enemy death; enemies must not simply disappear
-- Level-up card slide-in animation — cards should animate in from bottom with slight bounce; the static appearance breaks the reward feeling
+**Must have (table stakes — genre standard, absence makes game feel unfinished):**
+- Center-lock camera with smooth follow (lerp 0.08) + world bounds — VS-style genre standard; fixed-screen feel is jarring after Vampire Survivors established the pattern
+- 16:9 landscape orientation with device-rotate overlay — mobile users expect rotate prompt in portrait
+- World-space enemy spawning in a ring outside the camera viewport — enemies appearing on-screen is a fairness violation; the VS standard is always off-screen approach
+- 3-layer parallax starfield (procedurally generated TileSprites at 0.05/0.15/0.40 scroll factors) — single-speed background in open world looks flat
+- HUD redesigned for 1280x720 landscape, all elements `setScrollFactor(0)`
+- Boss warning indicator (screen-edge arrow) + camera zoom to 0.85 on boss spawn
+- Virtual joystick for mobile (rexrainbow VirtualJoystick, left-third placement, analog input)
 
-**Should have (differentiators — Star Assault can compete here):**
-- Laser weapon identity — twin laser beam with thickness variation, sustained glow on target while beam contacts, and health drain "tug" animation (shadow bar that trails the real bar with slight delay, the fighting-game pattern)
-- Zone atmosphere reinforcement — zone palette influencing XP orb tint and particle colors slightly (zone transitions are already a differentiator vs. genre; reinforce the identity)
-- Arena badge in HUD — small indicator for weekly challenge runs (seeded arena system is unique in the genre)
-- Floating damage numbers — optional but high impact; pooled BitmapText, shown on kill or crit, not every tick
+**Should have (primary differentiators — set Star Assault apart from VS and Survivor.io):**
+- Totem risk/reward stations (8-12 on map): proximity activation, 8-10s progress bar, spawn-surge difficulty during activation, powerful reward on completion — this is the primary v2.0 differentiator; VS and Survivor.io have no interactive risk/reward stations
+- Minimap (player position, totem state dots, boss indicator, world boundary) — VS and Survivor.io both lack minimap; adds navigation layer that makes totem-hunting decisions meaningful
+- DebugLogger singleton with game-metrics.json export — developer-experience differentiator enabling Claude Code self-diagnosis without manual bug descriptions
 
-**Defer (not essential for this milestone):**
-- Bottom stat bar redesign — remove or relocate; belongs in pause/results, not live HUD (current stat bar actively clutters and obscures gameplay)
-- Scrapyard shop UI (Chunk G from PRD v4) — complex layout; rexUI may be justified here but belongs in a separate milestone
-- Arena badge — low effort but deprioritized vs. gameplay clarity fixes
+**Defer to v2.1 / Phase B:**
+- Visual FX on totems (preFX glow shaders, rexrainbow particle rings) — requires preFX being available (yes in Phaser 3) but is polish, not gameplay
+- Zone-based nebula color variation in parallax layers
+- Totem reward animation polish (cinematic upgrade reveal)
+- Minimap totem pulse animation on approach
 
-**Confirmed anti-features (do not build):**
-- Text labels on ground drops (too small on mobile)
-- Damage numbers on every laser tick (visual noise; show on kill or slow-drain only)
-- HUD elements at screen center (obscures gameplay)
-- Real-time raw stat display during gameplay (players don't read it mid-combat)
-- Screen shake on every kill (accumulates to nausea; reserve for HP damage, bombs, boss attacks)
-
----
+**Intentional anti-features (do not build in v2.0):**
+- World terrain/obstacles: breaks enemy pathfinding, massive physics collision complexity, defeats the horde focus
+- Totem respawn with cooldown timers: exploit potential; permanent dormancy encourages exploration over camping
+- Enemy positions on minimap: unreadable noise with 100+ enemies; show only totems, player, boss
+- Multiple simultaneous active totems: multiplicative spawn difficulty is unbalanced and untested
 
 ### Architecture Approach
 
-The existing single-scene architecture is correct and should be preserved. All HUD elements live in GameScene with `setScrollFactor(0)` and high depth values. There is no benefit to splitting into a separate UIScene for this game — the HUD is tightly coupled to GameScene state and the `upgradePaused` mechanism already handles modal UX cleanly within one scene.
+The existing GameScene hub pattern and manager class structure is preserved. Five new files are created from scratch (`ParallaxBackground`, `TotemManager`, `Totem`, `Minimap`, `DebugLogger`). One file is fully replaced (`ScrollingBackground` → `ParallaxBackground` — architecturally incompatible; the old two-copy portrait scroll cannot be retrofitted). Six files require non-trivial modification (`constants.js`, `GameScene.js`, `GameScenePlayer.js`, `WaveManager.js`, `BossManager.js`, `HUD.js`). Five UI files need a mechanical `setScrollFactor(0)` audit only. The majority of the codebase (weapons, combat, XP, drops, audio, player stats, collisions) requires zero changes because those systems already operate in world-space coordinates.
 
-The game already correctly implements the shared Graphics object pattern for enemy HP bars (`this.enemyHPBars`) and the shared `aoeGraphics` pattern for weapon effects. The TwinLaser impact flare improvement slots into the existing `drawEffects(graphics, time)` extension point without architectural changes. The depth ordering is well-defined and should be followed for all new elements.
+**Major components:**
+1. `GameScene.js` (MODIFIED) — hub; camera/world bounds setup, new manager instantiations, `update()` wiring for totem and minimap
+2. `ParallaxBackground.js` (NEW) — 3 TileSprites at 1280x720 with `setScrollFactor(0)`; `tilePositionX/Y` driven manually in `update()` from `camera.scrollX/Y * factor`; created before all other game objects in `create()`
+3. `WaveManager.js` (MODIFIED) — `getEdgeSpawnPosition()` replaced with `camera.worldView`-based ring; all announcement text gets `setScrollFactor(0)`; bullet culling fixed to use worldView bounds
+4. `TotemManager.js` (NEW) — scatter placement at world-space positions; distance-based proximity detection (no physics overlap needed); `activeDifficultyBoost` scalar shared with WaveManager via scene namespace (avoids circular import)
+5. `Totem.js` (NEW) — Phaser.GameObjects.Sprite subclass; idle/activating/dormant state machine; screen-space progress bar (`setScrollFactor(0)`)
+6. `Minimap.js` (NEW) — Graphics overlay with `setScrollFactor(0)` at bottom-right; redraws per frame: player dot, color-coded totem dots, pulsing boss dot, world boundary rect
+7. `DebugLogger.js` (NEW) — singleton; intercepts `console.error/warn`; `window.debugLog` global; 2s performance monitor; localStorage flush on `beforeunload`; game-metrics.json on session end
+8. `BossManager.js` (MODIFIED) — world-space spawn offset from `camera.worldView`; `camera.zoomTo(0.85, 1000)` on spawn, `zoomTo(1.0, 500)` on death; `shutdown()` hook resets zoom immediately
 
-**Major components and their responsibilities:**
-1. **HUD** (`src/systems/HUD.js`) — Shield/health/XP bars, boss bar, score; must switch fill bar animation from per-frame redraw to scaleX tween with dirty-flag guard
-2. **XPManager** (`src/systems/XPManager.js`) — Orb rendering (switch to orange), magnet trail (update line color), orb pool management
-3. **GroundDropManager** (`src/systems/GroundDropManager.js`) — Replace text labels with `generateTexture`-based sprite icons from a preloaded drops atlas; max 12 drops, per-drop Graphics for animations is appropriate at this count
-4. **WeaponManager / TwinLaser** (`src/weapons/TwinLaser.js`) — Add impact flare via `drawEffects()` extension; add sustained glow on target via `preFX.addGlow()`; throttle any floating text to kill events only
-5. **FloatingTextManager** (NEW: `src/systems/FloatingTextManager.js`) — Pooled BitmapText (12-15 pre-allocated objects); replaces ad-hoc `showFloatingText()` tween-destroy pattern for high-frequency sources
-6. **PreloadScene** (`src/scenes/PreloadScene.js`) — Add `generateTexture()` calls for drop icons and bitmap font loading (`loadBitmapFont`)
-
-**Key depth assignments to maintain:**
-- Background: 0-2, Enemies: 4, Player: 5, Drops: 8-9, Weapon FX: 15, Enemy HP bars: 50, HUD: 99-101, Floating text: 200, Modal overlays: 300-400
-
-**Build order for this milestone (dependency-ordered):**
-1. PreloadScene texture generation (drop icons, bitmap font)
-2. HUD dirty-flag optimization + layout changes
-3. XPManager orb color change (orange) + magnet trail color
-4. GroundDropManager icon sprites replacing text labels
-5. TwinLaser visual feedback (impact flares, sustained glow, health drain animation)
-6. FloatingTextManager pool (replaces ad-hoc text creation for all high-frequency sources)
-
----
+**Universal rules:**
+- `setScrollFactor(0)` is mandatory for all HUD/UI/overlay objects — world objects must NOT call it
+- All spawn calculations use `camera.worldView` (accounts for zoom), never `GAME.WIDTH/HEIGHT`
+- WaveManager and TotemManager communicate via `scene.totemManager.activeDifficultyBoost` on the shared scene namespace — no direct imports between managers
+- TileSprites at 1280x720 only; parallax via manual `tilePosition` update, not `scrollFactor` on the TileSprite itself
 
 ### Critical Pitfalls
 
-1. **Per-frame Graphics.clear() redraw degradation** — The three hot paths (XP orbs at 4 fillCircle/orb, enemy HP bars at 4 fillRect/enemy, HUD fill bars at 2 fillRoundedRect/frame) are the highest-risk performance issue in the codebase. At wave 5+ with 20 enemies and 15 orbs, this can push render time from 3ms to 45ms. Fix: add dirty-flag guard to HUD bars (only redraw when ratio changes), switch to `scaleX` tween for shield/HP bars, add viewport culling for orbs. Do not add any additional Graphics-based effects on top of the existing load without first profiling.
+1. **Two Phaser 4 monkey-patches must be removed (CRITICAL)** — `main.js` lines 33-39 patch `ScenePlugin.prototype.start` and lines 42-52 patch `Clock.prototype.delayedCall` to fix Phaser 4 RC6 bugs. These patches cause double-stop and broken timer behavior in Phaser 3. Remove both as the absolute first code change after the package swap.
 
-2. **setTimeout audio leak across scene transitions** — `ProceduralMusic` uses raw `setTimeout` which survives Phaser scene shutdown. Each game-over-then-restart session accumulates orphaned Web Audio nodes. Fix: implement `ProceduralMusic.stop()` with `clearTimeout(this.timerId)` + node disconnection; call it in `GameScene.shutdown()`; add `this.scene.events.once('shutdown', () => this.stop(), this)` as safety net. This must be fixed before any audio work.
+2. **Portrait constants cascade (CRITICAL)** — 305 references to `GAME.WIDTH=1080, GAME.HEIGHT=1920` throughout the codebase. Changing constants without incremental per-subsystem verification triggers simultaneous failures everywhere. Fix in strict order: game config → player spawn → background → wave spawning → HUD. Run the game and visually verify after each subsystem before proceeding to the next.
 
-3. **Visual noise overload during dense waves** — Each effect looks good in isolation but all simultaneously (hit flashes, particle bursts, zone crossfades, floating text, screen shake) can destroy situational awareness. Rules: shake only on HP damage/bombs/boss; max 8px displacement with diminishing falloff; floating text capped at 6-8 simultaneously; death chain kills must NOT stack additional shake; zone crossfades must not coincide with boss phase transitions.
+3. **HUD elements in world space after camera follow (CRITICAL)** — any `scene.add.text/graphics/image` without `setScrollFactor(0)` positioned at screen coords (e.g., `640, 200`) will exist at world position 640,200. With the player at world center (6400,3600), these objects are completely off-screen. Every HUD element needs `setScrollFactor(0)` added. Reference pattern: `AAXBossHUD.js` lines 11-12 already do this correctly.
 
-4. **Floating text from high-frequency sources** — TwinLaser fires every 100ms. Showing floating text per tick = 10 text objects/second per enemy in beam = visible GC pressure and unreadable screen. The `showFloatingText()` pattern (create-tween-destroy) is correct for infrequent events but must be throttled at high-frequency sources. TwinLaser should show text only on kill. FloatingTextManager with BitmapText pool is the correct long-term fix.
+4. **Enemy spawn at world origin (CRITICAL)** — `WaveManager.getEdgeSpawnPosition()` uses `GAME.WIDTH/HEIGHT` as spawn boundaries. After open world conversion, this places all enemies in the top-left 1280x720 pixels of the 12800x7200 world — far off-screen from the player at world center. Replace entirely with `camera.worldView`-based elliptical ring calculation. Also fix enemy bullet culling in `GameScene.fireEnemyBullet()` (same screen-coordinate bug).
 
-5. **Kill logic inconsistency (AoE weapons miss score/streak/drops)** — Confirmed in CONCERNS.md: TwinLaser, BlackHole, and Bomb kills do not increment kill streak, score, or trigger ground drops. The `killStreak` upgrade is effectively broken for AoE builds. Fix: extract `killEnemy(scene, enemy, killerType)` to a shared `CombatUtils.js` before any phase adds more kill sources. This is a prerequisite for any phase touching kill feedback.
+5. **TileSprite parallax — tilePosition vs scrollFactor (HIGH)** — using `setScrollFactor(0.05)` on a TileSprite moves the object's rendered position, not the texture offset. Result: solid dark rectangles drifting across the screen, not scrolling star textures. Correct pattern: `setScrollFactor(0)` on all TileSprite layers, then in `update()`: `bgFar.tilePositionX = camera.scrollX * 0.05`. Keep TileSprites at 1280x720, never world-sized.
+
+6. **Camera zoom invalidates worldView spawn ring (HIGH)** — when `camera.zoomTo(0.85)` fires on boss spawn, `camera.worldView.width` expands to ~1506px (1280/0.85). Spawn ring code using canvas dimensions (1280x720) will place enemies inside the visible area during boss fights. Always use `camera.worldView.width/height` for all spawn boundary calculations — worldView already accounts for current zoom.
 
 ---
 
 ## Implications for Roadmap
 
-The research clearly supports a 4-phase structure ordered by dependencies and risk. Each phase has a coherent deliverable that is testable in isolation.
+Feature dependencies create a strict ordering enforced by the architecture: landscape dimensions must be confirmed before camera work; camera must be confirmed before spawning, background, and HUD work; DebugLogger should be instantiated before all other managers to capture early errors; Minimap depends on TotemManager existing. No phase can safely start until the preceding phase is verified working.
 
-### Phase 1: HUD Foundations and XP Orb Clarity
+### Phase 1: Phaser 3 Migration + Landscape Foundation
 
-**Rationale:** XP orbs being invisible against backgrounds is an active gameplay failure, not a future polish item. HUD bar dirty-flag optimization must happen before adding effects on top. These are the highest-impact, lowest-risk changes and unblock everything downstream.
+**Rationale:** Nothing else works until Phaser 4 → Phaser 3 is confirmed and canvas dimensions are correct. The two monkey-patches in `main.js` must be removed first, and the rexrainbow plugin must be smoke-tested for Phaser 3.90 compatibility before any other work begins.
+**Delivers:** Game loads on Phaser 3.90 with no console errors; player visible on 1280x720 canvas; orientation lock active; VirtualJoystick instantiates without throwing; both Phaser 4 patches removed.
+**Addresses:** Canvas dimension foundation for all subsequent features; rexrainbow plugin registration; Phaser 3 API compatibility
+**Avoids:** Phaser global namespace missing (Pitfall 1); rexrainbow root import failure (Pitfall 8); portrait constants cascade starting with game config first
+**Files:** `package.json`, `main.js` (remove patches, optional rex plugin registration), `config/constants.js` (1280x720 + WORLD object), `index.html` (orientation meta)
 
-**Delivers:** Orange XP orbs (with magnet trail color update and HUD accent color update — all three must change together), HUD fill bar `scaleX` tween with dirty-flag guard (eliminates per-frame redraw on static bars), stat bar removal or relocation from bottom of screen, Layer-based HUD containment for new elements.
+### Phase 2: Camera Follow + World Bounds
 
-**Features from FEATURES.md:** Orange/gold orbs (table stakes), HUD layout cleanup (anti-feature removal), level indicator near XP bar.
+**Rationale:** Center-lock camera is the architectural keystone. Every subsequent feature reads from `camera.worldView`. This phase must be verified in isolation before building on top of it — the camera is the foundation everything else assumes.
+**Delivers:** Player spawns at world center (6400, 3600); camera follows with lerp 0.08; player stops at all four world edges; no black space visible beyond world boundary.
+**Addresses:** Center-lock camera with smooth follow (table stakes); world bounds; player-at-center start position
+**Avoids:** Physics/camera bounds mismatch (Pitfall 6 — both `physics.world.setBounds` and `cameras.main.setBounds` must be set); player spawning at old portrait position off-screen
+**Files:** `GameScene.js` (camera setup), `GameScenePlayer.js` (world center spawn)
 
-**Pitfalls to avoid:** Graphics.clear() redraw (fix dirty-flag before adding complexity), visual consistency (all three orb color references must update together or theme breaks — PITFALLS.md "Looks Done But Isn't" checklist item #1).
+### Phase 3: HUD Audit + Landscape Layout
 
-**Research flag:** Standard patterns — no additional research needed. All techniques are HIGH confidence.
+**Rationale:** Must happen before parallax and spawning are tested, because HUD bugs and spawn bugs produce confusingly similar visual symptoms (things off-screen). Isolating HUD correctness first gives clean visual feedback during spawn testing.
+**Delivers:** All HUD elements stay fixed on screen as player moves to all four world corners. Health, XP, wave info, boss bar all correctly positioned for 1280x720 landscape. No HUD element drifts.
+**Addresses:** Landscape-adapted HUD layout (table stakes); `setScrollFactor(0)` correctness across all UI
+**Avoids:** HUD elements in world space (Pitfall 5); UI drift after camera follow; announcement text and damage vignette flying off-screen
+**Files:** `HUD.js`, `WaveManager.js` (announce text + scrollFactor), `GameScene.js` (dev overlay, vignette, fireEnemyBullet bounds), `PauseMenu.js`, `UpgradeCardUI.js`, `DialogueOverlay.js`, `ScrapyardPanel.js`, `AAXBossHUD.js`
 
----
+### Phase 4: Parallax Starfield Background
 
-### Phase 2: Ground Drop Icon System
+**Rationale:** Replaces the portrait-only `ScrollingBackground` which is architecturally incompatible with center-lock camera. Pure visual feature with no downstream dependencies — safe to build in isolation after camera is confirmed, before tackling spawning complexity.
+**Delivers:** 3-layer procedurally generated starfield with correct depth parallax in all four directions as player moves. `ScrollingBackground` fully removed and replaced.
+**Addresses:** Parallax background (table stakes); procedurally generated starfield (differentiator)
+**Avoids:** ScrollingBackground incompatibility (Pitfall 4); TileSprite scrollFactor vs tilePosition (Pitfall 7); world-sized TileSprite memory trap; texture non-power-of-two for WebGL GL_REPEAT
+**Files:** `ParallaxBackground.js` (new), `GameScene.js` (swap bg manager, remove ScrollingBackground import)
 
-**Rationale:** Drop text labels are confirmed unreadable at 1080px portrait on device. Icon system requires PreloadScene `generateTexture()` setup which is a prerequisite for other visual work. This phase has a clear deliverable and bounded scope.
+### Phase 5: World-Space Enemy Spawning
 
-**Delivers:** 6 drop type icons (Heart, Shield, Bomb, Magnet, Boost, EliteShard) generated via `generateTexture()` at preload time, rendered as sprites from a baked texture rather than per-frame Graphics draws, with bob animation and collect flash. Touch targets verified at 88px minimum on physical device.
+**Rationale:** Depends on the confirmed camera from Phase 2 to access `camera.worldView`. Must come after HUD audit (Phase 3) so visual verification during spawning testing is unambiguous. Fixing spawning is the last step needed before a fully playable open-world game session.
+**Delivers:** Enemies spawn from all four sides relative to player's current position at any world location. Enemy bullet culling uses worldView bounds. Enemies visible at wave 1 regardless of player position.
+**Addresses:** World-space enemy spawning (table stakes); bullet lifetime management
+**Avoids:** Enemy spawn at world origin (Pitfall 3); bullet culling using screen coords; spawn ring broken during camera zoom (Pitfall 9 — use `camera.worldView.width/height` always)
+**Files:** `WaveManager.js` (getEdgeSpawnPosition rewrite + off-screen cull fix), `GameScene.js` (fireEnemyBullet bounds check), `GameSceneDevTools.js` (sandbox spawn positions)
 
-**Features from FEATURES.md:** Icon-first design (table stakes), color coding by category (red=HP, blue=shield, yellow=utility), distinct silhouettes for accessibility.
+### Phase 6: DebugLogger Singleton
 
-**Architecture from ARCHITECTURE.md:** Per-drop Graphics + tween pattern is correct at max 12 drops; switch the icon from `add.text()` label to `add.image()` from baked texture atlas.
+**Rationale:** No feature dependencies — can be built at any point. Placed here (after core gameplay loop works) so its first major function is capturing totem and boss events in Phases 7-9. Building before totems means it captures totem initialization errors.
+**Delivers:** `window.debugLog` accessible in browser devtools; `console.error/warn` intercepted and structured; 2s performance monitor with FPS warnings; game-metrics.json written on session end; localStorage flush on `beforeunload`; in-memory fallback if localStorage throws.
+**Addresses:** Diagnostic logging system (P1 dev tooling); game-metrics.json; performance monitor
+**Avoids:** localStorage mobile crash (Pitfall 10 — wrap all writes in try/catch using ArenaManager.js pattern as reference); DebugLogger instantiated too late to capture startup errors (must be first in `GameScene.create()`)
+**Files:** `DebugLogger.js` (new), `GameScene.js` (instantiate as very first manager in `create()`)
 
-**Pitfalls to avoid:** Verify icons are legible at actual mobile resolution (not just browser DevTools) — PITFALLS.md "Looks Done But Isn't" checklist item #2.
+### Phase 7: Totem System
 
-**Research flag:** Standard patterns — `generateTexture()` approach is HIGH confidence. Asset creation (icon shapes) requires design decisions outside research scope.
+**Rationale:** Requires open world (Phase 2) for world-space positions. Benefits from DebugLogger (Phase 6) for activation event capture. This is the highest-complexity new feature and the primary v2.0 differentiator — it earns its own dedicated phase.
+**Delivers:** 8-12 totems placed across the world; proximity detection at 200px radius; 8-10s activation progress bar (screen-space, `setScrollFactor(0)`); 2x spawn-surge difficulty during activation; one of 6 reward types on completion; totem goes dormant after use (grey, no respawn per session).
+**Addresses:** Totem risk/reward system (primary differentiator); WaveManager spawn boost integration
+**Avoids:** Circular import between TotemManager and WaveManager (communicate via `scene.totemManager.activeDifficultyBoost` on shared scene namespace); totem progress bar in world space (must be `setScrollFactor(0)`); multiple simultaneous active totems (out of scope per anti-features)
+**Files:** `TotemManager.js` (new), `Totem.js` (new), `WaveManager.js` (activeDifficultyBoost read), `GameScene.js` (wire manager + update loop)
 
----
+### Phase 8: Minimap
 
-### Phase 3: Weapon Visual Feedback (TwinLaser Polish + Enemy Hit Flash)
+**Rationale:** Depends on TotemManager (Phase 7) existing to show totem position dots. Pure UI overlay — the last major visual feature before the boss system cleanup. Uses Graphics overlay approach, not a second Phaser camera, to avoid the full-scene re-render performance trap.
+**Delivers:** Bottom-right minimap: world boundary rect, player dot (always centered on minimap when at world center), totem dots (green=ready, yellow=activating, grey=dormant), pulsing red boss dot when active.
+**Addresses:** Minimap navigation aid (differentiator); totem position awareness
+**Avoids:** Minimap second camera rendering all world objects (severe FPS hit — use Graphics overlay instead); minimap player dot at fixed center instead of correctly scaled to world position
+**Files:** `Minimap.js` (new), `GameScene.js` (wire update)
 
-**Rationale:** Hit confirmation is a table-stakes genre requirement. The twin laser's "invisible" damage feel is a known issue: no per-tick visual change makes players doubt the weapon is working. This phase depends on weapon architecture being stable (WeaponManager `drawEffects()` pattern) and orb system being stable.
+### Phase 9: Boss System World-Space + Virtual Joystick
 
-**Delivers:** Enemy hit flash via `preFX.addGlow()` (white, 60ms, yoyo tween — NOT `setTint()` to avoid conflicts with elite gold and boss tints), twin laser sustained glow on target while beam contacts, health drain "tug" animation on enemy HP bars during laser beam contact, 2-particle cyan spark per laser tick via `hitParticles.emitParticleAt()`, kill confirmation particle burst (5-8 colored particles matching enemy type), hitstop (`physics.world.pause()` for 60ms) on boss slams and bomb explosions only.
-
-**Features from FEATURES.md:** Hit confirmation (table stakes), health bar drain for laser (table stakes), laser weapon identity via sustained glow (differentiator), kill confirmation particle burst (table stakes).
-
-**Architecture from ARCHITECTURE.md:** TwinLaser `drawEffects()` extension point, `preFX` for all sprites, shared `aoeGraphics` for impact flare ring rendering.
-
-**Pitfalls to avoid:** ADD blend mode limit (1-2 emitters maximum), floating text throttle on TwinLaser (kill events only, never per tick), closure-per-bullet GC (review during weapon code changes), kill logic inconsistency — extract `killEnemy()` to CombatUtils.js as prerequisite so kill streak and drops work for TwinLaser kills.
-
-**Research flag:** Standard patterns — HIGH confidence. The TwinLaser "drain animation" health bar tug pattern (shadow bar with slight delay) is MEDIUM confidence — it is an established fighting-game technique but specific Phaser implementation requires design judgment during execution.
-
----
-
-### Phase 4: Floating Text System and Combat Feedback Polish
-
-**Rationale:** Floating text touches all other systems and must come last. It is the integration layer that ties together damage numbers from weapon hits, "+HP" from drop pickups, "SHIELD DOWN!" from HUD events, and level-up feedback. Building the pool before the systems that use it creates orphaned infrastructure; building it after means all systems already have stable hook points.
-
-**Delivers:** `FloatingTextManager` with BitmapText pool (12-15 pre-allocated objects), replacing all ad-hoc `showFloatingText()` tween-destroy calls for high-frequency sources. Bitmap font asset added to PreloadScene. Floating text capped at 8 simultaneously visible (queue overflow discards oldest). Kill streak counter fix for AoE weapons (requires CombatUtils.js from Phase 3 prerequisite). Level-up card slide-in animation polish (bottom-up with slight bounce, matching Survivor.io pattern). Boss HP full-restore indicator for Horn Mode ("FULL RESTORE" text + dramatic sfx).
-
-**Features from FEATURES.md:** Floating damage numbers (should-have), level-up card animation polish (table stakes), boss feedback clarity.
-
-**Architecture from ARCHITECTURE.md:** FloatingTextManager is new but slots into existing `showFloatingText()` call sites; BitmapText pool at depth 200 matches existing floating text depth convention.
-
-**Pitfalls to avoid:** Per-frame text creation (BitmapText pool eliminates this), text at wrong depth (depth 200 established), emoji icons in HUD (replace with sprite-based or Unicode-drawn icons for cross-platform consistency — iOS vs Android emoji rendering diverges).
-
-**Research flag:** BitmapText pool implementation is HIGH confidence. Bitmap font asset sourcing (Hiero/Shoebox workflow) is MEDIUM confidence — research documented the approach but asset creation has not been validated in this specific project setup.
+**Rationale:** Boss system changes (world-space spawn, camera zoom, warning indicator) are grouped with virtual joystick as final polish on existing systems. Placed last so the camera zoom interaction with spawn ring (Pitfall 9) can be verified against a fully stable spawning system.
+**Delivers:** Boss spawns in world space relative to player position (not hardcoded y=-220); camera zooms to 0.85 on boss spawn and restores to 1.0 on death; `shutdown()` hook resets zoom immediately on scene restart; screen-edge warning arrow; virtual joystick in left third for mobile with analog force input.
+**Addresses:** Boss world-space spawn + warning indicator (table stakes); camera zoom drama (differentiator); touch input in landscape (table stakes)
+**Avoids:** Boss spawning at world origin; camera zoom state persisting across restarts (shutdown hook required); spawn ring broken during boss zoom — use `camera.worldView` (Pitfall 9); old portrait boss entry from `y=-220` hardcoded
+**Files:** `BossManager.js`, `GameScene.js` (shutdown zoom reset, VirtualJoystick create), relevant boss entity files
 
 ---
 
 ### Phase Ordering Rationale
 
-- Phase 1 before Phase 2: HUD dirty-flag optimization removes render pressure before icon system adds new draw calls. Orb color establishes the color palette that informs icon color coding.
-- Phase 2 before Phase 3: Icon system establishes `generateTexture()` workflow in PreloadScene, which Phase 3's weapon effects may reuse. More importantly, drop system must be stable before weapon kills trigger drop spawns with visual feedback.
-- Phase 3 before Phase 4: FloatingTextManager hook points (weapon kill events, enemy death) must be stable before building the pool that serves them. CombatUtils.js (Phase 3 prerequisite) must exist before Phase 4 wires floating text to kill events.
-- All phases: Per-frame Graphics redraw issues are addressed within the phase that first touches each system. Do not defer optimization to a separate "performance pass" — the optimization is the prerequisite for adding more complexity.
+- **Phases 1-2 are immovable.** Everything in Phases 3-9 either reads from `camera.worldView`, uses 1280x720 canvas coordinates, or depends on Phaser 3 APIs. No later phase can start without these confirmed working.
+- **Phase 3 (HUD) before Phase 5 (spawning)** isolates two classes of "things off-screen" bugs so each can be diagnosed and verified independently.
+- **Phase 4 (parallax) between HUD and spawning** is a contained visual feature with no downstream dependencies — a clean win that adds depth to the game world before spending effort on gameplay mechanics.
+- **Phase 6 (DebugLogger) before Phase 7 (totems)** ensures totem activation events and errors are captured from the first moment of totem development.
+- **Phase 7 (totems) before Phase 8 (minimap)** — minimap reads `scene.totemManager.totems` directly; it cannot be built without the totem data structure existing.
+- **Phase 9 (boss + joystick) last** — boss camera zoom interacts with spawn ring calculations; better to have all other systems stable before introducing the zoom variable.
 
 ### Research Flags
 
-Phases with standard patterns (skip research-phase):
-- **Phase 1:** All techniques HIGH confidence. Orb color change and dirty-flag optimization are well-documented Phaser patterns.
-- **Phase 2:** `generateTexture()` approach HIGH confidence. Icon asset creation is a design decision, not a research question.
-- **Phase 3:** `preFX.addGlow()` and particle patterns HIGH confidence. Health drain "tug" animation is MEDIUM — implementation details need design judgment during execution but the pattern is established.
+Phases needing careful validation at implementation start:
+- **Phase 1:** rexrainbow + Phaser 3.90 exact runtime compatibility is MEDIUM confidence. Create a throwaway `TestScene` that instantiates `VirtualJoystick` immediately after `npm install`. If it throws, investigate before any other work. Also verify Phaser 3.90 orientation lock syntax (`Phaser.Scale.LANDSCAPE` vs Phaser 4 `forceOrientation` syntax).
+- **Phase 7:** Totem reward integration into the existing `upgradeManager` — `grantTotemReward()` does not yet exist; verify the upgrade card display flow will not conflict with wave-triggered upgrade cards before designing the dispatch interface.
 
-Phases that may benefit from targeted research during planning:
-- **Phase 4:** Bitmap font asset pipeline (Hiero/Shoebox to Phaser `loadBitmapFont`) has not been validated in this project's Vite build setup. Recommend a 30-minute spike on font loading before committing to BitmapText as the implementation approach. If font pipeline proves difficult, pooled `add.text()` objects with content change throttling are an acceptable fallback.
+Phases with well-documented standard patterns (low research risk):
+- **Phase 2:** `camera.startFollow()` + `setBounds()` is core Phaser 3 API unchanged since 3.0 — HIGH confidence
+- **Phase 5:** Enemy spawn ring from `camera.worldView` — exact code patterns provided in both ARCHITECTURE.md and PITFALLS.md — HIGH confidence
+- **Phase 6:** DebugLogger — pure browser JS singleton, no library dependencies — HIGH confidence
+- **Phase 8:** Minimap as Graphics overlay — chosen approach avoids the second-camera performance trap entirely; well-documented pattern — HIGH confidence
 
 ---
 
@@ -201,53 +203,49 @@ Phases that may benefit from targeted research during planning:
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | HIGH | All APIs verified against official Phaser 4 RC6 docs and Phaser 3.60 changelog. No version compatibility issues identified. |
-| Features | HIGH | Genre analysis based on direct play of Survivor.io, Vampire Survivors, Brotato, 20 Minutes Till Dawn. Green orb vs. nebula background failure is confirmed live in the codebase, not inferred. |
-| Architecture | HIGH | Grounded in direct codebase analysis (existing HUD.js, XPManager.js, TwinLaser.js, WeaponManager.js reviewed). Build order is derived from actual dependency analysis, not guesswork. |
-| Pitfalls | HIGH | Most pitfalls cross-referenced against the codebase's own CONCERNS.md. Performance figures (3ms → 45ms Graphics degradation) sourced from documented Phaser community cases. |
+| Stack | HIGH | Phaser 3.90 APIs verified against official docs and release notes; rexrainbow import paths confirmed; gap: rexrainbow 1.80.x + Phaser 3.90 exact runtime compatibility is MEDIUM |
+| Features | HIGH | All Phase A features explicitly specified in phase-a-prompt.md; genre analysis confirms table-stakes classifications; totem mechanic confirmed via Megabonk reference game analysis |
+| Architecture | HIGH | Derived from direct audit of actual codebase source files with line-number verification; component boundaries and data flow verified against real code; one conflict noted between ARCHITECTURE.md and STACK.md/PITFALLS.md on TileSprite approach (resolved below) |
+| Pitfalls | HIGH | All critical pitfalls grounded in actual file contents with verified line numbers; Phaser bug tracker and community forum references; not speculative |
 
 **Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- **Bitmap font asset pipeline:** Loading `.fnt`/`.xml` format bitmap fonts in a Vite build has not been validated in this project. Validate the import/load path before Phase 4 implementation.
-- **Physical device testing:** Drop icon readability and touch target size (88px minimum) must be verified on an actual Android device, not just Chrome DevTools device emulation. DevTools scaling does not accurately represent physical pixel density.
-- **TwinLaser "tug" animation exact implementation:** The health bar shadow-bar pattern is an established fighting-game convention but the specific Phaser implementation (second Graphics object trailing the first, or a tween offset approach) needs a small design spike during Phase 3 planning.
-- **WarpStrike invulnerability gap:** Confirmed bug from PITFALLS.md — WarpStrike teleports player into enemy cluster with no invulnerability window. This is a gameplay bug that should be tracked separately from UX polish but will be encountered during Phase 3 weapon work.
-- **Kill logic consolidation:** Extracting `killEnemy()` to CombatUtils.js is a prerequisite called out in Phase 3, but the exact refactor scope (which of the 4 kill paths need consolidation, test coverage required) needs scoping during Phase 3 planning.
+- **rexrainbow 3.90 runtime compatibility:** Immediately after `npm install`, create a minimal `TestScene` that instantiates `VirtualJoystick`. If it errors, pin to a specific Phaser 3 minor that is confirmed compatible before proceeding with any other feature work.
+
+- **TileSprite parallax approach conflict (resolved):** ARCHITECTURE.md Pattern 4 uses `setScrollFactor(N)` directly on TileSprites; STACK.md and PITFALLS.md correctly say use `setScrollFactor(0)` + manual `tilePositionX/Y`. The ARCHITECTURE.md code sample is incorrect. **Use the tilePosition approach confirmed in STACK.md and PITFALLS.md** — this is validated by Phaser issue #6128 and official TileSprite documentation. All implementation must follow this pattern.
+
+- **Phaser 3.90 orientation lock syntax:** STACK.md rates this MEDIUM. The `forceOrientation: 'landscape'` shown in `phase-a-prompt.md` is Phaser 4 syntax. Phaser 3 uses `orientation: Phaser.Scale.LANDSCAPE` or `orientationchange` event handling. Verify against `Phaser.Scale.ScaleManager` docs for 3.90 before Phase 1 implementation.
+
+- **Upgrade card integration for totem rewards:** `upgradeManager.grantTotemReward()` does not yet exist. Before Phase 7 implementation, read `UpgradeManager.js` and `UpgradeCardUI.js` to understand the card display flow and ensure the totem reward dispatch does not conflict with wave-triggered upgrade card presentations.
 
 ---
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- Phaser FX System Documentation — `preFX`/`postFX` glow, vignette, all 15 shaders. https://docs.phaser.io/phaser/concepts/fx
-- Phaser FX Changelog v3.60 — Complete list of effects added. https://github.com/phaserjs/phaser/blob/v3.60.0/changelog/3.60/FX.md
-- ParticleEmitter API — maxParticles, explode(), frequency, viewBounds, blendMode behavior. https://docs.phaser.io/api-documentation/class/gameobjects-particles-particleemitter
-- Phaser Tweens Concepts — chain(), stagger, easing equations. https://docs.phaser.io/phaser/concepts/tweens
-- Phaser Graphics API — fillRoundedRect, fillGradientStyle, generateTexture. https://docs.phaser.io/phaser/concepts/gameobjects/graphics
-- Phaser Camera Shake Effect — shake/flash/zoom built-in effects. https://photonstorm.github.io/phaser3-docs/Phaser.Cameras.Scene2D.Effects.Shake.html
-- Phaser 4.0 RC6 Release Notes — RC6 is final RC, production-ready. https://phaser.io/news/2025/12/phaser-v4-release-candidate-6-is-out
-- BitmapText API — batching advantage over Text confirmed. https://docs.phaser.io/api-documentation/class/gameobjects-bitmaptext
-- Layer API — Layer as HUD container. https://docs.phaser.io/api-documentation/class/gameobjects-layer
-- Phaser official health bar examples — per-entity vs shared graphics pattern. https://phaser.io/examples/v3.85.0/game-objects/graphics/view/health-bars-demo
-- Existing codebase: `src/systems/HUD.js`, `src/systems/XPManager.js`, `src/systems/GroundDropManager.js`, `src/scenes/GameScene.js`, `src/weapons/TwinLaser.js`, `src/systems/WeaponManager.js` — direct code analysis
-- `.planning/codebase/CONCERNS.md` — primary source for existing known bugs and performance bottlenecks
+- Phaser v3.90 Release (phaser.io/news/2025/05/phaser-v390-released) — drop-in from 3.88; last Phaser 3 release; Chrome 134 text fix confirmed
+- Phaser 3 vs 4 Breaking Changes (phaser.io/news/2024/11/phaser-v387-and-v400-released) — preFX/postFX removed in v4; Filter system; `setTintFill` unchanged; coordinate orientation change
+- Phaser FX Docs (docs.phaser.io/phaser/concepts/fx) — full preFX/postFX method list for Phase B planning
+- Phaser TileSprite Docs (docs.phaser.io/phaser/concepts/gameobjects/tile-sprite) — size to canvas not world; tilePosition scroll pattern; power-of-two textures for WebGL GL_REPEAT
+- Phaser Minimap Camera Example v3.85 (phaser.io/examples/v3.85.0/camera/view/minimap-camera) — `cameras.add()` + `setZoom()` pattern validated
+- Phaser Cameras API Docs (docs.phaser.io/phaser/concepts/cameras) — `startFollow`, `setBounds`, `worldView`, `zoomTo` API
+- phaser3-rex-plugins on npm (npmjs.com/package/phaser3-rex-plugins) — v1.80.19; requires Phaser >= 3.80.0
+- rexrainbow VirtualJoystick docs (rexrainbow.github.io/phaser3-rex-notes/docs/site/virtualjoystick/) — exact import paths and config confirmed
+- Phaser 4 Rendering Concepts (phaser.io/tutorials/phaser-4-rendering-concepts) — Filter system replaces preFX/postFX; confirms reason for migration
+- Codebase direct audit — constants.js, WaveManager.js, ScrollingBackground.js, GameScenePlayer.js, AAXBossHUD.js, ArenaManager.js, main.js — all pitfalls grounded in actual source with line numbers
 
 ### Secondary (MEDIUM confidence)
-- Phaser optimization guide (2025) — object pooling, canvas sizing, rendering method selection. https://phaser.io/news/2025/03/how-i-optimized-my-phaser-3-action-game-in-2025
-- Phaser community — HUD scene launch patterns. https://phaser.discourse.group/t/hud-scene-multiple-scenes/6348
-- Phaser community — Graphics rendering performance degradation (3ms → 45ms documented case). https://phaser.discourse.group/t/rendering-performance-problem/11069
-- Mobile WebGL performance budget. https://gamedevjs.com/articles/best-practices-of-optimizing-game-performance-with-webgl/
-- Bishop Games — Visual clarity and brightness hierarchy in games. https://www.linkedin.com/pulse/mastering-visual-clarity-gaming-bishop-games
-- Screen shake design analysis. http://www.davetech.co.uk/gamedevscreenshake
-- Web Audio autoplay policy — Phaser UNLOCKED event. https://blog.ourcade.co/posts/2020/phaser-3-web-audio-best-practices-games/
-- Genre reference: Survivor.io, Vampire Survivors, Brotato, 20 Minutes Till Dawn — direct play analysis
+- Phaser GitHub Issue #6128 (github.com/photonstorm/phaser/issues/6128) — scrollFactor parallax position bug with center-lock camera; workaround validated via community; confirms tilePosition approach is required
+- TileSprite large-world rendering on mobile — community reports of WebGL NPOT/size limits on older devices; not in official Phaser docs
+- rexrainbow 1.80.x + Phaser 3.90 exact runtime compatibility — expected compatible (>= 3.80 required per docs); not exhaustively tested against 3.90 specifically
 
-### Tertiary (LOW confidence)
-- Phaser Optimization Tips (2025) — blend mode batch flush, Canvas vs WebGL on mobile. https://franzeus.medium.com/how-i-optimized-my-phaser-3-action-game-in-2025-5a648753f62b (paywalled, could not fully verify)
-- PhaserFX library — Phaser 4 RC6 compatibility not confirmed; not recommended for use
+### Reference games analyzed
+- Vampire Survivors (Steam) — center-lock camera, world-space spawning, VS-style genre patterns confirmed
+- Survivor.io (habby.com) — UX/weapon systems reference; no minimap confirmed
+- Megabonk (Steam) — totem/shrine risk-reward design; spawn-surge difficulty scaling mechanics confirmed
 
 ---
-*Research completed: 2026-02-26*
+*Research completed: 2026-03-28*
 *Ready for roadmap: yes*

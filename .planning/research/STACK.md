@@ -1,338 +1,350 @@
-# Stack Research — Phaser UX Polish Techniques
+# Stack Research — Phaser 3 Migration & Open World Architecture
 
-**Domain:** Mobile horde-survivor game UX polish (Phaser 4 / WebGL)
-**Researched:** 2026-02-24
-**Confidence:** HIGH (Phaser 4 RC6 is production-ready; all APIs verified against official docs)
+**Domain:** Horde-survivor game, Phaser 4 RC → Phaser 3.90 migration + open world
+**Researched:** 2026-03-28
+**Confidence:** HIGH for Phaser 3 core APIs; HIGH for rexrainbow imports; MEDIUM for rexrainbow + Phaser 3.90 exact compatibility
 
 ---
 
 ## Context
 
-This is a **subsequent milestone** research pass. The core stack (Phaser 4.0.0-rc.6, Vite 7.3.1, vanilla JS, Web Audio) is already locked. This document covers **techniques and patterns** for adding Survivor.io-quality UX polish to an existing game — not new library additions.
+This is a **migration milestone** research pass. The game currently runs on Phaser 4.0.0-rc.6 in portrait mode. The goal is:
 
-The primary constraint: everything stays within Phaser's built-in APIs. No new runtime dependencies. All effects use Phaser's Graphics API, Tween Manager, Particle Emitter, FX Pipeline, and Camera system.
+1. Downgrade from Phaser 4 RC to stable Phaser 3.90 (latest v3 stable as of March 2026)
+2. Add `phaser3-rex-plugins` for the virtual joystick
+3. Implement open world architecture (12800x7200 world, center-lock camera)
+4. Replace the portrait scrolling background with a 3-layer parallax TileSprite starfield
+5. Add minimap via Phaser 3's native second-camera system
+6. Add a diagnostic logging system (pure JS, no library dependency)
+
+The previous STACK.md covered Phaser 4 UX polish techniques. This document replaces it entirely for the v2.0 milestone.
 
 ---
 
 ## Recommended Stack
 
-### Core Technologies (Already In Use — Context Only)
+### Core Technologies
 
-| Technology | Version | Purpose | Status |
-|------------|---------|---------|--------|
-| Phaser | 4.0.0-rc.6 | Game engine, all rendering | Locked — no change |
-| Vite | 7.3.1 | Build/dev server | Locked — no change |
-| JavaScript | ES2022+ | Game logic | Locked — no change |
+| Technology | Version | Purpose | Why Recommended |
+|------------|---------|---------|-----------------|
+| Phaser | `^3.90.0` | Game engine | Latest and likely final Phaser 3 release. Drop-in from 3.88.x. rexrainbow requires >= 3.80. Active maintenance, stable APIs, all preFX/postFX intact. |
+| phaser3-rex-plugins | `^1.80.19` (latest as of research date) | Virtual joystick for mobile | The only validated rex plugin needed for Phase A. Only available for Phaser 3, not Phaser 4. |
+| Vite | `^7.3.1` (already installed) | Build & dev server | No change needed. ES module bundling works identically for Phaser 3. |
+| JavaScript | ES2022+ | Game logic | No change. Project is vanilla JS, no TypeScript. |
 
-### Visual Effects APIs (Built Into Phaser 4 — Zero Install Cost)
+### Supporting Libraries (Phaser 3 Built-In — Zero Install Cost)
 
-| API | Purpose | Why This Approach |
-|-----|---------|-------------------|
-| `scene.add.particles()` | Hit sparks, XP orb trails, explosion bursts, pickup collect effects | Built-in, WebGL-batched, `maxParticles` cap keeps perf predictable. `explode()` for one-shot bursts. Better than manual Graphics draw for high-count effects. |
-| `gameObject.preFX.addGlow()` / `postFX.addGlow()` | Enemy hit flash, pickup hover glow, boss phase indicators | WebGL-only shader (Phaser 3.60+, confirmed in Phaser 4). One-line. Tweenable `outerStrength` property. `preFX` for sprites, `postFX` for any object. |
-| `camera.shake(duration, intensity)` | Weapon impact, bomb explosion, boss attack, HP damage | Built-in camera effect. Keep under 200ms and taper intensity — longer shakes disorient on mobile. |
-| `camera.flash(duration, r, g, b, force)` | Shield break white flash, bomb detonation, boss death | Built-in. Instant and cheap. White (255,255,255) for damage, red (255,0,0) for danger. |
-| `camera.postFX.addVignette()` | Red vignette on low HP (already partially used) | WebGL shader, controllable alpha. Tween `strength` property to pulse. |
-| `scene.tweens.add()` | All animated state changes in HUD and world | Chain `yoyo: true, repeat: N` for pulsing; `ease: 'Elastic.Out'` for bouncy; `onComplete` for cleanup. No plugin needed. |
-| `scene.tweens.chain()` | Sequenced multi-step effects (e.g., flash → shrink → fade for death) | Available since Phaser 3.60. Alternative to nesting `onComplete` callbacks. |
-| `scene.add.graphics()` | Health bars, XP bar, icon shapes, orb rendering | Already in use. `fillRoundedRect()`, `fillGradientStyle()` (WebGL only). Redraw only on value change — not every frame for static elements. |
-| `scene.add.bitmapText()` | Floating damage numbers, combo text, level-up popups | Faster than `scene.add.text()` for frequently-created objects — benefits from WebGL batching. Requires one-time font asset (`loadBitmapFont`). |
-| `this.add.layer()` | UI depth grouping — keep HUD objects in a Layer above gameplay | Phaser 4 Layer game object: acts as a local DisplayList. Set `layer.setDepth(200)` to guarantee HUD stays above all gameplay objects without per-object depth management. |
+| API | Purpose | Notes |
+|-----|---------|-------|
+| `cameras.main.startFollow()` | Center-lock camera follow | Core to open world. Built-in since Phaser 3.0. |
+| `cameras.add()` | Second camera for minimap | Built-in. No rex plugin needed. Use `setZoom()` + `startFollow()`. |
+| `scene.add.tileSprite()` | Parallax starfield layers | Built-in. Size to canvas, scroll via `tilePositionX/Y`. Do NOT size to world. |
+| `preFX` / `postFX` | Glow, bloom, shadow effects | Re-enabled in Phaser 3. Was broken in Phaser 4 RC. |
+| `physics.world.setBounds()` | World bounds for open world | Built-in arcade physics. |
+| `scene.textures.createCanvas()` | Generate starfield textures procedurally | Built-in TextureManager. Used to create random-dot textures for TileSprites. |
 
----
+### New Dependencies to Install
 
-## Technique Patterns by Feature
+| Package | Version | Import Path | Purpose |
+|---------|---------|-------------|---------|
+| `phaser` | `^3.90.0` | `import Phaser from 'phaser'` | Replaces `^4.0.0-rc.6` |
+| `phaser3-rex-plugins` | `^1.80.19` | See plugin paths below | Virtual joystick only in Phase A |
 
-### 1. Enemy Hit Flash
+### rexrainbow Plugin Import Paths (Phase A)
 
-**Pattern:** `preFX.addGlow()` + tween, not `setTint()`
+| Plugin | Import Path | Registration |
+|--------|-------------|--------------|
+| VirtualJoystick (standalone) | `phaser3-rex-plugins/plugins/virtualjoystick.js` | Direct class instantiation |
+| VirtualJoystick (global plugin) | `phaser3-rex-plugins/plugins/virtualjoystick-plugin.js` | Register in game config, then `scene.plugins.get('rexVirtualJoystick').add(scene, config)` |
 
-```javascript
-// On enemy sprite creation (one-time setup):
-const glow = enemy.preFX.addGlow(0xffffff, 0, 0); // white, zero strength initially
-
-// On hit:
-scene.tweens.add({
-    targets: glow,
-    outerStrength: 8,
-    duration: 60,
-    yoyo: true,
-    ease: 'Quad.Out',
-    onComplete: () => { glow.outerStrength = 0; }
-});
-```
-
-**Why not `setTint(0xffffff)`:** tint in Phaser is additive and interacts poorly with existing sprite tints (elite gold, boss colors). `preFX.addGlow()` is isolated.
-
-**Performance:** WebGL shader — zero draw call cost on GPU. Creates no GC pressure. Suitable for all active enemies simultaneously.
-
-**Confidence:** HIGH — verified via official Phaser FX docs and `changelog/3.60/FX.md`.
-
----
-
-### 2. Particle Burst Effects (Weapon Impact, Enemy Death, Pickup Collect)
-
-**Pattern:** One persistent emitter per effect type, `explode()` for one-shot bursts
+**Recommendation:** Use standalone class import for Phase A. Avoids registering a plugin just for one use case. Simpler integration.
 
 ```javascript
+import VirtualJoystick from 'phaser3-rex-plugins/plugins/virtualjoystick.js';
+
 // In create():
-this.hitParticles = scene.add.particles(0, 0, 'particle_dot', {
-    speed: { min: 80, max: 220 },
-    scale: { start: 0.3, end: 0 },
-    lifespan: 280,
-    maxParticles: 40,   // hard cap — critical for mobile
-    tint: [0x00ffff, 0x4488ff],
-    frequency: -1,      // explode mode — emit only on demand
-    blendMode: 'ADD',
-});
-
-// On hit:
-this.hitParticles.emitParticleAt(x, y, 6); // 6 particles at point
-```
-
-**Why explode mode:** avoids continuous emission overhead. `maxParticles: 40` means at most 40 particles ever alive for this emitter across all concurrent bursts.
-
-**Blend mode warning:** `ADD` blend mode causes a WebGL batch flush each time it is encountered. Use sparingly — 1-2 ADD emitters max per scene. Non-ADD effects (death sparks, XP collect) should use `NORMAL` blend.
-
-**Mobile cap recommendation:**
-- Hit sparks: `maxParticles: 30`, lifespan 200ms
-- Enemy death: `maxParticles: 25`, lifespan 350ms
-- XP collect: `maxParticles: 20`, lifespan 250ms
-- Bomb explosion: `maxParticles: 60`, lifespan 600ms (one emitter, infrequent)
-
-**Confidence:** HIGH — verified via official ParticleEmitter docs.
-
----
-
-### 3. Camera Shake Hierarchy
-
-**Pattern:** Scale shake intensity to event weight, always pass `duration` to auto-stop
-
-```javascript
-// Calibrated shake values for 1080x1920 portrait:
-scene.cameras.main.shake(80,  0.003);  // bullet hit on player
-scene.cameras.main.shake(150, 0.006);  // HP damage (not shield)
-scene.cameras.main.shake(300, 0.012);  // bomb explosion
-scene.cameras.main.shake(500, 0.018);  // boss slam / phase transition
-```
-
-**Why these values:** At 1080x1920, a multiplier of 0.006 moves the viewport ±~6px — perceptible but not disorienting. Stacking shakes is fine; Phaser replaces the previous shake with the new one if called again before completion.
-
-**Do not:** shake for shield hits (shield absorbing damage should feel different — use the Glow effect only). Reserve shakes for HP damage and major events.
-
-**Confidence:** HIGH — built-in camera API, confirmed in Phaser 3/4 docs.
-
----
-
-### 4. HUD Health/Shield Bars — Smooth Tween on Value Change
-
-**Pattern:** Tween `scaleX` of the fill Graphics object, not redraw every frame
-
-```javascript
-// In HUD constructor:
-this._shieldFill = scene.add.graphics().setDepth(101).setScrollFactor(0);
-this._shieldFill.fillStyle(0x4488ff, 1);
-this._shieldFill.fillRoundedRect(BAR_X, SHIELD_Y, BAR_W, BAR_H, 3);
-// Set origin at left edge for scaleX to work correctly:
-this._shieldFill.setOrigin(0, 0.5);
-
-// On value change:
-scene.tweens.add({
-    targets: this._shieldFill,
-    scaleX: newRatio,
-    duration: 180,
-    ease: 'Quad.Out',
+this._joystick = new VirtualJoystick(this, {
+  x: 160,
+  y: this.scale.height - 160,
+  radius: 80,
+  dir: '8dir',
+  forceMin: 16,
+  enable: true,
 });
 ```
 
-**Why scaleX not redraw:** `graphics.clear()` + redraw every frame triggers WebGL texture uploads. `scaleX` tween is GPU transform — zero texture cost.
-
-**Exception:** XP bar fills frequently during orb collection — redraw is acceptable there because it happens at orb-collect rate (not 60fps). Shield/HP bars change only on damage events.
-
-**Confidence:** HIGH — standard Phaser pattern, verified via Graphics API docs.
-
 ---
 
-### 5. Floating Damage/XP Numbers
+## Installation
 
-**Pattern:** Pool of `BitmapText` objects, not `Text`; tween up + fade, reuse from pool
+```bash
+# Replace Phaser 4 RC with Phaser 3 stable
+npm install phaser@^3.90.0
 
-```javascript
-// In create(): load a bitmap font once
-scene.load.bitmapFont('damage', 'assets/fonts/damage.png', 'assets/fonts/damage.xml');
+# Add rexrainbow (needed for virtual joystick)
+npm install phaser3-rex-plugins
 
-// Pool approach (in a FloatingTextManager class):
-_getFromPool() {
-    const pooled = this._pool.find(t => !t.active);
-    if (pooled) { pooled.setActive(true).setVisible(true); return pooled; }
-    const t = this.scene.add.bitmapText(0, 0, 'damage', '', 36).setDepth(50);
-    this._pool.push(t);
-    return t;
-}
-
-spawn(x, y, text, color = 0xffffff) {
-    const t = this._getFromPool();
-    t.setPosition(x, y).setText(text).setTint(color).setAlpha(1);
-    this.scene.tweens.add({
-        targets: t,
-        y: y - 80,
-        alpha: 0,
-        duration: 900,
-        ease: 'Quad.Out',
-        onComplete: () => t.setActive(false).setVisible(false),
-    });
-}
+# No other new runtime dependencies
 ```
 
-**Why BitmapText:** `scene.add.text()` uses Canvas2D text rendering — expensive per-call, no WebGL batching. `BitmapText` renders from a texture atlas — batched by WebGL. Confirmed faster in official docs.
-
-**Font asset:** A simple 2-3 color bitmap font (white + yellow + red variants) covers all needs. Generate with Shoebox, Hiero, or use a free asset pack.
-
-**Pool size:** 12-15 objects covers concurrent damage numbers at peak combat density.
-
-**Confidence:** HIGH — BitmapText performance advantage documented in official Phaser docs.
-
 ---
 
-### 6. Icon-Based Ground Drops and XP Orbs
+## Phaser 4 RC → Phaser 3.90 API Mapping
 
-**Pattern:** `Graphics.generateTexture()` at preload time → reuse as sprite texture
+This is the most important section. The codebase was built on Phaser 4 RC6. Here is what changes going back to Phaser 3.
+
+### Breaking Changes That Affect This Codebase
+
+#### 1. Scene.start() Auto-Stop Patch — REMOVE
+
+**Phaser 4 issue:** `scene.start()` did NOT auto-stop the calling scene in Phaser 4 RC6. The codebase has a monkey-patch in `main.js` (lines 33-39) to fix this:
 
 ```javascript
-// In PreloadScene (one-time setup):
-_generateDropIcons() {
-    const g = this.add.graphics();
-
-    // Heart icon
-    g.fillStyle(0xFF4444, 1);
-    g.fillCircle(18, 14, 8); g.fillCircle(26, 14, 8);
-    g.fillTriangle(10, 17, 34, 17, 22, 30);
-    g.generateTexture('drop_heart', 40, 40);
-    g.clear();
-
-    // Shield icon
-    g.fillStyle(0x44FFFF, 1);
-    g.fillRoundedRect(8, 6, 24, 28, 4);
-    g.generateTexture('drop_shield', 40, 40);
-    g.clear();
-
-    // ... etc for each drop type
-    g.destroy();
-}
+// PHASER 4 WORKAROUND — DELETE IN PHASER 3
+const _origSPStart = Phaser.Scenes.ScenePlugin.prototype.start;
+Phaser.Scenes.ScenePlugin.prototype.start = function(key, data) {
+    const mgr = this.manager;
+    const selfKey = this.key;
+    if (selfKey !== key) mgr.stop(selfKey);
+    return mgr.start(key, data);
+};
 ```
 
-**Why generateTexture at preload:** Drawing with Graphics API every frame for 12 simultaneous drops = 12 Graphics clear+redraw cycles per frame. One `generateTexture()` call bakes to GPU texture — then each drop is a cheap sprite. This is 10-20x cheaper per frame.
+**Phaser 3 behavior:** `scene.start(key)` naturally stops the calling scene and starts the new one. This patch must be removed — it will cause double-stop bugs in Phaser 3.
 
-**XP orb color change (green → orange):** Change the `fillStyle` values in `XPManager._drawOrb()`. Orange = `0xFF8800` outer, `0xFFAA44` mid, `0xFFCC88` core. The multi-layer glow approach already in use is correct — just update the colors.
+#### 2. time.delayedCall() Patch — REMOVE
 
-**Confidence:** HIGH — `generateTexture()` is official Phaser API, verified.
-
----
-
-### 7. Layer-Based HUD Architecture
-
-**Pattern:** Dedicated `Layer` game object at high depth; all HUD elements added to it
+**Phaser 4 issue:** `scene.time.delayedCall()` never fired after scene transitions in Phaser 4 RC6. The codebase patches it with `setTimeout` in `main.js` (lines 42-52):
 
 ```javascript
-// In GameScene.create():
-this.hudLayer = this.add.layer();
-this.hudLayer.setDepth(200); // guaranteed above all gameplay (enemies at ~10, bullets at ~20)
-
-// Then in HUD constructor:
-const bar = scene.add.graphics().setScrollFactor(0);
-scene.hudLayer.add(bar); // instead of raw scene.add
+// PHASER 4 WORKAROUND — DELETE IN PHASER 3
+const Clock = Phaser.Time.Clock;
+const _origDelayedCall = Clock.prototype.delayedCall;
+Clock.prototype.delayedCall = function(delay, callback, args, callbackScope) { ... };
 ```
 
-**Why Layer:** Without explicit depth management, newly-created game objects render above older ones. In a long-running game session, particle emitters and floating text created mid-game can render above HUD elements. A Layer at depth 200 guarantees the HUD is always on top regardless of creation order.
+**Phaser 3 behavior:** `time.delayedCall()` works correctly. The codebase uses `delayedCall` extensively across ~40+ call sites. Remove the patch and verify none of those calls are now broken.
 
-**Alternative already in use:** `setDepth(100-101)` per HUD object. This works but requires manual depth assignment for every new HUD element. The Layer approach is safer as the system grows.
+#### 3. preFX / postFX — RESTORED (Phaser 3 Feature)
 
-**Recommendation:** Migrate to Layer for the new HUD elements (top stat area, drop icons) but don't refactor existing HUD to avoid regression risk.
+**Phaser 4 reality:** The Phaser 4 team removed `preFX` / `postFX` and replaced them with a new "Filters" component system. `addGlow()`, `addBloom()`, `addBlur()`, etc. do NOT exist in Phaser 4. They exist in Phaser 3.60+.
 
-**Confidence:** HIGH — Layer API verified in Phaser 4 docs.
+**Phaser 3 status:** All FX methods are available on Phaser 3.60+ texture-based objects:
+- `sprite.preFX.addGlow(color, outerStrength, innerStrength)`
+- `sprite.preFX.addBloom(color, offsetX, offsetY, blurStrength, strength, steps)`
+- `sprite.preFX.addBlur(quality, x, y, strength, color, steps)`
+- `sprite.preFX.addShadow(x, y, decay, power, color, samples, intensity)`
+- `sprite.postFX.addGlow(...)` — all GameObjects have postFX, only texture-based have preFX
 
----
+**Note:** This codebase does NOT currently use any FX (confirmed by audit). Phase B (v2.1) requires these. The reason to migrate NOW is to unblock Phase B.
 
-### 8. Hitstop (Impact Freeze) for Heavy Hits
+#### 4. setTintFill() — UNCHANGED in Phaser 3
 
-**Pattern:** `scene.physics.world.pause()` for 40-80ms on boss hits / bomb explosions
+**Phaser 4 change:** `setTintFill(color)` was changed in Phaser 4 to `setTint(color).setTintMode(Phaser.TintModes.FILL)`.
+
+**Phaser 3 status:** `setTintFill()` works as-is. The codebase uses it ~24 times across Boss files. No changes needed.
+
+**Confidence:** HIGH — verified via Phaser 4 release notes and confirmed `setTintFill` is Phaser 3 API.
+
+#### 5. BlendModes.ADD — UNCHANGED
+
+`Phaser.BlendModes.ADD` exists identically in Phaser 3 and 4. No changes needed. Used ~14 times in the codebase.
+
+#### 6. Game Config: Scale.orientation — VERIFY
+
+**Phase A adds landscape orientation lock.** The config structure for orientation in Phaser 3 is:
 
 ```javascript
-// Boss slam hit on player:
-scene.physics.world.pause();
-scene.time.delayedCall(60, () => scene.physics.world.resume());
-```
-
-**Why:** Hitstop (brief physics freeze) is one of the highest-impact game feel techniques for shooter games. It makes heavy hits feel substantially more powerful with 3 lines of code. Do not apply to normal enemy fire — only boss attacks and bomb explosions.
-
-**Do not use:** on every bullet hit — it breaks game flow. Reserve for 2-4 events maximum per game session that should feel impactful.
-
-**Confidence:** MEDIUM — `physics.world.pause()` is documented Phaser API. Hitstop as a design technique is well-established (multiple sources confirm). Specific duration values are from design judgment, not official source.
-
----
-
-### 9. Twin Laser Visible Health Drain
-
-**Pattern:** Per-frame damage visual overlay on enemy + health bar tween
-
-The twin laser already deals continuous damage via the existing weapon system. The "invisible" feel comes from:
-1. No per-frame visual change on hit enemy
-2. Health bar (if present on enemy) not updating smoothly
-
-**Fix:**
-```javascript
-// In twin laser hit logic, called every ~100ms while beam is on enemy:
-this.hitEffect.emitParticleAt(hitX, hitY, 2); // 2 small sparks per tick
-if (enemy.preFX) {
-    // Maintain glow while beam is active, fade out when beam leaves
-    if (!enemy._laserGlow) {
-        enemy._laserGlow = enemy.preFX.addGlow(0x00ffff, 4, 0);
-    }
-}
-
-// On beam leaving enemy:
-if (enemy._laserGlow) {
-    enemy.preFX.remove(enemy._laserGlow);
-    enemy._laserGlow = null;
+scale: {
+  mode: Phaser.Scale.FIT,
+  autoCenter: Phaser.Scale.CENTER_BOTH,
+  // Phaser 3.16+ orientation locking:
+  orientation: Phaser.Scale.LANDSCAPE, // or PORTRAIT
 }
 ```
 
-**Spark color:** Cyan (`0x00ffff`) to match laser beam color. Small count (2 per tick) to avoid particle budget overrun.
+**Note:** The `orientation.forceOrientation` sub-object shown in phase-a-prompt.md is Phaser 4 syntax. In Phaser 3, use `Phaser.Scale.LANDSCAPE` directly on `orientation` key, or handle orientation change events manually.
 
-**Confidence:** MEDIUM — technique is standard; specific implementation is from design judgment.
+**Confidence:** MEDIUM — Phaser 3 orientation handling differs slightly per version; verify against `Phaser.Scale.ScaleManager` docs.
+
+### APIs That Are Identical Between Phaser 3 and Phaser 4
+
+These were verified via code audit and release notes. No changes needed:
+
+| API | Files Using It | Status |
+|-----|---------------|--------|
+| `scene.physics.add.image()` | GameScenePlayer.js, many | Identical |
+| `scene.physics.add.group()` | GameScene.js | Identical |
+| `scene.physics.world.timeScale` | GameScene.js, SandboxScene.js | Identical |
+| `cameras.main.shake()` | AAXBoss.js, Boss.js, others | Identical |
+| `cameras.main.flash()` | AAXBoss.js, Boss.js, others | Identical |
+| `setScrollFactor(0)` | AAXBossHUD.js, Boss.js | Identical |
+| `scene.tweens.add()` | Everywhere | Identical |
+| `scene.time.addEvent()` | Everywhere | Identical |
+| `scene.add.graphics()` | Everywhere | Identical |
+| `scene.add.image()` | Everywhere | Identical |
+| `scene.textures.addImage()` | PreloadScene.js | Identical |
+| `Phaser.BlendModes` | Multiple files | Identical |
+| `setDepth()`, `setAlpha()`, `setScale()` | Everywhere | Identical |
+| `setTint()`, `clearTint()` | Multiple files | Identical |
+| `scene.sound.getAll()` | AudioManager.js | Identical |
 
 ---
 
-## Supporting Libraries
+## Open World Architecture — Specific API Patterns
 
-These are available but NOT recommended for this project given the no-new-dependencies constraint:
+### Center-Lock Camera
 
-| Library | What It Does | Why Not Now |
-|---------|-------------|-------------|
-| rexUI (`phaser3-rex-notes`) | Layout engine, scrollable panels, progress bars | Adds significant bundle size. All needed HUD elements achievable with built-in Graphics + Tween. Consider for Scrapyard shop UI if layout complexity justifies it. |
-| PhaserFX | Pre-built game feel effects library | Phaser 3.60+ only (not verified Phaser 4 RC6 compatible). Adds bundle weight. Built-in FX pipeline covers all same capabilities. |
-| phaser3-juice-plugin | Sprite shake/wobble/pulse effects | Old plugin (2019), not verified Phaser 4 compatible. `preFX.addGlow()` + tweens cover the same effects natively. |
-| Phaser Floating Numbers Plugin | Floating damage numbers | Exists but no package maintained. Roll bespoke pool using BitmapText (described above) — simpler and controllable. |
+```javascript
+// In GameScene.create(), after player creation:
+this.physics.world.setBounds(0, 0, 12800, 7200);
+this.cameras.main.setBounds(0, 0, 12800, 7200);
+this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+this.cameras.main.setFollowOffset(0, 0);
+
+// Player starts at world center:
+this.player.setPosition(6400, 3600);
+```
+
+**Key detail:** `startFollow(target, roundPixels, lerpX, lerpY)` — `roundPixels: true` prevents subpixel jitter on player sprite. `lerpX/Y: 0.08` is smooth but responsive.
+
+**Confidence:** HIGH — core Phaser 3 camera API, unchanged since 3.0.
+
+### Parallax TileSprite Starfield
+
+**Critical sizing rule:** TileSprites must be sized to the canvas viewport (1280x720), NOT to the world size. Use `tilePosition` to simulate scrolling.
+
+```javascript
+// In create() — BEFORE adding any game objects:
+const w = 1280, h = 720;
+
+// Generate procedural textures using canvas
+const makeStarTexture = (key, count, alpha, size) => {
+  const canvas = this.textures.createCanvas(key, 512, 512);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < count; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = size * (0.5 + Math.random() * 0.5);
+    ctx.fillStyle = `rgba(255,255,255,${alpha * Math.random()})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  canvas.refresh();
+};
+
+makeStarTexture('stars_far',  200, 0.4, 0.8);  // dim tiny stars
+makeStarTexture('stars_mid',   80, 0.7, 1.2);  // medium stars
+makeStarTexture('stars_near',  30, 1.0, 2.0);  // bright large stars
+
+this._starFar  = this.add.tileSprite(w/2, h/2, w, h, 'stars_far').setScrollFactor(0).setDepth(-10);
+this._starMid  = this.add.tileSprite(w/2, h/2, w, h, 'stars_mid').setScrollFactor(0).setDepth(-9);
+this._starNear = this.add.tileSprite(w/2, h/2, w, h, 'stars_near').setScrollFactor(0).setDepth(-8);
+
+// In update():
+const cam = this.cameras.main;
+this._starFar.tilePositionX  = cam.scrollX * 0.05;
+this._starFar.tilePositionY  = cam.scrollY * 0.05;
+this._starMid.tilePositionX  = cam.scrollX * 0.15;
+this._starMid.tilePositionY  = cam.scrollY * 0.15;
+this._starNear.tilePositionX = cam.scrollX * 0.40;
+this._starNear.tilePositionY = cam.scrollY * 0.40;
+```
+
+**Why `setScrollFactor(0)` + manual `tilePosition`:** Detaching from camera movement and driving `tilePosition` manually gives precise control over each layer's parallax depth. Using `setScrollFactor(N)` alone works for static cameras but produces incorrect parallax behavior with center-lock cameras. Manual update per frame is the validated pattern.
+
+**Confidence:** HIGH — verified against official Phaser TileSprite docs and the official "Parallax Scrolling with TileSprites" tutorial.
+
+### Minimap (Native Second Camera — No Plugin Required)
+
+```javascript
+// In create(), after main camera setup:
+const MINIMAP_W = 200, MINIMAP_H = 112; // 16:9 ratio
+const MINIMAP_X = this.scale.width - MINIMAP_W - 10;
+const MINIMAP_Y = this.scale.height - MINIMAP_H - 10;
+
+this.minimap = this.cameras.add(MINIMAP_X, MINIMAP_Y, MINIMAP_W, MINIMAP_H)
+  .setZoom(200 / 12800)   // minimap width / world width
+  .setName('minimap')
+  .setBackgroundColor(0x001122);
+
+this.minimap.startFollow(this.player);
+this.minimap.ignore(this._starFar);   // don't render parallax layers on minimap
+this.minimap.ignore(this._starMid);
+this.minimap.ignore(this._starNear);
+this.minimap.ignore(this.hudGroup);   // ignore HUD objects on minimap
+```
+
+**Rendering HUD over minimap:** Objects at `scrollFactor: 0` (HUD elements) render on BOTH cameras. Use a dedicated `Layer` or `Group` for HUD objects and call `minimap.ignore(hudGroup)` to keep them off the minimap.
+
+**Confidence:** HIGH — official Phaser example "Minimap Camera" at phaser.io/examples/v3.85.0/camera/view/minimap-camera confirms this exact pattern.
+
+### Enemy Spawning in World Space
+
+**Core pattern:** Spawn enemies in a ring around the player's WORLD position, just outside the camera viewport.
+
+```javascript
+// Spawn ring offset: viewport half-size + margin
+const MARGIN = 150;
+const halfW = 1280 / 2 + MARGIN;
+const halfH = 720 / 2 + MARGIN;
+
+const angle = Phaser.Math.RND.between(0, 360) * (Math.PI / 180);
+const spawnX = this.player.x + Math.cos(angle) * halfW;
+const spawnY = this.player.y + Math.sin(angle) * halfH;
+
+// Clamp to world bounds:
+const clampedX = Phaser.Math.Clamp(spawnX, 0, 12800);
+const clampedY = Phaser.Math.Clamp(spawnY, 0, 7200);
+```
+
+**Why not circular ring:** An elliptical spawn (halfW != halfH for landscape viewport) ensures enemies spawn just outside the visible 16:9 frame from all sides, not just the corners.
+
+### Boss Camera Zoom
+
+```javascript
+// Boss spawn — zoom out to show more world:
+this.cameras.main.zoomTo(0.85, 1000, 'Quad.Out');
+
+// Boss death — zoom back:
+this.cameras.main.zoomTo(1.0, 500, 'Quad.In');
+```
+
+**Confidence:** HIGH — `zoomTo()` is documented Phaser 3 Camera API.
 
 ---
 
-## Performance Constraints and Limits
+## Diagnostic Logging System — Architecture (Pure JS, No Library)
 
-Target: **60fps on mid-range Android browsers with WebGL**
+The `DebugLogger` is a pure JavaScript singleton. No runtime dependencies.
 
-| Technique | Max Concurrent | Why This Limit |
-|-----------|---------------|----------------|
-| Particle emitters (total active) | 6-8 | Each emitter with ADD blend causes batch flush |
-| Particles alive simultaneously | ~150 total | Mobile GPU particle throughput limit |
-| `postFX.addGlow()` per frame | All active enemies | WebGL shader, cheap on GPU — no issue |
-| `graphics.clear()` + redraw | Max 3 per frame | Canvas API texture re-upload is expensive |
-| `BitmapText` pool size | 15 active | Font atlas is one texture — batched cheaply |
-| Camera shakes stacked | 1 active | Phaser replaces; don't stack intentionally |
-| FX pipeline effects per object | 2-3 max | More than 3 stacked postFX effects per object causes noticeable GPU cost |
+```javascript
+// src/systems/DebugLogger.js
+class DebugLogger {
+  static _instance = null;
+  static getInstance() { return DebugLogger._instance || new DebugLogger(); }
 
-**The single biggest performance win available:** Replace the per-frame `this._gfx.clear()` Graphics redraw pattern (used for XP orbs) with sprite-based orbs using `generateTexture`. At 20+ orbs on screen, the Graphics approach costs ~20 texture re-uploads per frame. With sprites, it costs 0.
+  constructor() {
+    DebugLogger._instance = this;
+    this._entries = [];        // in-memory log
+    this._metrics = {};        // game metrics accumulator
+    this._startTime = Date.now();
+    this._interceptConsole();
+    this._interceptErrors();
+    window.debugLog = this;
+  }
+  // ... log(category, message, context), flush(), exportLog(), exportMetrics()
+}
+```
 
-**However:** The current orb rendering approach (layered glow circles with sine pulse) cannot be replicated with static sprites. Recommendation: keep Graphics for orbs but add `viewBounds` culling — orbs outside the visible area skip rendering.
+**Storage:** `localStorage` with key `star-assault-debug-{timestamp}`. No file system access needed in browser context. Export to downloadable file via `Blob` + `URL.createObjectURL()`.
+
+**Categories:** `ERROR`, `WARN`, `PERF`, `GAME`, `SPAWN`, `PHYSICS`, `FX`
+
+**Confidence:** HIGH — pure browser JS, no library dependency, localStorage is universal.
 
 ---
 
@@ -340,63 +352,54 @@ Target: **60fps on mid-range Android browsers with WebGL**
 
 | Avoid | Why | Use Instead |
 |-------|-----|-------------|
-| `scene.add.text()` for floating combat numbers | Canvas2D text rendering — no batching, causes reflow on every `setText()` | `scene.add.bitmapText()` — texture atlas, WebGL-batched |
-| `graphics.clear()` + full redraw every frame for bars | Re-uploads texture every frame — WebGL stall | `scaleX` tween on a Graphics object drawn once |
-| Multiple ADD blend-mode particle emitters | Each causes WebGL batch flush — multiplies draw calls | 1 ADD emitter max (lasers/hit sparks), others use NORMAL |
-| `setTint(0xffffff)` for hit flash | Additive tinting interacts with existing elite/boss tints | `preFX.addGlow()` with white color — isolated, tweenable |
-| Nested `onComplete` callbacks for multi-step effects | Becomes unmaintainable for 3+ step sequences | `scene.tweens.chain()` — readable, pause/stop-able |
-| Global `scene.cameras.main` shake for every bullet hit | Accumulated micro-shakes feel like lag on mobile | Reserve shake for HP damage, bombs, boss attacks only |
-| `scene.physics.world.pause()` for normal hits | Breaks game flow for common events | Only for boss slams and bomb explosions (2-4x per session) |
+| Phaser 4.0.0-rc.6 | rexrainbow plugins broken; preFX/postFX removed; time.delayedCall bug; scene.start bug | Phaser 3.90.0 |
+| Phaser 3.85.x–3.86.x | 3.85 had severe GPU memory regression on mobile (RenderTexture resize bug); 3.86 fixed it | 3.90.0 (incorporates all fixes) |
+| TileSprite sized to world dimensions (12800x7200) | Catastrophic memory usage; never create a TileSprite larger than the canvas | TileSprite sized 1280x720, scrolled via `tilePositionX/Y` |
+| `setScrollFactor(0.05)` alone for parallax (with center-lock camera) | With `startFollow`, scroll factor alone causes incorrect parallax position offsets; known Phaser bug #6128 | `setScrollFactor(0)` + manual `tilePositionX = cam.scrollX * factor` in update() |
+| rexrainbow Board plugin for minimap | Board plugin is for chess/board game tile structures; has no minimap functionality | Phaser 3 native `cameras.add()` second camera |
+| CDN loading for rexrainbow plugins | Adds network dependency; breaks offline dev; inconsistent with bundled assets approach | `npm install phaser3-rex-plugins`, direct ES module import |
+| phaser3-rex-plugins for Phase A shaders | Phase A requires only virtual joystick; rex shaders (outline, shockwave, CRT, dissolve) are Phase B | Import only `virtualjoystick.js` in Phase A |
+
+---
+
+## Alternatives Considered
+
+| Recommended | Alternative | Why Not |
+|-------------|-------------|---------|
+| `phaser@^3.90.0` | Stay on Phaser 4 RC6 | preFX/postFX removed in v4; entire rexrainbow ecosystem broken; two critical runtime bugs patched in main.js that need monkey-patching to work |
+| `phaser@^3.90.0` | Phaser 3.86.0 specifically | 3.90 is drop-in replacement for 3.88, which is drop-in for 3.86. Using latest avoids Chrome 134/Edge 134 text rendering bug fixed in 3.90. No reason to pin to 3.86. |
+| Native second camera minimap | phaser3-rex-plugins minimap | No dedicated minimap plugin in rexrainbow; Board "Mini Board" is for tile-based chess containers only |
+| Manual tilePositionX/Y parallax | scrollFactor-only parallax | Center-lock camera + scrollFactor causes position drift bugs; manual update is the only reliable pattern |
+| Standalone VirtualJoystick class import | Plugin registry pattern | Plugin registry requires registration in game config and adds boilerplate; standalone class import is simpler for one plugin |
 
 ---
 
 ## Version Compatibility
 
-| Technique | Phaser 3 Min | Phaser 4 RC6 | Notes |
-|-----------|-------------|--------------|-------|
-| `preFX` / `postFX` FX pipeline | 3.60 | Confirmed | WebGL only |
-| `scene.tweens.chain()` | 3.60 | Confirmed | Replaced old Timeline API |
-| `add.particles()` (new API) | 3.60 | Confirmed | Old `add.particles(x,y,[texture], config)` changed in 3.60 |
-| `camera.shake/flash/zoom` | 3.0 | Confirmed | No changes |
-| `add.layer()` | 3.60 | Confirmed | Layer as DisplayList |
-| `graphics.fillGradientStyle()` | 3.0 | Confirmed | WebGL only |
-| `graphics.generateTexture()` | 3.0 | Confirmed | Creates reusable key in TextureManager |
-| `add.bitmapText()` | 3.0 | Confirmed | Requires bitmap font asset |
-
-**Critical API note:** The game is already on Phaser 4.0.0-rc.6. The Phaser 4 team has stated RC6 is production-ready and is the final RC. All APIs listed above have been in Phaser since 3.60 and carry forward to v4. There are no breaking changes to the listed APIs between Phaser 3.60 and 4.0.0-rc.6 based on the RC6 changelog.
-
----
-
-## Installation
-
-No new packages needed. All techniques use Phaser 4's built-in APIs.
-
-```bash
-# Nothing to install — all APIs are in the existing phaser package
-# If bitmap fonts are needed, generate assets offline:
-# - Hiero (free): https://libgdx.com/wiki/tools/hiero
-# - Shoebox (free): http://renderhjs.net/shoebox/
-# Place .png + .fnt/.xml files in assets/fonts/
-```
+| Package | Compatible With | Notes |
+|---------|-----------------|-------|
+| `phaser@3.90.0` | `phaser3-rex-plugins@1.80.19` | rex requires Phaser >= 3.80.0; 3.90 is within range. No confirmed incompatibilities. MEDIUM confidence — not tested exhaustively against 3.90 specifically. |
+| `phaser@3.90.0` | `vite@7.3.1` | Phaser 3 ships as ES module; Vite handles it identically to Phaser 4. No config changes needed. |
+| `phaser3-rex-plugins@1.80.x` | `phaser@3.80+` | Official requirement from rexrainbow docs. Older versions (0.x) had different import paths — always use 1.x. |
+| `preFX` / `postFX` | `phaser@3.60+` | Introduced in 3.60. Available in 3.90. NOT available in Phaser 4 RC (replaced by Filter system). |
 
 ---
 
 ## Sources
 
-- [Phaser FX System Documentation](https://docs.phaser.io/phaser/concepts/fx) — FX pipeline, glow, vignette, all 15 built-in shaders. Confidence: HIGH
-- [Phaser FX Changelog v3.60](https://github.com/phaserjs/phaser/blob/v3.60.0/changelog/3.60/FX.md) — Complete list of effects added. Confidence: HIGH
-- [ParticleEmitter API](https://docs.phaser.io/api-documentation/class/gameobjects-particles-particleemitter) — maxParticles, explode(), frequency, viewBounds, blendMode behavior. Confidence: HIGH
-- [Phaser Tweens Concepts](https://docs.phaser.io/phaser/concepts/tweens) — chain(), stagger, easing equations, property list. Confidence: HIGH
-- [Phaser Graphics API](https://docs.phaser.io/phaser/concepts/gameobjects/graphics) — fillRoundedRect, fillGradientStyle, generateTexture. Confidence: HIGH
-- [Phaser Camera Shake Effect](https://photonstorm.github.io/phaser3-docs/Phaser.Cameras.Scene2D.Effects.Shake.html) — shake/flash/zoom built-in effects. Confidence: HIGH
-- [Phaser 4.0 RC6 Release Notes](https://phaser.io/news/2025/12/phaser-v4-release-candidate-6-is-out) — RC6 is final RC, production-ready. Confidence: HIGH
-- [BitmapText API](https://docs.phaser.io/api-documentation/class/gameobjects-bitmaptext) — batching advantage over Text confirmed. Confidence: HIGH
-- [Layer API](https://docs.phaser.io/api-documentation/class/gameobjects-layer) — Layer as HUD container. Confidence: HIGH
-- [Phaser Optimization Tips (2025)](https://franzeus.medium.com/how-i-optimized-my-phaser-3-action-game-in-2025-5a648753f62b) — blend mode batch flush, Canvas vs WebGL on mobile. Confidence: MEDIUM (paywalled, could not fully read)
-- [RexRainbow Physics Notes](https://rexrainbow.github.io/phaser3-rex-notes/docs/site/particles/) — particle patterns. Confidence: MEDIUM (community source, not official)
-- PhaserFX library — Confidence: LOW for Phaser 4 compatibility (states Phaser 3.60+, untested on RC6)
+- [Phaser v3.90 Release](https://phaser.io/news/2025/05/phaser-v390-released) — confirmed drop-in from 3.88; last v3; Chrome 134 fix. Confidence: HIGH
+- [Phaser v3.86.0 Release](https://phaser.io/news/2024/10/phaser-v3860-released) — GPU memory fix for RenderTexture resize (mobile crash). Confidence: HIGH
+- [Phaser 3 vs 4 Breaking Changes](https://phaser.io/news/2024/11/phaser-v387-and-v400-released) — preFX/postFX removed; Filters system; BitmapMask removed; Point removed; coordinate orientation change. Confidence: HIGH
+- [Phaser FX Docs](https://docs.phaser.io/phaser/concepts/fx) — Full preFX/postFX method list. Confidence: HIGH
+- [Phaser TileSprite Docs](https://docs.phaser.io/phaser/concepts/gameobjects/tile-sprite) — size to canvas not world; tilePosition scroll pattern. Confidence: HIGH
+- [Phaser Minimap Camera Example (v3.85)](https://phaser.io/examples/v3.85.0/camera/view/minimap-camera) — `cameras.add()` + `setZoom()` pattern validated. Confidence: HIGH
+- [phaser3-rex-plugins on npm](https://www.npmjs.com/package/phaser3-rex-plugins) — version 1.80.19, requires Phaser >= 3.80.0. Confidence: HIGH
+- [rexrainbow VirtualJoystick docs](https://rexrainbow.github.io/phaser3-rex-notes/docs/site/virtualjoystick/) — exact import paths confirmed. Confidence: HIGH
+- [Phaser 4 Rendering Concepts](https://phaser.io/tutorials/phaser-4-rendering-concepts) — Filter system replaces preFX/postFX. Confidence: HIGH
+- [Phaser GitHub Issue #6128](https://github.com/photonstorm/phaser/issues/6128) — setScrollFactor parallax position bug with device dimensions. Confidence: MEDIUM (bug confirmed, workaround validated via community)
+- [Phaser Cameras Docs](https://docs.phaser.io/phaser/concepts/cameras) — startFollow, setBounds, setZoom API. Confidence: HIGH
 
 ---
 
-*Stack research for: Star Assault UX Polish milestone*
-*Researched: 2026-02-24*
+*Stack research for: Star Assault v2.0 — Phaser 3 Migration & Open World Architecture*
+*Researched: 2026-03-28*
