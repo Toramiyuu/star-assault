@@ -1,6 +1,11 @@
 import { DebugLogger } from './systems/DebugLogger.js';
 import Phaser from 'phaser';
 import VirtualJoystickPlugin from 'phaser3-rex-plugins/plugins/virtualjoystick-plugin.js';
+// Phase 24: rexrainbow shader pipeline plugins — registered globally for Plans 02 & 03
+import ShockwavePipelinePlugin from 'phaser3-rex-plugins/plugins/shockwavepipeline-plugin.js';
+import OutlinePipelinePlugin from 'phaser3-rex-plugins/plugins/outlinepipeline-plugin.js';
+import DropShadowPipelinePlugin from 'phaser3-rex-plugins/plugins/dropshadowpipeline-plugin.js';
+import DissolvePipelinePlugin from 'phaser3-rex-plugins/plugins/dissolvepipeline-plugin.js';
 import { BootScene } from './scenes/BootScene.js';
 import { PreloadScene } from './scenes/PreloadScene.js';
 import { MenuScene } from './scenes/MenuScene.js';
@@ -30,11 +35,14 @@ const config = {
         },
     },
     plugins: {
-        global: [{
-            key: 'rexVirtualJoystick',
-            plugin: VirtualJoystickPlugin,
-            start: true,
-        }],
+        global: [
+            { key: 'rexVirtualJoystick', plugin: VirtualJoystickPlugin, start: true },
+            // Phase 24: shader pipeline plugins for boss shockwave, enemy outline, drop-shadow, dissolve
+            { key: 'rexShockwavePipeline', plugin: ShockwavePipelinePlugin, start: true },
+            { key: 'rexOutlinePipeline', plugin: OutlinePipelinePlugin, start: true },
+            { key: 'rexDropShadowPipeline', plugin: DropShadowPipelinePlugin, start: true },
+            { key: 'rexDissolvePipeline', plugin: DissolvePipelinePlugin, start: true },
+        ],
     },
     backgroundColor: '#000000',
     scene: [BootScene, PreloadScene, MenuScene, StarterSelectScene, SandboxScene, PrologueScene, GameScene, EpilogueScene, ResultsScene],
