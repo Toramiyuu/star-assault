@@ -18,7 +18,16 @@ const TIMEOUT = 10000;
     await page.goto(DEV_URL, { waitUntil: 'domcontentloaded', timeout: TIMEOUT });
     await page.waitForSelector('canvas', { timeout: TIMEOUT });
 
-    // Wait for game to load through countdown (3-2-1-GO = ~4s)
+    // Wait for Phaser to initialise (Boot -> Preload -> Menu)
+    await new Promise(r => setTimeout(r, 2000));
+
+    // Force-launch Game scene directly (bypasses Menu/Prologue/StarterSelect)
+    await page.evaluate(() => {
+      const game = window.__GAME__;
+      if (game) game.scene.start('Game', { dev: true });
+    });
+
+    // Wait for Game scene to initialise + countdown to progress (~4s)
     await new Promise(r => setTimeout(r, 4000));
 
     if (errors.length > 0) {

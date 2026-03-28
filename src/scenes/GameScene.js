@@ -1,5 +1,5 @@
 import { Scene } from "phaser";
-import { GAME, PLAYER, ENEMIES } from "../config/constants.js";
+import { GAME, WORLD, PLAYER, ENEMIES } from "../config/constants.js";
 import { ScrollingBackground } from "../systems/ScrollingBackground.js";
 import { HUD } from "../systems/HUD.js";
 import { Explosions } from "../systems/Explosions.js";
@@ -28,9 +28,12 @@ import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
 import { FloatingTextManager } from "../ui/FloatingTextManager.js";
 import { PauseMenu } from "../ui/PauseMenu.js";
+import { RunStatLogger } from "../systems/RunStatLogger.js";
 import { ScrapyardPanel } from "../ui/ScrapyardPanel.js";
 import { DialogueOverlay } from "../ui/DialogueOverlay.js";
 import { PassiveCCManager } from "../systems/PassiveCCManager.js";
+import { ShipEvolutionManager } from "../systems/ShipEvolutionManager.js";
+import { NarrativeManager } from "../narrative/NarrativeManager.js";
 import { SandboxPanel } from "../ui/SandboxPanel.js";
 import { UPGRADES } from "../config/upgrades.js";
 import { ENEMY_TYPES } from "../config/waves.js";
@@ -38,9 +41,9 @@ import { ENEMY_TYPES } from "../config/waves.js";
 const ENEMY_BULLET_SCALE = 0.15;
 
 // Shield recharge constants
-const SHIELD_RECHARGE_COOLDOWN = 5000; // 5s after last damage (Megabonk-style)
+const SHIELD_RECHARGE_COOLDOWN = 8000; // 8s after last damage — long enough to feel punishing
 const SHIELD_RECHARGE_RATE = 50;      // tick every 50ms for smooth regen
-const SHIELD_REGEN_PER_SEC = 20;      // shield HP recovered per second
+const SHIELD_REGEN_PER_SEC = 10;      // shield HP recovered per second (halved — survival should feel tight)
 
 export class GameScene extends Scene {
   constructor() {
@@ -60,6 +63,8 @@ export class GameScene extends Scene {
     this.isInvulnerable = false;
     this.isGameOver = false;
     this.godMode = false;
+    this.gameStarted = false; // true after countdown reaches GO
+    this.bossEntryShieldOnly = false; // during boss entry, damage only strips shields
     this.cutscenePlaying = false;
     this.lastFireTime = 0;
     this.touchTarget = null;
@@ -69,6 +74,7 @@ export class GameScene extends Scene {
     this.facingAngle = -Math.PI / 2;
     this.runElapsed = 0;   // total run time in ms
     this.totalKills = 0;   // total enemies killed this run
+    this.statLogger = new RunStatLogger(this);
 
     // Upgrade system
     this.playerStats = new PlayerStats(this);
@@ -76,6 +82,7 @@ export class GameScene extends Scene {
     this.upgradeManager = new UpgradeManager(this, this.random);
     this.upgradeManager.scene = this; // ensure scene ref for _applyKillWeapon/_applyControlWeapon stubs
     this.weaponManager = new WeaponManager(this);
+    this.shipEvolution = new ShipEvolutionManager(this);
     // PassiveCCManager retired in Phase 11 — replaced by Control-category weapons
     // this.passiveCCManager = new PassiveCCManager(this);
     this.upgradePaused = false;
@@ -107,9 +114,18 @@ export class GameScene extends Scene {
     // Phase 12: DialogueOverlay — reusable JRPG-style portrait+dialogue overlay
     // All boss classes access this via this.scene.dialogueOverlay.show({ ... })
     this.dialogueOverlay = new DialogueOverlay(this);
+    this.narrative = new NarrativeManager(this);
     this.boss = new BossManager(this, this.random);
 
+    // Set open world bounds (19200x10800) — Phase 15 WORLD-01
+    this.physics.world.setBounds(0, 0, WORLD.WIDTH, WORLD.HEIGHT);
+    this.cameras.main.setBounds(0, 0, WORLD.WIDTH, WORLD.HEIGHT);
+
     createPlayer(this);
+
+    // Smooth camera follow — Phase 15 WORLD-03
+    this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+
     this.createBulletGroups();
     this.weaponManager.init();
     // Phase 13-03: activate chosen starter weapon from full 40-weapon pool
@@ -127,7 +143,7 @@ export class GameScene extends Scene {
     this.scrapyard = new ScrapyardPanel(this);
 
     this.floatingText = new FloatingTextManager(this);
-    this._dodgeMeterGfx = this.add.graphics().setDepth(20);
+    // Dodge meter removed
 
     this.setupInput();
     setupCollisions(this);
@@ -150,6 +166,7 @@ export class GameScene extends Scene {
     }
 
     this.showCountdown(() => {
+      this.gameStarted = true;
       this.audio.resume();
       this.audio.startMusic();
       this.waveManager.startNextWave();
@@ -157,9 +174,22 @@ export class GameScene extends Scene {
   }
 
   showCountdown(onComplete) {
+    // Fly ship from spawn offset down to world center during countdown
+    const targetY = WORLD.CENTER_Y;
+    if (this.player) {
+      this.tweens.add({
+        targets: this.player,
+        y: targetY,
+        duration: 3200, // matches 3-2-1-GO timing (4 x 800ms)
+        ease: 'Sine.easeOut',
+      });
+      // Exhaust follows via updateExhaust in the main loop
+    }
+
     let count = 3;
+    // Position countdown text at world center (camera is following player there)
     const txt = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT / 2, "3", {
+      .text(WORLD.CENTER_X, WORLD.CENTER_Y, "3", {
         fontFamily: "Arial",
         fontSize: "120px",
         color: "#ffffff",
@@ -168,9 +198,9 @@ export class GameScene extends Scene {
         strokeThickness: 6,
       })
       .setOrigin(0.5)
-      .setDepth(300);
+      .setDepth(5);
 
-    const timer = this.time.addEvent({
+    this._countdownTimer = this.time.addEvent({
       delay: 800,
       repeat: 3,
       callback: () => {
@@ -182,11 +212,14 @@ export class GameScene extends Scene {
           txt.setColor("#ffcc00");
         } else {
           txt.destroy();
-          timer.destroy();
+          this._countdownTimer.destroy();
+          this._countdownTimer = null;
+          this._countdownText = null;
           onComplete();
         }
       },
     });
+    this._countdownText = txt;
   }
 
   createBulletGroups() {
@@ -194,6 +227,7 @@ export class GameScene extends Scene {
       defaultKey: "cp_ufo_shot_1",
       maxSize: 100,
       runChildUpdate: true,
+      setDepth: { value: 14 },
     });
     this.enemyBullets = this.physics.add.group({
       defaultKey: "cp_ufo_shot_1",
@@ -211,12 +245,13 @@ export class GameScene extends Scene {
       left: "A",
       right: "D",
     });
+    // Use worldX/worldY so touch targets are in world space — Phase 15 (Pitfall 2 fix)
     this.input.on("pointerdown", (p) => {
-      this.touchTarget = { x: p.x, y: p.y };
+      this.touchTarget = { x: p.worldX, y: p.worldY };
       this.audio.resume();
     });
     this.input.on("pointermove", (p) => {
-      if (p.isDown) this.touchTarget = { x: p.x, y: p.y };
+      if (p.isDown) this.touchTarget = { x: p.worldX, y: p.worldY };
     });
     this.input.on("pointerup", () => {
       this.touchTarget = null;
@@ -251,8 +286,9 @@ export class GameScene extends Scene {
   }
 
   spawnBoss(bossKey, hp, instant) {
+    console.log('[DEBUG] spawnBoss called with:', bossKey, hp, instant);
     // Area bosses (boss_01, boss_02) use AreaBoss routing in BossManager
-    if (bossKey === 'boss_01' || bossKey === 'boss_02') {
+    if (bossKey === 'boss_01' || bossKey === 'boss_02' || bossKey === 'boss_03') {
       this.boss.spawnBoss(bossKey);
       return;
     }
@@ -263,7 +299,17 @@ export class GameScene extends Scene {
     const b = this.enemyBullets.get(enemy.x, enemy.y);
     if (!b) return;
     b.setActive(true).setVisible(true);
-    // Apply faction-appropriate bullet sprite (Phase 10-04)
+    // Ludo animated enemy bullet — preferred over CraftPix static frames
+    const useLudoBullet = this.textures.exists('vfx_enemy_bullet');
+    if (useLudoBullet) {
+      b.setTexture('vfx_enemy_bullet', 0).clearTint();
+      b.setScale(0.08); // 640px frames, want ~50px on screen
+      b.setBlendMode(Phaser.BlendModes.ADD);
+      b._bulletFrame = 0;
+      b._bulletPrefix = null; // disable old CraftPix animation
+      b._ludoBullet = true;
+    } else {
+    // Apply faction-appropriate bullet sprite (Phase 10-04) — fallback
     // Red/gold factions reuse existing bullet sprites
     const rawFaction = enemy.getData('faction') || 'ufo';
     const bulletFaction = rawFaction === 'red' ? 'enemy' : rawFaction === 'gold' ? 'pirate' : rawFaction;
@@ -279,6 +325,7 @@ export class GameScene extends Scene {
       b.setScale(ENEMY_BULLET_SCALE).setTintFill(0xFFAA00);
       b._bulletPrefix = null;
     }
+    }
     b.body.enable = true;
     // Aim toward player
     const player = this.player;
@@ -288,12 +335,13 @@ export class GameScene extends Scene {
         Math.cos(angle) * ENEMIES.BULLET_SPEED,
         Math.sin(angle) * ENEMIES.BULLET_SPEED,
       );
-      b.setRotation(angle - Math.PI / 2);
+      b.setRotation(angle + Math.PI / 2);
     } else {
       b.setVelocityY(ENEMIES.BULLET_SPEED);
       b.setRotation(0);
     }
     b.body.setSize(b.width * 0.5, b.height * 0.5);
+    this.audio?.playEnemyBulletFire?.();
     b._bulletAnimTimer = 0;
     b.update = function (_, delta) {
       if (
@@ -306,8 +354,17 @@ export class GameScene extends Scene {
         this.body.enable = false;
         return;
       }
-      // Animate bullet sprite (5 frames at ~60ms each)
-      if (this._bulletPrefix) {
+      // Ludo animated bullet (36 frames at ~70ms each)
+      if (this._ludoBullet) {
+        this._bulletAnimTimer = (this._bulletAnimTimer || 0) + (delta || 16);
+        if (this._bulletAnimTimer >= 70) {
+          this._bulletAnimTimer -= 70;
+          this._bulletFrame = (this._bulletFrame + 1) % 36;
+          this.setFrame(this._bulletFrame);
+        }
+      }
+      // Animate bullet sprite (5 frames at ~60ms each) — CraftPix fallback
+      if (this._bulletPrefix && !this._ludoBullet) {
         this._bulletAnimTimer = (this._bulletAnimTimer || 0) + (delta || 16);
         if (this._bulletAnimTimer >= 60) {
           this._bulletAnimTimer -= 60;
@@ -318,7 +375,7 @@ export class GameScene extends Scene {
     };
   }
 
-  damagePlayer(amount = 10) {
+  damagePlayer(amount = 10, source = 'unknown') {
     if (
       this.godMode ||
       this.isInvulnerable ||
@@ -326,6 +383,7 @@ export class GameScene extends Scene {
       this.cutscenePlaying
     )
       return;
+    this.statLogger?.logDamageTaken(amount, source);
 
     // Reset shield recharge cooldown on any damage
     this.shieldDamageCooldown = 0;
@@ -339,7 +397,25 @@ export class GameScene extends Scene {
       this.killStreakBonus = 0;
     }
 
-    let remaining = amount;
+    // Armor reduces incoming damage by percentage (0.10 = 10% reduction, capped at 50%)
+    const armor = Math.min(this.playerArmor || 0, 0.50);
+    let remaining = Math.max(1, Math.ceil(amount * (1 - armor)));
+
+    // Boss entry phase: only strip shields, never damage HP
+    if (this.bossEntryShieldOnly) {
+      if (this.playerShieldCurrent > 0) {
+        const absorbed = Math.min(remaining, this.playerShieldCurrent);
+        this.playerShieldCurrent -= absorbed;
+        this.showFloatingText(this.player.x, this.player.y - 60, `-${absorbed} SH`, '#44ffff');
+        this.audio.playShieldHit();
+        this.cameras.main.shake(180, 0.004);
+        if (this.playerShieldCurrent <= 0) {
+          this.showFloatingText(this.player.x, this.player.y - 90, 'SHIELD DOWN!', '#ff4444');
+          this.audio.playShieldBreak();
+        }
+      }
+      return; // never touch HP during boss entry
+    }
 
     // Shield absorbs first — damage cannot overflow from shield to HP (Megabonk rule)
     if (this.playerShieldCurrent > 0) {
@@ -456,10 +532,21 @@ export class GameScene extends Scene {
     if (this.shieldRechargeTimer >= SHIELD_RECHARGE_RATE) {
       this.shieldRechargeTimer -= SHIELD_RECHARGE_RATE;
       const regenAmount = SHIELD_REGEN_PER_SEC * (SHIELD_RECHARGE_RATE / 1000);
+      const before = this.playerShieldCurrent;
       this.playerShieldCurrent = Math.min(
         this.playerShieldCurrent + regenAmount,
         this.playerShield
       );
+      const actualRegen = this.playerShieldCurrent - before;
+      if (actualRegen > 0) {
+        this.statLogger?.logHealing(actualRegen, 'shieldRegen');
+        // Play shield recharge SFX every ~2s during regen (not every tick)
+        this._shieldRechargeSFXTimer = (this._shieldRechargeSFXTimer || 0) + SHIELD_RECHARGE_RATE;
+        if (this._shieldRechargeSFXTimer >= 2000) {
+          this._shieldRechargeSFXTimer = 0;
+          this.audio?.playShieldRecharge?.();
+        }
+      }
       if (this.hud) this.hud.update(this.score, this.hp);
     }
   }
@@ -475,6 +562,7 @@ export class GameScene extends Scene {
       const heal = Math.floor(this._hpRegenAccum);
       this._hpRegenAccum -= heal;
       this.hp = Math.min(this.hp + heal, maxHP);
+      this.statLogger?.logHealing(heal, 'hpRegen');
     }
   }
 
@@ -573,7 +661,6 @@ export class GameScene extends Scene {
       if (!e.active) return;
       // Only show HP bars for elites and bosses — regular enemies rely on
       // white flash + death burst + screen shake for damage feedback
-      if (!e.getData('isElite')) return;
       const hp = e.getData('hp');
       const maxHP = e.getData('maxHP');
       if (!maxHP || hp <= 0) return;
@@ -615,6 +702,7 @@ export class GameScene extends Scene {
       window.removeEventListener("keyup", this._onDevKeyUp);
     }
     if (this.floatingText) this.floatingText.reset();
+    this.narrative?.destroy();
     window.__pauseGame = null;
     this.pauseMenu = null;
     if (this.sandboxPanel) { this.sandboxPanel.destroy(); this.sandboxPanel = null; }
@@ -722,8 +810,35 @@ export class GameScene extends Scene {
 
   update(time, delta) {
     if (this.isGameOver) return;
+    // Check nanobot collection even when paused (nanobots float during wave clear)
+    this.shipEvolution?.update();
     if (this.upgradePaused) return;
     this.bg.update(delta);
+
+    // Narrative system — poll wave changes, trigger story events
+    this.narrative?.update();
+
+    // Freeze gameplay during dialogue/cutscenes (enemies, weapons, timer, drops all pause)
+    if (this.cutscenePlaying) {
+      this._wasCutscenePlaying = true;
+      updatePlayerBars(this);
+      this.drawEnemyHealthBars();
+      return;
+    }
+
+    // Fire any queued upgrades when cutscene just ended (covers Boss.js + all cutscene endpoints)
+    if (this._wasCutscenePlaying) {
+      this._wasCutscenePlaying = false;
+      const um = this.upgradeManager;
+      if (um?._queuedWeaponSelection) {
+        um._queuedWeaponSelection = false;
+        this.time.delayedCall(300, () => um.triggerWeaponOnlySelection());
+      } else if (um?._queuedLevelUp) {
+        um._queuedLevelUp = false;
+        this.time.delayedCall(300, () => um.triggerCardSelection());
+      }
+    }
+
     handleInput(this, delta);
     updateExhaust(this, delta);
     updatePlayerBars(this);
@@ -731,11 +846,7 @@ export class GameScene extends Scene {
     updatePlayerDamageState(this);
     this.updateAimAngle();
 
-    if (!this.cutscenePlaying) {
-      this.weaponManager.update(time, delta);
-      // PassiveCCManager retired in Phase 11 — replaced by Control-category weapons
-      // this.passiveCCManager.update(time, delta);
-    }
+    if (this.gameStarted) this.weaponManager.update(time, delta);
 
     this.waveManager.update(time, delta);
     this.boss.update(time, delta);
@@ -759,6 +870,7 @@ export class GameScene extends Scene {
 
     // Run timer + HUD updates
     this.runElapsed += delta;
+    this.statLogger?.update(delta);
     this.hud.updateTimer(this.runElapsed);
     this.hud.updateKills(this.totalKills);
     this.hud.updateCredits(this.credits || 0);
@@ -773,53 +885,7 @@ export class GameScene extends Scene {
     // Enemy bullet glow — removed; CraftPix faction bullet sprites already have
     // sufficient visual presence at 0.18 scale. Graphics API rings were redundant.
 
-    // ── Near Miss detection (PRD Chunk E) ──────────────────────────────
-    if (this.player?.active && !this.dodgeBurstActive) {
-      const px = this.player.x;
-      const py = this.player.y;
-      const NEAR_MISS_RADIUS = 30;
-      const COLLIDE_RADIUS = 18; // smaller than near-miss — actual hit zone
-
-      this.enemyBullets.getChildren().forEach(b => {
-        if (!b.active) return;
-        if (this._nearMissBullets.has(b)) return;
-        const dist = Math.hypot(b.x - px, b.y - py);
-        if (dist < NEAR_MISS_RADIUS && dist > COLLIDE_RADIUS) {
-          this._nearMissBullets.add(b);
-          this._onNearMiss(b.x, b.y);
-        }
-      });
-      // Purge deactivated bullets from tracking set
-      if (this._nearMissBullets.size > 50) {
-        for (const b of this._nearMissBullets) {
-          if (!b.active) this._nearMissBullets.delete(b);
-        }
-      }
-    }
-
-    // ── Dodge Meter visual (golden arc beneath player) ───────────────
-    if (this._dodgeMeterGfx && this.player?.active) {
-      this._dodgeMeterGfx.clear();
-      const px = this.player.x;
-      const py = this.player.y + 55;
-      const radius = 28;
-      const totalSegs = 5;
-      const segAngle = Math.PI / totalSegs;
-      const startAngle = Math.PI * 0.5 - (Math.PI * 0.5); // start from left
-
-      for (let i = 0; i < totalSegs; i++) {
-        const a1 = startAngle + i * segAngle + 0.04;
-        const a2 = startAngle + (i + 1) * segAngle - 0.04;
-        if (i < this.dodgeMeterCharge) {
-          this._dodgeMeterGfx.lineStyle(3, 0xFFD700, 0.6);
-        } else {
-          this._dodgeMeterGfx.lineStyle(2, 0x554400, 0.15);
-        }
-        this._dodgeMeterGfx.beginPath();
-        this._dodgeMeterGfx.arc(px, py, radius, a1, a2, false);
-        this._dodgeMeterGfx.strokePath();
-      }
-    }
+    // Near miss + dodge meter removed
 
     // Kill streak bonus: fire rate boost
     this.killStreakBonus = Math.min(0.5, (this.killStreak || 0) * 0.025);

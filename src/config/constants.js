@@ -4,6 +4,15 @@ export const GAME = {
     BACKGROUND_SCROLL_SPEED: 1,
 };
 
+// Open world dimensions — Phase 15 WORLD-01
+// 10x viewport in each axis; player spawns at center
+export const WORLD = {
+    WIDTH: 19200,
+    HEIGHT: 10800,
+    CENTER_X: 9600,   // 19200 / 2
+    CENTER_Y: 5400,   // 10800 / 2
+};
+
 export const PLAYER = {
     SPEED: 8,
     MAX_HP: 5,

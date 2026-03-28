@@ -1,6 +1,5 @@
-import { GAME, PLAYER } from "../config/constants.js";
+import { GAME, WORLD, PLAYER } from "../config/constants.js";
 
-const PLAYER_SCALE = 0.1;
 const BULLET_SCALE = 0.08;
 
 function clamp(v, min, max) {
@@ -8,17 +7,63 @@ function clamp(v, min, max) {
 }
 
 export function createPlayer(scene) {
-  scene.player = scene.physics.add.image(GAME.WIDTH / 2, 1600, 'cp_player');
+  // Read initial texture/scale from ship evolution config (defaults to LV1)
+  const shipCfg = scene.shipEvolution?.getConfig();
+  const playerTexture = shipCfg?.textureKey || 'cp_player';
+  const playerScale = shipCfg?.scale || 0.1;
+
+  // Spawn at world center with +200 Y offset for fly-in tween — Phase 15 WORLD-02
+  scene.player = scene.physics.add.image(WORLD.CENTER_X, WORLD.CENTER_Y + 200, playerTexture);
   scene.player.setTint(0xdddddd);  // Silver-white hero tint (not 0xffffff — avoids fully white wash)
-  scene.player.setScale(PLAYER_SCALE).setCollideWorldBounds(true).setDepth(10);
+  scene.player.setScale(playerScale).setCollideWorldBounds(true).setDepth(10);
   scene.player.body.setSize(
     scene.player.width * 0.6,
     scene.player.height * 0.7,
   );
   scene.exhaustFrame = 0;
   scene.exhaustTimer = 0;
-  scene.exhaust = scene.add.image(GAME.WIDTH / 2, 1645, 'cp_player_exh_0');
-  scene.exhaust.setScale(PLAYER_SCALE * 0.8).setDepth(9);
+  scene.exhaust = scene.add.image(WORLD.CENTER_X, WORLD.CENTER_Y + 245, 'cp_player_exh_0');
+  scene.exhaust.setScale(playerScale * 0.8).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
+
+  // HP/Shield bars below player (canvas-drawn, not DOM)
+  scene._playerBarGfx = scene.add.graphics().setDepth(11);
+
+  // Aim direction indicator (green chevron)
+  scene._aimGfx = scene.add.graphics().setDepth(11);
+
+  // Motion trail: spawn afterimage every 60ms when the player is moving
+  scene._trailTimer = scene.time.addEvent({
+    delay: 60,
+    loop: true,
+    callback: () => {
+      if (!scene.player?.active || scene.isGameOver) return;
+      // Only spawn trail when moving (velocity magnitude > 10)
+      const vx = scene.player.body?.velocity?.x ?? 0;
+      const vy = scene.player.body?.velocity?.y ?? 0;
+      // Touch-drag movement uses direct position updates, not physics velocity.
+      // Fall back to checking whether the player moved since last trail tick.
+      const movedByTouch = scene._trailLastX !== undefined &&
+        Math.abs(scene.player.x - scene._trailLastX) + Math.abs(scene.player.y - scene._trailLastY) > 2;
+      const movedByKeys = Math.sqrt(vx * vx + vy * vy) > 10;
+      scene._trailLastX = scene.player.x;
+      scene._trailLastY = scene.player.y;
+      if (!movedByKeys && !movedByTouch) return;
+
+      const trail = scene.add.image(scene.player.x, scene.player.y, scene.player.texture.key)
+        .setScale(scene.player.scale)
+        .setRotation(scene.player.rotation)
+        .setDepth(scene.player.depth - 1)
+        .setAlpha(0.5)
+        .setTint(0x44aaff)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      scene.tweens.add({
+        targets: trail,
+        alpha: 0,
+        duration: 200,
+        onComplete: () => { if (trail?.scene) trail.destroy(); },
+      });
+    },
+  });
 }
 
 export function updateExhaust(scene, delta) {
@@ -28,9 +73,110 @@ export function updateExhaust(scene, delta) {
     scene.exhaustFrame = (scene.exhaustFrame + 1) % 10;
     scene.exhaust.setTexture(`cp_player_exh_${scene.exhaustFrame}`);
   }
-  // Exhaust always below the ship (ship stays upright)
-  scene.exhaust.setPosition(scene.player.x, scene.player.y + 45);
+  // Exhaust always below the ship — offset scales with ship size
+  const exhOffset = 45 * (scene.player.scale / 0.1);
+  scene.exhaust.setPosition(scene.player.x, scene.player.y + exhOffset);
+  scene.exhaust.setScale(scene.player.scale * 0.8);
   scene.exhaust.setRotation(0);
+}
+
+export function updateAimIndicator(scene) {
+  if (!scene._aimGfx || !scene.player?.active) return;
+  const gfx = scene._aimGfx;
+  gfx.clear();
+
+  // Hide when no enemies on screen
+  const hasEnemies = scene.enemies?.getChildren().some(e => e.active);
+  if (!hasEnemies) return;
+
+  const px = scene.player.x;
+  const py = scene.player.y;
+  const angle = scene.aimAngle ?? scene.facingAngle ?? -Math.PI / 2;
+
+  // Outer chevron at 50px
+  const d1 = 50;
+  const cx1 = px + Math.cos(angle) * d1;
+  const cy1 = py + Math.sin(angle) * d1;
+  const chevSize = 10;
+  const chevAngle = 0.5; // half-angle of chevron spread
+
+  gfx.lineStyle(3, 0x44ff44, 0.7);
+  gfx.beginPath();
+  gfx.moveTo(
+    cx1 + Math.cos(angle + Math.PI - chevAngle) * chevSize,
+    cy1 + Math.sin(angle + Math.PI - chevAngle) * chevSize
+  );
+  gfx.lineTo(cx1, cy1);
+  gfx.lineTo(
+    cx1 + Math.cos(angle + Math.PI + chevAngle) * chevSize,
+    cy1 + Math.sin(angle + Math.PI + chevAngle) * chevSize
+  );
+  gfx.strokePath();
+
+  // Inner chevron at 38px (smaller, dimmer)
+  const d2 = 38;
+  const cx2 = px + Math.cos(angle) * d2;
+  const cy2 = py + Math.sin(angle) * d2;
+  const chevSize2 = 7;
+
+  gfx.lineStyle(2, 0x44ff44, 0.4);
+  gfx.beginPath();
+  gfx.moveTo(
+    cx2 + Math.cos(angle + Math.PI - chevAngle) * chevSize2,
+    cy2 + Math.sin(angle + Math.PI - chevAngle) * chevSize2
+  );
+  gfx.lineTo(cx2, cy2);
+  gfx.lineTo(
+    cx2 + Math.cos(angle + Math.PI + chevAngle) * chevSize2,
+    cy2 + Math.sin(angle + Math.PI + chevAngle) * chevSize2
+  );
+  gfx.strokePath();
+}
+
+export function updatePlayerBars(scene) {
+  if (!scene._playerBarGfx || !scene.player?.active) return;
+  const gfx = scene._playerBarGfx;
+  gfx.clear();
+
+  const px = scene.player.x;
+  const py = scene.player.y + 55 * (scene.player.scale / 0.1);
+  const barW = 80;
+  const barH = 6;
+  const radius = 3;
+  const gap = 3;
+  const x = px - barW / 2;
+
+  // Shield bar (blue) — only draw if player has shield
+  const shieldMax = scene.playerShield || 0;
+  if (shieldMax > 0) {
+    const shieldCur = Math.max(0, Math.min(scene.playerShieldCurrent || 0, shieldMax));
+    const sRatio = shieldCur / shieldMax;
+
+    // Background
+    gfx.fillStyle(0x000000, 0.6);
+    gfx.fillRoundedRect(x - 1, py - 1, barW + 2, barH + 2, radius);
+    // Fill
+    gfx.fillStyle(0x4499ff, 0.9);
+    if (sRatio > 0.02) gfx.fillRoundedRect(x, py, barW * sRatio, barH, radius);
+  }
+
+  // HP bar (green→yellow→red)
+  const hpMax = scene.playerMaxHP || 100;
+  const hpCur = Math.max(0, Math.min(scene.hp || 0, hpMax));
+  const hRatio = hpMax > 0 ? hpCur / hpMax : 0;
+
+  const hpY = py + (shieldMax > 0 ? barH + gap : 0);
+
+  // Background
+  gfx.fillStyle(0x000000, 0.6);
+  gfx.fillRoundedRect(x - 1, hpY - 1, barW + 2, barH + 2, radius);
+  // Fill — color based on ratio
+  let hpColor;
+  if (hRatio > 0.5) hpColor = 0x44cc44;
+  else if (hRatio > 0.2) hpColor = 0xcccc44;
+  else hpColor = 0xff4444;
+  gfx.fillStyle(hpColor, 0.9);
+  if (hRatio > 0.02) gfx.fillRoundedRect(x, hpY, barW * hRatio, barH, radius);
 }
 
 export function updatePlayerDamageState(scene) {
@@ -80,8 +226,9 @@ export function updatePlayerDamageState(scene) {
   }
 
   if (scene._smokeEmitter) {
-    // Position smoke at engine rear (below player center)
-    scene._smokeEmitter.setPosition(scene.player.x, scene.player.y + 45);
+    // Position smoke at engine rear — offset scales with ship size
+    const smokeOff = 45 * (scene.player.scale / 0.1);
+    scene._smokeEmitter.setPosition(scene.player.x, scene.player.y + smokeOff);
   }
 }
 
@@ -113,8 +260,9 @@ export function handleInput(scene, delta) {
     scene.player.x += (kbX / len) * speed;
     scene.player.y += (kbY / len) * speed;
   }
-  scene.player.x = clamp(scene.player.x, 40, GAME.WIDTH - 40);
-  scene.player.y = clamp(scene.player.y, 40, GAME.HEIGHT - 40);
+  // Clamp to world bounds, not viewport — Phase 15 (Pitfall 4 fix)
+  scene.player.x = clamp(scene.player.x, 40, WORLD.WIDTH - 40);
+  scene.player.y = clamp(scene.player.y, 40, WORLD.HEIGHT - 40);
 
   // Phase 13-03: update facingAngle for directional weapons (W10-W15, etc.)
   // Keyboard input takes priority; fall back to touch direction; keep last-known when stationary
@@ -183,6 +331,8 @@ export function firePlayerBullet(scene) {
     b.setData('isCrit', isCrit);
     b.setData('pierce', pierce);
     b.setData('pierceCount', 0);
+    b.setData('weaponId', 'mainGun');
+    b.setData('_hitBoss', false);
 
     b.update = function () {
       if (this.y < -50) {
@@ -243,28 +393,47 @@ export function getClosestEnemy(scene) {
     const d =
       Math.abs(scene.boss.sprite.x - scene.player.x) +
       Math.abs(scene.boss.sprite.y - scene.player.y);
-    if (d < minDist) closest = scene.boss.sprite;
+    if (d < minDist) { minDist = d; closest = scene.boss.sprite; }
+  }
+  // AAX boss
+  if (scene.boss?.active && scene.boss.aaxBoss?.sprite?.active) {
+    const d =
+      Math.abs(scene.boss.aaxBoss.sprite.x - scene.player.x) +
+      Math.abs(scene.boss.aaxBoss.sprite.y - scene.player.y);
+    if (d < minDist) { minDist = d; closest = scene.boss.aaxBoss.sprite; }
+  }
+  // Area bosses (boss_01, boss_02, boss_03)
+  const areaBoss = scene.boss?._activeAreaBoss;
+  if (areaBoss && !areaBoss._isDead && areaBoss.sprite?.active) {
+    const d =
+      Math.abs(areaBoss.sprite.x - scene.player.x) +
+      Math.abs(areaBoss.sprite.y - scene.player.y);
+    if (d < minDist) { minDist = d; closest = areaBoss.sprite; }
   }
   return closest;
 }
 
 export function triggerVictory(scene) {
   scene.isGameOver = true;
+  scene.audio?.playVictoryStinger?.();
   scene.audio.stopMusic();
   scene.scoreManager.waveReached = scene.waveManager.currentWave;
   scene.time.delayedCall(2000, () => {
-    const breakdown = scene.scoreManager.getBreakdown();
-    scene.scene.start("Results", {
-      breakdown,
+    const resultsData = {
+      breakdown: scene.scoreManager.getBreakdown(),
       seed: scene.registry.get("seed"),
       victory: true,
       loadout: scene.upgradeManager?.getLoadout?.() ?? null,
-    });
+    };
+    // Victory: route through Epilogue scene before Results
+    scene.scene.start("Epilogue", resultsData);
   });
 }
 
 export function playerDeath(scene) {
   scene.isGameOver = true;
+  scene.statLogger?.dump();
+  scene.audio?.playPlayerDeath?.();
   scene.voice?.fireChatter('player_killed');
   scene.player.setVisible(false);
   scene.player.body.enable = false;
@@ -278,14 +447,18 @@ export function playerDeath(scene) {
     scene._smokeEmitter.destroy();
     scene._smokeEmitter = null;
   }
+  if (scene._trailTimer) {
+    scene._trailTimer.remove(false);
+    scene._trailTimer = null;
+  }
   scene.audio.stopMusic();
   scene.scoreManager.waveReached = scene.waveManager.currentWave;
   scene.explosions.play(
     scene.player.x,
     scene.player.y,
-    "player_explosion",
-    7,
-    0.15,
+    "cp_player_expl",
+    9,
+    0.20,
   );
   scene.cameras.main.shake(400, 0.015);
   scene.time.delayedCall(2000, () => {
