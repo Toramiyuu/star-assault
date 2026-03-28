@@ -22,10 +22,10 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 27 of 30 (UI Polish & Ambient Atmosphere)
-Plan: 3 of 3
-Status: Phase Complete
-Last activity: 2026-03-28 — Completed 27-03 (ART-04 ambient nebula + debris drifting sprites at far/mid parallax layers)
+Phase: 28 of 30 (Totem UX Overhaul)
+Plan: 1 of 2
+Status: executing
+Last activity: 2026-03-28 — Completed 28-01 (Radius circle, progress bar, gradual decay)
 
 Progress: [██████░░░░] 62%
 
@@ -62,6 +62,7 @@ Progress: [██████░░░░] 62%
 | Phase 27 P01 | 5min | 2 tasks | 6 files |
 | Phase 27 P03 | 4min | 2 tasks | 2 files |
 | Phase 27 P02 | 7min | 2 tasks | 3 files |
+| Phase 28-01 P01 | 4min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -105,6 +106,8 @@ Recent decisions affecting current work:
 - [Phase 27]: 17 total ambient sprites (5 nebulae + 12 debris) under 20-sprite performance budget; additive blend for nebulae
 - [Phase 27]: Ghost bar drawn BEFORE current HP fill — red trail shows behind green bar
 - [Phase 27]: EdgeIndicatorManager: single Graphics redraw per frame, 8 max arrows, 1.5x viewport range
+- [Phase 28]: Decay uses _decaying flag on ACTIVATING state instead of new enum value -- simpler, progress bar already renders during ACTIVATING
+- [Phase 28]: Radius circle drawn before glow circles on same Graphics object for correct layering
 
 ### Pending Todos
 
@@ -120,5 +123,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 27-03-PLAN.md (Phase 27 complete)
+Stopped at: Completed 28-01-PLAN.md
 Resume file: None

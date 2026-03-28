@@ -123,9 +123,9 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 
 ### Totem UX Overhaul
 
-- [ ] **TOTEM-10**: Visible activation radius circle on ground (200px, semi-transparent ring)
-- [ ] **TOTEM-11**: Progress bar above totem during activation (fills over 9s)
-- [ ] **TOTEM-12**: Gradual decay when leaving range (not instant reset — Megabonk-style tension)
+- [x] **TOTEM-10**: Visible activation radius circle on ground (200px, semi-transparent ring)
+- [x] **TOTEM-11**: Progress bar above totem during activation (fills over 9s)
+- [x] **TOTEM-12**: Gradual decay when leaving range (not instant reset — Megabonk-style tension)
 - [ ] **TOTEM-13**: Ludo-generated totem art replacing procedural Graphics API visuals
 - [ ] **TOTEM-14**: Totem activation celebration: hitstop + shockwave + camera flash + particle burst + reward text popup
 
@@ -263,9 +263,9 @@ Deferred beyond v2.1:
 | UIPOL-03 | Phase 27 | Complete |
 | UIPOL-04 | Phase 27 | Complete |
 | ART-04 | Phase 27 | Complete |
-| TOTEM-10 | Phase 28 | Pending |
-| TOTEM-11 | Phase 28 | Pending |
-| TOTEM-12 | Phase 28 | Pending |
+| TOTEM-10 | Phase 28 | Complete |
+| TOTEM-11 | Phase 28 | Complete |
+| TOTEM-12 | Phase 28 | Complete |
 | TOTEM-13 | Phase 28 | Pending |
 | TOTEM-14 | Phase 28 | Pending |
 | ART-01 | Phase 28 | Pending |

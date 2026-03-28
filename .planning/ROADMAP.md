@@ -248,7 +248,7 @@ Plans:
   3. Leaving totem range starts gradual decay (not instant reset) — the player has a brief grace period to return, creating Megabonk-style tension about whether to flee or stay
   4. Totems use Ludo-generated sprite art with idle animations instead of procedural Graphics API circles — they look like real game objects, not programmer art
   5. Completing a totem activation triggers a combined celebration: hitstop + shockwave + camera flash + particle burst + reward text popup — the payoff feels proportional to the risk the player took
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 Plans:
 - [ ] 28-01-PLAN.md — Activation radius circle + progress bar + gradual decay (TOTEM-10, TOTEM-11, TOTEM-12)
 - [ ] 28-02-PLAN.md — Canvas totem art + activation celebration (TOTEM-13, ART-01, TOTEM-14)
@@ -293,6 +293,6 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 25. Particle System | 3/3 | Complete    | 2026-03-28 | - |
 | 26. Game Feel | 2/2 | Complete    | 2026-03-28 | - |
 | 27. UI Polish + Ambient Atmosphere | 3/3 | Complete    | 2026-03-28 | - |
-| 28. Totem UX Overhaul | v2.1 | 0/2 | In progress | - |
+| 28. Totem UX Overhaul | 1/2 | In Progress|  | - |
 | 29. Minimap Overhaul + Boss Arena | v2.1 | 0/TBD | Not started | - |
 | 30. Final Polish + Performance | v2.1 | 0/TBD | Not started | - |
