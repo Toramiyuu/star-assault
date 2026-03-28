@@ -152,8 +152,8 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 
 ### Final Polish
 
-- [ ] **POLISH-01**: Weapon power-up visual feedback: glow pulse on icon + enhanced shots for 2s after level-up
-- [ ] **POLISH-02**: Player death animation: hitstop 120ms, large explosion, high shake, slow-mo 0.3x for 1s, shockwave, fade to black
+- [x] **POLISH-01**: Weapon power-up visual feedback: glow pulse on icon + enhanced shots for 2s after level-up
+- [x] **POLISH-02**: Player death animation: hitstop 120ms, large explosion, high shake, slow-mo 0.3x for 1s, shockwave, fade to black
 - [ ] **POLISH-03**: Scene dissolve transitions (menu→game, game→results)
 - [ ] **POLISH-04**: Game runs at 55+ FPS with 100+ enemies on screen (verified via game-metrics.json)
 
@@ -277,8 +277,8 @@ Deferred beyond v2.1:
 | ARENA-03 | Phase 29 | Complete |
 | ARENA-04 | Phase 29 | Complete |
 | ARENA-05 | Phase 29 | Complete |
-| POLISH-01 | Phase 30 | Pending |
-| POLISH-02 | Phase 30 | Pending |
+| POLISH-01 | Phase 30 | Complete |
+| POLISH-02 | Phase 30 | Complete |
 | POLISH-03 | Phase 30 | Pending |
 | POLISH-04 | Phase 30 | Pending |
 | ART-03 | Phase 30 | Pending |

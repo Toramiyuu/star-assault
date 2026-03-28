@@ -278,7 +278,7 @@ Plans:
   3. Scene transitions between menu, game, and results use dissolve effects (800ms) — no hard cuts anywhere in the game flow
   4. Multiple distinct enemy ship sprites from the Craftpix asset pack appear in-game — enemies have visual variety instead of all looking the same
   5. game-metrics.json shows 55+ average FPS with 100+ enemies on screen — performance is verified by data, not assumption
-**Plans:** 3 plans
+**Plans:** 2/3 plans executed
 Plans:
 - [ ] 30-01-PLAN.md — Weapon power-up feedback + cinematic death animation (POLISH-01, POLISH-02)
 - [ ] 30-02-PLAN.md — Scene dissolve transitions + Craftpix enemy variety (POLISH-03, ART-03)
@@ -302,4 +302,4 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 27. UI Polish + Ambient Atmosphere | 3/3 | Complete    | 2026-03-28 | - |
 | 28. Totem UX Overhaul | 2/2 | Complete    | 2026-03-28 | - |
 | 29. Minimap Overhaul + Boss Arena | 2/2 | Complete    | 2026-03-28 | - |
-| 30. Final Polish + Performance | v2.1 | 0/3 | Not started | - |
+| 30. Final Polish + Performance | 2/3 | In Progress|  | - |

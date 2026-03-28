@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 29 of 30 (Minimap Overhaul + Boss Arena)
-Plan: 2 of 2
-Status: phase-complete
-Last activity: 2026-03-28 — Completed 29-02 (Boss containment arena with energy wall, boundary damage, dissolve-on-death)
+Phase: 30 of 30 (Final Polish + Performance)
+Plan: 2 of 3
+Status: executing
+Last activity: 2026-03-28 — Completed 30-02 (Scene dissolves + enemy ship variety)
 
-Progress: [████████░░] 75%
+Progress: [█████████░] 90%
 
 ## Performance Metrics
 
@@ -66,6 +66,8 @@ Progress: [████████░░] 75%
 | Phase 28-02 P02 | 6min | 2 tasks | 3 files |
 | Phase 29-01 P01 | 7min | 2 tasks | 2 files |
 | Phase 29-02 P02 | 5min | 2 tasks | 6 files |
+| Phase 30-01 P01 | 4min | 2 tasks | 3 files |
+| Phase 30-02 P02 | 4min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -117,6 +119,11 @@ Recent decisions affecting current work:
 - [Phase 29]: Totem discovery uses lazy Phaser.Text pool for "?" markers — only allocated when totems are in explored-but-undiscovered state
 - [Phase 29]: BossArenaManager: world-space Graphics ring (no setScrollFactor), centered on player at spawn, dissolve before zoom restore for simultaneous visual collapse
 - [Phase 29]: Arena containment: 900px radius at 0.85x zoom = ring edges near viewport edges; 15 DPS boundary damage with 500ms cooldown; single spawnBoss() activation covers all boss types
+- [Phase 30]: Slow-mo pattern: scene.time.timeScale=0.3 + physics.world.timeScale=1/0.3; 150ms delay before slow-mo to let hitStop complete at normal speed
+- [Phase 30]: Camera fadeOut + camerafadeoutcomplete event for staged death→Results transition (replaces hardcoded 2s delay)
+- [Phase 30]: Weapon _enhancedUntil timestamp pattern: zero per-frame cost, simple expiry check in spawnBullet()
+- [Phase 30]: Only bootstrap scenes (Boot->Preload, Preload->Menu) keep raw scene.start — all player-facing transitions use dissolveToScene
+- [Phase 30]: Enemy ships 05/06 split one per type (05=formation_leader, 06=bomber) for balanced 3-variant visual variety
 
 ### Pending Todos
 
@@ -132,5 +139,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 29-02-PLAN.md
+Stopped at: Completed 30-02-PLAN.md
 Resume file: None
