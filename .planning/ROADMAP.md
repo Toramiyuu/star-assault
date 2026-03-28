@@ -175,7 +175,7 @@ Plans:
   3. A screen-edge arrow indicator and warning text appear before boss spawn — the player has a visible cue for which direction the boss is approaching from
   4. The boss health bar is visible at the top of the screen during the fight and disappears after boss death — it stays fixed to the screen regardless of player or boss position
   5. Boss encounter data (spawn time, damage dealt, time-to-kill) is captured in the debug log — a post-session diagnosis can reconstruct what happened during the fight
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 Plans:
 - [ ] 22-01-PLAN.md — BOSS_ENCOUNTER constants + BossManager world-space spawn + camera zoom + warning indicator + debug logging
 - [ ] 22-02-PLAN.md — Boss entity coordinate audit (Boss.js + FiggyKunBoss.js + AAXBoss.js) GAME to camera.worldView
@@ -199,4 +199,4 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | 19. Diagnostic Logger | 2/2 | Complete    | 2026-03-28 | - |
 | 20. Totem System | 3/3 | Complete    | 2026-03-28 | - |
 | 21. Minimap | 2/2 | Complete    | 2026-03-28 | - |
-| 22. Boss World-Space + Virtual Joystick | v2.0 | 0/3 | Not started | - |
+| 22. Boss World-Space + Virtual Joystick | 1/3 | In Progress|  | - |

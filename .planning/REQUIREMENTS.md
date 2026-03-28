@@ -70,11 +70,11 @@ Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 
 ### Boss
 
-- [ ] **BOSS-01**: Bosses spawn in world space approaching from specific direction
-- [ ] **BOSS-02**: Camera zooms out to 0.85 on boss spawn (1000ms), back to 1.0 on death (500ms)
-- [ ] **BOSS-03**: Boss warning indicator before spawn (screen edge arrow, warning text)
+- [x] **BOSS-01**: Bosses spawn in world space approaching from specific direction
+- [x] **BOSS-02**: Camera zooms out to 0.85 on boss spawn (1000ms), back to 1.0 on death (500ms)
+- [x] **BOSS-03**: Boss warning indicator before spawn (screen edge arrow, warning text)
 - [ ] **BOSS-04**: Boss health bar at top of screen (UI layer, not world space)
-- [ ] **BOSS-05**: Boss encounters logged in debug system (spawn time, health, damage, time-to-kill)
+- [x] **BOSS-05**: Boss encounters logged in debug system (spawn time, health, damage, time-to-kill)
 
 ## Future Requirements
 
@@ -155,11 +155,11 @@ Deferred to v2.1 (Phase B — Visual Polish & Effects):
 | DIAG-05 | Phase 19 | Complete |
 | DIAG-06 | Phase 19 | Complete |
 | DIAG-07 | Phase 19 | Complete |
-| BOSS-01 | Phase 22 | Pending |
-| BOSS-02 | Phase 22 | Pending |
-| BOSS-03 | Phase 22 | Pending |
+| BOSS-01 | Phase 22 | Complete |
+| BOSS-02 | Phase 22 | Complete |
+| BOSS-03 | Phase 22 | Complete |
 | BOSS-04 | Phase 22 | Pending |
-| BOSS-05 | Phase 22 | Pending |
+| BOSS-05 | Phase 22 | Complete |
 
 **Coverage:**
 - v2.0 requirements: 45 total (5 MIG + 5 LAND + 6 WORLD + 5 BG + 7 TOTEM + 5 MAP + 7 DIAG + 5 BOSS)

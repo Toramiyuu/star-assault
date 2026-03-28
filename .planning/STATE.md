@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Phase 21 — Minimap
+**Current focus:** Phase 22 — Boss World-Space + Virtual Joystick
 
 ## Current Position
 
-Phase: 21 of 22 (Minimap)
-Plan: 2 of 2
+Phase: 22 of 22 (Boss World-Space + Virtual Joystick)
+Plan: 1 of 3
 Status: executing
-Last activity: 2026-03-28 — Completed 21-02-PLAN.md (Minimap smoke tests for MAP-01 through MAP-05)
+Last activity: 2026-03-28 — Completed 22-01-PLAN.md (Boss world-space spawn + camera zoom + warning indicator)
 
-Progress: [████████████] 100% (16/16 plans completed)
+Progress: [████████████] 100% (17/19 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 15 (v2.0 milestone)
+- Total plans completed: 17 (v2.0 milestone)
 - Average duration: 6min
-- Total execution time: 92min
+- Total execution time: 102min
 
 **By Phase:**
 
@@ -48,6 +48,7 @@ Progress: [████████████] 100% (16/16 plans completed)
 | 19 | 2/2 | 6min | 3min |
 | 20 | 3/3 | 31min | 10min |
 | 21 | 2/2 | 6min | 3min |
+| 22 | 1/3 | 10min | 10min |
 
 *Updated after each plan completion*
 
@@ -91,6 +92,8 @@ Progress: [████████████] 100% (16/16 plans completed)
 - Headless smoke tests require Object.defineProperty locks on WaveManager.state, cutscenePlaying, upgradePaused to prevent game systems from overriding test state
 - Player teleportation in tests needs body.reset() + tweens.killTweensOf() — fly-in tween and physics body velocity both override direct position assignment
 - [Phase 21-minimap]: MinimapManager depth 95: above game objects and HP bars, below HUD text -- 16:9 aspect (160x90) matches WORLD for distortion-free mapping
+- [Phase 22-boss]: Boss spawn uses 400px offset beyond camera.worldView edge, clamped to WORLD bounds -- camera zooms 0.85x on spawn, 1.0x on death
+- [Phase 22-boss]: Camera zoom resets in both create() and shutdown() for belt-and-suspenders safety against stale state
 
 ### Pending Todos
 
@@ -108,5 +111,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 21-02-PLAN.md (Minimap smoke tests for MAP-01 through MAP-05)
+Stopped at: Completed 22-01-PLAN.md (Boss world-space spawn + camera zoom + warning indicator)
 Resume file: None
