@@ -330,16 +330,25 @@ export class WaveManager {
     this.scene.audio?.setMusicPhase?.('boss');
     this.scene.voice?.fireChatter?.('boss_entry');
 
+    // Phase 22: choose random boss approach direction
+    const directions = ['top', 'bottom', 'left', 'right'];
+    const direction = directions[Math.floor(this.random() * directions.length)];
+
     // Boss incoming announcement
     this._showAnnounceText('BOSS INCOMING', true);
-    console.log(`[WaveManager] BOSS_ENTRY wave ${this.currentWave} — spawning boss in 1500ms`);
+    console.log(`[WaveManager] BOSS_ENTRY wave ${this.currentWave} — spawning boss in 1500ms (direction: ${direction})`);
 
-    // Spawn boss after delay
+    // Phase 22: show directional warning indicator during pre-spawn delay
+    // GameScene stores BossManager as this.boss (not bossManager)
+    this.scene.boss?._showWarningIndicator?.(direction);
+
+    // Spawn boss after delay — pass direction for world-space positioning
     const config = WAVE_CONFIGS[this.currentWave - 1];
     this.scene.time.delayedCall(1500, () => {
       if (!this.scene.isGameOver) {
         console.log(`[WaveManager] Spawning boss: ${config.boss} (HP: ${config.bossHP || 'N/A'})`);
-        this.scene.spawnBoss?.(config.boss, config.bossHP || 0);
+        // Phase 22: pass direction as 4th arg (instant=false, direction for world-space spawn)
+        this.scene.spawnBoss?.(config.boss, config.bossHP || 0, false, direction);
         this.state = WaveState.BOSS_ACTIVE;
       }
     });

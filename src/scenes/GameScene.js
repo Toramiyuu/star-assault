@@ -119,6 +119,9 @@ export class GameScene extends Scene {
     this.narrative = new NarrativeManager(this);
     this.boss = new BossManager(this, this.random);
 
+    // Phase 22: reset camera zoom on scene restart — prevents stale zoom state leaking
+    this.cameras.main.setZoom(1.0);
+
     // Set open world bounds (19200x10800) — Phase 15 WORLD-01
     this.physics.world.setBounds(0, 0, WORLD.WIDTH, WORLD.HEIGHT);
     this.cameras.main.setBounds(0, 0, WORLD.WIDTH, WORLD.HEIGHT);
@@ -350,14 +353,14 @@ export class GameScene extends Scene {
     window.addEventListener("keyup", this._onDevKeyUp);
   }
 
-  spawnBoss(bossKey, hp, instant) {
-    console.log('[DEBUG] spawnBoss called with:', bossKey, hp, instant);
+  spawnBoss(bossKey, hp, instant, direction) {
+    console.log('[DEBUG] spawnBoss called with:', bossKey, hp, instant, direction);
     // Area bosses (boss_01, boss_02) use AreaBoss routing in BossManager
     if (bossKey === 'boss_01' || bossKey === 'boss_02' || bossKey === 'boss_03') {
-      this.boss.spawnBoss(bossKey);
+      this.boss.spawnBoss(bossKey, direction);
       return;
     }
-    this.boss.spawn(bossKey, hp, instant);
+    this.boss.spawn(bossKey, hp, instant, direction);
   }
 
   fireEnemyBullet(enemy) {
@@ -778,6 +781,8 @@ export class GameScene extends Scene {
       this.minimapManager.destroy();
       this.minimapManager = null;
     }
+    // Phase 22: reset camera zoom on shutdown so it never leaks to other scenes
+    this.cameras.main.setZoom(1.0);
     window.__pauseGame = null;
     this.pauseMenu = null;
     if (this.sandboxPanel) { this.sandboxPanel.destroy(); this.sandboxPanel = null; }
