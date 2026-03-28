@@ -1,4 +1,4 @@
-import { GAME } from "../config/constants.js";
+// AAXBossEffects uses camera dimensions for screen-space overlays (Phase 22).
 
 const PHASE_NAMES = [
   "A WILD ALEX APPEARS!",
@@ -28,17 +28,18 @@ const COMBAT_TAUNTS = [
 export function triggerPhase2Transformation(boss, onComplete) {
   const scene = boss.scene;
 
-  // Step 1: Screen goes dark (500ms fade in) — pinned to camera viewport
-  const overlay = scene.add.rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x000000, 0)
+  // Step 1: Screen goes dark (500ms fade in) — screen-space overlay
+  const cam = scene.cameras.main;
+  const overlay = scene.add.rectangle(cam.width / 2, cam.height / 2, cam.width, cam.height, 0x000000, 0)
     .setDepth(200).setScrollFactor(0);
   scene.tweens.add({ targets: overlay, alpha: 0.75, duration: 500 });
 
   // Step 2: Camera shake immediately
-  scene.cameras.main.shake(600, 0.025);
+  cam.shake(600, 0.025);
 
   // Step 3: White flash at 700ms
   scene.time.delayedCall(700, () => {
-    const flash = scene.add.rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0xffffff, 0)
+    const flash = scene.add.rectangle(cam.width / 2, cam.height / 2, cam.width, cam.height, 0xffffff, 0)
       .setDepth(201).setScrollFactor(0);
     scene.tweens.add({
       targets: flash, alpha: 0.9, duration: 100,
@@ -53,7 +54,7 @@ export function triggerPhase2Transformation(boss, onComplete) {
 
   // Step 4: "TRANSFORMATION" text at 900ms
   scene.time.delayedCall(900, () => {
-    const txt = scene.add.text(GAME.WIDTH / 2, GAME.HEIGHT * 0.42, 'TRANSFORMATION', {
+    const txt = scene.add.text(cam.width / 2, cam.height * 0.42, 'TRANSFORMATION', {
       fontFamily: 'Arial',
       fontSize: '72px',
       color: '#FF0000',
@@ -63,7 +64,7 @@ export function triggerPhase2Transformation(boss, onComplete) {
     }).setOrigin(0.5).setDepth(202).setScrollFactor(0).setAlpha(0);
 
     scene.tweens.add({
-      targets: txt, alpha: 1, y: GAME.HEIGHT * 0.38, duration: 400, ease: 'Back.easeOut',
+      targets: txt, alpha: 1, y: cam.height * 0.38, duration: 400, ease: 'Back.easeOut',
     });
     scene.time.delayedCall(2000, () => {
       scene.tweens.add({
@@ -146,8 +147,10 @@ export function updateLaserCollisions(boss) {
 }
 
 export function announcePhase(boss, n) {
+  // Screen-space text — uses setScrollFactor(0)
+  const apCam = boss.scene.cameras.main;
   const t = boss.scene.add
-    .text(GAME.WIDTH / 2, GAME.HEIGHT / 2 - 80, PHASE_NAMES[n - 1], {
+    .text(apCam.width / 2, apCam.height / 2 - 80, PHASE_NAMES[n - 1], {
       fontFamily: "Arial",
       fontSize: "60px",
       color: "#ff4444",

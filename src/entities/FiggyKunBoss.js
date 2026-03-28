@@ -1,4 +1,5 @@
-import { GAME } from "../config/constants.js";
+// FiggyKunBoss coordinates are camera.worldView-relative (Phase 22).
+// GAME import removed — all positioning uses camera.worldView read fresh each frame.
 
 const BOSS_BULLET_SPEED = 450;
 const ENEMY_BULLET_SCALE = 0.15;
@@ -88,8 +89,9 @@ export class FiggyKunBoss {
     this._looseTimers = []; // stores setInterval IDs from _repeatEvent for cleanup
     this._activeTweens = []; // update-loop-driven tween queue (replaces setInterval tweens)
 
-    // ── Create sprite (visible immediately) ─────────────────────────────────
-    this.sprite = scene.physics.add.image(GAME.WIDTH / 2, -220, 'boss01_flight_0');
+    // ── Create sprite above camera viewport in world space ─────────────────
+    const wv = scene.cameras.main.worldView;
+    this.sprite = scene.physics.add.image(wv.x + wv.width / 2, wv.y - 220, 'boss01_flight_0');
     this.sprite.setScale(0.45).setDepth(12);
     this.sprite.setActive(true).setVisible(true);
     this.sprite.body.enable = false;
@@ -497,10 +499,12 @@ export class FiggyKunBoss {
 
     this._stopWeave();
 
+    const swv = this.scene.cameras.main.worldView;
     const margin = 80;
-    const targetX = this.sprite.x < GAME.WIDTH / 2
-      ? GAME.WIDTH - margin
-      : margin;
+    const sCenterX = swv.x + swv.width / 2;
+    const targetX = this.sprite.x < sCenterX
+      ? swv.x + swv.width - margin
+      : swv.x + margin;
     const dist = Math.abs(targetX - this.sprite.x);
     const speed = 700; // faster strafe
     const duration = (dist / speed) * 1000;
@@ -564,10 +568,11 @@ export class FiggyKunBoss {
 
     this._stopWeave();
 
-    // Dive toward the player's current X position, going down to y=1200
+    // Dive toward the player's current X position, going to bottom of viewport
     const player = this.scene.player;
-    const targetX = player?.active ? player.x : GAME.WIDTH / 2;
-    const targetY = 1200;
+    const dbWv = this.scene.cameras.main.worldView;
+    const targetX = player?.active ? player.x : dbWv.x + dbWv.width / 2;
+    const targetY = dbWv.y + dbWv.height - 100; // near bottom of camera viewport
 
     // Fire a ring of bullets at the bottom of the dive
     this._manualTween(this.sprite, { x: targetX, y: targetY }, 800, 'easeIn', () => {
@@ -662,13 +667,14 @@ export class FiggyKunBoss {
     const player = this.scene.player;
     if (!player?.active || !this.sprite?.active) return;
 
-    // Vertical danger column
+    // Vertical danger column — world-space, full viewport height
     const cx = player.x;
+    const dtWv = this.scene.cameras.main.worldView;
     gfx.fillStyle(0xff2200, 0.15);
-    gfx.fillRect(cx - 80, 0, 160, GAME.HEIGHT);
+    gfx.fillRect(cx - 80, dtWv.y, 160, dtWv.height);
     gfx.lineStyle(2, 0xff4400, 0.5);
-    gfx.lineBetween(cx - 80, 0, cx - 80, GAME.HEIGHT);
-    gfx.lineBetween(cx + 80, 0, cx + 80, GAME.HEIGHT);
+    gfx.lineBetween(cx - 80, dtWv.y, cx - 80, dtWv.y + dtWv.height);
+    gfx.lineBetween(cx + 80, dtWv.y, cx + 80, dtWv.y + dtWv.height);
     // Impact circle at player's Y
     gfx.lineStyle(3, 0xff0000, 0.6);
     gfx.strokeCircle(cx, player.y, 60);
@@ -766,10 +772,12 @@ export class FiggyKunBoss {
     this._playAnim('atk2');
     this.scene.audio?.playBossStrafe?.();
 
+    const qsWv = this.scene.cameras.main.worldView;
     const margin = 80;
-    const targetX = this.sprite.x < GAME.WIDTH / 2
-      ? GAME.WIDTH - margin
-      : margin;
+    const qsCenterX = qsWv.x + qsWv.width / 2;
+    const targetX = this.sprite.x < qsCenterX
+      ? qsWv.x + qsWv.width - margin
+      : qsWv.x + margin;
     const dist = Math.abs(targetX - this.sprite.x);
     const duration = (dist / 1000) * 1000; // very fast strafe in P2
 
@@ -919,8 +927,9 @@ export class FiggyKunBoss {
 
   _teleportToRandom() {
     if (!this.sprite?.active || this._isDead) return;
-    const newX = 150 + Math.random() * (GAME.WIDTH - 300);
-    const newY = 180 + Math.random() * 200;
+    const tpWv = this.scene.cameras.main.worldView;
+    const newX = tpWv.x + 150 + Math.random() * (tpWv.width - 300);
+    const newY = tpWv.y + 180 + Math.random() * 200;
 
     // Fade out
     this._manualTween(this.sprite, { alpha: 0 }, 250, 'linear', () => {
@@ -1000,9 +1009,9 @@ export class FiggyKunBoss {
     this._dronesActive = true;
 
     // Big, clear announcement
-    this.scene.showFloatingText?.(GAME.WIDTH / 2, 450, 'DESTROY THE DRONES!', '#00ffff');
+    this.scene.showFloatingText?.(this.sprite.x, this.sprite.y - 60, 'DESTROY THE DRONES!', '#00ffff');
     this._delay(1200, () => {
-      this.scene.showFloatingText?.(GAME.WIDTH / 2, 520, 'Boss is immune while drones live', '#ffcc00');
+      this.scene.showFloatingText?.(this.sprite.x, this.sprite.y + 10, 'Boss is immune while drones live', '#ffcc00');
     });
   }
 
@@ -1021,7 +1030,7 @@ export class FiggyKunBoss {
         d.hpBarBg?.destroy();
         d.hpBarFill?.destroy();
       });
-      this.scene.showFloatingText?.(GAME.WIDTH / 2, 500, 'SHIELDS DOWN!', '#ffcc00');
+      this.scene.showFloatingText?.(this.sprite.x, this.sprite.y + 60, 'SHIELDS DOWN!', '#ffcc00');
       return;
     }
 
@@ -1116,7 +1125,7 @@ export class FiggyKunBoss {
         this._dronesActive = false;
         this._bossImmune = false;
         this._staggerTimer = 4000; // big stagger when both dead
-        this.scene.showFloatingText?.(GAME.WIDTH / 2, 500, 'SHIELDS DOWN!', '#ffcc00');
+        this.scene.showFloatingText?.(this.sprite.x, this.sprite.y + 60, 'SHIELDS DOWN!', '#ffcc00');
       }
     }
   }
@@ -1143,9 +1152,10 @@ export class FiggyKunBoss {
     this._activeTweens = [];
     this._clearTelegraph();
 
-    // Center boss
+    // Center boss within camera viewport
     if (this.sprite?.active) {
-      this.sprite.x = GAME.WIDTH / 2;
+      const ptWv = this.scene.cameras.main.worldView;
+      this.sprite.x = ptWv.x + ptWv.width / 2;
       this.sprite.y = this._homeY;
     }
 
@@ -1155,9 +1165,10 @@ export class FiggyKunBoss {
       if (b.body) b.body.enable = false;
     });
 
-    // White flash
+    // White flash — screen-space overlay using setScrollFactor(0)
+    const cam = this.scene.cameras.main;
     const flash = this.scene.add.rectangle(
-      GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0xffffff, 0.7,
+      cam.width / 2, cam.height / 2, cam.width, cam.height, 0xffffff, 0.7,
     ).setDepth(200).setScrollFactor(0);
     this._manualTween(flash, { alpha: 0 }, 400, 'linear', () => flash.destroy());
     this.scene.cameras.main.shake(400, 0.015);
@@ -1355,7 +1366,8 @@ export class FiggyKunBoss {
       const dt = delta || 16;
       const life = (this.getData('lifetime') || 0) + dt;
       this.setData('lifetime', life);
-      if (life > 5000 || this.y > GAME.HEIGHT + 60 || this.y < -60 || this.x < -60 || this.x > GAME.WIDTH + 60) {
+      const hmWv = scene.cameras.main.worldView;
+      if (life > 5000 || this.y > hmWv.y + hmWv.height + 300 || this.y < hmWv.y - 300 || this.x < hmWv.x - 300 || this.x > hmWv.x + hmWv.width + 300) {
         this.setActive(false).setVisible(false);
         this.body.enable = false;
         return;
@@ -1401,7 +1413,8 @@ export class FiggyKunBoss {
 
   _ensureTelegraphGfx() {
     if (!this._telegraphGfx) {
-      this._telegraphGfx = this.scene.add.graphics().setDepth(8).setScrollFactor(0);
+      // World-space graphics — draws using world coordinates alongside boss sprite
+      this._telegraphGfx = this.scene.add.graphics().setDepth(8);
       this._looseGfx.push(this._telegraphGfx);
     }
     this._telegraphGfx.clear();
@@ -1435,11 +1448,13 @@ export class FiggyKunBoss {
     const gfx = this._ensureTelegraphGfx();
     if (!this.sprite?.active) return;
 
+    // World-space telegraph — covers full viewport width
+    const stWv = this.scene.cameras.main.worldView;
     gfx.fillStyle(0xff2200, 0.18);
-    gfx.fillRect(0, this.sprite.y - 80, GAME.WIDTH, 160);
+    gfx.fillRect(stWv.x, this.sprite.y - 80, stWv.width, 160);
     gfx.lineStyle(2, 0xff4400, 0.6);
-    gfx.lineBetween(0, this.sprite.y - 80, GAME.WIDTH, this.sprite.y - 80);
-    gfx.lineBetween(0, this.sprite.y + 80, GAME.WIDTH, this.sprite.y + 80);
+    gfx.lineBetween(stWv.x, this.sprite.y - 80, stWv.x + stWv.width, this.sprite.y - 80);
+    gfx.lineBetween(stWv.x, this.sprite.y + 80, stWv.x + stWv.width, this.sprite.y + 80);
   }
 
   _drawMissileTelegraph() {
@@ -1465,9 +1480,11 @@ export class FiggyKunBoss {
     // Tight weave range — boss stays near center, not ping-ponging across screen
     // Phase 1: ±150px from center. Phase 2+: ±200px from center.
     const halfRange = this._phase >= 2 ? 200 : 150;
-    this._weaveMinX = (GAME.WIDTH / 2) - halfRange;
-    this._weaveMaxX = (GAME.WIDTH / 2) + halfRange;
-    const curX = this.sprite?.x ?? GAME.WIDTH / 2;
+    const wvCenter = this.scene.cameras.main.worldView;
+    const wxCenter = wvCenter.x + wvCenter.width / 2;
+    this._weaveMinX = wxCenter - halfRange;
+    this._weaveMaxX = wxCenter + halfRange;
+    const curX = this.sprite?.x ?? wxCenter;
     const goRight = curX < (this._weaveMinX + this._weaveMaxX) / 2;
 
     // First half: tween from current position to one end, then start sine weave
@@ -1554,7 +1571,9 @@ export class FiggyKunBoss {
 
     const scene = this.scene;
     b.update = function (_, delta) {
-      if (this.y > GAME.HEIGHT + 60 || this.y < -60 || this.x < -60 || this.x > GAME.WIDTH + 60) {
+      // Cleanup bullets that leave camera viewport + 300px padding
+      const bClnWv = scene.cameras.main.worldView;
+      if (this.y > bClnWv.y + bClnWv.height + 300 || this.y < bClnWv.y - 300 || this.x < bClnWv.x - 300 || this.x > bClnWv.x + bClnWv.width + 300) {
         this.setActive(false).setVisible(false);
         this.body.enable = false;
         return;
@@ -1653,6 +1672,10 @@ export class FiggyKunBoss {
           bm.active = false;
           this.scene.areaBoss = null;
         }
+        // Restore camera zoom and log boss defeat via BossManager
+        this.scene.bossManager?._zoomRestore?.();
+        this.scene.bossManager?._logBossDefeat?.('boss_01');
+        this.scene.bossManager?._cleanupWarning?.();
         this.scene.waveManager?.onBossDefeated?.();
       };
 

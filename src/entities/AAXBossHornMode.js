@@ -1,4 +1,4 @@
-import { GAME } from "../config/constants.js";
+// AAXBossHornMode coordinates use camera.worldView or screen-space (Phase 22).
 import { triggerPhase2Transformation, stopCombatTaunts } from "./AAXBossEffects.js";
 
 export function triggerHornModeTransition(boss) {
@@ -33,8 +33,10 @@ function _continueHornModeTransition(boss) {
     boss.sprite.setScale(280 / (736 * 0.70));
   }
 
+  // Screen-space text — uses setScrollFactor(0), so use camera viewport dimensions
+  const hmCam = boss.scene.cameras.main;
   const txt = boss.scene.add
-    .text(GAME.WIDTH / 2, GAME.HEIGHT / 2 - 160, "YOU'LL BE LUCKY!", {
+    .text(hmCam.width / 2, hmCam.height / 2 - 160, "YOU'LL BE LUCKY!", {
       fontFamily: "Arial",
       fontSize: "52px",
       color: "#ff2200",
@@ -217,9 +219,11 @@ export function defeatBoss(boss) {
     "#ffcc00",
   );
 
+  // Screen-space defeat text — uses setScrollFactor(0)
+  const defCam = boss.scene.cameras.main;
   const name = boss.hornModeActive ? "DEVIL ALEX" : "ALEX";
   const defeatText = boss.scene.add
-    .text(GAME.WIDTH / 2, GAME.HEIGHT / 2, `${name} HAS BEEN\nDEFEATED`, {
+    .text(defCam.width / 2, defCam.height / 2, `${name} HAS BEEN\nDEFEATED`, {
       fontFamily: "Arial",
       fontSize: "80px",
       color: "#ffcc00",

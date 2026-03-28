@@ -1,4 +1,5 @@
-import { GAME } from "../config/constants.js";
+// AAXBoss coordinates are camera.worldView-relative (Phase 22).
+// GAME import removed — all positioning uses camera.worldView read fresh each frame.
 import {
   fireLasers,
   fireMouthSpread,
@@ -77,10 +78,11 @@ export class AAXBoss {
     this.diveTimer = 0;
     this.lastDiveTime = -10000;
     this.diveTargetX = 0;
-    this.diveStartX = GAME.WIDTH / 2;
+    // Dive defaults — will be recalculated from camera.worldView at dive start
+    this.diveStartX = 0;
     this.diveStartY = 340;
     this._returnStartY = 340;
-    this._returnStartX = GAME.WIDTH / 2;
+    this._returnStartX = 0;
     this._diveBurstFired = false;
 
     this.hudBg = null;
@@ -113,9 +115,12 @@ export class AAXBoss {
     const hasSheet = scene.textures.exists("boss-aax");
     const texKey = hasSheet ? "boss-aax" : "boss_01";
     const initFrame = hasSheet ? 3 : undefined;
+    // Spawn in world space — above camera viewport or at homeY offset
+    const wv = scene.cameras.main.worldView;
+    const homeYWorld = wv.y + 340; // 340px offset from camera top
     this.sprite = scene.add.image(
-      GAME.WIDTH / 2,
-      instant ? 340 : -300,
+      wv.x + wv.width / 2,
+      instant ? homeYWorld : wv.y - 300,
       texKey,
       initFrame,
     );
@@ -146,7 +151,7 @@ export class AAXBoss {
     } else {
       scene.tweens.add({
         targets: this.sprite,
-        y: 340,
+        y: homeYWorld,
         duration: 1500,
         ease: "Bounce.easeOut",
         onComplete: () => {
@@ -331,9 +336,11 @@ export class AAXBoss {
     const amplitude = this.phase >= 4 ? 400 : this.phase >= 3 ? 350 : 250;
     const speed = this.phase >= 4 ? 1800 : this.phase >= 3 ? 2200 : 2800;
     // Divide speed by slowFactor to extend the sine period (slower lateral oscillation)
+    // Movement oscillation relative to camera viewport center
+    const mvWv = this.scene.cameras.main.worldView;
     const newX =
-      GAME.WIDTH / 2 + Math.sin((effectiveTime / (speed / slowFactor)) * Math.PI * 2) * amplitude;
-    const bobY = 340 + Math.sin((effectiveTime / 1500) * Math.PI * 2) * 30;
+      mvWv.x + mvWv.width / 2 + Math.sin((effectiveTime / (speed / slowFactor)) * Math.PI * 2) * amplitude;
+    const bobY = mvWv.y + 340 + Math.sin((effectiveTime / 1500) * Math.PI * 2) * 30;
     this.sprite.setPosition(newX, bobY);
   }
 
@@ -388,7 +395,8 @@ export class AAXBoss {
           this.diveState = 'tracking';
           if (this.sprite?.active) this.sprite.clearTint();
           const player = this.scene.player;
-          this.diveTargetX = player?.active ? player.x : GAME.WIDTH / 2;
+          const dvWv = this.scene.cameras.main.worldView;
+          this.diveTargetX = player?.active ? player.x : dvWv.x + dvWv.width / 2;
         }
         break;
 
@@ -410,7 +418,8 @@ export class AAXBoss {
       case 'diving': {
         const diveProgress = Math.min(this.diveTimer / 1500, 1);
         const eased = diveProgress * diveProgress;
-        const targetY = GAME.HEIGHT * 0.75;
+        const dWv = this.scene.cameras.main.worldView;
+        const targetY = dWv.y + dWv.height * 0.75;
         if (this.sprite?.active) {
           const player = this.scene.player;
           if (player?.active) {
@@ -437,8 +446,11 @@ export class AAXBoss {
         const returnProgress = Math.min(this.diveTimer / 1500, 1);
         const eased = 1 - (1 - returnProgress) * (1 - returnProgress);
         if (this.sprite?.active) {
-          this.sprite.y = this._returnStartY + (340 - this._returnStartY) * eased;
-          this.sprite.x = this._returnStartX + (GAME.WIDTH / 2 - this._returnStartX) * eased;
+          const rWv = this.scene.cameras.main.worldView;
+          const returnHomeY = rWv.y + 340;
+          const returnCenterX = rWv.x + rWv.width / 2;
+          this.sprite.y = this._returnStartY + (returnHomeY - this._returnStartY) * eased;
+          this.sprite.x = this._returnStartX + (returnCenterX - this._returnStartX) * eased;
         }
         if (this.diveTimer >= 1500) {
           this.diveState = 'none';
@@ -481,8 +493,10 @@ export class AAXBoss {
       b.setData('damage', 25);
       b.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
       b.body.setSize(b.width * 0.5, b.height * 0.5);
+      const dbScene = this.scene;
       b.update = function () {
-        if (this.y > GAME.HEIGHT + 60 || this.y < -60 || this.x < -60 || this.x > GAME.WIDTH + 60) {
+        const dbWv = dbScene.cameras.main.worldView;
+        if (this.y > dbWv.y + dbWv.height + 300 || this.y < dbWv.y - 300 || this.x < dbWv.x - 300 || this.x > dbWv.x + dbWv.width + 300) {
           this.setActive(false).setVisible(false);
           this.body.enable = false;
         }
@@ -607,22 +621,23 @@ export class AAXBoss {
     if (this._furyStarted) return;
     this._furyStarted = true;
 
-    // 1. White-red flash
+    // 1. Red flash — screen-space overlay using setScrollFactor(0)
+    const cam = this.scene.cameras.main;
     const flash = this.scene.add.rectangle(
-      GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0xff0000, 0.5
+      cam.width / 2, cam.height / 2, cam.width, cam.height, 0xff0000, 0.5
     ).setDepth(99).setScrollFactor(0);
     this.scene.tweens.add({
       targets: flash, alpha: 0, duration: 500,
       onComplete: () => flash.destroy(),
     });
 
-    // 2. FURY MODE! text — Y as fraction of viewport height
-    const txt = this.scene.add.text(GAME.WIDTH / 2, GAME.HEIGHT * 0.74, 'FURY MODE!', {
+    // 2. FURY MODE! text — screen-space, Y as fraction of viewport height
+    const txt = this.scene.add.text(cam.width / 2, cam.height * 0.74, 'FURY MODE!', {
       fontFamily: 'monospace', fontSize: '80px', color: '#ff0000',
       stroke: '#000', strokeThickness: 8,
     }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
     this.scene.tweens.add({
-      targets: txt, alpha: 0, y: GAME.HEIGHT * 0.63, duration: 1500,
+      targets: txt, alpha: 0, y: cam.height * 0.63, duration: 1500,
       onComplete: () => txt.destroy(),
     });
 
@@ -684,7 +699,7 @@ export class AAXBoss {
     this._alexOrbitalsSpawned = true;
     this._alexOrbitalFloorActive = true;
     this.scene.cameras.main.flash(300, 100, 0, 255);
-    this.scene.showFloatingText?.(GAME.WIDTH / 2, 500, 'ESCORT DEPLOYED!', '#aa44ff');
+    this.scene.showFloatingText?.(this.sprite.x, this.sprite.y + 60, 'ESCORT DEPLOYED!', '#aa44ff');
   }
 
   _spawnHornOrbitals(count = 2) {
@@ -727,7 +742,7 @@ export class AAXBoss {
     }
 
     this.scene.cameras.main.flash(300, 255, 68, 0);
-    this.scene.showFloatingText?.(GAME.WIDTH / 2, 500, 'FINAL FORM!', '#ff4400');
+    this.scene.showFloatingText?.(this.sprite.x, this.sprite.y + 60, 'FINAL FORM!', '#ff4400');
   }
 
   _updateAlexOrbitals(delta) {
@@ -797,8 +812,10 @@ export class AAXBoss {
     b.setData('damage', 25);
     b.setVelocity(Math.cos(angle) * 380, Math.sin(angle) * 380);
     b.body.setSize(b.width * 0.5, b.height * 0.5);
+    const osScene = this.scene;
     b.update = function () {
-      if (this.y > GAME.HEIGHT + 60 || this.y < -60 || this.x < -60 || this.x > GAME.WIDTH + 60) {
+      const osWv = osScene.cameras.main.worldView;
+      if (this.y > osWv.y + osWv.height + 300 || this.y < osWv.y - 300 || this.x < osWv.x - 300 || this.x > osWv.x + osWv.width + 300) {
         this.setActive(false).setVisible(false);
         this.body.enable = false;
       }
@@ -842,7 +859,7 @@ export class AAXBoss {
       // Check if all horn orbitals are dead
       const alive = this._alexHornOrbitals.filter(o => !o.dead);
       if (alive.length === 0) {
-        this.scene.showFloatingText?.(GAME.WIDTH / 2, 500, 'CORRUPTED SHIELDS CLEARED!', '#ffcc00');
+        this.scene.showFloatingText?.(this.sprite.x, this.sprite.y + 60, 'CORRUPTED SHIELDS CLEARED!', '#ffcc00');
       }
     }
   }
@@ -851,7 +868,7 @@ export class AAXBoss {
     this._alexOrbitalFloorActive = false;
     this._alexOrbitalsSpawned = false;
     this.scene.cameras.main.flash(200, 255, 255, 0);
-    this.scene.showFloatingText?.(GAME.WIDTH / 2, 500, 'ESCORT ELIMINATED!', '#ffcc00');
+    this.scene.showFloatingText?.(this.sprite.x, this.sprite.y + 60, 'ESCORT ELIMINATED!', '#ffcc00');
   }
 
   // ─── End Phase 12 Orbital Methods ───────────────────────────────────────────
