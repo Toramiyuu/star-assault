@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: "Phase B: Visual Polish & Game Feel"
-status: defining-requirements
+status: ready-to-plan
 last_updated: "2026-03-28"
 progress:
-  total_phases: 0
+  total_phases: 8
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Defining requirements for v2.1 — Visual Polish & Game Feel
+**Current focus:** Phase 23 — Additive Blending + Glow Foundation
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-03-28 — Milestone v2.1 started
+Phase: 23 of 30 (Additive Blending + Glow Foundation)
+Plan: — (not yet planned)
+Status: Ready to plan
+Last activity: 2026-03-28 — v2.1 roadmap created (8 phases, 50 requirements)
 
-Progress: Not started
+Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
@@ -36,7 +36,7 @@ Progress: Not started
 - Average duration: 7min
 - Total execution time: 125min
 
-**By Phase:**
+**By Phase (v2.0):**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
@@ -56,50 +56,14 @@ Progress: Not started
 
 ### Decisions
 
-- Phaser 4 → Phaser 3: v4 RC removed preFX/postFX, broke rexrainbow ecosystem; Phase B requires heavy FX usage
-- Portrait → 16:9 landscape: VS-style open world needs landscape; matches Vampire Survivors reference
-- Open world 19200x10800: center-lock camera, world-space spawning, player starts at (9600,5400)
-- Megabonk-style totems: risk/reward power-up system scattered across world map
-- Diagnostic logging first: DebugLogger instantiated before all other managers to capture startup errors
-- Phase A/B split: v2.0 (migration+architecture) now, v2.1 (visual polish+FX) next milestone
-- Pin exact Phaser versions (3.90.0, 1.80.19) for migration stability — no caret ranges
-- VirtualJoystick registered as global plugin — all scenes access via this.plugins.get()
-
-- Orientation lock: CSS media query overlay (portrait+mobile) + best-effort lockOrientation API call
-- All Phaser 4 setTimeout workarounds reverted to scene.time.delayedCall() — proper scene lifecycle integration
-- WORLD constant coexists with GAME: GAME for viewport/HUD (1920x1080), WORLD for open-world (19200x10800)
-- Camera lerp 0.08 for smooth follow — not instant lock
-- Touch input uses p.worldX/p.worldY when camera follows player
-- Bullet cleanup bounds migrated from GAME to camera.worldView in Phase 18-02 — all bullets/orbs/drops now use camera-relative cleanup
-- Card height 420px (StarterSelect) / 400px (UpgradeCard) — fits 1080px landscape height with ship, title, and buttons
-- Font sizes reduced ~20-30% across menu/UI scenes for landscape viewport readability
-- setScrollFactor(0) required on ALL standalone Phaser objects at depth >= 99 (containers propagate to children)
-- FURY MODE text positions use GAME.HEIGHT fractions, not hardcoded pixel values
-- VirtualJoystick at 15% width / 70% height — Survivor.io left-third thumb zone for landscape mobile
-- Tap-to-move disabled on mobile when joystick active — prevents conflicting input paths
-- Joystick uses analog force normalization (not 8-dir snapping) for smooth proportional movement
-- Enemy spawn ring uses camera.worldView — adapts to zoom, works at any player position
-- Out-of-bounds cleanup: 600px padding beyond camera.worldView (not fixed GAME bounds)
-- showFloatingText is world-space; HUD overlays use setScrollFactor(0) on scene.add.text directly
-- Bullet cleanup: camera.worldView + 200px padding (all weapon types, enemy bullets, player bullets)
-- XP orb cleanup: camera.worldView + 300px padding (orbs drift slowly, need extra margin)
-- GroundDropManager spawn clamping removed — drops spawn at exact enemy death positions in world space
-- EventHorizon vortex follows player (100px above) — player-relative weapon, not screen-center
-- TotemManager uses single Graphics object batch-draw (no per-totem GameObjects) — GPU efficient, matches XPManager pattern
-- Totem Graphics layers: gfx at depth 5 (bodies), progressGfx at depth 15 (progress bars above enemies, below HUD)
-- Totem spawn surge only affects regular interval spawn path (not crescendo or minAlive enforcement)
-- weapon_upgrade and new_weapon rewards both call triggerWeaponOnlySelection() — pool filtering handled by UpgradeManager
-- Headless smoke tests require Object.defineProperty locks on WaveManager.state, cutscenePlaying, upgradePaused to prevent game systems from overriding test state
-- Player teleportation in tests needs body.reset() + tweens.killTweensOf() — fly-in tween and physics body velocity both override direct position assignment
-- [Phase 21-minimap]: MinimapManager depth 95: above game objects and HP bars, below HUD text -- 16:9 aspect (160x90) matches WORLD for distortion-free mapping
-- [Phase 22-boss]: Boss spawn uses 400px offset beyond camera.worldView edge, clamped to WORLD bounds -- camera zooms 0.85x on spawn, 1.0x on death
-- [Phase 22-boss]: Camera zoom resets in both create() and shutdown() for belt-and-suspenders safety against stale state
-- [Phase 22-boss]: Boss homeYOffset pattern: store Y offset from camera top, compute wv.y + homeYOffset each frame (never cache at spawn time)
-- [Phase 22-boss]: Telegraph graphics use world-space (no setScrollFactor(0)) when referencing boss sprite.y; screen-space overlays use cam.width/height
-- [Phase 22-boss]: All boss bullet cleanup uses camera.worldView + 300px padding (consistent with Phase 18 enemy bullet cleanup)
-- [Phase 22-boss]: Boss defeat handlers trigger BossManager._zoomRestore() and ._logBossDefeat() for camera zoom restore and debug logging
-- [Phase 22-boss]: Smoke test uses boss_02 (AreaBoss) for headless testing -- simpler init than FiggyKunBoss or AAXBoss
-- [Phase 22-boss]: Camera zoom headless test uses < 0.95 threshold (not exact 0.85) due to Phaser tween timing in headless Puppeteer
+Recent decisions affecting current work:
+- Phaser 4 -> Phaser 3: v4 RC removed preFX/postFX, broke rexrainbow ecosystem; Phase B requires heavy FX usage
+- Phase A/B split: v2.0 (migration+architecture) shipped, v2.1 (visual polish+FX) starts now
+- Pin exact Phaser versions (3.90.0, 1.80.19) for stability
+- ART requirements distributed to consuming phases (particle textures with particles, totem art with totem UX, Craftpix with final polish)
+- Ambient space effects (ART-04) grouped with UI Polish — both are atmosphere/polish layer
+- Boss arena and minimap overhaul combined — both are spatial/world-level features
+- Phase 26 (Game Feel) depends on both Phase 24 (shaders) AND Phase 25 (particles) — shake/flash/hitstop integrate with both
 
 ### Pending Todos
 
@@ -107,15 +71,13 @@ None
 
 ### Blockers/Concerns
 
-- rexrainbow 1.80.x + Phaser 3.90 runtime compatibility is MEDIUM confidence — smoke-test VirtualJoystick immediately after npm install before any other work
-- Portrait constants cascade: 305+ references to GAME.WIDTH=1080, GAME.HEIGHT=1920 throughout codebase — fix incrementally per subsystem, not all at once
-- setScrollFactor(0) audit: every HUD/UI element needs this after center-lock camera enabled — missing it makes elements invisible at world center
-- TileSprite parallax: use setScrollFactor(0) + manual tilePositionX/Y update, NOT setScrollFactor(0.05) — see Phaser issue #6128
-- Procedural 512x512 POT canvas textures for parallax starfield — tex.refresh() mandatory for WebGL upload
-- ParallaxBackground depths: far=-4, mid=-3, near=-2 — all behind game objects at 0+
+- rexrainbow shader plugins (shockwave, outline, drop-shadow, dissolve) need runtime validation on Phaser 3.90 — test import + basic instantiation before building features on them
+- Particle performance budget (PART-08) is a cross-cutting concern — cap at 3000 must be enforced across all particle emitters from Phase 25 onward
+- Ludo-generated art (ART-01, ART-02) requires explicit user trigger ("call Ludo now") — cannot be automated
+- preFX/postFX availability: must confirm preFX.addGlow() works on sprites, Graphics objects, and containers in Phaser 3.90
 
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 22-03-PLAN.md (Boss world-space smoke tests - Phase 22 COMPLETE)
+Stopped at: v2.1 roadmap created — 8 phases (23-30) covering 50 requirements
 Resume file: None

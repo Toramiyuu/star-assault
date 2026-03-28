@@ -175,10 +175,10 @@ Deferred beyond v2.1:
 | Backend services | All local, seeded RNG for determinism |
 | Native mobile build | Browser-based, responsive scaling via Phaser |
 | CRT shader effect | Doesn't fit space aesthetic (per phase-b-prompt.md) |
-| preFX/postFX effects | Deferred to v2.1 — requires stable v2.0 foundation first |
-| Particle system overhaul | Deferred to v2.1 — performance budget needs v2.0 diagnostics first |
 
 ## Traceability
+
+### v2.0 (Complete)
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
@@ -228,11 +228,66 @@ Deferred beyond v2.1:
 | BOSS-04 | Phase 22 | Complete |
 | BOSS-05 | Phase 22 | Complete |
 
+### v2.1 (Pending)
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| VFX-01 | Phase 23 | Pending |
+| VFX-02 | Phase 23 | Pending |
+| VFX-03 | Phase 23 | Pending |
+| VFX-04 | Phase 23 | Pending |
+| VFX-05 | Phase 23 | Pending |
+| VFX-06 | Phase 24 | Pending |
+| VFX-07 | Phase 24 | Pending |
+| VFX-08 | Phase 24 | Pending |
+| VFX-09 | Phase 24 | Pending |
+| VFX-10 | Phase 24 | Pending |
+| VFX-11 | Phase 24 | Pending |
+| PART-01 | Phase 25 | Pending |
+| PART-02 | Phase 25 | Pending |
+| PART-03 | Phase 25 | Pending |
+| PART-04 | Phase 25 | Pending |
+| PART-05 | Phase 25 | Pending |
+| PART-06 | Phase 25 | Pending |
+| PART-07 | Phase 25 | Pending |
+| PART-08 | Phase 25 | Pending |
+| ART-02 | Phase 25 | Pending |
+| FEEL-01 | Phase 26 | Pending |
+| FEEL-02 | Phase 26 | Pending |
+| FEEL-03 | Phase 26 | Pending |
+| FEEL-04 | Phase 26 | Pending |
+| FEEL-05 | Phase 26 | Pending |
+| FEEL-06 | Phase 26 | Pending |
+| UIPOL-01 | Phase 27 | Pending |
+| UIPOL-02 | Phase 27 | Pending |
+| UIPOL-03 | Phase 27 | Pending |
+| UIPOL-04 | Phase 27 | Pending |
+| ART-04 | Phase 27 | Pending |
+| TOTEM-10 | Phase 28 | Pending |
+| TOTEM-11 | Phase 28 | Pending |
+| TOTEM-12 | Phase 28 | Pending |
+| TOTEM-13 | Phase 28 | Pending |
+| TOTEM-14 | Phase 28 | Pending |
+| ART-01 | Phase 28 | Pending |
+| MAP-10 | Phase 29 | Pending |
+| MAP-11 | Phase 29 | Pending |
+| MAP-12 | Phase 29 | Pending |
+| ARENA-01 | Phase 29 | Pending |
+| ARENA-02 | Phase 29 | Pending |
+| ARENA-03 | Phase 29 | Pending |
+| ARENA-04 | Phase 29 | Pending |
+| ARENA-05 | Phase 29 | Pending |
+| POLISH-01 | Phase 30 | Pending |
+| POLISH-02 | Phase 30 | Pending |
+| POLISH-03 | Phase 30 | Pending |
+| POLISH-04 | Phase 30 | Pending |
+| ART-03 | Phase 30 | Pending |
+
 **Coverage:**
-- v2.0 requirements: 45 total (5 MIG + 5 LAND + 6 WORLD + 5 BG + 7 TOTEM + 5 MAP + 7 DIAG + 5 BOSS)
-- Mapped to phases: 45
-- Unmapped: 0
+- v2.0 requirements: 45 total — 45 mapped, 0 unmapped (Complete)
+- v2.1 requirements: 50 total — 50 mapped, 0 unmapped (Pending)
+- Overall: 95 requirements, 95 mapped
 
 ---
 *Requirements defined: 2026-03-28*
-*Last updated: 2026-03-28 — traceability populated after roadmap creation*
+*Last updated: 2026-03-28 — v2.1 traceability populated after roadmap creation*
