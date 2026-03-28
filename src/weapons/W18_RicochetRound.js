@@ -11,11 +11,11 @@
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
-import { GAME } from '../config/constants.js';
+// GAME import removed — wall bounce now uses camera.worldView (Phase 18-02)
 
-const INTERVALS  = [1500, 1200, 900];
-const LIFETIMES  = [3000, 3500, 4200];
-const DAMAGES    = [30, 50, 75];
+const INTERVALS  = [1500, 1200, 900, 700];
+const LIFETIMES  = [3000, 3500, 4200, 5000];
+const DAMAGES    = [20, 32, 48, 65];
 const BULLET_SPEED = 550;
 const WALL_MARGIN  = 20;
 
@@ -27,13 +27,14 @@ export class W18_RicochetRound extends WeaponSubsystem {
   fire() {
     const player = this.scene.player;
     if (!player?.active) return;
+    this.scene.audio?.playWeaponRicochet?.();
 
     const lifetime = LIFETIMES[this.level - 1] ?? 3000;
-    const count    = this.level >= 3 ? 2 : 1;
+    const count    = this.level >= 4 ? 3 : (this.level >= 3 ? 2 : 1);
     const baseAngle = Math.random() * Math.PI * 2;
 
     for (let n = 0; n < count; n++) {
-      const angle = baseAngle + (n * Math.PI); // opposite direction for 2nd bullet
+      const angle = baseAngle + (n * (Math.PI * 2 / count)); // evenly spread
       this._fireRound(player, angle, lifetime);
     }
   }
@@ -43,16 +44,36 @@ export class W18_RicochetRound extends WeaponSubsystem {
     const vx = Math.cos(angle) * BULLET_SPEED;
     const vy = Math.sin(angle) * BULLET_SPEED;
 
+    const useLudo = this.scene.textures.exists('w18_ricochet');
     const bullet = this.spawnBullet(player.x, player.y, vx, vy, {
-      textureKey: 'weapon_icon_W18',
-      noRotation: true,
-      scale: 0.12,
+      textureKey: useLudo ? 'w18_ricochet' : 'cp_enemy_shot_1',
+      frame: useLudo ? 0 : undefined,
+      scale: useLudo ? 0.25 : 0.11,
+      blendMode: Phaser.BlendModes.ADD,
       pierce: 999,
       damage: dmg,
-      angularVelocity: 360,
+      angularVelocity: 240,
+      hitElement: 'energy',
     });
 
     if (!bullet) return;
+
+    // Animate through spritesheet frames
+    let mf = useLudo ? 0 : 1;
+    const maxFrames = useLudo ? 16 : 5;
+    const mTimer = this.scene.time.addEvent({
+      delay: 50, loop: true,
+      callback: () => {
+        if (!bullet.active) { mTimer.remove(); return; }
+        if (useLudo) {
+          mf = (mf + 1) % maxFrames;
+          bullet.setFrame(mf);
+        } else {
+          mf = (mf % 5) + 1;
+          bullet.setTexture(`cp_enemy_shot_${mf}`);
+        }
+      },
+    });
 
     // Bounce timer — velocity reflection on wall hit
     const bounceTimer = this.scene.time.addEvent({
@@ -66,15 +87,17 @@ export class W18_RicochetRound extends WeaponSubsystem {
         const body = bullet.body;
         if (!body) return;
 
+        // Camera-relative wall bounce — ricochet off visible viewport edges
+        const wv = this.scene.cameras.main.worldView;
         let bounced = false;
-        if (bullet.x < WALL_MARGIN || bullet.x > GAME.WIDTH - WALL_MARGIN) {
+        if (bullet.x < wv.x + WALL_MARGIN || bullet.x > wv.x + wv.width - WALL_MARGIN) {
           body.setVelocityX(-body.velocity.x);
-          bullet.x = Phaser.Math.Clamp(bullet.x, WALL_MARGIN + 1, GAME.WIDTH - WALL_MARGIN - 1);
+          bullet.x = Phaser.Math.Clamp(bullet.x, wv.x + WALL_MARGIN + 1, wv.x + wv.width - WALL_MARGIN - 1);
           bounced = true;
         }
-        if (bullet.y < WALL_MARGIN || bullet.y > GAME.HEIGHT - WALL_MARGIN) {
+        if (bullet.y < wv.y + WALL_MARGIN || bullet.y > wv.y + wv.height - WALL_MARGIN) {
           body.setVelocityY(-body.velocity.y);
-          bullet.y = Phaser.Math.Clamp(bullet.y, WALL_MARGIN + 1, GAME.HEIGHT - WALL_MARGIN - 1);
+          bullet.y = Phaser.Math.Clamp(bullet.y, wv.y + WALL_MARGIN + 1, wv.y + wv.height - WALL_MARGIN - 1);
           bounced = true;
         }
         if (bounced) {
@@ -82,6 +105,22 @@ export class W18_RicochetRound extends WeaponSubsystem {
           bullet.setRotation(Math.atan2(body.velocity.y, body.velocity.x) + Math.PI / 2);
           // Reset pierce count on bounce so it can hit the same enemies again
           bullet.setData('pierceCount', 0);
+          // L4: spawn a small fragment on each wall bounce
+          if (this.level >= 4) {
+            const fragAngle = Math.random() * Math.PI * 2;
+            const fvx = Math.cos(fragAngle) * 400;
+            const fvy = Math.sin(fragAngle) * 400;
+            const frag = this.spawnBullet(bullet.x, bullet.y, fvx, fvy, {
+              textureKey: useLudo ? 'w18_ricochet' : 'cp_enemy_shot_3',
+              frame: useLudo ? 0 : undefined,
+              scale: useLudo ? 0.15 : 0.07,
+              blendMode: Phaser.BlendModes.ADD,
+              pierce: 2,
+              damage: Math.round(dmg * 0.3),
+              tint: 0xff6644,
+            });
+            if (frag) frag.setTint(0xff6644);
+          }
         }
       },
     });

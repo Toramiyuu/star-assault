@@ -1,11 +1,12 @@
 import { WeaponSubsystem } from './WeaponSubsystem.js';
-import { GAME } from '../config/constants.js';
+// GAME import removed — vortex now positioned relative to player (Phase 18-02)
 
 export class EventHorizon extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
-    this.vortexX = GAME.WIDTH / 2;
-    this.vortexY = 100;
+    // Vortex position updated each frame to follow the player (Phase 18-02)
+    this.vortexX = 0;
+    this.vortexY = 0;
     this.lastDamageTick = 0;
     this.damageTickInterval = 500;
   }
@@ -27,6 +28,13 @@ export class EventHorizon extends WeaponSubsystem {
 
   update(time, delta) {
     if (!this.active) return;
+
+    // Vortex follows the player — positioned 100px above for visual clarity
+    const player = this.scene.player;
+    if (player?.active) {
+      this.vortexX = player.x;
+      this.vortexY = player.y - 100;
+    }
 
     const radius = this.getPullRadius();
     const strength = this.getPullStrength();

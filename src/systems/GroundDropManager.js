@@ -1,11 +1,8 @@
 import { GAME } from '../config/constants.js';
 import { killEnemy } from '../utils/CombatUtils.js';
 
-// Safe spawn area — drops outside this range can't be reached by the player
-const SPAWN_X_MIN = 80;
-const SPAWN_X_MAX = GAME.WIDTH - 80;   // 1000
-const SPAWN_Y_MIN = 200;
-const SPAWN_Y_MAX = GAME.HEIGHT - 220; // 1700
+// Safe spawn area clamping removed — drops spawn at enemy death positions in world space
+// (Phase 18-02: old GAME-relative constants were invalid in open-world coordinates)
 
 // --- Drop type definitions ---
 // Drop chances tuned for ~40-enemy waves: total ~15% so ~6 drops per wave on average
@@ -15,7 +12,6 @@ const DROPS = {
   bomb:        { color: 0xFF8800, chance: 0.010, label: 'BOMB', shape: 'bomb' },  // Phase 10: 2.5% → 1.0% (rarer, more special)
   magnet:      { color: 0x4488FF, chance: 0.02, label: 'MAG',   shape: 'magnet' },
   boost:       { color: 0xFFFF00, chance: 0.03, label: 'SPD',   shape: 'boost' },
-  elite_shard: { color: 0xAA44FF, chance: 0.02, label: 'SHARD', shape: 'elite_shard' },
 };
 
 const DROP_TYPES = Object.keys(DROPS);
@@ -24,15 +20,15 @@ const DROP_TYPES = Object.keys(DROPS);
 // _createDrop() tries these first; falls back to programmatic drop_${type}.
 const CP_BONUS_MAP = {
   heart:       'cp_bonus_hp',
-  shield:      'cp_bonus_barrier',
+  shield:      'cp_bonus_armor',
   magnet:      'cp_bonus_magnet',
-  boost:       'cp_bonus_espeed',
+  boost:       'cp_bonus_rockets',
   bomb:        'cp_bonus_destroy',
-  elite_shard: 'cp_bonus_damage',
 };
 
 // --- Constants ---
 const MAX_DROPS   = 12;
+const MAX_PER_TYPE = 2;  // Cap per drop type on screen at a time
 const LIFETIME    = 10000;
 const FADE_TIME   = 2000;
 const ATTRACT_DIST = 60;
@@ -62,25 +58,8 @@ export class GroundDropManager {
       const type = DROP_TYPES[i];
       const cfg = DROPS[type];
 
-      // elite_shard only drops from elite enemies
-      if (type === 'elite_shard' && !isElite) continue;
-
       const roll = this.random();
       if (roll < cfg.chance * chanceMultiplier) {
-        // Heart: skip if player is at full HP, re-roll another type
-        if (type === 'heart') {
-          if (this.scene.hp >= this.scene.playerMaxHP) {
-            // Re-roll: pick a random non-heart, non-elite_shard type
-            const alternates = DROP_TYPES.filter(t => t !== 'heart' && (t !== 'elite_shard' || isElite));
-            if (alternates.length > 0) {
-              const rerolled = alternates[Math.floor(this.random() * alternates.length)];
-              this._createDrop(x, y, rerolled);
-              return;
-            }
-            return;
-          }
-        }
-
         this._createDrop(x, y, type);
         return;
       }
@@ -115,18 +94,22 @@ export class GroundDropManager {
     const cfg = DROPS[type];
     if (!cfg) return;
 
-    // Clamp to safe play area — prevent spawning in unreachable top/bottom strips
-    const x = Math.max(SPAWN_X_MIN, Math.min(SPAWN_X_MAX, rawX));
-    const y = Math.max(SPAWN_Y_MIN, Math.min(SPAWN_Y_MAX, rawY));
+    // Enforce per-type cap (max 2 of any single drop type on screen)
+    const typeCount = this.drops.filter(d => d.type === type && !d.collected).length;
+    if (typeCount >= MAX_PER_TYPE) return;
+
+    // Spawn at exact enemy death position — open-world coordinates (Phase 18-02)
+    const x = rawX;
+    const y = rawY;
 
     // Use CraftPix bonus icon if loaded, else fall back to programmatic drop texture
     const cpKey = CP_BONUS_MAP[type];
     const texKey = (cpKey && this.scene.textures.exists(cpKey)) ? cpKey : `drop_${type}`;
     const sprite = this.scene.add.image(x, y, texKey);
-    sprite.setDepth(8);
-    // Scale to ~60 game units regardless of texture size
+    sprite.setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
+    // Scale to ~35 game units (small, not distracting)
     const texW = sprite.width || 80;
-    sprite.setScale(60 / texW);
+    sprite.setScale(35 / texW);
 
     const drop = {
       x,
@@ -140,9 +123,25 @@ export class GroundDropManager {
       collected: false,
       attracting: false,
       sparkleTimer: 0,
+      frameTimer: null,
     };
 
     this.drops.push(drop);
+
+    // Bomb drops: animate with cp_bomb3_idle frames
+    if (type === 'bomb' && this.scene.textures.exists('cp_bomb3_idle_0')) {
+      sprite.setTexture('cp_bomb3_idle_0');
+      sprite.setScale(40 / Math.max(sprite.width, 1));
+      let bf = 0;
+      drop.frameTimer = this.scene.time.addEvent({
+        delay: 60, loop: true,
+        callback: () => {
+          if (!drop.sprite?.scene) { drop.frameTimer?.remove(); return; }
+          bf = (bf + 1) % 10;
+          drop.sprite.setTexture(`cp_bomb3_idle_${bf}`);
+        },
+      });
+    }
   }
 
   // -----------------------------------------------------------------
@@ -150,6 +149,10 @@ export class GroundDropManager {
   // -----------------------------------------------------------------
 
   _destroyDrop(drop) {
+    if (drop.frameTimer) {
+      drop.frameTimer.remove(false);
+      drop.frameTimer = null;
+    }
     if (drop.sprite) {
       this.scene.tweens.killTweensOf(drop.sprite);
       drop.sprite.destroy();
@@ -202,14 +205,22 @@ export class GroundDropManager {
         drop.y += dy * 0.1;
         drop.sprite.setPosition(drop.x, drop.y);
       } else {
-        // Sinusoidal bob — stopped when attracting
+        // Float downward at 30px/s — creates pressure to collect
+        drop.y += 30 * (delta / 1000);
+        drop.baseY = drop.y;
+        // Camera-relative cleanup — destroy if floated beyond visible viewport
+        const wv = this.scene.cameras.main.worldView;
+        const dropPad = 200;
+        if (drop.y > wv.y + wv.height + dropPad || drop.y < wv.y - dropPad ||
+            drop.x < wv.x - dropPad || drop.x > wv.x + wv.width + dropPad) {
+          this._destroyDrop(drop);
+          drop.collected = true; // flag for removal
+          continue;
+        }
+        // Sinusoidal bob on top of downward drift
         const bobY = drop.baseY + BOB_AMPLITUDE * Math.sin(time * BOB_SPEED + drop.bobPhase);
         drop.sprite.setPosition(drop.x, bobY);
 
-        // EliteShard sparkles while idle
-        if (drop.type === 'elite_shard') {
-          this._updateEliteShardSparkle(drop, delta);
-        }
       }
     }
   }
@@ -226,16 +237,22 @@ export class GroundDropManager {
 
     switch (drop.type) {
       case 'heart': {
-        scene.hp = Math.min(scene.hp + 1, scene.playerMaxHP);
+        const before = scene.hp;
+        scene.hp = Math.min(scene.hp + 25, scene.playerMaxHP);
+        const healed = scene.hp - before;
+        if (healed > 0) scene.statLogger?.logHealing(healed, 'heartDrop');
         if (scene.hud) scene.hud.update(scene.score, scene.hp);
         break;
       }
 
       case 'shield': {
+        const beforeSh = scene.playerShieldCurrent;
         scene.playerShieldCurrent = Math.min(
-          scene.playerShieldCurrent + 1,
+          scene.playerShieldCurrent + 25,
           scene.playerShield
         );
+        const shHealed = scene.playerShieldCurrent - beforeSh;
+        if (shHealed > 0) scene.statLogger?.logHealing(shHealed, 'shieldDrop');
         if (scene.hud) scene.hud.update(scene.score, scene.hp);
         break;
       }
@@ -273,15 +290,6 @@ export class GroundDropManager {
         break;
       }
 
-      case 'elite_shard': {
-        scene.killStreak = (scene.killStreak || 0) + 1;
-        scene.isInvulnerable = true;
-        scene.time.delayedCall(500, () => {
-          scene.isInvulnerable = false;
-          if (scene.player?.active) scene.player.setAlpha(1);
-        });
-        break;
-      }
     }
 
     // Collect burst for all non-bomb drops
@@ -321,25 +329,50 @@ export class GroundDropManager {
   _playMagnetPulse(x, y) {
     const scene = this.scene;
 
-    const makeRing = (delay, radius, color, alpha, duration) => {
-      const ring = scene.add.graphics().setDepth(20);
-      ring.lineStyle(3, color, alpha);
-      ring.strokeCircle(0, 0, radius);
-      ring.setPosition(x, y);
-      scene.tweens.add({
-        targets: ring,
-        scaleX: 7, scaleY: 7,
-        alpha: 0,
-        duration,
-        delay,
-        ease: 'Cubic.easeOut',
-        onComplete: () => ring.destroy(),
-      });
-    };
+    // Ludo sprite pulse — 3 staggered rings using animated spritesheet
+    if (scene.textures.exists('vfx_magnet_pulse')) {
+      for (let i = 0; i < 3; i++) {
+        const delay = i * 120;
+        const alpha = [0.9, 0.6, 0.4][i];
+        scene.time.delayedCall(delay, () => {
+          const ring = scene.add.sprite(x, y, 'vfx_magnet_pulse', 0)
+            .setScale(0.3).setDepth(20).setAlpha(alpha)
+            .setBlendMode(Phaser.BlendModes.ADD);
+          let rf = 0;
+          const rt = scene.time.addEvent({
+            delay: 55, loop: true,
+            callback: () => {
+              rf++;
+              if (rf >= 9 || !ring.active) { rt.remove(); if (ring.scene) ring.destroy(); return; }
+              ring.setFrame(rf);
+              ring.setScale(0.3 + rf * 0.12); // expand outward (256px frames)
+              ring.setAlpha(alpha * (1 - rf / 9));
+            },
+          });
+        });
+      }
+    } else {
+      // Fallback: Graphics rings
+      const makeRing = (delay, radius, color, alpha, duration) => {
+        const ring = scene.add.graphics().setDepth(20);
+        ring.lineStyle(3, color, alpha);
+        ring.strokeCircle(0, 0, radius);
+        ring.setPosition(x, y);
+        scene.tweens.add({
+          targets: ring,
+          scaleX: 7, scaleY: 7,
+          alpha: 0,
+          duration,
+          delay,
+          ease: 'Cubic.easeOut',
+          onComplete: () => ring.destroy(),
+        });
+      };
 
-    makeRing(0,   45, 0x00DDFF, 0.9, 550);
-    makeRing(120, 45, 0x44AAFF, 0.6, 450);
-    makeRing(240, 45, 0x0088CC, 0.4, 380);
+      makeRing(0,   45, 0x00DDFF, 0.9, 550);
+      makeRing(120, 45, 0x44AAFF, 0.6, 450);
+      makeRing(240, 45, 0x0088CC, 0.4, 380);
+    }
 
     const txt = scene.add.text(x, y - 50, 'MAGNET!', {
       fontFamily: 'Arial',
@@ -359,40 +392,6 @@ export class GroundDropManager {
     });
   }
 
-  // -----------------------------------------------------------------
-  //  EliteShard sparkle — 1 purple/gold particle every 300ms while idle
-  // -----------------------------------------------------------------
-
-  _updateEliteShardSparkle(drop, delta) {
-    drop.sparkleTimer += delta;
-    if (drop.sparkleTimer < 300) return;
-    drop.sparkleTimer = 0;
-
-    const originX = drop.x;
-    const originY = drop.sprite ? drop.sprite.y : drop.y;
-    const angle   = this.random() * Math.PI * 2;
-    const radius  = 20 + this.random() * 20;
-    const tx      = originX + Math.cos(angle) * radius;
-    const ty      = originY + Math.sin(angle) * radius;
-    const color   = this.random() > 0.5 ? 0xAA44FF : 0xFFCC00;
-
-    const p = this.scene.add.graphics().setDepth(9);
-    p.setPosition(originX, originY);
-    p.fillStyle(color, 0.9);
-    p.fillCircle(0, 0, 3); // draw at (0,0) relative to Graphics position
-
-    this.scene.tweens.add({
-      targets: p,
-      x: tx,
-      y: ty,
-      alpha: 0,
-      scaleX: 0.3,
-      scaleY: 0.3,
-      duration: 500 + this.random() * 300,
-      ease: 'Quad.easeOut',
-      onComplete: () => p.destroy(),
-    });
-  }
 
   // -----------------------------------------------------------------
   //  Bomb drama — PRD Section 12
@@ -410,9 +409,9 @@ export class GroundDropManager {
       scene.time.timeScale = 1.0;
     });
 
-    // 2. White flash: fullscreen rect, alpha 0.4, fade to 0
+    // 2. White flash: fullscreen rect, subtle, fade to 0
     const flash = scene.add.graphics().setDepth(400).setScrollFactor(0);
-    flash.fillStyle(0xffffff, 0.4);
+    flash.fillStyle(0xffffff, 0.2);
     flash.fillRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
     scene.tweens.add({
       targets: flash,
@@ -421,49 +420,65 @@ export class GroundDropManager {
       onComplete: () => flash.destroy(),
     });
 
-    // 3. Expanding ring
-    const ring = scene.add.graphics().setDepth(300);
-    ring.setPosition(x, y);
-    ring.lineStyle(4, 0xFF8800, 1);
-    ring.strokeCircle(0, 0, 72); // base radius; scale tween handles expansion
-    ring.setScale(0);
-    scene.tweens.add({
-      targets: ring,
-      scaleX: 2.5,
-      scaleY: 2.5,
-      alpha: 0,
-      duration: 400,
-      ease: 'Quad.easeOut',
-      onComplete: () => ring.destroy(),
-    });
+    // 3. Expanding ring — Ludo shockwave spritesheet or Graphics fallback
+    if (scene.textures.exists('vfx_bomb_shockwave')) {
+      const ring = scene.add.sprite(x, y, 'vfx_bomb_shockwave', 0)
+        .setScale(0.375).setDepth(300).setBlendMode(Phaser.BlendModes.ADD);
+      let sf = 0;
+      const st = scene.time.addEvent({
+        delay: 25, loop: true,
+        callback: () => {
+          sf++;
+          if (sf >= 16 || !ring.active) { st.remove(); if (ring.scene) ring.destroy(); return; }
+          ring.setFrame(sf);
+          ring.setScale(0.375 + sf * 0.12); // expand outward — 50% bigger
+          ring.setAlpha(1 - sf / 16);
+        },
+      });
+    } else {
+      const ring = scene.add.graphics().setDepth(300);
+      ring.setPosition(x, y);
+      ring.lineStyle(2, 0xFF8800, 0.7);
+      ring.strokeCircle(0, 0, 108); // +50% bigger (was 72)
+      ring.setScale(0);
+      scene.tweens.add({
+        targets: ring,
+        scaleX: 3.75, scaleY: 3.75, // +50% bigger (was 2.5)
+        alpha: 0,
+        duration: 400,
+        ease: 'Quad.easeOut',
+        onComplete: () => ring.destroy(),
+      });
+    }
 
     // 4. Camera shake
     scene.cameras.main.shake(400, 0.012);
 
-    // 5a. CraftPix bomb explosion sprite sequence (if loaded)
-    if (scene.textures.exists('cp_bomb1_expl_0')) {
-      const expl = scene.add.image(x, y, 'cp_bomb1_expl_0').setDepth(302).setScale(0.45);
+    // 5a. CraftPix bomb explosion sprite sequence (cp_bomb3_expl, fallback cp_bomb1_expl)
+    const explKey = scene.textures.exists('cp_bomb3_expl_0') ? 'cp_bomb3_expl' : (scene.textures.exists('cp_bomb1_expl_0') ? 'cp_bomb1_expl' : null);
+    if (explKey) {
+      const expl = scene.add.image(x, y, `${explKey}_0`).setDepth(302).setScale(0.35).setAlpha(0.8).setBlendMode(Phaser.BlendModes.ADD);
       let ef = 0;
       scene.time.addEvent({
         delay: 45,
         repeat: 8,
         callback: () => {
           ef++;
-          if (ef <= 8 && expl.active) expl.setTexture(`cp_bomb1_expl_${ef}`);
+          if (ef <= 8 && expl.active) expl.setTexture(`${explKey}_${ef}`);
         },
       });
       scene.time.delayedCall(45 * 9 + 50, () => { if (expl.active) expl.destroy(); });
     }
 
-    // 5b. Particle burst — 16 small circles
-    for (let i = 0; i < 16; i++) {
+    // 5b. Particle burst — 8 small circles (reduced from 16)
+    for (let i = 0; i < 8; i++) {
       const p = scene.add.graphics().setDepth(300);
       p.setPosition(x, y);
       const pColor = this.random() > 0.5 ? 0xFF8800 : 0xFF4400;
-      p.fillStyle(pColor, 1);
-      p.fillCircle(0, 0, 3);
+      p.fillStyle(pColor, 0.8);
+      p.fillCircle(0, 0, 2);
 
-      const angle = (Math.PI * 2 / 16) * i + (this.random() - 0.5) * 0.4;
+      const angle = (Math.PI * 2 / 8) * i + (this.random() - 0.5) * 0.4;
       const speed = 80 + this.random() * 120;
       const tx = x + Math.cos(angle) * speed;
       const ty = y + Math.sin(angle) * speed;
@@ -543,8 +558,7 @@ export class GroundDropManager {
       }
     });
 
-    // Audio duck after boom (Plan 10-07 hook)
-    scene.audio?.duckAllAudio?.(1000);
+    // Audio duck removed — user feedback: lowering sound during bomb breaks immersion
   }
 
   // -----------------------------------------------------------------

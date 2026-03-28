@@ -100,8 +100,11 @@ export class XPManager {
       const orb = this.orbs[i];
       orb.age += delta;
 
-      // Remove orbs that fall off screen
-      if (orb.y > GAME.HEIGHT + 100 || orb.x < -100 || orb.x > GAME.WIDTH + 100) {
+      // Camera-relative cleanup — remove orbs that drift beyond visible viewport
+      const wv = this.scene.cameras.main.worldView;
+      const orbPad = 300; // generous padding — orbs drift slowly
+      if (orb.x < wv.x - orbPad || orb.x > wv.x + wv.width + orbPad ||
+          orb.y < wv.y - orbPad || orb.y > wv.y + wv.height + orbPad) {
         if (orb.sprite?.scene) orb.sprite.destroy();
         this.orbs.splice(i, 1);
         continue;
