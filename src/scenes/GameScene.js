@@ -43,6 +43,7 @@ import { applyEnemyBulletGlow } from "../utils/CombatUtils.js";
 import { CameraFXManager } from "../systems/CameraFXManager.js";
 import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
 import { ParticleManager } from "../systems/ParticleManager.js";
+import { EdgeIndicatorManager } from "../systems/EdgeIndicatorManager.js";
 import { ComboCounter } from "../systems/ComboCounter.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
@@ -165,6 +166,9 @@ export class GameScene extends Scene {
     // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
     // Created after totemManager so it can read totems array for dot positions
     this.minimapManager = new MinimapManager(this);
+
+    // Phase 27: Screen-edge directional arrows for off-screen enemies (UIPOL-04)
+    this.edgeIndicators = new EdgeIndicatorManager(this);
 
     this.scrapyard = new ScrapyardPanel(this);
 
@@ -848,6 +852,11 @@ export class GameScene extends Scene {
       this.minimapManager.destroy();
       this.minimapManager = null;
     }
+    // Phase 27: clean up edge indicators on scene shutdown
+    if (this.edgeIndicators) {
+      this.edgeIndicators.destroy();
+      this.edgeIndicators = null;
+    }
     // Phase 27: clean up combo counter on scene shutdown
     if (this.comboCounter) {
       this.comboCounter.destroy();
@@ -1023,6 +1032,9 @@ export class GameScene extends Scene {
 
     // Phase 21: Minimap overlay — only during active gameplay (not during countdown)
     if (this.gameStarted && this.minimapManager) this.minimapManager.update(time, delta);
+
+    // Phase 27: Screen-edge enemy indicators (UIPOL-04) — arrows toward off-screen threats
+    if (this.gameStarted) this.edgeIndicators?.update();
 
     this.boss.update(time, delta);
     this.enemies.getChildren().forEach((e) => {
