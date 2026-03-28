@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 21 of 22 (Minimap)
-Plan: 1 of 2
+Plan: 2 of 2
 Status: executing
-Last activity: 2026-03-28 — Completed 21-01-PLAN.md (MinimapManager class and GameScene wiring)
+Last activity: 2026-03-28 — Completed 21-02-PLAN.md (Minimap smoke tests for MAP-01 through MAP-05)
 
-Progress: [████████████] 100% (15/16 plans completed)
+Progress: [████████████] 100% (16/16 plans completed)
 
 ## Performance Metrics
 
@@ -47,7 +47,7 @@ Progress: [████████████] 100% (15/16 plans completed)
 | 18 | 2/2 | 11min | 5.5min |
 | 19 | 2/2 | 6min | 3min |
 | 20 | 3/3 | 31min | 10min |
-| 21 | 1/2 | 3min | 3min |
+| 21 | 2/2 | 6min | 3min |
 
 *Updated after each plan completion*
 
@@ -108,5 +108,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 21-01-PLAN.md (MinimapManager class and GameScene wiring)
+Stopped at: Completed 21-02-PLAN.md (Minimap smoke tests for MAP-01 through MAP-05)
 Resume file: None

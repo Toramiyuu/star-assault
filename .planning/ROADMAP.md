@@ -44,7 +44,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 - [x] **Phase 18: World-Space Enemy Spawning** - Enemies spawn in ring outside camera viewport using camera.worldView, all weapons functional after migration (completed 2026-03-28)
 - [x] **Phase 19: Diagnostic Logger** - DebugLogger singleton captures errors/warnings/metrics, game-metrics.json on session end, F9 dump accessible (completed 2026-03-28)
 - [x] **Phase 20: Totem System** - 8-12 totems scattered across world, proximity activation, spawn-surge risk, 6 reward types, dormant after use (completed 2026-03-28)
-- [ ] **Phase 21: Minimap** - Bottom-right minimap shows player, totems, boss, world bounds with correct world-space scaling
+- [x] **Phase 21: Minimap** - Bottom-right minimap shows player, totems, boss, world bounds with correct world-space scaling (completed 2026-03-28)
 - [ ] **Phase 22: Boss World-Space + Virtual Joystick** - Boss spawns relative to player, camera zooms on encounter, warning indicator, virtual joystick for mobile landscape
 
 ## Phase Details
@@ -160,7 +160,7 @@ Plans:
   3. Totem dots are color-coded by state — green for ready, yellow for activating, grey for dormant — and their positions match their actual world locations
   4. When a boss is active, a pulsing red dot appears on the minimap at the boss's world position
   5. The world boundary rectangle is visible on the minimap — the player can see how much of the world remains unexplored
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 21-01-PLAN.md — MinimapManager class + MINIMAP constants + GameScene wiring
 - [ ] 21-02-PLAN.md — Puppeteer smoke tests + visual verification checkpoint
@@ -194,5 +194,5 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | 18. World-Space Enemy Spawning | 2/2 | Complete    | 2026-03-28 | - |
 | 19. Diagnostic Logger | 2/2 | Complete    | 2026-03-28 | - |
 | 20. Totem System | 3/3 | Complete    | 2026-03-28 | - |
-| 21. Minimap | 1/2 | In Progress|  | - |
+| 21. Minimap | 2/2 | Complete   | 2026-03-28 | - |
 | 22. Boss World-Space + Virtual Joystick | v2.0 | 0/TBD | Not started | - |
