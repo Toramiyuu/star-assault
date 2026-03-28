@@ -115,57 +115,57 @@ Deferred to v2.1 (Phase B — Visual Polish & Effects):
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MIG-01 | TBD | Pending |
-| MIG-02 | TBD | Pending |
-| MIG-03 | TBD | Pending |
-| MIG-04 | TBD | Pending |
-| MIG-05 | TBD | Pending |
-| LAND-01 | TBD | Pending |
-| LAND-02 | TBD | Pending |
-| LAND-03 | TBD | Pending |
-| LAND-04 | TBD | Pending |
-| LAND-05 | TBD | Pending |
-| WORLD-01 | TBD | Pending |
-| WORLD-02 | TBD | Pending |
-| WORLD-03 | TBD | Pending |
-| WORLD-04 | TBD | Pending |
-| WORLD-05 | TBD | Pending |
-| WORLD-06 | TBD | Pending |
-| BG-01 | TBD | Pending |
-| BG-02 | TBD | Pending |
-| BG-03 | TBD | Pending |
-| BG-04 | TBD | Pending |
-| BG-05 | TBD | Pending |
-| TOTEM-01 | TBD | Pending |
-| TOTEM-02 | TBD | Pending |
-| TOTEM-03 | TBD | Pending |
-| TOTEM-04 | TBD | Pending |
-| TOTEM-05 | TBD | Pending |
-| TOTEM-06 | TBD | Pending |
-| TOTEM-07 | TBD | Pending |
-| MAP-01 | TBD | Pending |
-| MAP-02 | TBD | Pending |
-| MAP-03 | TBD | Pending |
-| MAP-04 | TBD | Pending |
-| MAP-05 | TBD | Pending |
-| DIAG-01 | TBD | Pending |
-| DIAG-02 | TBD | Pending |
-| DIAG-03 | TBD | Pending |
-| DIAG-04 | TBD | Pending |
-| DIAG-05 | TBD | Pending |
-| DIAG-06 | TBD | Pending |
-| DIAG-07 | TBD | Pending |
-| BOSS-01 | TBD | Pending |
-| BOSS-02 | TBD | Pending |
-| BOSS-03 | TBD | Pending |
-| BOSS-04 | TBD | Pending |
-| BOSS-05 | TBD | Pending |
+| MIG-01 | Phase 14 | Pending |
+| MIG-02 | Phase 14 | Pending |
+| MIG-03 | Phase 14 | Pending |
+| MIG-04 | Phase 18 | Pending |
+| MIG-05 | Phase 18 | Pending |
+| LAND-01 | Phase 14 | Pending |
+| LAND-02 | Phase 14 | Pending |
+| LAND-03 | Phase 16 | Pending |
+| LAND-04 | Phase 16 | Pending |
+| LAND-05 | Phase 16 | Pending |
+| WORLD-01 | Phase 15 | Pending |
+| WORLD-02 | Phase 15 | Pending |
+| WORLD-03 | Phase 15 | Pending |
+| WORLD-04 | Phase 15 | Pending |
+| WORLD-05 | Phase 18 | Pending |
+| WORLD-06 | Phase 18 | Pending |
+| BG-01 | Phase 17 | Pending |
+| BG-02 | Phase 17 | Pending |
+| BG-03 | Phase 17 | Pending |
+| BG-04 | Phase 17 | Pending |
+| BG-05 | Phase 17 | Pending |
+| TOTEM-01 | Phase 20 | Pending |
+| TOTEM-02 | Phase 20 | Pending |
+| TOTEM-03 | Phase 20 | Pending |
+| TOTEM-04 | Phase 20 | Pending |
+| TOTEM-05 | Phase 20 | Pending |
+| TOTEM-06 | Phase 20 | Pending |
+| TOTEM-07 | Phase 20 | Pending |
+| MAP-01 | Phase 21 | Pending |
+| MAP-02 | Phase 21 | Pending |
+| MAP-03 | Phase 21 | Pending |
+| MAP-04 | Phase 21 | Pending |
+| MAP-05 | Phase 21 | Pending |
+| DIAG-01 | Phase 19 | Pending |
+| DIAG-02 | Phase 19 | Pending |
+| DIAG-03 | Phase 19 | Pending |
+| DIAG-04 | Phase 19 | Pending |
+| DIAG-05 | Phase 19 | Pending |
+| DIAG-06 | Phase 19 | Pending |
+| DIAG-07 | Phase 19 | Pending |
+| BOSS-01 | Phase 22 | Pending |
+| BOSS-02 | Phase 22 | Pending |
+| BOSS-03 | Phase 22 | Pending |
+| BOSS-04 | Phase 22 | Pending |
+| BOSS-05 | Phase 22 | Pending |
 
 **Coverage:**
-- v2.0 requirements: 40 total
-- Mapped to phases: 0
-- Unmapped: 40
+- v2.0 requirements: 45 total (5 MIG + 5 LAND + 6 WORLD + 5 BG + 7 TOTEM + 5 MAP + 7 DIAG + 5 BOSS)
+- Mapped to phases: 45
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-28*
-*Last updated: 2026-03-28 after initial definition*
+*Last updated: 2026-03-28 — traceability populated after roadmap creation*

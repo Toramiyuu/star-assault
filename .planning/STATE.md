@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: "Phaser 3 Migration & Architecture Overhaul"
-status: defining_requirements
+status: roadmap_created
 last_updated: "2026-03-28"
 progress:
-  total_phases: 0
+  total_phases: 9
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -18,42 +18,56 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Milestone v2.0 — Phaser 3 Migration & Architecture Overhaul
+**Current focus:** Phase 14 — Phaser 3 Migration + Landscape Foundation
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-03-28 — Milestone v2.0 started
+Phase: 14 of 22 (Phaser 3 Migration + Landscape Foundation)
+Plan: — (not yet planned)
+Status: Ready to plan
+Last activity: 2026-03-28 — Roadmap created for v2.0 milestone (phases 14-22)
+
+Progress: [░░░░░░░░░░] 0% (0/9 phases)
+
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0 (v2.0 milestone)
+- Average duration: — (no data yet)
+- Total execution time: —
+
+**By Phase:**
+
+| Phase | Plans | Total | Avg/Plan |
+|-------|-------|-------|----------|
+| - | - | - | - |
+
+*Updated after each plan completion*
 
 ## Accumulated Context
 
 ### Decisions
 
 - Phaser 4 → Phaser 3: v4 RC removed preFX/postFX, broke rexrainbow ecosystem; Phase B requires heavy FX usage
-- Portrait → 16:9 landscape: VS-style open world needs landscape orientation
-- Open world 12800x7200: center-lock camera, world-space spawning, parallax starfield
-- Megabonk-style totems: risk/reward power-up system scattered across map
-- Diagnostic logging: debug.log + game-metrics.json for Claude Code machine-readable diagnostics
-- Phase A/B split: v2.0 (migration+architecture) and v2.1 (visual polish+FX) as sequential milestones
-
-### Roadmap Evolution
-
-(New milestone — no evolution yet)
+- Portrait → 16:9 landscape: VS-style open world needs landscape; matches Vampire Survivors reference
+- Open world 19200x10800: center-lock camera, world-space spawning, player starts at (9600,5400)
+- Megabonk-style totems: risk/reward power-up system scattered across world map
+- Diagnostic logging first: DebugLogger instantiated before all other managers to capture startup errors
+- Phase A/B split: v2.0 (migration+architecture) now, v2.1 (visual polish+FX) next milestone
 
 ### Pending Todos
 
-(None)
+None
 
 ### Blockers/Concerns
 
-- Phaser 4 → 3 API audit: most game logic should be compatible, but Phaser 4 RenderFilters/FilterList/Stamp APIs must be identified and replaced
-- 40-weapon system (v1.0 Phase 13) must survive migration — all WeaponBase subclasses need testing after Phaser 3 switch
-- Portrait → landscape UI redesign touches every UI element — HUD, upgrade cards, pause menu, results screen, starter select
+- rexrainbow 1.80.x + Phaser 3.90 runtime compatibility is MEDIUM confidence — smoke-test VirtualJoystick immediately after npm install before any other work
+- Portrait constants cascade: 305+ references to GAME.WIDTH=1080, GAME.HEIGHT=1920 throughout codebase — fix incrementally per subsystem, not all at once
+- setScrollFactor(0) audit: every HUD/UI element needs this after center-lock camera enabled — missing it makes elements invisible at world center
+- TileSprite parallax: use setScrollFactor(0) + manual tilePositionX/Y update, NOT setScrollFactor(0.05) — see Phaser issue #6128
 
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Milestone v2.0 initialization — defining requirements
+Stopped at: Roadmap created — v2.0 phases 14-22 defined, ready to plan Phase 14
 Resume file: None
