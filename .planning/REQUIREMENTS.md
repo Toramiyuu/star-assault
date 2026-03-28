@@ -52,11 +52,11 @@ Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 
 ### Minimap
 
-- [ ] **MAP-01**: Small minimap in bottom-right corner
-- [ ] **MAP-02**: Player position always centered on minimap
-- [ ] **MAP-03**: Totem locations shown as colored dots
-- [ ] **MAP-04**: Boss location shown when boss active
-- [ ] **MAP-05**: World boundary indicators visible
+- [x] **MAP-01**: Small minimap in bottom-right corner
+- [x] **MAP-02**: Player position always centered on minimap
+- [x] **MAP-03**: Totem locations shown as colored dots
+- [x] **MAP-04**: Boss location shown when boss active
+- [x] **MAP-05**: World boundary indicators visible
 
 ### Diagnostics
 
@@ -143,11 +143,11 @@ Deferred to v2.1 (Phase B — Visual Polish & Effects):
 | TOTEM-05 | Phase 20 | Complete |
 | TOTEM-06 | Phase 20 | Complete |
 | TOTEM-07 | Phase 20 | Complete |
-| MAP-01 | Phase 21 | Pending |
-| MAP-02 | Phase 21 | Pending |
-| MAP-03 | Phase 21 | Pending |
-| MAP-04 | Phase 21 | Pending |
-| MAP-05 | Phase 21 | Pending |
+| MAP-01 | Phase 21 | Complete |
+| MAP-02 | Phase 21 | Complete |
+| MAP-03 | Phase 21 | Complete |
+| MAP-04 | Phase 21 | Complete |
+| MAP-05 | Phase 21 | Complete |
 | DIAG-01 | Phase 19 | Complete |
 | DIAG-02 | Phase 19 | Complete |
 | DIAG-03 | Phase 19 | Complete |

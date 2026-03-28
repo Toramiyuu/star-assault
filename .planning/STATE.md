@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Phase 20 — Totem System
+**Current focus:** Phase 21 — Minimap
 
 ## Current Position
 
-Phase: 20 of 22 (Totem System)
-Plan: 3 of 3
+Phase: 21 of 22 (Minimap)
+Plan: 1 of 2
 Status: executing
-Last activity: 2026-03-28 — Completed 20-03-PLAN.md (Totem system smoke tests)
+Last activity: 2026-03-28 — Completed 21-01-PLAN.md (MinimapManager class and GameScene wiring)
 
-Progress: [████████████] 100% (14/14 plans completed)
+Progress: [████████████] 100% (15/16 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 14 (v2.0 milestone)
+- Total plans completed: 15 (v2.0 milestone)
 - Average duration: 6min
-- Total execution time: 89min
+- Total execution time: 92min
 
 **By Phase:**
 
@@ -47,6 +47,7 @@ Progress: [████████████] 100% (14/14 plans completed)
 | 18 | 2/2 | 11min | 5.5min |
 | 19 | 2/2 | 6min | 3min |
 | 20 | 3/3 | 31min | 10min |
+| 21 | 1/2 | 3min | 3min |
 
 *Updated after each plan completion*
 
@@ -89,6 +90,7 @@ Progress: [████████████] 100% (14/14 plans completed)
 - weapon_upgrade and new_weapon rewards both call triggerWeaponOnlySelection() — pool filtering handled by UpgradeManager
 - Headless smoke tests require Object.defineProperty locks on WaveManager.state, cutscenePlaying, upgradePaused to prevent game systems from overriding test state
 - Player teleportation in tests needs body.reset() + tweens.killTweensOf() — fly-in tween and physics body velocity both override direct position assignment
+- [Phase 21-minimap]: MinimapManager depth 95: above game objects and HP bars, below HUD text -- 16:9 aspect (160x90) matches WORLD for distortion-free mapping
 
 ### Pending Todos
 
@@ -106,5 +108,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 20-03-PLAN.md (Totem system smoke tests — all 7 TOTEM requirements verified)
+Stopped at: Completed 21-01-PLAN.md (MinimapManager class and GameScene wiring)
 Resume file: None
