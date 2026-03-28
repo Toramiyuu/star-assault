@@ -7,8 +7,8 @@ last_updated: "2026-03-28"
 progress:
   total_phases: 9
   completed_phases: 0
-  total_plans: 2
-  completed_plans: 4
+  total_plans: 3
+  completed_plans: 5
 ---
 
 # Project State
@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Phase 15 — Camera Follow + World Bounds
+**Current focus:** Phase 16 — HUD Audit + Landscape Layout
 
 ## Current Position
 
-Phase: 15 of 22 (Camera Follow + World Bounds)
-Plan: 2 of 2 (COMPLETE)
-Status: Phase 15 Complete
-Last activity: 2026-03-28 — Completed 15-02-PLAN.md (Edge-case verification + human sign-off)
+Phase: 16 of 22 (HUD Audit + Landscape Layout)
+Plan: 2 of 3
+Status: Executing Phase 16
+Last activity: 2026-03-28 — Completed 16-02-PLAN.md (Menu/UI landscape layout)
 
-Progress: [████░░░░░░] 44% (4/9 plans completed)
+Progress: [█████░░░░░] 55% (5/9 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 4 (v2.0 milestone)
+- Total plans completed: 5 (v2.0 milestone)
 - Average duration: 6min
-- Total execution time: 23min
+- Total execution time: 32min
 
 **By Phase:**
 
@@ -42,6 +42,7 @@ Progress: [████░░░░░░] 44% (4/9 plans completed)
 |-------|-------|-------|----------|
 | 14 | 2/2 | 11min | 5.5min |
 | 15 | 2/2 | 12min | 6min |
+| 16 | 2/3 | 16min | 8min |
 
 *Updated after each plan completion*
 
@@ -64,6 +65,10 @@ Progress: [████░░░░░░] 44% (4/9 plans completed)
 - Camera lerp 0.08 for smooth follow — not instant lock
 - Touch input uses p.worldX/p.worldY when camera follows player
 - Bullet cleanup bounds (GAME vs WORLD) deferred to Phase 18 — enemy bullets at world center would be instantly recycled with current GAME bounds
+- Card height 420px (StarterSelect) / 400px (UpgradeCard) — fits 1080px landscape height with ship, title, and buttons
+- Font sizes reduced ~20-30% across menu/UI scenes for landscape viewport readability
+- setScrollFactor(0) required on ALL standalone Phaser objects at depth >= 99 (containers propagate to children)
+- FURY MODE text positions use GAME.HEIGHT fractions, not hardcoded pixel values
 
 ### Pending Todos
 
@@ -79,5 +84,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 15-02-PLAN.md (Phase 15 complete — edge-case verification + sign-off)
+Stopped at: Completed 16-02-PLAN.md (Menu/UI landscape layout)
 Resume file: None
