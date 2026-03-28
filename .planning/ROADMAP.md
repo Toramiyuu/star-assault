@@ -169,7 +169,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 |-------|-----------|----------------|--------|-----------|
 | 1-13. v1.0 UX Overhaul | v1.0 | see details | Complete | 2026-03-28 |
 | 14. Phaser 3 Migration + Landscape Foundation | 2/2 | Complete    | 2026-03-28 | - |
-| 15. Camera Follow + World Bounds | 2/2 | Complete   | 2026-03-28 | - |
+| 15. Camera Follow + World Bounds | 2/2 | Complete    | 2026-03-28 | - |
 | 16. HUD Audit + Landscape Layout | v2.0 | 0/TBD | Not started | - |
 | 17. Parallax Starfield Background | v2.0 | 0/TBD | Not started | - |
 | 18. World-Space Enemy Spawning | v2.0 | 0/TBD | Not started | - |
