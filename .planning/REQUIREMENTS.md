@@ -73,7 +73,7 @@ Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 - [x] **BOSS-01**: Bosses spawn in world space approaching from specific direction
 - [x] **BOSS-02**: Camera zooms out to 0.85 on boss spawn (1000ms), back to 1.0 on death (500ms)
 - [x] **BOSS-03**: Boss warning indicator before spawn (screen edge arrow, warning text)
-- [ ] **BOSS-04**: Boss health bar at top of screen (UI layer, not world space)
+- [x] **BOSS-04**: Boss health bar at top of screen (UI layer, not world space)
 - [x] **BOSS-05**: Boss encounters logged in debug system (spawn time, health, damage, time-to-kill)
 
 ## Future Requirements
@@ -158,7 +158,7 @@ Deferred to v2.1 (Phase B — Visual Polish & Effects):
 | BOSS-01 | Phase 22 | Complete |
 | BOSS-02 | Phase 22 | Complete |
 | BOSS-03 | Phase 22 | Complete |
-| BOSS-04 | Phase 22 | Pending |
+| BOSS-04 | Phase 22 | Complete |
 | BOSS-05 | Phase 22 | Complete |
 
 **Coverage:**

@@ -23,18 +23,18 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 22 of 22 (Boss World-Space + Virtual Joystick)
-Plan: 1 of 3
+Plan: 3 of 3
 Status: executing
-Last activity: 2026-03-28 — Completed 22-01-PLAN.md (Boss world-space spawn + camera zoom + warning indicator)
+Last activity: 2026-03-28 — Completed 22-02-PLAN.md (Boss entity world-space coordinate conversion)
 
-Progress: [████████████] 100% (17/19 plans completed)
+Progress: [████████████] 100% (18/19 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 17 (v2.0 milestone)
-- Average duration: 6min
-- Total execution time: 102min
+- Total plans completed: 18 (v2.0 milestone)
+- Average duration: 7min
+- Total execution time: 121min
 
 **By Phase:**
 
@@ -48,7 +48,7 @@ Progress: [████████████] 100% (17/19 plans completed)
 | 19 | 2/2 | 6min | 3min |
 | 20 | 3/3 | 31min | 10min |
 | 21 | 2/2 | 6min | 3min |
-| 22 | 1/3 | 10min | 10min |
+| 22 | 2/3 | 29min | 14.5min |
 
 *Updated after each plan completion*
 
@@ -94,6 +94,10 @@ Progress: [████████████] 100% (17/19 plans completed)
 - [Phase 21-minimap]: MinimapManager depth 95: above game objects and HP bars, below HUD text -- 16:9 aspect (160x90) matches WORLD for distortion-free mapping
 - [Phase 22-boss]: Boss spawn uses 400px offset beyond camera.worldView edge, clamped to WORLD bounds -- camera zooms 0.85x on spawn, 1.0x on death
 - [Phase 22-boss]: Camera zoom resets in both create() and shutdown() for belt-and-suspenders safety against stale state
+- [Phase 22-boss]: Boss homeYOffset pattern: store Y offset from camera top, compute wv.y + homeYOffset each frame (never cache at spawn time)
+- [Phase 22-boss]: Telegraph graphics use world-space (no setScrollFactor(0)) when referencing boss sprite.y; screen-space overlays use cam.width/height
+- [Phase 22-boss]: All boss bullet cleanup uses camera.worldView + 300px padding (consistent with Phase 18 enemy bullet cleanup)
+- [Phase 22-boss]: Boss defeat handlers trigger BossManager._zoomRestore() and ._logBossDefeat() for camera zoom restore and debug logging
 
 ### Pending Todos
 
@@ -111,5 +115,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 22-01-PLAN.md (Boss world-space spawn + camera zoom + warning indicator)
+Stopped at: Completed 22-02-PLAN.md (Boss entity world-space coordinate conversion)
 Resume file: None
