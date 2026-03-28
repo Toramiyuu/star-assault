@@ -265,8 +265,8 @@ Plans:
   5. Touching the boss arena boundary damages the player — fleeing is punished, and the arena dissolves when the boss dies, freeing the player
 **Plans:** 2/2 plans complete
 Plans:
-- [ ] 29-01-PLAN.md — Minimap fog of war + totem discovery markers + loot indicators (MAP-10, MAP-11, MAP-12)
-- [ ] 29-02-PLAN.md — Boss arena containment ring with energy wall visuals and boundary damage (ARENA-01, ARENA-02, ARENA-03, ARENA-04, ARENA-05)
+- [x] 29-01-PLAN.md — Minimap fog of war + totem discovery markers + loot indicators (MAP-10, MAP-11, MAP-12)
+- [x] 29-02-PLAN.md — Boss arena containment ring with energy wall visuals and boundary damage (ARENA-01, ARENA-02, ARENA-03, ARENA-04, ARENA-05)
 
 ### Phase 30: Final Polish + Performance
 **Goal**: The remaining visual polish items tie the whole experience together — weapon upgrades feel powerful, death is dramatic, scene transitions are smooth, enemy variety uses existing Craftpix assets, and the game runs at 55+ FPS with 100+ enemies verified by metrics
@@ -278,7 +278,11 @@ Plans:
   3. Scene transitions between menu, game, and results use dissolve effects (800ms) — no hard cuts anywhere in the game flow
   4. Multiple distinct enemy ship sprites from the Craftpix asset pack appear in-game — enemies have visual variety instead of all looking the same
   5. game-metrics.json shows 55+ average FPS with 100+ enemies on screen — performance is verified by data, not assumption
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 30-01-PLAN.md — Weapon power-up feedback + cinematic death animation (POLISH-01, POLISH-02)
+- [ ] 30-02-PLAN.md — Scene dissolve transitions + Craftpix enemy variety (POLISH-03, ART-03)
+- [ ] 30-03-PLAN.md — Performance audit and optimization (POLISH-04)
 
 ---
 
@@ -298,4 +302,4 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 27. UI Polish + Ambient Atmosphere | 3/3 | Complete    | 2026-03-28 | - |
 | 28. Totem UX Overhaul | 2/2 | Complete    | 2026-03-28 | - |
 | 29. Minimap Overhaul + Boss Arena | 2/2 | Complete    | 2026-03-28 | - |
-| 30. Final Polish + Performance | v2.1 | 0/TBD | Not started | - |
+| 30. Final Polish + Performance | v2.1 | 0/3 | Not started | - |
