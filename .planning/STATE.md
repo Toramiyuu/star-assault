@@ -8,7 +8,7 @@ progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 3
-  completed_plans: 7
+  completed_plans: 8
 ---
 
 # Project State
@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 28 of 30 (Totem UX Overhaul)
-Plan: 2 of 2
+Phase: 29 of 30 (Minimap Overhaul + Boss Arena)
+Plan: 1 of 2
 Status: executing
-Last activity: 2026-03-28 — Completed 28-02 (Totem sprites + activation celebration)
+Last activity: 2026-03-28 — Completed 29-01 (Minimap fog of war, totem discovery, loot indicators)
 
-Progress: [██████░░░░] 62%
+Progress: [███████░░░] 68%
 
 ## Performance Metrics
 
@@ -64,6 +64,7 @@ Progress: [██████░░░░] 62%
 | Phase 27 P02 | 7min | 2 tasks | 3 files |
 | Phase 28-01 P01 | 4min | 2 tasks | 2 files |
 | Phase 28-02 P02 | 6min | 2 tasks | 3 files |
+| Phase 29-01 P01 | 7min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -111,6 +112,8 @@ Recent decisions affecting current work:
 - [Phase 28]: Radius circle drawn before glow circles on same Graphics object for correct layering
 - [Phase 28]: Canvas-generated 64x64 obelisk shape with layered geometry for totem sprites; idle animation via Phaser tween staggered by pulsePhase
 - [Phase 28]: Scale-bounce reward text popup (0->1.3->1.0->hold->fadeUp) replaces small showFloatingText; particle burst uses 20 particles in reward color
+- [Phase 29]: Fog of war uses 400px grid cells (48x27=1296 cells Uint8Array) — balances precision vs iteration cost; squared distance for totem discovery (no sqrt)
+- [Phase 29]: Totem discovery uses lazy Phaser.Text pool for "?" markers — only allocated when totems are in explored-but-undiscovered state
 
 ### Pending Todos
 
@@ -126,5 +129,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 28-02-PLAN.md
+Stopped at: Completed 29-01-PLAN.md
 Resume file: None

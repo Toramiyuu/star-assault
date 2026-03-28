@@ -131,9 +131,9 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 
 ### Minimap Overhaul
 
-- [ ] **MAP-10**: Fog of war: only show explored area (player reveals map as they move)
-- [ ] **MAP-11**: Undiscovered totems shown as "?" markers, revealed on proximity
-- [ ] **MAP-12**: XP/drop indicators on minimap (or visual breadcrumbs showing loot left behind)
+- [x] **MAP-10**: Fog of war: only show explored area (player reveals map as they move)
+- [x] **MAP-11**: Undiscovered totems shown as "?" markers, revealed on proximity
+- [x] **MAP-12**: XP/drop indicators on minimap (or visual breadcrumbs showing loot left behind)
 
 ### Boss Arena
 
@@ -269,9 +269,9 @@ Deferred beyond v2.1:
 | TOTEM-13 | Phase 28 | Complete |
 | TOTEM-14 | Phase 28 | Complete |
 | ART-01 | Phase 28 | Complete |
-| MAP-10 | Phase 29 | Pending |
-| MAP-11 | Phase 29 | Pending |
-| MAP-12 | Phase 29 | Pending |
+| MAP-10 | Phase 29 | Complete |
+| MAP-11 | Phase 29 | Complete |
+| MAP-12 | Phase 29 | Complete |
 | ARENA-01 | Phase 29 | Pending |
 | ARENA-02 | Phase 29 | Pending |
 | ARENA-03 | Phase 29 | Pending |
