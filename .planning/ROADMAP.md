@@ -280,7 +280,7 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 14-22. v2.0 Migration | v2.0 | 19/19 | Complete | 2026-03-28 |
 | 23. Additive Blending + Glow Foundation | 3/3 | Complete    | 2026-03-28 | - |
 | 24. Shaders + Camera Effects | 3/3 | Complete    | 2026-03-28 | - |
-| 25. Particle System | 3/3 | Complete   | 2026-03-28 | - |
+| 25. Particle System | 3/3 | Complete    | 2026-03-28 | - |
 | 26. Game Feel | v2.1 | 0/TBD | Not started | - |
 | 27. UI Polish + Ambient Atmosphere | v2.1 | 0/TBD | Not started | - |
 | 28. Totem UX Overhaul | v2.1 | 0/TBD | Not started | - |
