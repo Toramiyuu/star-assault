@@ -253,6 +253,10 @@ export class BossManager {
     this._zoomForBoss();
     this._logBossSpawn(bossType);
 
+    // Phase 29: activate containment arena centered on player position (ARENA-01)
+    const scene = this.scene;
+    scene.bossArena?.activate(scene.player.x, scene.player.y);
+
     // FiGGY-KUN — dedicated Dark Souls-style boss fight
     if (bossType === 'boss_01') {
       this._activeAreaBoss = new FiggyKunBoss(this.scene);
@@ -496,6 +500,8 @@ export class BossManager {
     this.aaxBoss = null;
     this.sprite = null;
 
+    // Phase 29: dissolve arena BEFORE zoom restore for simultaneous collapse + zoom-out
+    this.scene.bossArena?.dissolve();
     // Phase 22: restore camera zoom, log defeat, cleanup warning
     this._zoomRestore();
     this._logBossDefeat('boss_aax');
@@ -650,6 +656,8 @@ export class BossManager {
     this.active = false;
     if (this.fireTimer) this.fireTimer.destroy();
 
+    // Phase 29: dissolve arena BEFORE zoom restore for simultaneous collapse + zoom-out
+    this.scene.bossArena?.dissolve();
     // Phase 22: restore camera zoom, log defeat, cleanup warning
     this._zoomRestore();
     this._logBossDefeat('legacy');

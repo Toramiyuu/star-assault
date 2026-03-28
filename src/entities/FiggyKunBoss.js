@@ -1603,6 +1603,9 @@ export class FiggyKunBoss {
     this.cutsceneActive = false;
     this.scene.cutscenePlaying = false;
 
+    // Phase 29: dissolve arena immediately on death — collapses during death animation
+    this.scene.bossArena?.dissolve();
+
     // Disable body immediately to stop all physics overlaps from firing
     if (this.sprite?.body) this.sprite.body.enable = false;
 

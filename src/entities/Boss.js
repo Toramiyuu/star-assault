@@ -2133,6 +2133,9 @@ export class AreaBoss {
     this.cutsceneActive = false;
     this.scene.cutscenePlaying = false;
 
+    // Phase 29: dissolve arena immediately on death — collapses during death animation
+    this.scene.bossArena?.dissolve();
+
     // Kill weave tween
     this._weaveTween?.stop();
     this._weaveTween = null;

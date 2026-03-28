@@ -45,6 +45,7 @@ import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
 import { ParticleManager } from "../systems/ParticleManager.js";
 import { EdgeIndicatorManager } from "../systems/EdgeIndicatorManager.js";
 import { ComboCounter } from "../systems/ComboCounter.js";
+import { BossArenaManager } from "../systems/BossArenaManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -130,6 +131,8 @@ export class GameScene extends Scene {
     this.dialogueOverlay = new DialogueOverlay(this);
     this.narrative = new NarrativeManager(this);
     this.boss = new BossManager(this, this.random);
+    // Phase 29: boss containment arena (ARENA-01 through ARENA-05)
+    this.bossArena = new BossArenaManager(this);
 
     // Phase 22: reset camera zoom on scene restart — prevents stale zoom state leaking
     this.cameras.main.setZoom(1.0);
@@ -872,6 +875,11 @@ export class GameScene extends Scene {
       this.particles.destroy();
       this.particles = null;
     }
+    // Phase 29: clean up boss arena on scene shutdown
+    if (this.bossArena) {
+      this.bossArena.destroy();
+      this.bossArena = null;
+    }
     // Phase 22: reset camera zoom on shutdown so it never leaks to other scenes
     this.cameras.main.setZoom(1.0);
     window.__pauseGame = null;
@@ -1037,6 +1045,8 @@ export class GameScene extends Scene {
     if (this.gameStarted) this.edgeIndicators?.update();
 
     this.boss.update(time, delta);
+    // Phase 29: update boss containment arena visuals + boundary check
+    if (this.bossArena) this.bossArena.update(time, delta);
     this.enemies.getChildren().forEach((e) => {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);
     });
