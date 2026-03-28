@@ -43,7 +43,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 - [x] **Phase 17: Parallax Starfield Background** - 3-layer procedural TileSprite starfield replaces ScrollingBackground, correct depth parallax in all directions (completed 2026-03-28)
 - [x] **Phase 18: World-Space Enemy Spawning** - Enemies spawn in ring outside camera viewport using camera.worldView, all weapons functional after migration (completed 2026-03-28)
 - [x] **Phase 19: Diagnostic Logger** - DebugLogger singleton captures errors/warnings/metrics, game-metrics.json on session end, F9 dump accessible (completed 2026-03-28)
-- [ ] **Phase 20: Totem System** - 8-12 totems scattered across world, proximity activation, spawn-surge risk, 6 reward types, dormant after use
+- [x] **Phase 20: Totem System** - 8-12 totems scattered across world, proximity activation, spawn-surge risk, 6 reward types, dormant after use (completed 2026-03-28)
 - [ ] **Phase 21: Minimap** - Bottom-right minimap shows player, totems, boss, world bounds with correct world-space scaling
 - [ ] **Phase 22: Boss World-Space + Virtual Joystick** - Boss spawns relative to player, camera zooms on encounter, warning indicator, virtual joystick for mobile landscape
 
@@ -144,7 +144,7 @@ Plans:
   3. Staying within range for the full 8-10 seconds with increased enemy pressure grants one of 6 reward types (weapon upgrade, temp shield, XP multiplier, speed boost, screen-clear bomb, new weapon unlock)
   4. Enemy spawn rate measurably increases during totem activation — the player can observe more enemies approaching than during normal gameplay
   5. After activation, the totem turns grey with no glow and cannot be activated again in the same session
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 Plans:
 - [ ] 20-01-PLAN.md — TotemManager core class + constants + placement + proximity + state machine + visuals
 - [ ] 20-02-PLAN.md — Spawn surge integration + 6 reward types + GameScene wiring + DebugLogger
@@ -190,6 +190,6 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | 17. Parallax Starfield Background | v2.0 | Complete    | 2026-03-28 | 2026-03-28 |
 | 18. World-Space Enemy Spawning | 2/2 | Complete    | 2026-03-28 | - |
 | 19. Diagnostic Logger | 2/2 | Complete    | 2026-03-28 | - |
-| 20. Totem System | 2/3 | In Progress|  | - |
+| 20. Totem System | 3/3 | Complete   | 2026-03-28 | - |
 | 21. Minimap | v2.0 | 0/TBD | Not started | - |
 | 22. Boss World-Space + Virtual Joystick | v2.0 | 0/TBD | Not started | - |

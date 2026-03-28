@@ -7,8 +7,8 @@ last_updated: "2026-03-28"
 progress:
   total_phases: 9
   completed_phases: 0
-  total_plans: 13
-  completed_plans: 13
+  total_plans: 14
+  completed_plans: 14
 ---
 
 # Project State
@@ -23,18 +23,18 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 20 of 22 (Totem System)
-Plan: 2 of 3
+Plan: 3 of 3
 Status: executing
-Last activity: 2026-03-28 — Completed 20-02-PLAN.md (Totem rewards, spawn surge, GameScene wiring)
+Last activity: 2026-03-28 — Completed 20-03-PLAN.md (Totem system smoke tests)
 
-Progress: [████████████] 100% (13/13 plans completed)
+Progress: [████████████] 100% (14/14 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 13 (v2.0 milestone)
-- Average duration: 5min
-- Total execution time: 66min
+- Total plans completed: 14 (v2.0 milestone)
+- Average duration: 6min
+- Total execution time: 89min
 
 **By Phase:**
 
@@ -46,7 +46,7 @@ Progress: [████████████] 100% (13/13 plans completed)
 | 17 | 1/1 | 5min | 5min |
 | 18 | 2/2 | 11min | 5.5min |
 | 19 | 2/2 | 6min | 3min |
-| 20 | 2/3 | 8min | 4min |
+| 20 | 3/3 | 31min | 10min |
 
 *Updated after each plan completion*
 
@@ -87,6 +87,8 @@ Progress: [████████████] 100% (13/13 plans completed)
 - Totem Graphics layers: gfx at depth 5 (bodies), progressGfx at depth 15 (progress bars above enemies, below HUD)
 - Totem spawn surge only affects regular interval spawn path (not crescendo or minAlive enforcement)
 - weapon_upgrade and new_weapon rewards both call triggerWeaponOnlySelection() — pool filtering handled by UpgradeManager
+- Headless smoke tests require Object.defineProperty locks on WaveManager.state, cutscenePlaying, upgradePaused to prevent game systems from overriding test state
+- Player teleportation in tests needs body.reset() + tweens.killTweensOf() — fly-in tween and physics body velocity both override direct position assignment
 
 ### Pending Todos
 
@@ -104,5 +106,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 20-02-PLAN.md (Totem rewards, spawn surge, GameScene wiring)
+Stopped at: Completed 20-03-PLAN.md (Totem system smoke tests — all 7 TOTEM requirements verified)
 Resume file: None
