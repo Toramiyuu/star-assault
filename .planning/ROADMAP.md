@@ -42,7 +42,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 - [x] **Phase 16: HUD Audit + Landscape Layout** - All HUD elements setScrollFactor(0), landscape-repositioned, no drift as player moves to world corners (completed 2026-03-28)
 - [x] **Phase 17: Parallax Starfield Background** - 3-layer procedural TileSprite starfield replaces ScrollingBackground, correct depth parallax in all directions (completed 2026-03-28)
 - [x] **Phase 18: World-Space Enemy Spawning** - Enemies spawn in ring outside camera viewport using camera.worldView, all weapons functional after migration (completed 2026-03-28)
-- [ ] **Phase 19: Diagnostic Logger** - DebugLogger singleton captures errors/warnings/metrics, game-metrics.json on session end, F9 dump accessible
+- [x] **Phase 19: Diagnostic Logger** - DebugLogger singleton captures errors/warnings/metrics, game-metrics.json on session end, F9 dump accessible (completed 2026-03-28)
 - [ ] **Phase 20: Totem System** - 8-12 totems scattered across world, proximity activation, spawn-surge risk, 6 reward types, dormant after use
 - [ ] **Phase 21: Minimap** - Bottom-right minimap shows player, totems, boss, world bounds with correct world-space scaling
 - [ ] **Phase 22: Boss World-Space + Virtual Joystick** - Boss spawns relative to player, camera zooms on encounter, warning indicator, virtual joystick for mobile landscape
@@ -129,7 +129,7 @@ Plans:
   3. Pressing F9 dumps the full debug log to the console — no manual setup required
   4. On session end (death, quit, or crash), game-metrics.json is written with a complete session summary — a human or Claude can read the file without launching the game
   5. A performance warning appears in the log within 2 seconds of FPS dropping below 30
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 19-01-PLAN.md — DebugLogger singleton class + game lifecycle wiring (main.js, DevTools, playerDeath)
 - [ ] 19-02-PLAN.md — Puppeteer smoke tests + human visual verification
@@ -185,7 +185,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | 16. HUD Audit + Landscape Layout | 3/3 | Complete    | 2026-03-28 | - |
 | 17. Parallax Starfield Background | v2.0 | Complete    | 2026-03-28 | 2026-03-28 |
 | 18. World-Space Enemy Spawning | 2/2 | Complete    | 2026-03-28 | - |
-| 19. Diagnostic Logger | 1/2 | In Progress|  | - |
+| 19. Diagnostic Logger | 2/2 | Complete   | 2026-03-28 | - |
 | 20. Totem System | v2.0 | 0/TBD | Not started | - |
 | 21. Minimap | v2.0 | 0/TBD | Not started | - |
 | 22. Boss World-Space + Virtual Joystick | v2.0 | 0/TBD | Not started | - |
