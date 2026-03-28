@@ -74,11 +74,16 @@ export function updateExhaust(scene, delta) {
     scene.exhaustFrame = (scene.exhaustFrame + 1) % 10;
     scene.exhaust.setTexture(`cp_player_exh_${scene.exhaustFrame}`);
   }
-  // Exhaust always below the ship — offset scales with ship size
+  // Exhaust trails behind the ship — rotates with the ship
   const exhOffset = 45 * (scene.player.scale / 0.1);
-  scene.exhaust.setPosition(scene.player.x, scene.player.y + exhOffset);
+  const rot = scene.player.rotation;
+  // Offset in the direction opposite to the ship's facing (behind it)
+  scene.exhaust.setPosition(
+    scene.player.x + Math.sin(rot) * exhOffset,
+    scene.player.y + Math.cos(rot) * exhOffset,
+  );
   scene.exhaust.setScale(scene.player.scale * 0.8);
-  scene.exhaust.setRotation(0);
+  scene.exhaust.setRotation(rot);
 }
 
 export function updateAimIndicator(scene) {
@@ -315,8 +320,9 @@ export function handleInput(scene, delta) {
   // When stationary: keep last facingAngle (initialised to -PI/2 = facing up)
 
   // --- Ship rotation to face movement direction ---
-  // The ship rotates smoothly toward the direction of travel.
-  // When stationary, it keeps its last heading (defaults to facing up = -PI/2).
+  // Don't rotate during countdown fly-in — ship should face up until player has control
+  if (!scene.gameStarted) return;
+
   const ROTATION_SPEED = 8; // radians/sec interpolation — snappy but not instant
 
   if (Math.abs(moveX) > 0.01 || Math.abs(moveY) > 0.01) {
