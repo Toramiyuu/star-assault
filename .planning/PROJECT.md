@@ -8,19 +8,30 @@ A Vampire Survivors-style space shooter with auto-firing weapons, built with Pha
 
 The game must feel polished and satisfying to play — clear visual feedback on every action, intuitive HUD that communicates game state at a glance, and power-ups/drops that are instantly recognizable without reading text.
 
-## Current Milestone: v2.0 — Phaser 3 Migration & Architecture Overhaul
+## Previous Milestone: v2.0 — Phaser 3 Migration & Architecture Overhaul (SHIPPED)
 
-**Goal:** Migrate from Phaser 4 RC to stable Phaser 3.86+, convert from portrait to 16:9 landscape, implement open world map with center-lock camera, add diagnostic logging for Claude Code self-diagnosis, and clean up the boss system for the new architecture.
+Phases 14-22 complete. Phaser 3.90, 1920x1080 landscape, open world (19200x10800), camera follow, world-space spawning, parallax background, totems, minimap, boss world-space, diagnostic logger.
+
+## Current Milestone: v2.1 — Phase B: Visual Polish & Game Feel
+
+**Goal:** Transform the game from "functionally correct" to "feels amazing to play" — every kill, hit, death, and interaction should have satisfying visual and tactile feedback matching Survivor.io / Vampire Survivors quality.
 
 **Target features:**
-- Phaser 4 → Phaser 3 migration (preFX/postFX + rexrainbow plugin ecosystem)
-- 16:9 landscape orientation (1920x1080 base, orientation lock, UI redesign)
-- Open world map (19200x10800) with center-lock camera and world-space spawning
-- Parallax starfield background (3-layer, procedurally generated)
-- Megabonk-style totem/station risk-reward power-up system
-- Minimap showing player, totems, bosses, world bounds
-- Diagnostic logging system (debug.log + game-metrics.json for machine-readable diagnostics)
-- Boss system cleanup (world-space spawning, camera zoom, warning indicators)
+- Additive blending on all energy/luminous objects (bullets, particles, pickups, explosions)
+- Built-in Phaser 3 FX (preFX/postFX): glow on player/bullets/gems, vignette, bloom on big kills
+- Rexrainbow shader plugins: shockwave (boss/totem), player outline, UI drop shadow, dissolve transitions
+- Particle effects: enemy death explosions, hit sparks, player thrust, XP collection, bullet trails, totem ambient
+- Screen shake scaled to event magnitude + camera flash on boss/levelup/totem
+- Hitstop/freeze frames on significant kills
+- Damage numbers with scaling and drift
+- Enemy knockback on hit
+- UI juice: kill combo counter, XP bar animation, health bar damage ghost, screen-edge enemy indicators
+- Totem UX overhaul: visible activation radius, progress bar, gradual decay on exit (Megabonk-style)
+- Fog of war minimap: only show explored area, totems as "?" until discovered
+- Boss arena containment ring with boundary damage (Survivor.io-style)
+- Craftpix asset utilization (unused ship sprites, UI elements)
+- Weapon power-up visual feedback, death animation with slow-mo, totem activation celebration
+- Ambient space effects (drifting nebula, debris at parallax layer)
 
 ## Requirements
 
@@ -44,23 +55,23 @@ The game must feel polished and satisfying to play — clear visual feedback on 
 
 ### Active
 
-<!-- Current scope: v2.0 — Phaser 3 Migration & Architecture Overhaul -->
+<!-- Current scope: v2.1 — Phase B: Visual Polish & Game Feel -->
 
-- [ ] Phaser 4 RC → Phaser 3.86+ migration (all source files audited, game runs)
-- [ ] rexrainbow plugin ecosystem installed and available (phaser3-rex-plugins)
-- [ ] 16:9 landscape mode (1920x1080 base) with orientation lock for mobile
-- [ ] All UI elements redesigned for landscape layout (percentage-based positioning)
-- [ ] Open world map (19200x10800) with physics world bounds
-- [ ] Center-lock camera with smooth lerp follow (player always at screen center)
-- [ ] Enemy spawning converted to world-space (ring outside camera viewport)
-- [ ] 3-layer parallax starfield (procedurally generated, different scroll factors)
-- [ ] Megabonk-style totems (8-12 per map, risk/reward activation, upgrade rewards)
-- [ ] Minimap (player position, totem locations, boss indicator, world bounds)
-- [ ] Diagnostic logging system (DebugLogger singleton, debug.log output)
-- [ ] Game metrics JSON (session summary on death/quit/crash)
-- [ ] Performance monitor (FPS tracking, entity counts, auto-warn on drops)
-- [ ] Boss system adapted for open world (world-space spawn, camera zoom, warning indicators)
-- [ ] Mobile touch input adapted for landscape (left-third movement zone, virtual joystick)
+- [ ] Additive blending on all energy/luminous objects
+- [ ] Phaser 3 preFX/postFX: glow, vignette, bloom
+- [ ] Rexrainbow shaders: shockwave, outline, drop shadow, dissolve
+- [ ] Particle effects: death explosions, hit sparks, thrust, XP collect, bullet trails, totem ambient
+- [ ] Screen shake + camera flash (scaled to event)
+- [ ] Hitstop/freeze frames on significant kills
+- [ ] Damage numbers with scaling/drift
+- [ ] Enemy knockback on hit
+- [ ] Kill combo counter + UI juice (XP bar, health ghost, edge indicators)
+- [ ] Totem UX overhaul (visible radius, progress bar, gradual decay)
+- [ ] Fog of war minimap (explored area only, "?" for undiscovered)
+- [ ] Boss arena containment ring with boundary damage
+- [ ] Craftpix asset utilization
+- [ ] Death animation with slow-mo + totem activation celebration
+- [ ] Ambient space effects (nebula, debris)
 
 ### Out of Scope
 
@@ -108,4 +119,4 @@ The game must feel polished and satisfying to play — clear visual feedback on 
 | Phase A/B split into v2.0/v2.1 | Sequential milestones with verification between them | — Pending |
 
 ---
-*Last updated: 2026-03-28 after milestone v2.0 initialization*
+*Last updated: 2026-03-28 after milestone v2.1 initialization*

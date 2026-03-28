@@ -1,14 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.0
-milestone_name: "Phaser 3 Migration & Architecture Overhaul"
-status: executing
+milestone: v2.1
+milestone_name: "Phase B: Visual Polish & Game Feel"
+status: defining-requirements
 last_updated: "2026-03-28"
 progress:
-  total_phases: 9
+  total_phases: 0
   completed_phases: 0
-  total_plans: 14
-  completed_plans: 15
+  total_plans: 0
+  completed_plans: 0
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Phase 22 — Boss World-Space + Virtual Joystick
+**Current focus:** Defining requirements for v2.1 — Visual Polish & Game Feel
 
 ## Current Position
 
-Phase: 22 of 22 (Boss World-Space + Virtual Joystick)
-Plan: 3 of 3 (COMPLETE)
-Status: phase-complete
-Last activity: 2026-03-28 — Completed 22-03-PLAN.md (Boss world-space smoke tests)
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-03-28 — Milestone v2.1 started
 
-Progress: [████████████] 100% (19/19 plans completed)
+Progress: Not started
 
 ## Performance Metrics
 
