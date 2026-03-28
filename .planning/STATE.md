@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Phase 17 — Parallax Starfield Background
+**Current focus:** Phase 18 — World-Space Enemy Spawning (Complete)
 
 ## Current Position
 
-Phase: 17 of 22 (Parallax Starfield Background)
-Plan: 1 of 1 (Phase 17 complete)
-Status: Phase 17 Complete
-Last activity: 2026-03-28 — Completed 17-01-PLAN.md (3-layer parallax starfield background)
+Phase: 18 of 22 (World-Space Enemy Spawning)
+Plan: 2 of 2 (Phase 18 complete)
+Status: Phase 18 Complete
+Last activity: 2026-03-28 — Completed 18-02-PLAN.md (bullet/orb/drop camera-relative cleanup)
 
-Progress: [███████░░░] 77% (7/9 plans completed)
+Progress: [█████████░] 90% (9/9 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 7 (v2.0 milestone)
+- Total plans completed: 9 (v2.0 milestone)
 - Average duration: 6min
-- Total execution time: 41min
+- Total execution time: 52min
 
 **By Phase:**
 
@@ -44,6 +44,7 @@ Progress: [███████░░░] 77% (7/9 plans completed)
 | 15 | 2/2 | 12min | 6min |
 | 16 | 3/3 | 20min | 6.7min |
 | 17 | 1/1 | 5min | 5min |
+| 18 | 2/2 | 11min | 5.5min |
 
 *Updated after each plan completion*
 
@@ -73,6 +74,9 @@ Progress: [███████░░░] 77% (7/9 plans completed)
 - VirtualJoystick at 15% width / 70% height — Survivor.io left-third thumb zone for landscape mobile
 - Tap-to-move disabled on mobile when joystick active — prevents conflicting input paths
 - Joystick uses analog force normalization (not 8-dir snapping) for smooth proportional movement
+- Enemy spawn ring uses camera.worldView — adapts to zoom, works at any player position
+- Out-of-bounds cleanup: 600px padding beyond camera.worldView (not fixed GAME bounds)
+- showFloatingText is world-space; HUD overlays use setScrollFactor(0) on scene.add.text directly
 
 ### Pending Todos
 
@@ -90,5 +94,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 17-01-PLAN.md (3-layer parallax starfield background) — Phase 17 complete
+Stopped at: Completed 18-01-PLAN.md (world-space enemy spawning migration)
 Resume file: None

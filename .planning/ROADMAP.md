@@ -181,7 +181,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | 15. Camera Follow + World Bounds | 2/2 | Complete    | 2026-03-28 | - |
 | 16. HUD Audit + Landscape Layout | 3/3 | Complete    | 2026-03-28 | - |
 | 17. Parallax Starfield Background | v2.0 | Complete    | 2026-03-28 | 2026-03-28 |
-| 18. World-Space Enemy Spawning | v2.0 | 0/2 | Planned | - |
+| 18. World-Space Enemy Spawning | v2.0 | 1/2 | In Progress | - |
 | 19. Diagnostic Logger | v2.0 | 0/TBD | Not started | - |
 | 20. Totem System | v2.0 | 0/TBD | Not started | - |
 | 21. Minimap | v2.0 | 0/TBD | Not started | - |

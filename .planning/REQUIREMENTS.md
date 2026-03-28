@@ -29,8 +29,8 @@ Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 - [x] **WORLD-02**: Player starts at world center (9600, 5400)
 - [x] **WORLD-03**: Center-lock camera follows player with smooth lerp (0.08)
 - [x] **WORLD-04**: Camera bounds match world bounds
-- [ ] **WORLD-05**: Enemies spawn in world-space ring outside camera viewport
-- [ ] **WORLD-06**: Enemy spawn uses camera.worldView (adapts to zoom changes)
+- [x] **WORLD-05**: Enemies spawn in world-space ring outside camera viewport
+- [x] **WORLD-06**: Enemy spawn uses camera.worldView (adapts to zoom changes)
 
 ### Background
 
@@ -129,8 +129,8 @@ Deferred to v2.1 (Phase B — Visual Polish & Effects):
 | WORLD-02 | Phase 15 | Complete |
 | WORLD-03 | Phase 15 | Complete |
 | WORLD-04 | Phase 15 | Complete |
-| WORLD-05 | Phase 18 | Pending |
-| WORLD-06 | Phase 18 | Pending |
+| WORLD-05 | Phase 18 | Complete |
+| WORLD-06 | Phase 18 | Complete |
 | BG-01 | Phase 17 | Complete |
 | BG-02 | Phase 17 | Complete |
 | BG-03 | Phase 17 | Complete |
