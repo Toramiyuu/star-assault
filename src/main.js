@@ -1,3 +1,4 @@
+import { DebugLogger } from './systems/DebugLogger.js';
 import Phaser from 'phaser';
 import VirtualJoystickPlugin from 'phaser3-rex-plugins/plugins/virtualjoystick-plugin.js';
 import { BootScene } from './scenes/BootScene.js';
@@ -9,6 +10,9 @@ import { ResultsScene } from './scenes/ResultsScene.js';
 import { SandboxScene } from './scenes/SandboxScene.js';
 import { PrologueScene } from './narrative/PrologueScene.js';
 import { EpilogueScene } from './narrative/EpilogueScene.js';
+
+// Initialize DebugLogger BEFORE Phaser — captures startup errors (DIAG-02)
+const debugLogger = DebugLogger.init();
 
 const config = {
     type: Phaser.AUTO,
@@ -59,6 +63,9 @@ function fitHudBars() {
 }
 
 game.events.on('ready', () => {
+  // Wire DebugLogger to Phaser — starts perf monitor (DIAG-05, DIAG-06)
+  debugLogger.setGame(game);
+
   // Best-effort orientation lock — CSS overlay is the reliable fallback
   try { game.scale.lockOrientation('landscape'); } catch (e) { /* not supported */ }
   requestAnimationFrame(fitHudBars);

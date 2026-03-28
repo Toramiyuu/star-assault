@@ -1,5 +1,19 @@
 import { GAME } from "../config/constants.js";
 
+function _cancelCountdown(scene) {
+  if (scene._countdownTimer) {
+    scene._countdownTimer.destroy();
+    scene._countdownTimer = null;
+  }
+  if (scene._countdownText) {
+    scene._countdownText.destroy();
+    scene._countdownText = null;
+  }
+  // Ensure music is started if countdown was cancelled early
+  scene.audio?.resume?.();
+  scene.audio?.startMusic?.();
+}
+
 export function handleDevKey(scene, name) {
   if (name === "I") {
     scene.godMode = !scene.godMode;
@@ -13,6 +27,14 @@ export function handleDevKey(scene, name) {
   if (name === "B" && !scene.isGameOver) skipToBoss(scene);
   if (name === "N" && !scene.isGameOver) skipToNextWave(scene);
   if (name === "K") killAllEnemies(scene);
+  if (name === "L") {
+    // L = trigger next narrative taunt (dev), Shift handled via statLogger
+    if (scene.narrative?._activeTaunts) {
+      scene.narrative.triggerTaunt();
+    } else {
+      scene.statLogger?.dump();
+    }
+  }
   if (name === "U" && !scene.isGameOver) {
     // Force level-up
     if (scene.upgradeManager) {
@@ -27,16 +49,41 @@ export function handleDevKey(scene, name) {
       scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2, "+50 XP", "#00ff88");
     }
   }
+  if (name === "M" && !scene.isGameOver) {
+    // Force ship evolution to next level
+    const evo = scene.shipEvolution;
+    if (evo && evo.currentLevel < 6 && !evo._evolving) {
+      const nextLevel = evo.currentLevel + 1;
+      evo._evolving = true;
+      evo._showEvolutionOverlay(nextLevel);
+      scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2, `FORCE EVOLVE → LV${nextLevel}`, "#ffaa00");
+    }
+  }
+  if (name === "F9") {
+    // Dump full debug log to console (DIAG-07) — no import needed, reads window global
+    const logger = window.debugLog;
+    if (logger) {
+      logger.dumpToConsole();
+      scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2, "DEBUG LOG DUMPED", "#ff8800");
+    }
+  }
 }
 
 export function skipToBoss(scene) {
-  // Clear all enemies and bullets — destroy exhaust sprites to prevent leaks
-  scene.enemies.getChildren().forEach((e) => {
+  // Cancel initial countdown if still running — prevents onComplete from
+  // calling startNextWave() again and overriding the boss entry state
+  _cancelCountdown(scene);
+
+  // Clear any active cutscene/dialogue state
+  scene.cutscenePlaying = false;
+
+  // Clear all enemies and bullets — snapshot array to avoid index-shift during destroy
+  [...scene.enemies.getChildren()].forEach((e) => {
     const exh = e.getData?.('exhaustSprite');
     if (exh) exh.destroy();
     e.destroy();
   });
-  scene.enemyBullets.getChildren().forEach((b) => {
+  [...scene.enemyBullets.getChildren()].forEach((b) => {
     b.setActive(false).setVisible(false);
     b.body.enable = false;
   });
@@ -45,24 +92,35 @@ export function skipToBoss(scene) {
       scene.boss.aaxBoss.cleanup?.();
       scene.boss.aaxBoss.active = false;
     }
+    if (scene.boss._activeAreaBoss) {
+      scene.boss._activeAreaBoss._isDead = true;
+      scene.boss._activeAreaBoss.sprite?.destroy();
+      scene.boss._activeAreaBoss = null;
+      scene.areaBoss = null;
+    }
     scene.boss.active = false;
     scene.boss.sprite?.destroy();
     scene.boss.sprite = null;
     scene.hud.hideBossHP();
   }
-  scene.waveManager.currentWave = 3; // Will increment to 4 (boss_01) in startNextWave
+  // Skip to the next boss wave from current position
+  const cur = scene.waveManager.currentWave;
+  const bossWaves = [4, 8, 12];
+  const nextBoss = bossWaves.find(w => w > cur) ?? bossWaves[bossWaves.length - 1];
+  scene.waveManager.currentWave = nextBoss - 1; // startNextWave increments by 1
   scene.waveManager.waveActive = false;
   scene.waveManager.startNextWave();
 }
 
 export function skipToNextWave(scene) {
-  // Clear all enemies and bullets — destroy exhaust sprites to prevent leaks
-  scene.enemies.getChildren().forEach((e) => {
+  _cancelCountdown(scene);
+  // Clear all enemies and bullets — snapshot array to avoid index-shift during destroy
+  [...scene.enemies.getChildren()].forEach((e) => {
     const exh = e.getData?.('exhaustSprite');
     if (exh) exh.destroy();
     e.destroy();
   });
-  scene.enemyBullets.getChildren().forEach((b) => {
+  [...scene.enemyBullets.getChildren()].forEach((b) => {
     b.setActive(false).setVisible(false);
     b.body.enable = false;
   });
@@ -71,7 +129,7 @@ export function skipToNextWave(scene) {
 }
 
 export function killAllEnemies(scene) {
-  scene.enemies.getChildren().forEach((e) => {
+  [...scene.enemies.getChildren()].forEach((e) => {
     if (e.active) {
       const exh = e.getData?.('exhaustSprite');
       if (exh) exh.destroy();
@@ -83,6 +141,9 @@ export function killAllEnemies(scene) {
     if (scene.boss.aaxBoss?.active) {
       scene.boss.aaxBoss.hp = 0;
       scene.boss.aaxBoss.defeat();
+    } else if (scene.boss._activeAreaBoss && !scene.boss._activeAreaBoss._isDead) {
+      scene.boss._activeAreaBoss.hp = 0;
+      scene.boss._activeAreaBoss._die();
     } else if (scene.boss.sprite?.active) {
       scene.boss.hp = 0;
       scene.boss.defeat();

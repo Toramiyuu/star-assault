@@ -1,4 +1,5 @@
 import { WORLD, PLAYER } from "../config/constants.js";
+import { DebugLogger } from "../systems/DebugLogger.js";
 
 const BULLET_SCALE = 0.08;
 
@@ -458,6 +459,10 @@ export function triggerVictory(scene) {
   scene.audio?.playVictoryStinger?.();
   scene.audio.stopMusic();
   scene.scoreManager.waveReached = scene.waveManager.currentWave;
+
+  // Export debug metrics before scene transition (DIAG-04)
+  DebugLogger.instance?.exportMetrics('victory');
+
   scene.time.delayedCall(2000, () => {
     const resultsData = {
       breakdown: scene.scoreManager.getBreakdown(),
@@ -473,6 +478,10 @@ export function triggerVictory(scene) {
 export function playerDeath(scene) {
   scene.isGameOver = true;
   scene.statLogger?.dump();
+
+  // Export debug metrics before scene transition (DIAG-04)
+  DebugLogger.instance?.exportMetrics('death');
+
   scene.audio?.playPlayerDeath?.();
   scene.voice?.fireChatter('player_killed');
   scene.player.setVisible(false);
