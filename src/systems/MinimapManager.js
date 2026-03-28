@@ -16,7 +16,8 @@ const FOG_ROWS = Math.ceil(WORLD.HEIGHT / MINIMAP.FOG_CELL_SIZE);
 /**
  * Renders a minimap HUD overlay in the bottom-right corner showing:
  * - Fog of war (unexplored cells dark, explored cells visible) — MAP-10
- * - Totem positions with state-based colors
+ * - Totem discovery markers ("?" until player approaches within range) — MAP-11
+ * - XP orb and ground drop loot indicators — MAP-12
  * - Boss position (pulsing red dot when active)
  * - Player position (green dot)
  * - World boundary (border rectangle)
@@ -42,6 +43,12 @@ export class MinimapManager {
     this._fogRows = FOG_ROWS;
     this._exploredGrid = new Uint8Array(FOG_COLS * FOG_ROWS);
 
+    // Totem discovery state — tracks which totems the player has approached (MAP-11)
+    this._discoveredTotems = new Set();
+
+    // "?" text objects pool for undiscovered-but-explored totems (MAP-11)
+    this._questionMarks = [];
+
     // Pre-compute minimap cell dimensions for fog rendering
     this._fogCellW = MINIMAP.WIDTH / FOG_COLS;
     this._fogCellH = MINIMAP.HEIGHT / FOG_ROWS;
@@ -53,17 +60,13 @@ export class MinimapManager {
     this._drawBackground();
     this._drawWorldBounds();
     this._drawFog();
+    this._drawLoot();
     this._drawTotems();
     this._drawBoss(time);
     this._drawPlayer(); // drawn last so it renders on top of overlapping dots
   }
 
-  // -- Fog of war -------------------------------------------------------------
-
-  /**
-   * Mark grid cells around the player's position as explored.
-   * Called every frame so the map reveals progressively as the player moves.
-   */
+  /** Mark grid cells around the player's position as explored each frame. */
   _revealAroundPlayer() {
     const player = this.scene.player;
     if (!player?.active) return;
@@ -85,18 +88,13 @@ export class MinimapManager {
     }
   }
 
-  // -- Private drawing methods ------------------------------------------------
-
   /** Semi-transparent dark rectangle as minimap background. */
   _drawBackground() {
     this.gfx.fillStyle(MINIMAP.BG_COLOR, MINIMAP.BG_ALPHA);
     this.gfx.fillRect(this._mapX, this._mapY, MINIMAP.WIDTH, MINIMAP.HEIGHT);
   }
 
-  /**
-   * Draw fog overlay on unexplored cells.
-   * Explored cells show the normal background; unexplored cells get a dark overlay.
-   */
+  /** Draw fog overlay on unexplored cells — dark rectangles over unrevealed areas. */
   _drawFog() {
     this.gfx.fillStyle(MINIMAP.FOG_COLOR, MINIMAP.FOG_ALPHA);
     const cw = this._fogCellW;
@@ -130,16 +128,114 @@ export class MinimapManager {
     this.gfx.fillCircle(pos.x, pos.y, MINIMAP.PLAYER_RADIUS);
   }
 
-  /** Colored dots for each totem -- color reflects current state. */
+  /** Totem markers with discovery logic (MAP-11): fog=hidden, explored=?, discovered=dot. */
   _drawTotems() {
     const totems = this.scene.totemManager?.totems;
     if (!totems) return;
+
+    const player = this.scene.player;
+    const discoveryRange2 = MINIMAP.DISCOVERY_RANGE * MINIMAP.DISCOVERY_RANGE;
+    let qIdx = 0; // index into question mark text pool
+
     for (let i = 0; i < totems.length; i++) {
       const t = totems[i];
-      const color = TOTEM_MAP_COLORS[t.state] ?? 0x444444;
+      const col = Math.floor(t.x / MINIMAP.FOG_CELL_SIZE);
+      const row = Math.floor(t.y / MINIMAP.FOG_CELL_SIZE);
+      const explored = this._exploredGrid[row * this._fogCols + col] === 1;
+
+      // Hidden in fog — draw nothing
+      if (!explored) continue;
+
+      // Check proximity for discovery (once discovered, stays discovered permanently)
+      if (player?.active && !this._discoveredTotems.has(i)) {
+        const dx = player.x - t.x;
+        const dy = player.y - t.y;
+        if (dx * dx + dy * dy <= discoveryRange2) {
+          this._discoveredTotems.add(i);
+        }
+      }
+
       const pos = this._worldToMinimap(t.x, t.y);
-      this.gfx.fillStyle(color, 0.9);
-      this.gfx.fillCircle(pos.x, pos.y, MINIMAP.TOTEM_RADIUS);
+
+      if (this._discoveredTotems.has(i)) {
+        // Discovered — draw colored dot matching totem state
+        const color = TOTEM_MAP_COLORS[t.state] ?? 0x444444;
+        this.gfx.fillStyle(color, 0.9);
+        this.gfx.fillCircle(pos.x, pos.y, MINIMAP.TOTEM_RADIUS);
+      } else {
+        // Explored but undiscovered — draw grey diamond + "?" label
+        this._drawUndiscoveredMarker(pos.x, pos.y);
+        const qm = this._getQuestionMark(qIdx++);
+        qm.setPosition(pos.x, pos.y - 6).setVisible(true);
+      }
+    }
+
+    // Hide unused question marks from the pool
+    for (let j = qIdx; j < this._questionMarks.length; j++) {
+      this._questionMarks[j].setVisible(false);
+    }
+  }
+
+  /** Grey diamond shape for undiscovered-but-explored totem markers. */
+  _drawUndiscoveredMarker(cx, cy) {
+    this.gfx.fillStyle(0xaaaaaa, 0.8);
+    this.gfx.fillPoint(cx, cy - 2, 2);
+    this.gfx.fillPoint(cx - 2, cy, 2);
+    this.gfx.fillPoint(cx + 2, cy, 2);
+    this.gfx.fillPoint(cx, cy + 2, 2);
+  }
+
+  /** Get or create a pooled "?" text for undiscovered totem labels (lazy allocation). */
+  _getQuestionMark(index) {
+    if (index < this._questionMarks.length) return this._questionMarks[index];
+
+    const txt = this.scene.add.text(0, 0, '?', {
+      fontSize: '8px',
+      fontFamily: 'monospace',
+      color: '#cccccc',
+      align: 'center',
+    })
+      .setOrigin(0.5)
+      .setDepth(MINIMAP.DEPTH + 1)
+      .setScrollFactor(0)
+      .setVisible(false);
+
+    this._questionMarks.push(txt);
+    return txt;
+  }
+
+  /** Loot indicators (MAP-12): XP orbs (cyan-green) and ground drops (amber) in explored areas. */
+  _drawLoot() {
+    // XP orbs — small cyan-green dots
+    const orbs = this.scene.xpManager?.orbs;
+    if (orbs) {
+      this.gfx.fillStyle(MINIMAP.LOOT_XP_COLOR, 0.6);
+      for (let i = 0; i < orbs.length; i++) {
+        const orb = orbs[i];
+        if (orb.collected) continue;
+        const col = Math.floor(orb.x / MINIMAP.FOG_CELL_SIZE);
+        const row = Math.floor(orb.y / MINIMAP.FOG_CELL_SIZE);
+        if (col < 0 || col >= this._fogCols || row < 0 || row >= this._fogRows) continue;
+        if (this._exploredGrid[row * this._fogCols + col] === 0) continue;
+        const pos = this._worldToMinimap(orb.x, orb.y);
+        this.gfx.fillCircle(pos.x, pos.y, MINIMAP.LOOT_DOT_RADIUS);
+      }
+    }
+
+    // Ground drops — small amber dots
+    const drops = this.scene.groundDrops?.drops;
+    if (drops) {
+      this.gfx.fillStyle(MINIMAP.LOOT_DROP_COLOR, 0.7);
+      for (let i = 0; i < drops.length; i++) {
+        const drop = drops[i];
+        if (drop.collected) continue;
+        const col = Math.floor(drop.x / MINIMAP.FOG_CELL_SIZE);
+        const row = Math.floor(drop.y / MINIMAP.FOG_CELL_SIZE);
+        if (col < 0 || col >= this._fogCols || row < 0 || row >= this._fogRows) continue;
+        if (this._exploredGrid[row * this._fogCols + col] === 0) continue;
+        const pos = this._worldToMinimap(drop.x, drop.y);
+        this.gfx.fillCircle(pos.x, pos.y, MINIMAP.LOOT_DOT_RADIUS);
+      }
     }
   }
 
@@ -160,8 +256,6 @@ export class MinimapManager {
     this.gfx.fillCircle(pos.x, pos.y, MINIMAP.BOSS_RADIUS + pulse);
   }
 
-  // -- Coordinate transform ---------------------------------------------------
-
   /** Convert world coordinates to minimap screen coordinates. */
   _worldToMinimap(worldX, worldY) {
     return {
@@ -170,9 +264,13 @@ export class MinimapManager {
     };
   }
 
-  // -- Cleanup ----------------------------------------------------------------
-
   destroy() {
+    // Clean up question mark text objects from totem discovery pool
+    for (let i = 0; i < this._questionMarks.length; i++) {
+      this._questionMarks[i].destroy();
+    }
+    this._questionMarks = [];
+
     if (this.gfx) {
       this.gfx.destroy();
       this.gfx = null;
