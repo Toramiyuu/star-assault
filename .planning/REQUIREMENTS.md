@@ -87,8 +87,8 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 - [x] **VFX-03**: Each of 9 weapons has distinct glow color on bullets via preFX.addGlow
 - [x] **VFX-04**: Enemy bullets have red/orange danger glow
 - [x] **VFX-05**: XP gems/pickups have pulsing glow intensity tween
-- [ ] **VFX-06**: Subtle camera vignette (always on); intensifies + red tint when HP < 25%
-- [ ] **VFX-07**: Brief camera bloom on boss kill and large enemy group kills (250ms)
+- [x] **VFX-06**: Subtle camera vignette (always on); intensifies + red tint when HP < 25%
+- [x] **VFX-07**: Brief camera bloom on boss kill and large enemy group kills (250ms)
 - [ ] **VFX-08**: Rexrainbow shockwave on boss death and totem activation (600ms expanding ring)
 - [ ] **VFX-09**: Rexrainbow 2px outline on player ship (cyan, maintains readability in particle chaos)
 - [ ] **VFX-10**: Rexrainbow drop shadow on HUD elements (health bar, XP bar, score text)
@@ -237,8 +237,8 @@ Deferred beyond v2.1:
 | VFX-03 | Phase 23 | Complete |
 | VFX-04 | Phase 23 | Complete |
 | VFX-05 | Phase 23 | Complete |
-| VFX-06 | Phase 24 | Pending |
-| VFX-07 | Phase 24 | Pending |
+| VFX-06 | Phase 24 | Complete |
+| VFX-07 | Phase 24 | Complete |
 | VFX-08 | Phase 24 | Pending |
 | VFX-09 | Phase 24 | Pending |
 | VFX-10 | Phase 24 | Pending |

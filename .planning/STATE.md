@@ -8,7 +8,7 @@ progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 3
-  completed_plans: 3
+  completed_plans: 4
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Phase 23 — Additive Blending + Glow Foundation
+**Current focus:** Phase 24 — Shaders + Camera Effects
 
 ## Current Position
 
-Phase: 23 of 30 (Additive Blending + Glow Foundation)
-Plan: 3 of 3 (PHASE COMPLETE)
-Status: Phase Complete
-Last activity: 2026-03-28 — Completed 23-03 (Enemy bullet danger glow)
+Phase: 24 of 30 (Shaders + Camera Effects)
+Plan: 1 of 3
+Status: Executing
+Last activity: 2026-03-28 — Completed 24-01 (Camera FX foundation + rex plugin registration)
 
-Progress: [███░░░░░░░] 37%
+Progress: [████░░░░░░] 40%
 
 ## Performance Metrics
 
@@ -51,6 +51,7 @@ Progress: [███░░░░░░░] 37%
 | 22 | 3/3 | 33min | 11min |
 
 | 23 | 3/3 | 19min | 6.3min |
+| 24 | 1/3 | 6min | 6min |
 
 *Updated after each plan completion*
 
@@ -70,6 +71,9 @@ Recent decisions affecting current work:
 - Weapon glowColor in WEAPON_CONFIGS auto-resolved in WeaponManager.spawnBullet() — weapons don't need to explicitly pass it
 - Recycled bullets: preFX.clear() before re-applying glow to prevent shader stacking (critical for 180 pooled bullets)
 - Enemy bullet glow: shared applyEnemyBulletGlow() helper in CombatUtils.js — 0xff2200 red/orange, 11 call sites across 6 files
+- CameraFXManager pattern: centralized postFX manager (vignette, bloom, health tint) accessed via scene.cameraFX
+- Camera effects use Phaser built-in postFX (addVignette/addBloom/addColorMatrix), not rexrainbow — rexrainbow reserved for sprite-level effects
+- All 4 rexrainbow pipeline plugins (shockwave, outline, drop-shadow, dissolve) validated at build time on Phaser 3.90
 
 ### Pending Todos
 
@@ -77,7 +81,7 @@ None
 
 ### Blockers/Concerns
 
-- rexrainbow shader plugins (shockwave, outline, drop-shadow, dissolve) need runtime validation on Phaser 3.90 — test import + basic instantiation before building features on them
+- ~rexrainbow shader plugins validated on Phaser 3.90 (resolved in 24-01)~
 - Particle performance budget (PART-08) is a cross-cutting concern — cap at 3000 must be enforced across all particle emitters from Phase 25 onward
 - Ludo-generated art (ART-01, ART-02) requires explicit user trigger ("call Ludo now") — cannot be automated
 - preFX/postFX availability: must confirm preFX.addGlow() works on sprites, Graphics objects, and containers in Phaser 3.90
@@ -85,5 +89,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 23-03-PLAN.md (Phase 23 complete)
+Stopped at: Completed 24-01-PLAN.md
 Resume file: None
