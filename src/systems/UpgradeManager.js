@@ -4,6 +4,12 @@ import { SYNERGIES } from '../config/synergies.js';
 import { UpgradeCardUI } from '../ui/UpgradeCardUI.js';
 import { WEAPON_CONFIGS } from '../config/weapons.js';
 
+const WEAPON_ROLE = {
+  W01: 'kill', W06: 'kill', W10: 'kill', W14: 'kill', W18: 'kill', W28: 'kill', W34: 'kill',
+  W20: 'control', W32: 'control',
+  W23: 'assist',
+};
+
 const LUCK_MODIFIERS = {
   GREEN:  0.5,
   BLUE:   0.2,
@@ -33,12 +39,12 @@ const META_REWARDS = [
     name: 'Emergency Recharge',
     rarity: 'GOLD',
     type: 'defense',
-    description: 'Instantly refills shields + permanently adds +1 Max Shield.',
+    description: 'Instantly refills shields + permanently adds +25 Max Shield.',
     isMeta: true,
     maxLevel: 1,
-    levels: [{ label: 'Full Shield + +1 Max', pros: ['Instantly refills all shields', '+1 Max Shield permanently'], cons: [] }],
+    levels: [{ label: 'Full Shield + +25 Max', pros: ['Instantly refills all shields', '+25 Max Shield permanently'], cons: [] }],
     _apply: (scene) => {
-      scene.playerStats?.addFlat?.('playerShield', 1);
+      scene.playerStats?.addFlat?.('playerShield', 25);
       scene.playerShieldCurrent = scene.playerShield;
     },
   },
@@ -47,13 +53,13 @@ const META_REWARDS = [
     name: 'Emergency Rations',
     rarity: 'GOLD',
     type: 'defense',
-    description: 'Restore +1 HP. Permanently increase max HP by 1.',
+    description: 'Restore +25 HP. Permanently increase max HP by 20.',
     isMeta: true,
     maxLevel: 1,
-    levels: [{ label: '+1 HP + +1 Max HP', pros: ['+1 HP restored now', '+1 Max HP permanently'], cons: [] }],
+    levels: [{ label: '+25 HP + +20 Max HP', pros: ['+25 HP restored now', '+20 Max HP permanently'], cons: [] }],
     _apply: (scene) => {
-      scene.playerStats?.addFlat?.('playerMaxHP', 1);
-      scene.hp = Math.min((scene.hp || 0) + 1, scene.playerMaxHP);
+      scene.playerStats?.addFlat?.('playerMaxHP', 20);
+      scene.hp = Math.min((scene.hp || 0) + 25, scene.playerMaxHP);
     },
   },
 ];
@@ -91,6 +97,9 @@ export class UpgradeManager {
     // Track which meta rewards have been claimed this run
     this._usedMetaIds = new Set();
 
+    // Refresh uses per level-up (1 free reroll per card selection)
+    this.refreshesLeft = 0;
+
     // 10-weapon system: up to 10 unique weapons active, each stackable 3 times
     this.weaponSlots = new Map();
     // passiveSlots kept as empty stub for legacy backward-compat (no passives in this system)
@@ -121,32 +130,48 @@ export class UpgradeManager {
     this.scene.physics.pause();
     this.scene.time.paused = true;
 
+    // 1 free refresh per level-up
+    this.refreshesLeft = 1;
     this.cardUI.show(cards);
   }
 
-  drawCards(count) {
+  drawCards(count, weaponOnly = false) {
     const wave = this.scene.waveManager?.currentWave || 1;
     const luck = this.scene.playerLuck || 0;
 
     // Build eligible pool
     const pool = UPGRADES.filter((u) => {
+      // Weapon-only mode: skip non-weapon cards (used after ship evolution)
+      if (weaponOnly && u.type !== 'weapon') return false;
       // Wave restrictions
       if (u.rarity === 'RED' && wave < 3) return false;
       if (u.rarity === 'GOLD' && wave < 5) return false;
+      // Disabled upgrades never appear
+      if (u.disabled) return false;
       // Already at max level
       const owned = this.ownedUpgrades.get(u.id) || 0;
       if (owned >= u.maxLevel) return false;
       // Exclude legacy PA (PassiveCC) cards — retired in Phase 11
       if (u.id?.startsWith('PA') || u.type === 'passiveCC') return false;
 
-      // Weapon slot cap — all 10 weapons can be active simultaneously
-      // maxLevel: 3 per weapon already prevents offering beyond stack 3
+      // Weapon slot cap — dynamic based on ship evolution level
       if (u.type === 'weapon') {
+        const maxSlots = this.scene.shipEvolution?.getWeaponSlots() ?? 4;
         const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
-        if (alreadyOwned === 0 && this.weaponSlots.size >= 10) return false;
+        if (alreadyOwned === 0 && this.weaponSlots.size >= maxSlots) return false;
+        // Weapon max level cap — ship level gates how high weapons can go
+        const weaponMaxLv = this.scene.shipEvolution?.getWeaponMaxLevel() ?? 3;
+        if (alreadyOwned >= weaponMaxLv) return false;
       }
 
-      // No passive slot logic — passives are removed from this system
+      // Relevance filter: if a passive upgrade specifies needsWeapon,
+      // only offer it if the player owns at least one of those weapons.
+      // Exception: if no weapons owned yet (early game), always allow
+      // since the main gun benefits from crit/pierce/fire rate.
+      if (u.needsWeapon && this.weaponSlots.size > 0) {
+        const hasRelevantWeapon = u.needsWeapon.some(wid => this.weaponSlots.has(wid));
+        if (!hasRelevantWeapon) return false;
+      }
 
       return true;
     });
@@ -157,6 +182,28 @@ export class UpgradeManager {
     const weights = { ...RARITY_WEIGHTS };
     for (const [rarity, mod] of Object.entries(LUCK_MODIFIERS)) {
       weights[rarity] = (weights[rarity] || 0) + luck * mod;
+    }
+    // Near Miss rarity bonus: every 3 near misses adds +3 to GREEN+ rarities
+    const nmBonus = this._nearMissRarityBonus || 0;
+    if (nmBonus > 0) {
+      weights.GREEN  = (weights.GREEN  || 0) + nmBonus;
+      weights.BLUE   = (weights.BLUE   || 0) + nmBonus;
+      weights.PURPLE = (weights.PURPLE || 0) + nmBonus;
+      weights.common = (weights.common || 0) + nmBonus;
+      weights.rare   = (weights.rare   || 0) + nmBonus;
+      weights.epic   = (weights.epic   || 0) + nmBonus;
+    }
+
+    // ── Weapon-only mode: prioritize unowned weapons when player has empty slots ──
+    if (weaponOnly) {
+      const maxSlots = this.scene.shipEvolution?.getWeaponSlots() ?? 4;
+      if (this.weaponSlots.size < maxSlots) {
+        const unowned = pool.filter(u => !this.ownedUpgrades.has(u.id));
+        if (unowned.length >= count) {
+          pool.length = 0;
+          pool.push(...unowned);
+        }
+      }
     }
 
     const drawn = [];
@@ -223,7 +270,7 @@ export class UpgradeManager {
 
     // Handle special utility: Hull Patch
     if (upgrade.special === 'heal') {
-      this.scene.hp = Math.min(this.scene.hp + 1, this.scene.playerMaxHP);
+      this.scene.hp = Math.min(this.scene.hp + 25, this.scene.playerMaxHP);
       // Reset level so it can be offered again
       this.ownedUpgrades.set(id, 0);
       return;
@@ -258,6 +305,14 @@ export class UpgradeManager {
       this.ownedUpgrades.set(id, newLevel);
       // Notify WeaponManager to activate/upgrade the weapon
       this.scene.weaponManager?.addWeapon?.(id, newLevel);
+
+      // POLISH-01: Weapon level-up feedback — emit event for HUD glow pulse
+      // and set 2-second enhanced shot window on the weapon instance.
+      this.scene.events.emit('weaponLevelUp', id, newLevel);
+      const weapon = this.scene.weaponManager?.weapons?.get(id);
+      if (weapon) {
+        weapon._enhancedUntil = this.scene.time.now + 2000;
+      }
       return;
     }
 
@@ -273,6 +328,14 @@ export class UpgradeManager {
     // Apply new level values
     const newLevelData = upgrade.levels[newLevel - 1];
     this._applyUpgradeValues(upgrade, newLevelData);
+
+    // Passive stat side effects — heal on max-increase pickups
+    if (newLevelData?.values?.playerMaxHP !== undefined) {
+      this.scene.hp = Math.min((this.scene.hp || 1) + 20, this.scene.playerMaxHP);
+    }
+    if (newLevelData?.values?.playerShield !== undefined) {
+      this.scene.playerShieldCurrent = this.scene.playerShield;
+    }
 
     // Handle defense upgrades
     if (upgrade.type === 'defense') {
@@ -312,7 +375,7 @@ export class UpgradeManager {
         stats.addPercent?.('playerBulletSpeed', [0.15, 0.30, 0.50][level - 1] || 0.15);
         break;
       case 'PS02': // Deflector Plating — max shield
-        stats.addFlat?.('playerShield', [1, 2, 3][level - 1] || 1);
+        stats.addFlat?.('playerShield', [25, 50, 75][level - 1] || 25);
         this.scene.playerShieldCurrent = this.scene.playerShield;
         break;
       case 'PS03': // Chronos Drive — cooldown reduction
@@ -322,8 +385,8 @@ export class UpgradeManager {
         stats.addPercent?.('playerDamage', [0.10, 0.20, 0.35][level - 1] || 0.10);
         break;
       case 'PS05': // Life Conduit — max HP
-        stats.addFlat?.('playerMaxHP', [1, 2, 3][level - 1] || 1);
-        this.scene.hp = Math.min((this.scene.hp || 1) + 1, this.scene.playerMaxHP);
+        stats.addFlat?.('playerMaxHP', [20, 40, 60][level - 1] || 20);
+        this.scene.hp = Math.min((this.scene.hp || 1) + 20, this.scene.playerMaxHP);
         break;
       case 'PS06': // Harvest Module — XP range
         stats.addPercent?.('playerMagnet', [0.15, 0.30, 0.50][level - 1] || 0.15);
@@ -340,7 +403,7 @@ export class UpgradeManager {
         stats.removePercent?.('playerBulletSpeed', [0.15, 0.30, 0.50][level - 1] || 0.15);
         break;
       case 'PS02':
-        stats.removeFlat?.('playerShield', [1, 2, 3][level - 1] || 1);
+        stats.removeFlat?.('playerShield', [25, 50, 75][level - 1] || 25);
         break;
       case 'PS03':
         stats.removePercent?.('playerCooldown', [0.10, 0.20, 0.30][level - 1] || 0.10);
@@ -349,7 +412,7 @@ export class UpgradeManager {
         stats.removePercent?.('playerDamage', [0.10, 0.20, 0.35][level - 1] || 0.10);
         break;
       case 'PS05':
-        stats.removeFlat?.('playerMaxHP', [1, 2, 3][level - 1] || 1);
+        stats.removeFlat?.('playerMaxHP', [20, 40, 60][level - 1] || 20);
         break;
       case 'PS06':
         stats.removePercent?.('playerMagnet', [0.15, 0.30, 0.50][level - 1] || 0.15);
@@ -453,7 +516,7 @@ export class UpgradeManager {
 
   _applyDefenseUpgrade(upgrade, levelData, newLevel, oldLevel) {
     if (upgrade.special === 'maxhp') {
-      this.scene.hp = Math.min(this.scene.hp + 1, this.scene.playerMaxHP);
+      this.scene.hp = Math.min(this.scene.hp + 20, this.scene.playerMaxHP);
     }
     if (upgrade.special === 'voidShield') {
       this.voidShieldRechargeTime = levelData.rechargeTime || 0;
@@ -515,11 +578,11 @@ export class UpgradeManager {
         break;
 
       case 'godModeCore':
-        stats.addFlat('playerMaxHP', 5);
-        stats.addFlat('playerShield', 5);
+        stats.addFlat('playerMaxHP', 100);
+        stats.addFlat('playerShield', 100);
         stats.addPercent('playerDamage', 1.0);
         stats.addFlat('playerCooldown', 0.50);
-        scene.hp = Math.min(scene.hp + 5, scene.playerMaxHP);
+        scene.hp = Math.min(scene.hp + 100, scene.playerMaxHP);
         scene.playerShieldCurrent = scene.playerShield;
         break;
 
@@ -612,6 +675,49 @@ export class UpgradeManager {
         });
       },
     });
+  }
+
+  /**
+   * Returns array of { id, level } for currently equipped weapons.
+   */
+  getEquippedWeapons() {
+    const result = [];
+    for (const [id, level] of this.weaponSlots) {
+      result.push({ id, level });
+    }
+    return result;
+  }
+
+  /**
+   * Refresh: re-draw cards (uses 1 refresh per level-up).
+   */
+  /**
+   * Force a weapon-only card selection (used after ship evolution grants new weapon slot).
+   */
+  triggerWeaponOnlySelection() {
+    if (this.scene.cutscenePlaying) {
+      this._queuedWeaponSelection = true;
+      return;
+    }
+
+    // Filter drawCards to only weapon type
+    const cards = this.drawCards(3, true);
+    if (cards.length === 0) return;
+
+    this.scene.upgradePaused = true;
+    this.scene.physics.pause();
+    this.scene.time.paused = true;
+    this.refreshesLeft = 1;
+    this.cardUI.show(cards);
+  }
+
+  refreshCards() {
+    if (this.refreshesLeft <= 0) return;
+    this.refreshesLeft--;
+    this.cardUI._cleanup();
+    const cards = this.drawCards(3);
+    if (cards.length === 0) return;
+    this.cardUI.show(cards);
   }
 
   onCardSelected() {
@@ -724,7 +830,7 @@ export class UpgradeManager {
     const damage = this.deathNovaDamage;
     const radius = 120 * (this.scene.playerBlastArea || 1.0);
 
-    this.scene.explosions.play(x, y, 'enemy_explosion', 9, 0.15);
+    this.scene.explosions.play(x, y, 'cp_enem_expl', 8, 0.15);
 
     this.scene.enemies.getChildren().forEach((e) => {
       if (!e.active) return;
@@ -736,7 +842,7 @@ export class UpgradeManager {
         if (hp <= 0) {
           const exh = e.getData?.('exhaustSprite');
           if (exh) exh.destroy();
-          this.scene.explosions.play(e.x, e.y, 'enemy_explosion', 9, 0.12);
+          this.scene.explosions.play(e.x, e.y, 'cp_enem_expl', 8, 0.12);
           e.destroy();
           this.scene.waveManager.onEnemyRemoved();
           this.checkDeathNova(e.x, e.y);
@@ -751,14 +857,21 @@ export class UpgradeManager {
    * for backward compatibility with PauseMenu and ResultsScene.
    */
   getLoadout() {
+    const kill = [], control = [], assist = [];
+    for (const [id, lvl] of this.weaponSlots) {
+      const role = WEAPON_ROLE[id] || 'kill';
+      const entry = { id, level: lvl, name: this._nameFor(id) };
+      if (role === 'kill') kill.push(entry);
+      else if (role === 'control') control.push(entry);
+      else assist.push(entry);
+    }
+    for (const [id, lvl] of this.passiveSlots) {
+      assist.push({ id, level: lvl, name: this._nameFor(id) });
+    }
     return {
-      // Phase 13 format
       weapons: Object.fromEntries(this.weaponSlots),
       passives: Object.fromEntries(this.passiveSlots),
-      // Legacy format stubs (PauseMenu reads kill/control/assist)
-      kill: [...this.killSlots.entries()].map(([id, lvl]) => ({ id, level: lvl, name: this._nameFor(id) })),
-      control: [...this.controlSlots.entries()].map(([id, lvl]) => ({ id, level: lvl, name: this._nameFor(id) })),
-      assist: [...this.assistSlots.entries()].map(([id, lvl]) => ({ id, level: lvl, name: this._nameFor(id) })),
+      kill, control, assist,
     };
   }
 

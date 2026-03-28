@@ -264,9 +264,19 @@ export class WeaponManager {
         || (opts.weaponId && WEAPON_CONFIGS[opts.weaponId]?.glowColor)
         || null;
       if (glowColor) {
+        // POLISH-01: Check if weapon was recently upgraded — 2x glow + 1.2x scale for 2s
+        const weapon = opts.weaponId ? this.weapons.get(opts.weaponId) : null;
+        const isEnhanced = weapon?._enhancedUntil && weapon._enhancedUntil > this.scene.time.now;
+        const glowStrength = isEnhanced ? 8 : 3;
+
         // Clear any previous glow from recycled bullet to prevent shader stacking
         b.preFX.clear();
-        b.preFX.addGlow(glowColor, 3, 0, false, 0.1, 12);
+        b.preFX.addGlow(glowColor, glowStrength, 0, false, 0.1, 12);
+
+        // Enhanced shots are visibly larger — 1.2x scale boost
+        if (isEnhanced) {
+          b.setScale((opts.scale || 0.08) * 1.2);
+        }
       }
     }
 
