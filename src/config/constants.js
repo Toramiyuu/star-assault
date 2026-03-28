@@ -83,3 +83,22 @@ export const TOTEM = {
     ACTIVATING_COLOR: 0xffaa00,
     DORMANT_COLOR: 0x444444,
 };
+
+// Minimap HUD overlay — Phase 21 MAP-01 through MAP-05
+// 16:9 aspect ratio (160x90) matches WORLD (19200x10800) — no distortion
+export const MINIMAP = {
+    WIDTH: 160,            // px -- minimap width on screen
+    HEIGHT: 90,            // px -- 16:9 to match WORLD aspect ratio
+    MARGIN: 16,            // px from bottom-right corner
+    BG_COLOR: 0x000000,
+    BG_ALPHA: 0.4,         // semi-transparent dark background
+    BORDER_COLOR: 0x4488aa,
+    BORDER_ALPHA: 0.6,
+    PLAYER_RADIUS: 3,
+    PLAYER_COLOR: 0x44ff44,
+    TOTEM_RADIUS: 2.5,
+    BOSS_RADIUS: 3.5,
+    BOSS_COLOR: 0xff4444,
+    BOSS_PULSE_SPEED: 0.005,
+    DEPTH: 95,             // above game objects (0-22), below HUD text (100+)
+};
