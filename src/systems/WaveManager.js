@@ -226,12 +226,14 @@ export class WaveManager {
     // Wave-clear score bonus (500 × wave number)
     this.scene.scoreManager?.addWaveClear?.(this.currentWave);
 
-    // Perfect wave bonus
+    // Perfect wave bonus — show at player position (showFloatingText is world-space)
     if (!this.waveDamageTaken) {
       this.scene.score = (this.scene.score || 0) + SCORING.PERFECT_WAVE;
+      const px = this.scene.player?.x ?? WORLD.CENTER_X;
+      const py = this.scene.player?.y ?? WORLD.CENTER_Y;
       this.scene.showFloatingText?.(
-        GAME.WIDTH / 2,
-        GAME.HEIGHT / 2,
+        px,
+        py - 80,
         'PERFECT WAVE! +500',
         '#00ff00',
       );
@@ -392,7 +394,7 @@ export class WaveManager {
         stroke: '#000000',
         strokeThickness: 6,
       }
-    ).setOrigin(0.5).setDepth(200).setScale(0).setAlpha(1);
+    ).setOrigin(0.5).setDepth(200).setScrollFactor(0).setScale(0).setAlpha(1);
 
     this.scene.tweens.add({
       targets: txt,
@@ -484,7 +486,7 @@ export class WaveManager {
         stroke: '#000000',
         strokeThickness: 5,
       },
-    ).setOrigin(0.5).setDepth(200);
+    ).setOrigin(0.5).setDepth(200).setScrollFactor(0);
 
     // Boss announcements always visible (1500ms); regular wave announcements use config
     const announceDur = isBoss ? 1500 : ANNOUNCE_DURATION_MS;
@@ -528,7 +530,7 @@ export class WaveManager {
         stroke: '#000000',
         strokeThickness: 5,
       },
-    ).setOrigin(0.5).setDepth(200).setAlpha(0);
+    ).setOrigin(0.5).setDepth(200).setScrollFactor(0).setAlpha(0);
 
     this.scene.tweens.add({
       targets: txt,
