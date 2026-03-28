@@ -258,6 +258,35 @@ export function updatePlayerBars(scene) {
   // Background
   gfx.fillStyle(0x000000, 0.6);
   gfx.fillRoundedRect(x - 1, hpY - 1, barW + 2, barH + 2, radius);
+
+  // ── Ghost bar (UIPOL-03): red trail showing previous HP, fades over 500ms ──
+  // Initialize ghost tracking on first call
+  if (scene._prevHpRatio === undefined) {
+    scene._prevHpRatio = hRatio;
+    scene._ghostHpRatio = hRatio;
+    scene._ghostFadeStart = 0;
+  }
+  // Detect damage: current ratio dropped below previous frame's ratio
+  if (hRatio < scene._prevHpRatio) {
+    scene._ghostHpRatio = scene._prevHpRatio;
+    scene._ghostFadeStart = scene.time.now;
+  }
+  scene._prevHpRatio = hRatio;
+  // Draw ghost bar BEFORE current HP fill so it appears behind
+  if (scene._ghostFadeStart > 0 && scene._ghostHpRatio > hRatio) {
+    const elapsed = scene.time.now - scene._ghostFadeStart;
+    const fadeT = Math.min(elapsed / 500, 1);
+    const ghostAlpha = 0.7 * (1 - fadeT);
+    gfx.fillStyle(0xff2222, ghostAlpha);
+    if (scene._ghostHpRatio > 0.02) {
+      gfx.fillRoundedRect(x, hpY, barW * scene._ghostHpRatio, barH, radius);
+    }
+    if (fadeT >= 1) {
+      scene._ghostFadeStart = 0;
+      scene._ghostHpRatio = hRatio;
+    }
+  }
+
   // Fill — color based on ratio
   let hpColor;
   if (hRatio > 0.5) hpColor = 0x44cc44;
@@ -265,6 +294,13 @@ export function updatePlayerBars(scene) {
   else hpColor = 0xff4444;
   gfx.fillStyle(hpColor, 0.9);
   if (hRatio > 0.02) gfx.fillRoundedRect(x, hpY, barW * hRatio, barH, radius);
+
+  // ── Low-HP pulse (UIPOL-03): red pulsing overlay below 25% HP ──
+  if (hRatio < 0.25 && hRatio > 0) {
+    const pulse = 0.5 + 0.5 * Math.sin(scene.time.now * 0.008);
+    gfx.fillStyle(0xff0000, pulse * 0.4);
+    gfx.fillRoundedRect(x, hpY, barW * hRatio, barH, radius);
+  }
 }
 
 export function updatePlayerDamageState(scene) {
