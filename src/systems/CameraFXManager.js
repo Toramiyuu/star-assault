@@ -12,6 +12,37 @@ import { DebugLogger } from './DebugLogger.js';
  * Guard: all postFX calls check `this.camera.postFX` for Canvas fallback safety.
  */
 export class CameraFXManager {
+
+  // ═══════════════════════════════════════════════════════════════════════
+  //  PHASE 26: Named presets for shake / flash / hitStop
+  //  Tunable constants — adjust values here, all call sites use these.
+  // ═══════════════════════════════════════════════════════════════════════
+
+  /** Screen shake presets (duration in ms, intensity 0-1 fraction). */
+  static SHAKE = {
+    BULLET_HIT:     { duration: 60,  intensity: 0.003 },
+    ENEMY_DEATH:    { duration: 80,  intensity: 0.005 },
+    PLAYER_DAMAGE:  { duration: 120, intensity: 0.015 },
+    MULTI_KILL:     { duration: 100, intensity: 0.010 },
+    BOSS_HIT:       { duration: 100, intensity: 0.008 },
+    BOSS_DEATH:     { duration: 300, intensity: 0.035 },
+  };
+
+  /** Camera flash presets (duration in ms, RGB 0-255). */
+  static FLASH = {
+    BOSS_DEATH:       { duration: 200, r: 255, g: 255, b: 255 },
+    LEVEL_UP:         { duration: 150, r: 100, g: 200, b: 255 },
+    TOTEM_ACTIVATION: { duration: 150, r: 100, g: 255, b: 100 },
+  };
+
+  /** HitStop (freeze-frame) presets — duration in ms. */
+  static HITSTOP = {
+    BOSS_KILL:         80,
+    MULTI_KILL:        50,
+    PLAYER_LETHAL:    120,
+    TOTEM_ACTIVATION:  60,
+  };
+
   /**
    * @param {Phaser.Scene} scene — the GameScene instance
    */
@@ -37,6 +68,9 @@ export class CameraFXManager {
 
     // ── Group kill tracking (5+ kills in 500ms window) ──────────────────
     this._recentKillTimestamps = [];
+
+    // ── HitStop freeze-frame state (Phase 26) ───────────────────────────
+    this._hitStopping = false;
 
     DebugLogger.log('FX', 'CameraFXManager initialized — vignette active');
   }
@@ -194,6 +228,74 @@ export class CameraFXManager {
   }
 
   // ═══════════════════════════════════════════════════════════════════════
+  //  SCREEN SHAKE — centralized wrapper with named presets (Phase 26)
+  //  NOTE: Phaser's camera.shake() operates independently from camera.zoomTo(),
+  //  so boss camera zoom (FEEL-06) is unaffected by shake calls.
+  // ═══════════════════════════════════════════════════════════════════════
+
+  /**
+   * Trigger a camera shake with given duration and intensity.
+   * Phaser's built-in camera.shake() replaces ongoing shakes, so calling
+   * this during an active shake simply overrides it — no manual stacking guard needed.
+   *
+   * @param {number} duration  — ms
+   * @param {number} intensity — fraction (0.003 = subtle, 0.035 = dramatic)
+   */
+  shake(duration, intensity) {
+    if (!this.camera) return;
+    this.camera.shake(duration, intensity);
+    DebugLogger.log('FX', `Shake: ${duration}ms @ ${intensity}`);
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  //  CAMERA FLASH — centralized wrapper with named presets (Phase 26)
+  //  NOTE: Phaser's camera.flash() operates independently from camera.zoomTo(),
+  //  so boss camera zoom (FEEL-06) is unaffected by flash calls.
+  // ═══════════════════════════════════════════════════════════════════════
+
+  /**
+   * Trigger a camera flash overlay (full-screen color wash that fades out).
+   *
+   * @param {number} duration — ms
+   * @param {number} r — red channel 0-255
+   * @param {number} g — green channel 0-255
+   * @param {number} b — blue channel 0-255
+   */
+  flash(duration, r = 255, g = 255, b = 255) {
+    if (!this.camera) return;
+    this.camera.flash(duration, r, g, b);
+    DebugLogger.log('FX', `Flash: ${duration}ms rgb(${r},${g},${b})`);
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  //  HITSTOP / FREEZE-FRAME — pause physics + tweens for N ms (Phase 26)
+  // ═══════════════════════════════════════════════════════════════════════
+
+  /**
+   * Freeze all physics and tweens for a short duration, then resume.
+   * Creates the "impact punch" feel on boss kills, multi-kills, and lethal damage.
+   * Guards against stacking: if already in a hitStop, additional calls are ignored.
+   *
+   * @param {number} durationMs — how long to freeze (typically 50-120ms)
+   */
+  hitStop(durationMs) {
+    if (this._hitStopping || !this.scene) return;
+    this._hitStopping = true;
+
+    this.scene.physics.pause();
+    this.scene.tweens.pauseAll();
+
+    this.scene.time.delayedCall(durationMs, () => {
+      if (!this.scene) return; // scene may have been destroyed during freeze
+      this.scene.physics.resume();
+      this.scene.tweens.resumeAll();
+      this._hitStopping = false;
+    });
+
+    DebugLogger.log('FX', `HitStop: ${durationMs}ms`);
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
   //  CLEANUP
   // ═══════════════════════════════════════════════════════════════════════
 
@@ -211,5 +313,6 @@ export class CameraFXManager {
     this._redTintActive = false;
     this._bloomActive = false;
     this._recentKillTimestamps = [];
+    this._hitStopping = false;
   }
 }
