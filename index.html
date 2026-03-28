@@ -146,6 +146,23 @@
             to   { box-shadow: 0 0 18px rgba(170, 255, 68, 0.9); }
         }
 
+        /* ── XP Bar Level-Up Celebration (Phase 27 UIPOL-02) ── */
+        @keyframes xpLevelUp {
+            0%   { background: linear-gradient(90deg, #ffffff, #ffffff); box-shadow: 0 0 20px rgba(255,255,255,0.8); }
+            100% { background: linear-gradient(90deg, #22CC44, #44EE66); box-shadow: 0 0 8px rgba(68,238,102,0.3); }
+        }
+        #xp-fill.xp-levelup {
+            animation: xpLevelUp 300ms ease-out forwards;
+        }
+        @keyframes xpBounce {
+            0%   { transform: scaleY(1); }
+            40%  { transform: scaleY(1.08); }
+            100% { transform: scaleY(1); }
+        }
+        #xp-track.xp-bounce {
+            animation: xpBounce 300ms ease-out;
+        }
+
         /* ── Ship Evolution Overlay ── */
         #ship-evolution-overlay {
             position: fixed;

@@ -230,6 +230,9 @@ export class XPManager {
     const lf = CameraFXManager.FLASH.LEVEL_UP;
     this.scene.cameraFX?.flash(lf.duration, lf.r, lf.g, lf.b);
 
+    // Phase 27: XP bar celebration — white flash, bounce, particle burst (UIPOL-02)
+    this.scene.hud?.levelUpCelebration();
+
     // Ship evolution: swap player sprite to next tier
     this._evolveShip();
 

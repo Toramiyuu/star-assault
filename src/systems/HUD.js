@@ -25,6 +25,8 @@ export class HUD {
         this._lastTimerStr   = '';
         this._lastKills      = -1;
         this._lastCoins      = -1;
+        this._lastXpRatio    = -1;  // avoid redundant XP bar width writes
+        this._lastXpLevel    = -1;  // avoid redundant level label writes
 
         // Boss bar (canvas Graphics — kept in-canvas)
         this.bossBarBg   = null;
@@ -78,15 +80,88 @@ export class HUD {
 
     /**
      * Update XP bar fill and level label.
+     * Dirty-flag tracking avoids redundant DOM writes every frame.
+     * The 200ms smooth fill is handled by CSS `transition: width 0.2s ease-out` on #xp-fill.
      */
     updateXPBar(current, threshold, level) {
         const ratio = Math.min(current / Math.max(threshold, 1), 1);
-        if (elXpFill) {
-            elXpFill.style.width = (ratio * 100) + '%';
-            // Pulse glow when XP bar is 75%+ full — signals imminent level-up
-            elXpFill.classList.toggle('xp-near-full', ratio >= 0.75);
+        // Only update width when ratio actually changes (avoid per-frame DOM write)
+        if (ratio !== this._lastXpRatio) {
+            this._lastXpRatio = ratio;
+            if (elXpFill) {
+                elXpFill.style.width = (ratio * 100) + '%';
+                // Pulse glow when XP bar is 75%+ full — signals imminent level-up
+                elXpFill.classList.toggle('xp-near-full', ratio >= 0.75);
+            }
         }
-        if (elXpLevel) elXpLevel.textContent = `Lv.${level + 1}`;
+        // Only update level text when level changes
+        if (level !== this._lastXpLevel) {
+            this._lastXpLevel = level;
+            if (elXpLevel) elXpLevel.textContent = `Lv.${level + 1}`;
+        }
+    }
+
+    /**
+     * Level-up celebration — flash, bounce, and particle burst on the XP bar.
+     * Called from XPManager.onLevelUp() to make progression feel rewarding.
+     */
+    levelUpCelebration() {
+        // 1. White flash on XP fill bar via CSS animation class
+        if (elXpFill) {
+            elXpFill.classList.remove('xp-levelup');
+            // Force reflow so re-adding the class restarts the animation
+            void elXpFill.offsetWidth;
+            elXpFill.classList.add('xp-levelup');
+            const onFlashEnd = () => {
+                elXpFill.classList.remove('xp-levelup');
+                elXpFill.removeEventListener('animationend', onFlashEnd);
+            };
+            elXpFill.addEventListener('animationend', onFlashEnd);
+        }
+
+        // 2. Scale-bounce on XP track via CSS animation class
+        const elXpTrack = document.getElementById('xp-track');
+        if (elXpTrack) {
+            elXpTrack.classList.remove('xp-bounce');
+            void elXpTrack.offsetWidth;
+            elXpTrack.classList.add('xp-bounce');
+            const onBounceEnd = () => {
+                elXpTrack.classList.remove('xp-bounce');
+                elXpTrack.removeEventListener('animationend', onBounceEnd);
+            };
+            elXpTrack.addEventListener('animationend', onBounceEnd);
+        }
+
+        // 3. Particle burst — small green/white circles bursting upward from XP bar area
+        //    Using Phaser Graphics circles since DOM particles are heavier.
+        //    Y ~55 places particles just below the hud-top bar (~62px tall).
+        const scene = this.scene;
+        if (!scene?.add) return;
+        const particleCount = 10;
+        const barY = 55; // screen-space Y (below DOM hud-top)
+        const colors = [0x22CC44, 0x44EE66, 0x66FF88, 0xAAFF44, 0xffffff];
+
+        for (let i = 0; i < particleCount; i++) {
+            const x = 100 + Math.random() * (GAME.WIDTH - 200); // spread across bar width
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            const size = 3 + Math.random() * 4;
+            const particle = scene.add.circle(x, barY, size, color, 1)
+                .setScrollFactor(0)
+                .setDepth(103)
+                .setBlendMode(Phaser.BlendModes.ADD);
+
+            // Burst upward with slight x drift, fade over 400ms
+            scene.tweens.add({
+                targets: particle,
+                y: barY - 30 - Math.random() * 50,
+                x: x + (Math.random() - 0.5) * 80,
+                alpha: 0,
+                scale: 0,
+                duration: 300 + Math.random() * 200,
+                ease: 'Quad.easeOut',
+                onComplete: () => particle.destroy(),
+            });
+        }
     }
 
     // Kept for back-compat but now no-ops since HP/shield moved to canvas bars
