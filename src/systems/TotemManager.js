@@ -166,13 +166,18 @@ export class TotemManager {
 
       // If all attempts exhausted, use last sampled position anyway
       // (better than skipping — 19200x10800 is large enough that overlap is unlikely)
-      this.totems.push({
+      const newTotem = {
         x, y,
         state: TotemState.READY,
         activationProgress: 0,
         pulsePhase: this.random() * Math.PI * 2, // stagger pulse animations
         rewardType: null,
-      });
+        _ambientEmitter: null,
+      };
+      this.totems.push(newTotem);
+
+      // PART-06: Start ambient particles for READY totems immediately
+      this._startAmbientParticles(newTotem);
     }
   }
 
@@ -298,11 +303,48 @@ export class TotemManager {
     // Transition to DORMANT after a brief GRANTING flash (500ms)
     this.scene.time.delayedCall(500, () => {
       totem.state = TotemState.DORMANT;
+      // PART-06: Stop ambient particles when totem becomes dormant
+      this._stopAmbientParticles(totem);
     });
 
     window.debugLog?.log('GAME', 'TOTEM_REWARD', {
       index, type: reward.type, label: reward.label,
     });
+  }
+
+  // ── PART-06: Ambient particle effects ──────────────────────────────────
+
+  /** Start slow drifting ambient particles for an active (READY/ACTIVATING) totem. */
+  _startAmbientParticles(totem) {
+    if (totem._ambientEmitter?.scene) return; // Already has one
+    if (!this.scene.particles) return;
+
+    // Slow upward-drifting particles — visible from a distance, low particle count
+    const emitter = this.scene.particles.continuous(totem.x, totem.y, {
+      texture: 'particle_soft',
+      lifespan: 2000,
+      speed: { min: 8, max: 25 },
+      scale: { start: 0.2, end: 0.05 },
+      alpha: { start: 0.5, end: 0 },
+      tint: [TOTEM.READY_COLOR, 0x88ffdd, 0xffffff],
+      frequency: 200,  // 1 particle per 200ms — very low count, high visibility
+      quantity: 1,
+      angle: { min: 250, max: 290 },  // Mostly upward drift
+    });
+
+    if (emitter) {
+      emitter.setDepth(11); // Visible but below gameplay objects
+      totem._ambientEmitter = emitter;
+    }
+  }
+
+  /** Stop and destroy ambient particles for a totem. */
+  _stopAmbientParticles(totem) {
+    if (totem._ambientEmitter?.scene) {
+      totem._ambientEmitter.destroy();
+      this.scene.particles?._untrack(totem._ambientEmitter);
+    }
+    totem._ambientEmitter = null;
   }
 
   // ── Visuals ─────────────────────────────────────────────────────────────
@@ -382,6 +424,11 @@ export class TotemManager {
   // ── Cleanup ─────────────────────────────────────────────────────────────
 
   destroy() {
+    // PART-06: Clean up all ambient particle emitters
+    for (const totem of this.totems) {
+      this._stopAmbientParticles(totem);
+    }
+
     if (this.gfx) {
       this.gfx.destroy();
       this.gfx = null;

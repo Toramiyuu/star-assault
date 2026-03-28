@@ -178,6 +178,10 @@ export class BossManager {
         this._cleanupWarning();
       },
     });
+
+    // PART-07: Fire expanding red particle rings at the boss spawn point
+    const spawnPos = this.getBossSpawnPosition(direction);
+    this._startWarningRings(spawnPos.x, spawnPos.y);
   }
 
   /** Log boss spawn event to DebugLogger with structured context. */
@@ -199,6 +203,38 @@ export class BossManager {
       timeToKill,
       wave: this.scene.waveManager?.currentWave,
     });
+  }
+
+  // ── PART-07: Boss warning expanding particle rings ──────────────────────
+
+  /**
+   * Fire 4 expanding red particle rings over 2 seconds at the boss spawn
+   * position in world space. Complements the HUD-layer arrow/text warning.
+   * Each ring is a full 360-degree burst that expands outward and fades.
+   */
+  _startWarningRings(spawnX, spawnY) {
+    if (!this.scene.particles) return;
+
+    const RING_COUNT = 4;
+    const RING_INTERVAL = 500; // 4 rings over 2 seconds = 500ms apart
+
+    for (let i = 0; i < RING_COUNT; i++) {
+      this.scene.time.delayedCall(i * RING_INTERVAL, () => {
+        if (!this.scene?.particles) return;
+
+        // Each ring: burst of particles in a full 360-degree circle
+        this.scene.particles.burst(spawnX, spawnY, {
+          texture: 'particle_ring',
+          count: 24,          // Enough particles to form a visible ring
+          lifespan: 600,
+          speed: { min: 150, max: 250 },  // Expands outward
+          scale: { start: 0.4, end: 0.1 },
+          alpha: { start: 0.8, end: 0 },
+          tint: [0xff2200, 0xff4400, 0xff0000],  // Red danger palette
+          angle: { min: 0, max: 360 },
+        });
+      });
+    }
   }
 
   /** Clean up warning arrow and text if they still exist. */
