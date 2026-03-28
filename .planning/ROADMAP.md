@@ -37,7 +37,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 
 ### Phase Overview
 
-- [ ] **Phase 14: Phaser 3 Migration + Landscape Foundation** - Engine swap, monkey-patches removed, 1920x1080 canvas confirmed, orientation lock active
+- [x] **Phase 14: Phaser 3 Migration + Landscape Foundation** - Engine swap, monkey-patches removed, 1920x1080 canvas confirmed, orientation lock active (completed 2026-03-28)
 - [ ] **Phase 15: Camera Follow + World Bounds** - Player at world center (9600,5400), center-lock camera with lerp 0.08, four-edge world boundary enforcement
 - [ ] **Phase 16: HUD Audit + Landscape Layout** - All HUD elements setScrollFactor(0), landscape-repositioned, no drift as player moves to world corners
 - [ ] **Phase 17: Parallax Starfield Background** - 3-layer procedural TileSprite starfield replaces ScrollingBackground, correct depth parallax in all directions
@@ -58,7 +58,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
   2. Both Phaser 4 monkey-patches are removed from main.js — no double-stop bug, no broken delayedCall behavior
   3. VirtualJoystick instantiates from phaser3-rex-plugins without throwing — smoke test passes before any other work
   4. Rotating a mobile device to portrait shows a "rotate device" overlay; landscape shows the game
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 14-01-PLAN.md -- Engine swap (Phaser 3.90 + rex plugins), monkey-patch removal, 1920x1080 config, smoke tests
 - [ ] 14-02-PLAN.md -- Orientation lock overlay, setTimeout workaround reverts, orientation smoke test
@@ -165,7 +165,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 1-13. v1.0 UX Overhaul | v1.0 | see details | Complete | 2026-03-28 |
-| 14. Phaser 3 Migration + Landscape Foundation | 1/2 | In Progress|  | - |
+| 14. Phaser 3 Migration + Landscape Foundation | 2/2 | Complete   | 2026-03-28 | - |
 | 15. Camera Follow + World Bounds | v2.0 | 0/TBD | Not started | - |
 | 16. HUD Audit + Landscape Layout | v2.0 | 0/TBD | Not started | - |
 | 17. Parallax Starfield Background | v2.0 | 0/TBD | Not started | - |

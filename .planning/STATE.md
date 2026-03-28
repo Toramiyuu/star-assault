@@ -8,7 +8,7 @@ progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 2
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # Project State
@@ -22,25 +22,25 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 14 of 22 (Phaser 3 Migration + Landscape Foundation)
-Plan: 2 of 2 (next: 14-02-PLAN.md)
-Status: Executing phase 14
-Last activity: 2026-03-28 — Completed 14-01-PLAN.md (Phaser 3 migration + landscape foundation)
+Phase: 14 of 22 (Phaser 3 Migration + Landscape Foundation) -- COMPLETE
+Plan: 2 of 2 (all plans complete)
+Status: Phase 14 complete
+Last activity: 2026-03-28 — Completed 14-02-PLAN.md (Orientation lock + setTimeout reversion)
 
-Progress: [█░░░░░░░░░] 11% (1/9 plans completed)
+Progress: [██░░░░░░░░] 22% (2/9 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1 (v2.0 milestone)
-- Average duration: 7min
-- Total execution time: 7min
+- Total plans completed: 2 (v2.0 milestone)
+- Average duration: 5.5min
+- Total execution time: 11min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 14 | 1/2 | 7min | 7min |
+| 14 | 2/2 | 11min | 5.5min |
 
 *Updated after each plan completion*
 
@@ -57,6 +57,9 @@ Progress: [█░░░░░░░░░] 11% (1/9 plans completed)
 - Pin exact Phaser versions (3.90.0, 1.80.19) for migration stability — no caret ranges
 - VirtualJoystick registered as global plugin — all scenes access via this.plugins.get()
 
+- Orientation lock: CSS media query overlay (portrait+mobile) + best-effort lockOrientation API call
+- All Phaser 4 setTimeout workarounds reverted to scene.time.delayedCall() — proper scene lifecycle integration
+
 ### Pending Todos
 
 None
@@ -71,5 +74,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 14-01-PLAN.md — Phaser 3.90 migration + landscape foundation
+Stopped at: Completed 14-02-PLAN.md — Phase 14 fully complete (orientation lock + setTimeout reversion)
 Resume file: None
