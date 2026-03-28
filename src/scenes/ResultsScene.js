@@ -2,6 +2,7 @@ import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { ArenaManager } from '../systems/ArenaManager.js';
 import { ScoreManager } from '../systems/ScoreManager.js';
+import { SceneTransitionManager } from '../systems/SceneTransitionManager.js';
 
 export class ResultsScene extends Scene {
     constructor() {
@@ -177,9 +178,9 @@ export class ResultsScene extends Scene {
             strokeThickness: 2,
         }).setOrigin(0.5).setDepth(20);
 
-        // ── Input: tap anywhere goes to MenuScene (no Retry) ─────────────────
+        // ── Input: tap anywhere dissolves to MenuScene (no Retry) ─────────────
         this.input.once('pointerdown', () => {
-            this.scene.start('Menu');
+            SceneTransitionManager.dissolveToScene(this, 'Menu');
         });
     }
 }

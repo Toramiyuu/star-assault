@@ -1,5 +1,6 @@
 import { WORLD, PLAYER } from "../config/constants.js";
 import { DebugLogger } from "../systems/DebugLogger.js";
+import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
 
 const BULLET_SCALE = 0.08;
 
@@ -505,8 +506,8 @@ export function triggerVictory(scene) {
       victory: true,
       loadout: scene.upgradeManager?.getLoadout?.() ?? null,
     };
-    // Victory: route through Epilogue scene before Results
-    scene.scene.start("Epilogue", resultsData);
+    // Victory: dissolve to Epilogue scene before Results
+    SceneTransitionManager.dissolveToScene(scene, "Epilogue", resultsData);
   });
 }
 
@@ -547,7 +548,7 @@ export function playerDeath(scene) {
   scene.cameras.main.shake(400, 0.015);
   scene.time.delayedCall(2000, () => {
     const breakdown = scene.scoreManager.getBreakdown();
-    scene.scene.start("Results", {
+    SceneTransitionManager.dissolveToScene(scene, "Results", {
       breakdown,
       seed: scene.registry.get("seed"),
       loadout: scene.upgradeManager?.getLoadout?.() ?? null,

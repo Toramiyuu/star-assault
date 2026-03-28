@@ -1,6 +1,7 @@
 import { Scene } from "phaser";
 import { GAME } from "../config/constants.js";
 import { ArenaManager } from "../systems/ArenaManager.js";
+import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
 
 export class MenuScene extends Scene {
   constructor() {
@@ -20,7 +21,7 @@ export class MenuScene extends Scene {
 
     // Direct sandbox launch for automated testing: ?sandbox=1
     if (params.get("sandbox") === "1") {
-      this.scene.start('Sandbox');
+      SceneTransitionManager.dissolveToScene(this, 'Sandbox');
       return;
     }
     const canPlay = this.arena.canPlay() || devMode;
@@ -121,8 +122,8 @@ export class MenuScene extends Scene {
       this.input.once("pointerdown", () => {
         // Store music reference so StarterSelectScene can stop it just before game starts
         if (this._menuMusic) this.game.registry.set('menuMusic', this._menuMusic);
-        // Prologue first, then weapon selection
-        this.scene.start("Prologue", { seed, dev: devMode });
+        // Dissolve to Prologue, then weapon selection
+        SceneTransitionManager.dissolveToScene(this, "Prologue", { seed, dev: devMode });
       });
     } else {
       this.add
@@ -162,8 +163,8 @@ export class MenuScene extends Scene {
 
       this.input.keyboard.once("keydown-D", () => {
         if (this._menuMusic) this.game.registry.set('menuMusic', this._menuMusic);
-        // Prologue first, then weapon selection
-        this.scene.start("Prologue", { seed, dev: devMode });
+        // Dissolve to Prologue, then weapon selection
+        SceneTransitionManager.dissolveToScene(this, "Prologue", { seed, dev: devMode });
       });
       this.showLeaderboard(GAME.HEIGHT * 0.80);
     }
@@ -185,7 +186,7 @@ export class MenuScene extends Scene {
 
       this.input.keyboard.on('keydown-S', () => {
         if (this._menuMusic) this.game.registry.set('menuMusic', this._menuMusic);
-        this.scene.start('Sandbox');
+        SceneTransitionManager.dissolveToScene(this, 'Sandbox');
       });
     }
   }

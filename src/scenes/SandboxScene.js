@@ -23,6 +23,7 @@ import { ScoreManager } from '../systems/ScoreManager.js';
 import { PowerUpManager } from '../systems/PowerUpManager.js';
 import { FloatingTextManager } from '../ui/FloatingTextManager.js';
 import { SandboxPanel } from '../ui/SandboxPanel.js';
+import { SceneTransitionManager } from '../systems/SceneTransitionManager.js';
 import { UPGRADES } from '../config/upgrades.js';
 import {
   createPlayer,
@@ -201,7 +202,7 @@ export class SandboxScene extends Scene {
       this.sandboxPanel.destroy();
       this.sandboxPanel = null;
     }
-    this.scene.start('Menu');
+    SceneTransitionManager.dissolveToScene(this, 'Menu');
   }
 
   // ── Public API (called by SandboxPanel) ─────────────────────────────────

@@ -41,6 +41,7 @@ import { UPGRADES } from "../config/upgrades.js";
 import { ENEMY_TYPES } from "../config/waves.js";
 import { applyEnemyBulletGlow } from "../utils/CombatUtils.js";
 import { CameraFXManager } from "../systems/CameraFXManager.js";
+import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -933,7 +934,7 @@ export class GameScene extends Scene {
     this.hp=this.playerCurrentHP||this.playerMaxHP||5; this.killStreak=0; this.killStreakBonus=0;
     this.sandboxPanel?.onReset?.();
   }
-  _cleanupAndReturn() { if(this.sandboxPanel){this.sandboxPanel.destroy();this.sandboxPanel=null;} this.scene.start('Menu'); }
+  _cleanupAndReturn() { if(this.sandboxPanel){this.sandboxPanel.destroy();this.sandboxPanel=null;} SceneTransitionManager.dissolveToScene(this, 'Menu'); }
 
   updateAimAngle() {
     if (!this.player?.active) return;
