@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 24 of 30 (Shaders + Camera Effects)
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Executing
-Last activity: 2026-03-28 — Completed 24-02 (Shockwave on boss/totem + player outline)
+Last activity: 2026-03-28 — Completed 24-03 (HUD drop shadows + dissolve scene transitions)
 
 Progress: [████░░░░░░] 40%
 
@@ -51,10 +51,9 @@ Progress: [████░░░░░░] 40%
 | 22 | 3/3 | 33min | 11min |
 
 | 23 | 3/3 | 19min | 6.3min |
-| 24 | 1/3 | 6min | 6min |
+| 24 | 3/3 | 18min | 6min |
 
 *Updated after each plan completion*
-| Phase 24 P02 | 4min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -77,6 +76,8 @@ Recent decisions affecting current work:
 - All 4 rexrainbow pipeline plugins (shockwave, outline, drop-shadow, dissolve) validated at build time on Phaser 3.90
 - [Phase 24]: Shockwave uses waveRadius tween (0 to viewport max) over 600ms with Sine.easeOut
 - [Phase 24]: Player outline via rexOutlinePipeline — applied once at createPlayer(), persists automatically
+- [Phase 24-03]: DOM HUD elements use CSS text-shadow (not rexDropShadowPipeline) because HUD is HTML-based
+- [Phase 24-03]: SceneTransitionManager.dissolveToScene() is the standard utility for all gameplay scene transitions (800ms dissolve)
 
 ### Pending Todos
 
@@ -92,5 +93,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 24-02-PLAN.md
+Stopped at: Completed 24-03-PLAN.md (Phase 24 complete)
 Resume file: None

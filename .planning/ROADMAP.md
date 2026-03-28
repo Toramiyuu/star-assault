@@ -150,7 +150,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 ### Phase Overview
 
 - [x] **Phase 23: Additive Blending + Glow Foundation** - Additive blend mode on energy objects, preFX glow on player/bullets/pickups, weapon-distinct bullet colors (completed 2026-03-28)
-- [ ] **Phase 24: Shaders + Camera Effects** - Rexrainbow shaders (shockwave, outline, drop shadow, dissolve), camera vignette, bloom on big kills
+- [x] **Phase 24: Shaders + Camera Effects** - Rexrainbow shaders (shockwave, outline, drop shadow, dissolve), camera vignette, bloom on big kills (completed 2026-03-28)
 - [ ] **Phase 25: Particle System** - Death explosions, hit sparks, thrust trail, XP collection, bullet trails, totem ambient, boss warning rings, performance budget, particle textures
 - [ ] **Phase 26: Game Feel** - Screen shake, camera flash, hitstop/freeze frames, damage numbers, enemy knockback, boss camera integration
 - [ ] **Phase 27: UI Polish + Ambient Atmosphere** - Kill combo counter, XP bar animation, health bar ghost, screen-edge indicators, ambient space nebula/debris
@@ -185,7 +185,7 @@ Plans:
   3. Boss death and totem activation produce a visible expanding shockwave ring (600ms) via rexrainbow shader — a dramatic punctuation mark on major events
   4. The player ship has a persistent 2px cyan outline that keeps it readable even in heavy particle/explosion chaos
   5. Scene transitions between menu and game use a dissolve effect (800ms) instead of hard cuts — the game feels cohesive between screens
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 Plans:
 - [ ] 24-01-PLAN.md — Rex plugin registration + camera vignette/bloom (VFX-06, VFX-07)
 - [ ] 24-02-PLAN.md — Shockwave on boss/totem + player outline (VFX-08, VFX-09)
@@ -275,7 +275,7 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 1-13. v1.0 UX Overhaul | v1.0 | see details | Complete | 2026-03-28 |
 | 14-22. v2.0 Migration | v2.0 | 19/19 | Complete | 2026-03-28 |
 | 23. Additive Blending + Glow Foundation | 3/3 | Complete    | 2026-03-28 | - |
-| 24. Shaders + Camera Effects | 2/3 | In Progress|  | - |
+| 24. Shaders + Camera Effects | 3/3 | Complete   | 2026-03-28 | - |
 | 25. Particle System | v2.1 | 0/TBD | Not started | - |
 | 26. Game Feel | v2.1 | 0/TBD | Not started | - |
 | 27. UI Polish + Ambient Atmosphere | v2.1 | 0/TBD | Not started | - |
