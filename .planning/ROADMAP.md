@@ -143,7 +143,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 
 ---
 
-## 🚧 v2.1 Visual Polish & Game Feel
+## v2.1 Visual Polish & Game Feel
 
 **Milestone Goal:** Transform the game from "functionally correct" to "feels amazing to play" — every kill, hit, death, and interaction has satisfying visual and tactile feedback matching Survivor.io / Vampire Survivors quality.
 
@@ -187,9 +187,9 @@ Plans:
   5. Scene transitions between menu and game use a dissolve effect (800ms) instead of hard cuts — the game feels cohesive between screens
 **Plans:** 3/3 plans complete
 Plans:
-- [ ] 24-01-PLAN.md — Rex plugin registration + camera vignette/bloom (VFX-06, VFX-07)
-- [ ] 24-02-PLAN.md — Shockwave on boss/totem + player outline (VFX-08, VFX-09)
-- [ ] 24-03-PLAN.md — HUD drop shadows + dissolve scene transitions (VFX-10, VFX-11)
+- [x] 24-01-PLAN.md — Rex plugin registration + camera vignette/bloom (VFX-06, VFX-07)
+- [x] 24-02-PLAN.md — Shockwave on boss/totem + player outline (VFX-08, VFX-09)
+- [x] 24-03-PLAN.md — HUD drop shadows + dissolve scene transitions (VFX-10, VFX-11)
 
 ### Phase 25: Particle System
 **Goal**: Every combat interaction and world object has appropriate particle feedback — enemies explode on death, bullets spark on impact, the player trails thrust particles, XP collection implodes, weapons leave trails, totems drift ambient particles, and boss warnings pulse expanding rings — all within a managed performance budget
@@ -201,7 +201,11 @@ Plans:
   3. The player ship emits a continuous thrust trail that scales with movement speed — standing still shows minimal particles, moving shows a visible blue-to-white plume
   4. Totems emit slow drifting ambient particles visible from a distance, and boss spawn warnings show 3-4 expanding red particle rings over 2 seconds
   5. DebugLogger warns at 1000 active particles, alerts at 2000, and hard-caps at 3000 — particle effects degrade gracefully under load instead of crashing
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 25-01-PLAN.md — ParticleManager foundation + placeholder textures + performance budget (PART-08, ART-02)
+- [ ] 25-02-PLAN.md — Combat particles: death bursts, hit sparks, thrust trail (PART-01, PART-02, PART-03)
+- [ ] 25-03-PLAN.md — World particles: XP collection, bullet trails, totem ambient, boss warning rings (PART-04, PART-05, PART-06, PART-07)
 
 ### Phase 26: Game Feel
 **Goal**: Every hit, kill, and major event produces satisfying screen shake, camera flash, and hitstop proportional to its magnitude — plus floating damage numbers and enemy knockback that make combat feel weighty and responsive
@@ -276,7 +280,7 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 14-22. v2.0 Migration | v2.0 | 19/19 | Complete | 2026-03-28 |
 | 23. Additive Blending + Glow Foundation | 3/3 | Complete    | 2026-03-28 | - |
 | 24. Shaders + Camera Effects | 3/3 | Complete    | 2026-03-28 | - |
-| 25. Particle System | v2.1 | 0/TBD | Not started | - |
+| 25. Particle System | v2.1 | 0/3 | Planned | - |
 | 26. Game Feel | v2.1 | 0/TBD | Not started | - |
 | 27. UI Polish + Ambient Atmosphere | v2.1 | 0/TBD | Not started | - |
 | 28. Totem UX Overhaul | v2.1 | 0/TBD | Not started | - |
