@@ -148,7 +148,7 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 - [ ] **ART-01**: Ludo-generated totem sprites with idle animations
 - [x] **ART-02**: Ludo-generated particle textures for key effects (explosions, shockwave, energy)
 - [ ] **ART-03**: Craftpix ship sprites utilized for enemy variety (unused assets in assets/craftpix-*)
-- [ ] **ART-04**: Ambient space effects: drifting semi-transparent nebula sprites at far layer, debris at mid layer
+- [x] **ART-04**: Ambient space effects: drifting semi-transparent nebula sprites at far layer, debris at mid layer
 
 ### Final Polish
 
@@ -262,7 +262,7 @@ Deferred beyond v2.1:
 | UIPOL-02 | Phase 27 | Pending |
 | UIPOL-03 | Phase 27 | Pending |
 | UIPOL-04 | Phase 27 | Pending |
-| ART-04 | Phase 27 | Pending |
+| ART-04 | Phase 27 | Complete |
 | TOTEM-10 | Phase 28 | Pending |
 | TOTEM-11 | Phase 28 | Pending |
 | TOTEM-12 | Phase 28 | Pending |

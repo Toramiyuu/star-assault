@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 26 of 30 (Game Feel)
-Plan: 2 of 2
+Phase: 27 of 30 (UI Polish & Ambient Atmosphere)
+Plan: 3 of 3
 Status: Phase Complete
-Last activity: 2026-03-28 — Completed 26-02 (FEEL-04 damage numbers with 600ms fade, x drift, AOE stagger + FEEL-05 velocity-based knockback)
+Last activity: 2026-03-28 — Completed 27-03 (ART-04 ambient nebula + debris drifting sprites at far/mid parallax layers)
 
-Progress: [██████░░░░] 58%
+Progress: [██████░░░░] 62%
 
 ## Performance Metrics
 
@@ -59,6 +59,8 @@ Progress: [██████░░░░] 58%
 | Phase 25 P03 | 6min | 2 tasks | 6 files |
 | Phase 26 P01 | 5min | 2 tasks | 9 files |
 | Phase 26 P02 | 2min | 2 tasks | 2 files |
+| Phase 27 P01 | 5min | 2 tasks | 6 files |
+| Phase 27 P03 | 4min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -94,6 +96,12 @@ Recent decisions affecting current work:
 - [Phase 26]: CameraFXManager static presets pattern: all FX call sites use CameraFXManager.SHAKE/FLASH/HITSTOP constants
 - [Phase 26]: Velocity impulse knockback: damage * 0.8 base force, 0.2x for heavy/boss, capped at 300; enemy AI overcomes on next tick
 - [Phase 26]: Damage numbers FEEL-04: 600ms fade, 40px rise, random x drift, spawnHitStaggered() for AOE with 35ms per-index delay
+- [Phase 27]: ComboCounter uses Phaser.Text (not DOM) — game-world feedback respects camera scroll and depth sorting
+- [Phase 27]: XP bar 200ms smooth fill already handled by CSS transition — no JS tween needed
+- [Phase 27]: Level-up particles use lightweight Phaser Graphics circles with ADD blend (not ParticleManager) to avoid budget impact
+- [Phase 27]: CSS animation class pattern: add class, animationend listener removes class — prevents stale animation state
+- [Phase 27]: Ambient Image sprites use setScrollFactor(PARALLAX.FAR/MID) — works fine unlike TileSprites (Phaser #6128)
+- [Phase 27]: 17 total ambient sprites (5 nebulae + 12 debris) under 20-sprite performance budget; additive blend for nebulae
 
 ### Pending Todos
 
@@ -109,5 +117,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 26-02-PLAN.md (Phase 26 complete)
+Stopped at: Completed 27-03-PLAN.md (Phase 27 complete)
 Resume file: None
