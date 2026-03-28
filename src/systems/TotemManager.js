@@ -388,8 +388,21 @@ export class TotemManager {
     this.scene.cameraFX?.flash(tf.duration, tf.r, tf.g, tf.b);
     this.scene.cameraFX?.hitStop(CameraFXManager.HITSTOP.TOTEM_ACTIVATION);
 
-    // Show floating text announcing the reward
-    this.scene.showFloatingText?.(totem.x, totem.y - 80, reward.label, reward.color);
+    // Phase 28-02: Particle burst in reward color — adds visual celebration
+    const rewardColorInt = this._cssColorToInt(reward.color);
+    this.scene.particles?.burst(totem.x, totem.y, {
+      texture: 'particle_soft',
+      count: 20,
+      lifespan: 800,
+      speed: { min: 80, max: 250 },
+      scale: { start: 0.6, end: 0 },
+      alpha: { start: 1, end: 0 },
+      tint: [rewardColorInt, 0xffffff, rewardColorInt],
+      depth: 20,
+    });
+
+    // Phase 28-02: Large bouncing reward text popup (replaces old showFloatingText)
+    this._showRewardPopup(totem, reward);
 
     // Transition to DORMANT after a brief GRANTING flash (500ms)
     this.scene.time.delayedCall(500, () => {
@@ -400,6 +413,63 @@ export class TotemManager {
 
     window.debugLog?.log('GAME', 'TOTEM_REWARD', {
       index, type: reward.type, label: reward.label,
+    });
+  }
+
+  // ── Phase 28-02: Celebration helpers ─────────────────────────────────
+
+  /** Convert CSS color string like '#ff8800' to integer 0xff8800 for Phaser tint. */
+  _cssColorToInt(cssColor) {
+    return parseInt(cssColor.replace('#', ''), 16);
+  }
+
+  /**
+   * Show a large, punchy reward text popup that scale-bounces in,
+   * holds briefly, then floats up and fades out.
+   * Replaces the old small showFloatingText call with something
+   * proportional to 9 seconds of activation risk.
+   */
+  _showRewardPopup(totem, reward) {
+    const text = this.scene.add.text(totem.x, totem.y - 100, reward.label, {
+      fontSize: '28px',
+      fontFamily: 'Arial Black, Arial',
+      color: reward.color,
+      stroke: '#000000',
+      strokeThickness: 4,
+      align: 'center',
+    });
+    text.setOrigin(0.5);
+    text.setDepth(25);         // above particles (20), below HUD
+    text.setScrollFactor(1);   // world-space like the totem
+    text.setScale(0);          // start invisible for bounce-in
+
+    // Scale bounce: 0 -> 1.3 (overshoot) -> 1.0 (settle)
+    this.scene.tweens.add({
+      targets: text,
+      scale: 1.3,
+      duration: 150,
+      ease: 'Bounce.easeOut',
+      onComplete: () => {
+        this.scene.tweens.add({
+          targets: text,
+          scale: 1.0,
+          duration: 100,
+          ease: 'Sine.easeOut',
+          onComplete: () => {
+            // After 400ms hold, float up and fade out
+            this.scene.time.delayedCall(400, () => {
+              this.scene.tweens.add({
+                targets: text,
+                y: text.y - 60,
+                alpha: 0,
+                duration: 600,
+                ease: 'Sine.easeIn',
+                onComplete: () => text.destroy(),
+              });
+            });
+          },
+        });
+      },
     });
   }
 
