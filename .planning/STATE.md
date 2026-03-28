@@ -7,8 +7,8 @@ last_updated: "2026-03-28"
 progress:
   total_phases: 9
   completed_phases: 0
-  total_plans: 3
-  completed_plans: 6
+  total_plans: 9
+  completed_plans: 9
 ---
 
 # Project State
@@ -66,7 +66,7 @@ Progress: [█████████░] 90% (9/9 plans completed)
 - WORLD constant coexists with GAME: GAME for viewport/HUD (1920x1080), WORLD for open-world (19200x10800)
 - Camera lerp 0.08 for smooth follow — not instant lock
 - Touch input uses p.worldX/p.worldY when camera follows player
-- Bullet cleanup bounds (GAME vs WORLD) deferred to Phase 18 — enemy bullets at world center would be instantly recycled with current GAME bounds
+- Bullet cleanup bounds migrated from GAME to camera.worldView in Phase 18-02 — all bullets/orbs/drops now use camera-relative cleanup
 - Card height 420px (StarterSelect) / 400px (UpgradeCard) — fits 1080px landscape height with ship, title, and buttons
 - Font sizes reduced ~20-30% across menu/UI scenes for landscape viewport readability
 - setScrollFactor(0) required on ALL standalone Phaser objects at depth >= 99 (containers propagate to children)
@@ -77,6 +77,10 @@ Progress: [█████████░] 90% (9/9 plans completed)
 - Enemy spawn ring uses camera.worldView — adapts to zoom, works at any player position
 - Out-of-bounds cleanup: 600px padding beyond camera.worldView (not fixed GAME bounds)
 - showFloatingText is world-space; HUD overlays use setScrollFactor(0) on scene.add.text directly
+- Bullet cleanup: camera.worldView + 200px padding (all weapon types, enemy bullets, player bullets)
+- XP orb cleanup: camera.worldView + 300px padding (orbs drift slowly, need extra margin)
+- GroundDropManager spawn clamping removed — drops spawn at exact enemy death positions in world space
+- EventHorizon vortex follows player (100px above) — player-relative weapon, not screen-center
 
 ### Pending Todos
 
@@ -94,5 +98,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 18-01-PLAN.md (world-space enemy spawning migration)
+Stopped at: Completed 18-02-PLAN.md (bullet/orb/drop camera-relative cleanup) — Phase 18 complete
 Resume file: None

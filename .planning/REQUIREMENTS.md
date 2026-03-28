@@ -12,8 +12,8 @@ Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 - [x] **MIG-01**: Game runs on Phaser 3.90+ with zero console errors
 - [x] **MIG-02**: Phaser 4 monkey-patches removed (ScenePlugin.start, Clock.delayedCall)
 - [x] **MIG-03**: phaser3-rex-plugins installed and VirtualJoystick verified working
-- [ ] **MIG-04**: All 9 weapons fire correctly after migration
-- [ ] **MIG-05**: All physics collisions work (bullets, enemies, XP orbs, drops)
+- [x] **MIG-04**: All 9 weapons fire correctly after migration
+- [x] **MIG-05**: All physics collisions work (bullets, enemies, XP orbs, drops)
 
 ### Landscape
 
@@ -118,8 +118,8 @@ Deferred to v2.1 (Phase B — Visual Polish & Effects):
 | MIG-01 | Phase 14 | Complete |
 | MIG-02 | Phase 14 | Complete |
 | MIG-03 | Phase 14 | Complete |
-| MIG-04 | Phase 18 | Pending |
-| MIG-05 | Phase 18 | Pending |
+| MIG-04 | Phase 18 | Complete |
+| MIG-05 | Phase 18 | Complete |
 | LAND-01 | Phase 14 | Complete |
 | LAND-02 | Phase 14 | Complete |
 | LAND-03 | Phase 16 | Complete |

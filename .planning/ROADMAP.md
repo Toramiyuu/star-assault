@@ -41,7 +41,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 - [x] **Phase 15: Camera Follow + World Bounds** - Player at world center (9600,5400), center-lock camera with lerp 0.08, four-edge world boundary enforcement (completed 2026-03-28)
 - [x] **Phase 16: HUD Audit + Landscape Layout** - All HUD elements setScrollFactor(0), landscape-repositioned, no drift as player moves to world corners (completed 2026-03-28)
 - [x] **Phase 17: Parallax Starfield Background** - 3-layer procedural TileSprite starfield replaces ScrollingBackground, correct depth parallax in all directions (completed 2026-03-28)
-- [ ] **Phase 18: World-Space Enemy Spawning** - Enemies spawn in ring outside camera viewport using camera.worldView, all weapons functional after migration
+- [x] **Phase 18: World-Space Enemy Spawning** - Enemies spawn in ring outside camera viewport using camera.worldView, all weapons functional after migration (completed 2026-03-28)
 - [ ] **Phase 19: Diagnostic Logger** - DebugLogger singleton captures errors/warnings/metrics, game-metrics.json on session end, F9 dump accessible
 - [ ] **Phase 20: Totem System** - 8-12 totems scattered across world, proximity activation, spawn-surge risk, 6 reward types, dormant after use
 - [ ] **Phase 21: Minimap** - Bottom-right minimap shows player, totems, boss, world bounds with correct world-space scaling
@@ -114,7 +114,7 @@ Plans:
   2. Spawn ring adapts correctly when the camera is zoomed — enemies never spawn inside the visible viewport during boss zoom at 0.85x
   3. All 9 weapons fire and deal damage correctly with no JavaScript errors after migration to Phaser 3
   4. Physics collisions between bullets, enemies, XP orbs, and drops all function correctly — no silent misses or phantom hits
-**Plans:** 2 plans
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 18-01-PLAN.md -- WaveManager world-space migration (spawning, enemy AI, text overlays)
 - [ ] 18-02-PLAN.md -- Weapon + entity cleanup migration (bullets, XP, drops, ricochet, event horizon)
@@ -181,7 +181,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | 15. Camera Follow + World Bounds | 2/2 | Complete    | 2026-03-28 | - |
 | 16. HUD Audit + Landscape Layout | 3/3 | Complete    | 2026-03-28 | - |
 | 17. Parallax Starfield Background | v2.0 | Complete    | 2026-03-28 | 2026-03-28 |
-| 18. World-Space Enemy Spawning | v2.0 | 1/2 | In Progress | - |
+| 18. World-Space Enemy Spawning | 2/2 | Complete   | 2026-03-28 | - |
 | 19. Diagnostic Logger | v2.0 | 0/TBD | Not started | - |
 | 20. Totem System | v2.0 | 0/TBD | Not started | - |
 | 21. Minimap | v2.0 | 0/TBD | Not started | - |
