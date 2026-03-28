@@ -60,13 +60,13 @@ Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 
 ### Diagnostics
 
-- [ ] **DIAG-01**: DebugLogger singleton with timestamped entries and categories (ERROR/WARN/PERF/GAME/SPAWN/PHYSICS/FX)
-- [ ] **DIAG-02**: Auto-captures console.error, console.warn, and unhandled exceptions with stack traces
-- [ ] **DIAG-03**: Game state snapshot included with every error entry
-- [ ] **DIAG-04**: game-metrics.json written on session end (death/quit/crash)
-- [ ] **DIAG-05**: Performance monitor every 2s (FPS, entity count, particle count)
-- [ ] **DIAG-06**: Auto-warns when FPS drops below 30 with full context
-- [ ] **DIAG-07**: window.debugLog accessible + F9 keyboard dump + localStorage auto-save on crash
+- [x] **DIAG-01**: DebugLogger singleton with timestamped entries and categories (ERROR/WARN/PERF/GAME/SPAWN/PHYSICS/FX)
+- [x] **DIAG-02**: Auto-captures console.error, console.warn, and unhandled exceptions with stack traces
+- [x] **DIAG-03**: Game state snapshot included with every error entry
+- [x] **DIAG-04**: game-metrics.json written on session end (death/quit/crash)
+- [x] **DIAG-05**: Performance monitor every 2s (FPS, entity count, particle count)
+- [x] **DIAG-06**: Auto-warns when FPS drops below 30 with full context
+- [x] **DIAG-07**: window.debugLog accessible + F9 keyboard dump + localStorage auto-save on crash
 
 ### Boss
 
@@ -148,13 +148,13 @@ Deferred to v2.1 (Phase B — Visual Polish & Effects):
 | MAP-03 | Phase 21 | Pending |
 | MAP-04 | Phase 21 | Pending |
 | MAP-05 | Phase 21 | Pending |
-| DIAG-01 | Phase 19 | Pending |
-| DIAG-02 | Phase 19 | Pending |
-| DIAG-03 | Phase 19 | Pending |
-| DIAG-04 | Phase 19 | Pending |
-| DIAG-05 | Phase 19 | Pending |
-| DIAG-06 | Phase 19 | Pending |
-| DIAG-07 | Phase 19 | Pending |
+| DIAG-01 | Phase 19 | Complete |
+| DIAG-02 | Phase 19 | Complete |
+| DIAG-03 | Phase 19 | Complete |
+| DIAG-04 | Phase 19 | Complete |
+| DIAG-05 | Phase 19 | Complete |
+| DIAG-06 | Phase 19 | Complete |
+| DIAG-07 | Phase 19 | Complete |
 | BOSS-01 | Phase 22 | Pending |
 | BOSS-02 | Phase 22 | Pending |
 | BOSS-03 | Phase 22 | Pending |
