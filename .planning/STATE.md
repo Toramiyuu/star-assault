@@ -8,7 +8,7 @@ progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 3
-  completed_plans: 5
+  completed_plans: 6
 ---
 
 # Project State
@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 25 of 30 (Particle System)
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Executing
-Last activity: 2026-03-28 — Completed 25-02 (Combat particle effects: death bursts, hit sparks, thrust trail)
+Last activity: 2026-03-28 — Completed 25-03 (World-interaction particle effects: XP implosion, bullet trails, totem ambient, boss warning rings)
 
 Progress: [█████░░░░░] 50%
 
@@ -56,6 +56,7 @@ Progress: [█████░░░░░] 50%
 *Updated after each plan completion*
 | Phase 25 P01 | 5min | 2 tasks | 4 files |
 | Phase 25 P02 | 4min | 2 tasks | 2 files |
+| Phase 25 P03 | 6min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,8 @@ Recent decisions affecting current work:
 - [Phase 25]: ParticleManager: soft degradation for continuous emitters (reduced frequency) vs hard block for burst emitters when budget capped
 - [Phase 25]: Thrust trail uses position-delta speed detection (not physics velocity) — works for keyboard, touch, and joystick input
 - [Phase 25]: Hit spark particles share existing 120ms throttle gate in flashEnemy() — avoids visual spam without extra bookkeeping
+- [Phase 25]: Bullet trails: maxParticles: 8 cap per emitter (50 bullets x 8 = 400 max trail particles within 3000 budget)
+- [Phase 25]: Totem ambient particles start at placement (not lazily) for immediate visual presence; destroyed on DORMANT transition
 
 ### Pending Todos
 
@@ -99,5 +102,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 25-02-PLAN.md
+Stopped at: Completed 25-03-PLAN.md
 Resume file: None
