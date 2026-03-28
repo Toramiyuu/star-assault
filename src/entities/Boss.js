@@ -1,6 +1,7 @@
 // Boss coordinates are camera.worldView-relative (Phase 22).
 // GAME import removed — all positioning uses camera.worldView read fresh each frame.
 import { applyEnemyBulletGlow } from '../utils/CombatUtils.js';
+import { CameraFXManager } from '../systems/CameraFXManager.js';
 
 const ENEMY_BULLET_SCALE = 0.15;
 const BOSS_BULLET_SPEED = 420; // Boss bullets faster than regular enemies (280)
@@ -2171,9 +2172,17 @@ export class AreaBoss {
     this.scene.cameraFX?.triggerBloom();
     this.scene.cameraFX?.triggerShockwave(this.sprite.x, this.sprite.y);
 
-    // Explosion + camera shake — use boss-specific explosion sprites (1-indexed, 8 frames)
+    // Phase 26: centralized boss death FX — dramatic shake, white flash, hitStop (FEEL-01/02/03)
+    this.scene.cameraFX?.shake(
+      CameraFXManager.SHAKE.BOSS_DEATH.duration,
+      CameraFXManager.SHAKE.BOSS_DEATH.intensity,
+    );
+    const bf = CameraFXManager.FLASH.BOSS_DEATH;
+    this.scene.cameraFX?.flash(bf.duration, bf.r, bf.g, bf.b);
+    this.scene.cameraFX?.hitStop(CameraFXManager.HITSTOP.BOSS_KILL);
+
+    // Explosion — use boss-specific explosion sprites (1-indexed, 8 frames)
     this.scene.explosions?.play?.(this.sprite.x, this.sprite.y, `${this._prefix}_expl`, 8, 0.25, 1);
-    this.scene.cameras.main.shake(500, 0.02);
     this.scene.audio?.playBossDeathExplosion?.();
 
     // Hide HUD HP bar

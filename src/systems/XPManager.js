@@ -1,4 +1,5 @@
 import { GAME } from '../config/constants.js';
+import { CameraFXManager } from './CameraFXManager.js';
 
 // XP values calibrated to survivor.io pacing:
 // ~45-55 level-ups per 15-min run, level 3-4 at ~1:15
@@ -224,6 +225,10 @@ export class XPManager {
   onLevelUp() {
     // Level-up SFX
     this.scene.audio?.playLevelUp();
+
+    // Phase 26: blue camera flash on level-up (FEEL-02)
+    const lf = CameraFXManager.FLASH.LEVEL_UP;
+    this.scene.cameraFX?.flash(lf.duration, lf.r, lf.g, lf.b);
 
     // Ship evolution: swap player sprite to next tier
     this._evolveShip();

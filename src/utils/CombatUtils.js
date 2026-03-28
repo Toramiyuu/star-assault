@@ -10,6 +10,8 @@
  * doesn't cause visual stacking/flickering.
  */
 
+import { CameraFXManager } from '../systems/CameraFXManager.js';
+
 /**
  * Play a one-shot Ludo VFX spritesheet at a position, then destroy it.
  * Falls back silently if the texture doesn't exist.
@@ -125,8 +127,11 @@ export function killEnemy(scene, enemy) {
     });
   }
 
-  // 5. Camera shake
-  scene.cameras.main.shake(80, 0.003);
+  // 5. Camera shake — centralized via CameraFXManager (Phase 26 FEEL-01)
+  scene.cameraFX?.shake(
+    CameraFXManager.SHAKE.ENEMY_DEATH.duration,
+    CameraFXManager.SHAKE.ENEMY_DEATH.intensity,
+  );
 
   // 6. Score — apply kill-streak multiplier
   const killType = isElite ? 'elite' : 'basic';
@@ -149,6 +154,16 @@ export function killEnemy(scene, enemy) {
   }
   // Phase 24: track kill for group-kill bloom (5+ in 500ms triggers camera bloom flash)
   scene.cameraFX?.recordKill();
+
+  // Phase 26: multi-kill hitStop + upgraded shake (5+ kills in 500ms window)
+  const multiKillCount = scene.cameraFX?._recentKillTimestamps?.length || 0;
+  if (multiKillCount >= 5) {
+    scene.cameraFX?.hitStop(CameraFXManager.HITSTOP.MULTI_KILL);
+    scene.cameraFX?.shake(
+      CameraFXManager.SHAKE.MULTI_KILL.duration,
+      CameraFXManager.SHAKE.MULTI_KILL.intensity,
+    );
+  }
 
   // 9. XP orb
   if (scene.xpManager) {

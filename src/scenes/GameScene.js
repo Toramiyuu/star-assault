@@ -567,7 +567,11 @@ export class GameScene extends Scene {
     this.cameraFX?.updateHealthVignette(this.hp, this.playerMaxHP || 5);
     this.waveManager.markDamageTaken();
     this.audio.playPlayerHit();
-    this.cameras.main.shake(180, 0.004);
+    // Phase 26: centralized player damage shake (FEEL-01)
+    this.cameraFX?.shake(
+      CameraFXManager.SHAKE.PLAYER_DAMAGE.duration,
+      CameraFXManager.SHAKE.PLAYER_DAMAGE.intensity,
+    );
 
     // Red damage flash on player glow (VFX-02) — 300ms tween back to blue
     if (this._playerGlowFx) {

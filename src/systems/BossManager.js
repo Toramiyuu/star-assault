@@ -4,6 +4,7 @@ import { AreaBoss } from "../entities/Boss.js";
 import { FiggyKunBoss } from "../entities/FiggyKunBoss.js";
 import { triggerVictory } from "../scenes/GameScenePlayer.js";
 import { applyEnemyBulletGlow } from "../utils/CombatUtils.js";
+import { CameraFXManager } from "./CameraFXManager.js";
 
 const BOSS_SCALE = 0.5;
 const BOSS_02_SCALE = 0.65;
@@ -666,9 +667,16 @@ export class BossManager {
       7,
       0.3,
     );
-    scene.cameras.main.shake(500, 0.02);
     // Phase 24: bloom flash on legacy boss death
     scene.cameraFX?.triggerBloom();
+    // Phase 26: centralized boss death FX — dramatic shake, white flash, hitStop (FEEL-01/02/03)
+    scene.cameraFX?.shake(
+      CameraFXManager.SHAKE.BOSS_DEATH.duration,
+      CameraFXManager.SHAKE.BOSS_DEATH.intensity,
+    );
+    const bf = CameraFXManager.FLASH.BOSS_DEATH;
+    scene.cameraFX?.flash(bf.duration, bf.r, bf.g, bf.b);
+    scene.cameraFX?.hitStop(CameraFXManager.HITSTOP.BOSS_KILL);
     scene.audio.playBossExplosion();
     scene.showFloatingText(
       this.sprite.x,

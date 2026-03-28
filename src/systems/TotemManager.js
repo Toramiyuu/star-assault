@@ -1,5 +1,6 @@
 import { WORLD, TOTEM } from '../config/constants.js';
 import { WaveState } from './WaveManager.js';
+import { CameraFXManager } from './CameraFXManager.js';
 
 // ── Totem state machine ─────────────────────────────────────────────────────
 // READY       -> player enters range -> ACTIVATING
@@ -89,9 +90,10 @@ const TOTEM_REWARDS = [
         e.destroy();
         scene.totalKills = (scene.totalKills || 0) + 1;
       }
-      // Camera effects — dramatic flash and shake
-      scene.cameras.main.flash(300, 255, 255, 255);
-      scene.cameras.main.shake(500, 0.015);
+      // Phase 26: centralized camera FX for screen clear — totem green flash + dramatic shake
+      const tf = CameraFXManager.FLASH.TOTEM_ACTIVATION;
+      scene.cameraFX?.flash(tf.duration, tf.r, tf.g, tf.b);
+      scene.cameraFX?.shake(300, 0.035);
     },
   },
   {
@@ -296,6 +298,11 @@ export class TotemManager {
 
     // Phase 24: shockwave ring on totem activation — dramatic visual punctuation
     this.scene.cameraFX?.triggerShockwave(totem.x, totem.y);
+
+    // Phase 26: green flash + hitStop on totem activation (FEEL-02 / FEEL-03)
+    const tf = CameraFXManager.FLASH.TOTEM_ACTIVATION;
+    this.scene.cameraFX?.flash(tf.duration, tf.r, tf.g, tf.b);
+    this.scene.cameraFX?.hitStop(CameraFXManager.HITSTOP.TOTEM_ACTIVATION);
 
     // Show floating text announcing the reward
     this.scene.showFloatingText?.(totem.x, totem.y - 80, reward.label, reward.color);

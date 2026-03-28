@@ -1,6 +1,7 @@
 import { WORLD, PLAYER } from "../config/constants.js";
 import { DebugLogger } from "../systems/DebugLogger.js";
 import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
+import { CameraFXManager } from "../systems/CameraFXManager.js";
 
 const BULLET_SCALE = 0.08;
 
@@ -571,6 +572,9 @@ export function triggerVictory(scene) {
 }
 
 export function playerDeath(scene) {
+  // Phase 26: lethal hitStop freeze — dramatic pause before death sequence (FEEL-03)
+  scene.cameraFX?.hitStop(CameraFXManager.HITSTOP.PLAYER_LETHAL);
+
   scene.isGameOver = true;
   scene.statLogger?.dump();
 
@@ -609,7 +613,11 @@ export function playerDeath(scene) {
     9,
     0.20,
   );
-  scene.cameras.main.shake(400, 0.015);
+  // Phase 26: dramatic death shake — strongest preset (FEEL-01)
+  scene.cameraFX?.shake(
+    CameraFXManager.SHAKE.BOSS_DEATH.duration,
+    CameraFXManager.SHAKE.BOSS_DEATH.intensity,
+  );
   scene.time.delayedCall(2000, () => {
     const breakdown = scene.scoreManager.getBreakdown();
     SceneTransitionManager.dissolveToScene(scene, "Results", {

@@ -1,4 +1,5 @@
 import { killEnemy, flashEnemy, playVFX } from '../utils/CombatUtils.js';
+import { CameraFXManager } from '../systems/CameraFXManager.js';
 
 function spawnImpactSpark(scene, x, y, isCrit, bulletTexKey = '') {
   // Animated missile impacts (W06 Tracker Bolts, W10 Railgun)
@@ -85,6 +86,28 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   const pierce = bullet.getData('pierce') || 0;
   const pierceCount = bullet.getData('pierceCount') || 0;
   const bulletTexKey = bullet.texture?.key ?? '';
+
+  // ── Route damage to area boss via takeDamage() ──
+  const bossRef = enemy.getData('bossRef');
+  if (bossRef && typeof bossRef.takeDamage === 'function') {
+    if (pierceCount < pierce) {
+      bullet.setData('pierceCount', pierceCount + 1);
+    } else {
+      bullet.setActive(false).setVisible(false);
+      if (bullet.body) bullet.body.enable = false;
+    }
+    spawnImpactSpark(scene, bullet.x, bullet.y, isCrit, bulletTexKey);
+    // Phase 26: boss hit shake (FEEL-01) — heavier than normal enemy hits
+    scene.cameraFX?.shake(
+      CameraFXManager.SHAKE.BOSS_HIT.duration,
+      CameraFXManager.SHAKE.BOSS_HIT.intensity,
+    );
+    bossRef.takeDamage(damage);
+    if (scene.floatingText) {
+      scene.floatingText.spawnHit(enemy.x, enemy.y - 20, damage);
+    }
+    return;
+  }
 
   // Pierce: don't deactivate if can still pierce
   if (pierceCount < pierce) {
@@ -179,16 +202,21 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   enemy.setData("hp", hp);
 
   // Notify weapon listeners (DebtCollector stacks, EchoChamber, SignalScramble, etc.) that this enemy was hit
-  scene.events.emit('weaponHit', { enemy, damage });
+  const weaponId = bullet.getData('weaponId');
+  scene.events.emit('weaponHit', { enemy, damage, weaponId });
 
-  // Track damage for life steal — heals lifesteal% of accumulated damage per 100 dmg threshold
+  // Track damage for life steal — heals lifesteal% of accumulated damage per 100 dmg threshold (1.5s cooldown)
   if (scene.playerLifeSteal > 0) {
     scene.lifeStealDmgAccum = (scene.lifeStealDmgAccum || 0) + damage;
-    if (scene.lifeStealDmgAccum >= 100) {
-      scene.lifeStealDmgAccum -= 100;
-      const healAmt = Math.max(1, Math.round(100 * scene.playerLifeSteal));
+    const now = scene.time.now;
+    const lastLifeStealTime = scene._lastLifeStealTime || 0;
+    if (scene.lifeStealDmgAccum >= 100 && (now - lastLifeStealTime) >= 1500) {
+      const healAmt = Math.max(1, Math.round(scene.lifeStealDmgAccum * scene.playerLifeSteal));
+      scene.lifeStealDmgAccum = 0;
+      scene._lastLifeStealTime = now;
       if (scene.hp < scene.playerMaxHP) {
         scene.hp = Math.min(scene.hp + healAmt, scene.playerMaxHP);
+        scene.statLogger?.logHealing(healAmt, 'lifeSteal');
         scene.showFloatingText(scene.player.x, scene.player.y - 60, `+${healAmt}`, '#00ff88');
       }
     }
@@ -291,6 +319,12 @@ function onBulletHitEnemy(scene, bullet, enemy) {
       });
     }
 
+    // Phase 26: subtle bullet-hit shake (FEEL-01) — feedback on every non-kill hit
+    scene.cameraFX?.shake(
+      CameraFXManager.SHAKE.BULLET_HIT.duration,
+      CameraFXManager.SHAKE.BULLET_HIT.intensity,
+    );
+
     // Knockback — push enemy 10px away from bullet
     const kbAngle = Math.atan2(enemy.y - bullet.y, enemy.x - bullet.x);
     enemy.x += Math.cos(kbAngle) * 10;
@@ -324,21 +358,42 @@ function onEnemyBulletHitPlayer(scene, bullet) {
   bullet.setActive(false).setVisible(false);
   bullet.body.enable = false;
   const dmg = bullet.getData('damage') || 10;
-  scene.damagePlayer(dmg);
+  scene.damagePlayer(dmg, 'enemyBullet');
 }
 
 function onEnemyHitPlayer(scene, enemy) {
   if (!enemy.active) return;
-  // Exhaust cleanup before destruction
-  const exh = enemy.getData('exhaustSprite');
-  if (exh) exh.destroy();
-  const faction = enemy.getData('faction') || 'ufo';
-  const { FACTION_EXPL_MAP } = _getFactionExplMap();
-  const explCfg = FACTION_EXPL_MAP[faction] || FACTION_EXPL_MAP.ufo;
-  scene.explosions.play(enemy.x, enemy.y, explCfg.prefix, explCfg.frames, 0.12);
-  enemy.destroy();
-  scene.waveManager.onEnemyRemoved();
-  scene.damagePlayer(15); // contact damage
+  // Guard: never destroy boss sprites via enemy contact handler
+  const areaBoss = scene.boss?._activeAreaBoss;
+  if (areaBoss && areaBoss.sprite === enemy) {
+    scene.damagePlayer(20, 'bossContact');
+    return;
+  }
+  if (scene.boss?.aaxBoss?.sprite === enemy) {
+    scene.damagePlayer(20, 'bossContact');
+    return;
+  }
+
+  // Deal 10 contact damage to the enemy (not instant-kill)
+  const CONTACT_DMG = 10;
+  let hp = (enemy.getData('hp') || 0) - CONTACT_DMG;
+  enemy.setData('hp', hp);
+
+  // Show damage number
+  if (scene.floatingText) {
+    scene.floatingText.spawn(enemy.x, enemy.y, CONTACT_DMG, 'normal');
+  }
+
+  if (hp <= 0) {
+    // Enemy dies from the ram
+    killEnemy(scene, enemy);
+  } else {
+    // Enemy survives — flash white to show it took damage
+    enemy.setTintFill(0xffffff);
+    scene.time.delayedCall(80, () => { if (enemy.active) enemy.clearTint(); });
+  }
+
+  scene.damagePlayer(15, 'contact'); // player takes contact damage too
 }
 
 // Inline faction explosion config to avoid circular import with CombatUtils
