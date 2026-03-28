@@ -219,8 +219,8 @@ Plans:
   5. Enemies visibly recoil on taking damage with velocity proportional to hit damage; heavy/boss enemies show reduced knockback (0.2x) — hits feel like they have physical impact
 **Plans:** 2/2 plans complete
 Plans:
-- [ ] 26-01-PLAN.md — CameraFXManager extensions: shake, flash, hitstop + combat/progression wiring (FEEL-01, FEEL-02, FEEL-03, FEEL-06)
-- [ ] 26-02-PLAN.md — Damage number refinement + velocity-based enemy knockback (FEEL-04, FEEL-05)
+- [x] 26-01-PLAN.md — CameraFXManager extensions: shake, flash, hitstop + combat/progression wiring (FEEL-01, FEEL-02, FEEL-03, FEEL-06)
+- [x] 26-02-PLAN.md — Damage number refinement + velocity-based enemy knockback (FEEL-04, FEEL-05)
 
 ### Phase 27: UI Polish + Ambient Atmosphere
 **Goal**: The HUD communicates game state through animation and juice — kill streaks show an escalating combo counter, the XP bar tweens smoothly, the health bar reveals damage with a ghost trail, off-screen enemies are tracked with edge indicators — and the world feels alive with drifting ambient space effects
@@ -234,9 +234,9 @@ Plans:
   5. Drifting semi-transparent nebula sprites float at the far parallax layer and small debris particles float at the mid layer — the space environment feels alive and atmospheric even when no enemies are present
 **Plans:** 3/3 plans complete
 Plans:
-- [ ] 27-01-PLAN.md — Kill combo counter + XP bar animation (UIPOL-01, UIPOL-02)
-- [ ] 27-02-PLAN.md — Health bar ghost + screen-edge indicators (UIPOL-03, UIPOL-04)
-- [ ] 27-03-PLAN.md — Ambient space nebula and debris (ART-04)
+- [x] 27-01-PLAN.md — Kill combo counter + XP bar animation (UIPOL-01, UIPOL-02)
+- [x] 27-02-PLAN.md — Health bar ghost + screen-edge indicators (UIPOL-03, UIPOL-04)
+- [x] 27-03-PLAN.md — Ambient space nebula and debris (ART-04)
 
 ### Phase 28: Totem UX Overhaul
 **Goal**: Totems communicate their state and activation mechanics through clear visual language — a visible radius circle, progress bar, gradual decay on exit, quality art sprites, and a celebratory multi-effect activation sequence
@@ -248,7 +248,10 @@ Plans:
   3. Leaving totem range starts gradual decay (not instant reset) — the player has a brief grace period to return, creating Megabonk-style tension about whether to flee or stay
   4. Totems use Ludo-generated sprite art with idle animations instead of procedural Graphics API circles — they look like real game objects, not programmer art
   5. Completing a totem activation triggers a combined celebration: hitstop + shockwave + camera flash + particle burst + reward text popup — the payoff feels proportional to the risk the player took
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 28-01-PLAN.md — Activation radius circle + progress bar + gradual decay (TOTEM-10, TOTEM-11, TOTEM-12)
+- [ ] 28-02-PLAN.md — Canvas totem art + activation celebration (TOTEM-13, ART-01, TOTEM-14)
 
 ### Phase 29: Minimap Overhaul + Boss Arena
 **Goal**: The minimap rewards exploration with fog of war that reveals as the player moves, and boss encounters create a visible containment arena that traps the player in a Survivor.io-style fight-or-die boundary
@@ -290,6 +293,6 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 25. Particle System | 3/3 | Complete    | 2026-03-28 | - |
 | 26. Game Feel | 2/2 | Complete    | 2026-03-28 | - |
 | 27. UI Polish + Ambient Atmosphere | 3/3 | Complete    | 2026-03-28 | - |
-| 28. Totem UX Overhaul | v2.1 | 0/TBD | Not started | - |
+| 28. Totem UX Overhaul | v2.1 | 0/2 | In progress | - |
 | 29. Minimap Overhaul + Boss Arena | v2.1 | 0/TBD | Not started | - |
 | 30. Final Polish + Performance | v2.1 | 0/TBD | Not started | - |
