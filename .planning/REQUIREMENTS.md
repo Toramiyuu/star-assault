@@ -103,7 +103,7 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 - [ ] **PART-05**: Weapon-specific bullet trails (1 per 30-50ms, same color as weapon glow, maxParticles cap 8-10)
 - [ ] **PART-06**: Totem ambient particles (slow drift/orbit, 1 per 200ms, 2s lifespan, visible from distance)
 - [ ] **PART-07**: Boss warning expanding red particle rings (3-4 rings over 2s before spawn)
-- [ ] **PART-08**: Particle performance budget: warn at 1000, alert at 2000, cap at 3000 via DebugLogger
+- [x] **PART-08**: Particle performance budget: warn at 1000, alert at 2000, cap at 3000 via DebugLogger
 
 ### Game Feel
 
@@ -146,7 +146,7 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 ### Art & Assets
 
 - [ ] **ART-01**: Ludo-generated totem sprites with idle animations
-- [ ] **ART-02**: Ludo-generated particle textures for key effects (explosions, shockwave, energy)
+- [x] **ART-02**: Ludo-generated particle textures for key effects (explosions, shockwave, energy)
 - [ ] **ART-03**: Craftpix ship sprites utilized for enemy variety (unused assets in assets/craftpix-*)
 - [ ] **ART-04**: Ambient space effects: drifting semi-transparent nebula sprites at far layer, debris at mid layer
 
@@ -250,8 +250,8 @@ Deferred beyond v2.1:
 | PART-05 | Phase 25 | Pending |
 | PART-06 | Phase 25 | Pending |
 | PART-07 | Phase 25 | Pending |
-| PART-08 | Phase 25 | Pending |
-| ART-02 | Phase 25 | Pending |
+| PART-08 | Phase 25 | Complete |
+| ART-02 | Phase 25 | Complete |
 | FEEL-01 | Phase 26 | Pending |
 | FEEL-02 | Phase 26 | Pending |
 | FEEL-03 | Phase 26 | Pending |

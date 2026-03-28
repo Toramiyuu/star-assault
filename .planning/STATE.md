@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Phase 24 — Shaders + Camera Effects
+**Current focus:** Phase 25 — Particle System
 
 ## Current Position
 
-Phase: 24 of 30 (Shaders + Camera Effects)
-Plan: 3 of 3
+Phase: 25 of 30 (Particle System)
+Plan: 1 of 3
 Status: Executing
-Last activity: 2026-03-28 — Completed 24-03 (HUD drop shadows + dissolve scene transitions)
+Last activity: 2026-03-28 — Completed 25-01 (Particle foundation + ParticleManager + placeholder textures)
 
-Progress: [████░░░░░░] 40%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -54,6 +54,7 @@ Progress: [████░░░░░░] 40%
 | 24 | 3/3 | 18min | 6min |
 
 *Updated after each plan completion*
+| Phase 25 P01 | 5min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -78,6 +79,8 @@ Recent decisions affecting current work:
 - [Phase 24]: Player outline via rexOutlinePipeline — applied once at createPlayer(), persists automatically
 - [Phase 24-03]: DOM HUD elements use CSS text-shadow (not rexDropShadowPipeline) because HUD is HTML-based
 - [Phase 24-03]: SceneTransitionManager.dissolveToScene() is the standard utility for all gameplay scene transitions (800ms dissolve)
+- [Phase 25]: Canvas-based texture generation for particle placeholders — radial gradients for smooth alpha falloff
+- [Phase 25]: ParticleManager: soft degradation for continuous emitters (reduced frequency) vs hard block for burst emitters when budget capped
 
 ### Pending Todos
 
@@ -93,5 +96,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 24-03-PLAN.md (Phase 24 complete)
+Stopped at: Completed 25-01-PLAN.md
 Resume file: None
