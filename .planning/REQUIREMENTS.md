@@ -20,8 +20,8 @@ Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 - [x] **LAND-01**: Game runs at 1920x1080 base resolution in 16:9 landscape
 - [x] **LAND-02**: Mobile orientation lock shows "rotate device" in portrait
 - [x] **LAND-03**: All UI elements repositioned for landscape (percentage-based)
-- [ ] **LAND-04**: Touch input adapted for landscape (left-third movement zone)
-- [ ] **LAND-05**: Virtual joystick on left side for mobile movement
+- [x] **LAND-04**: Touch input adapted for landscape (left-third movement zone)
+- [x] **LAND-05**: Virtual joystick on left side for mobile movement
 
 ### Open World
 
@@ -123,8 +123,8 @@ Deferred to v2.1 (Phase B — Visual Polish & Effects):
 | LAND-01 | Phase 14 | Complete |
 | LAND-02 | Phase 14 | Complete |
 | LAND-03 | Phase 16 | Complete |
-| LAND-04 | Phase 16 | Pending |
-| LAND-05 | Phase 16 | Pending |
+| LAND-04 | Phase 16 | Complete |
+| LAND-05 | Phase 16 | Complete |
 | WORLD-01 | Phase 15 | Complete |
 | WORLD-02 | Phase 15 | Complete |
 | WORLD-03 | Phase 15 | Complete |

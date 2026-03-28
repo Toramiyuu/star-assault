@@ -8,7 +8,7 @@ progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 3
-  completed_plans: 5
+  completed_plans: 6
 ---
 
 # Project State
@@ -23,18 +23,18 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 16 of 22 (HUD Audit + Landscape Layout)
-Plan: 2 of 3
-Status: Executing Phase 16
-Last activity: 2026-03-28 — Completed 16-02-PLAN.md (Menu/UI landscape layout)
+Plan: 3 of 3 (Phase 16 complete)
+Status: Phase 16 Complete
+Last activity: 2026-03-28 — Completed 16-03-PLAN.md (VirtualJoystick for mobile landscape)
 
-Progress: [█████░░░░░] 55% (5/9 plans completed)
+Progress: [██████░░░░] 66% (6/9 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 5 (v2.0 milestone)
+- Total plans completed: 6 (v2.0 milestone)
 - Average duration: 6min
-- Total execution time: 32min
+- Total execution time: 36min
 
 **By Phase:**
 
@@ -42,7 +42,7 @@ Progress: [█████░░░░░] 55% (5/9 plans completed)
 |-------|-------|-------|----------|
 | 14 | 2/2 | 11min | 5.5min |
 | 15 | 2/2 | 12min | 6min |
-| 16 | 2/3 | 16min | 8min |
+| 16 | 3/3 | 20min | 6.7min |
 
 *Updated after each plan completion*
 
@@ -69,6 +69,9 @@ Progress: [█████░░░░░] 55% (5/9 plans completed)
 - Font sizes reduced ~20-30% across menu/UI scenes for landscape viewport readability
 - setScrollFactor(0) required on ALL standalone Phaser objects at depth >= 99 (containers propagate to children)
 - FURY MODE text positions use GAME.HEIGHT fractions, not hardcoded pixel values
+- VirtualJoystick at 15% width / 70% height — Survivor.io left-third thumb zone for landscape mobile
+- Tap-to-move disabled on mobile when joystick active — prevents conflicting input paths
+- Joystick uses analog force normalization (not 8-dir snapping) for smooth proportional movement
 
 ### Pending Todos
 
@@ -84,5 +87,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 16-02-PLAN.md (Menu/UI landscape layout)
+Stopped at: Completed 16-03-PLAN.md (VirtualJoystick for mobile landscape) — Phase 16 complete
 Resume file: None
