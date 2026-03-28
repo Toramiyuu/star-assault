@@ -130,4 +130,13 @@ export const MINIMAP = {
     BOSS_COLOR: 0xff4444,
     BOSS_PULSE_SPEED: 0.005,
     DEPTH: 95,             // above game objects (0-22), below HUD text (100+)
+
+    // Fog of war — Phase 29 MAP-10/MAP-11/MAP-12
+    FOG_CELL_SIZE: 400,        // world px per grid cell (48 cols x 27 rows = 1296 cells)
+    FOG_COLOR: 0x000000,       // black fog overlay
+    FOG_ALPHA: 0.85,           // nearly opaque for unexplored areas
+    DISCOVERY_RANGE: 500,      // world px — reveal radius around player
+    LOOT_XP_COLOR: 0x44ffcc,   // cyan-green for XP orbs on minimap
+    LOOT_DROP_COLOR: 0xffaa00, // amber for ground drops on minimap
+    LOOT_DOT_RADIUS: 1.5,     // tiny dots to avoid clutter
 };
