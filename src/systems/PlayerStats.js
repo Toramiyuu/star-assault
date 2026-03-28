@@ -3,7 +3,7 @@ import { PLAYER } from '../config/constants.js';
 const DEFAULTS = {
   playerDamage: 10,
   playerFireRate: 1.0,
-  playerSpeed: 180,      // reduced — player should NOT outrun enemies (Survivor.io pacing)
+  playerSpeed: 240,      // ~20% faster than basic enemies — can kite but not escape the horde
   playerShield: 50,      // Megabonk: 50 base shield, upgrades add more
   playerMaxHP: 100,      // Megabonk: 100 base HP
   playerHPRegen: 10,     // Megabonk: 10 HP per minute passive regen
@@ -19,7 +19,7 @@ const DEFAULTS = {
 };
 
 const CAPS = {
-  playerSpeed: 300,      // cap reduced — player should never outrun most enemies
+  playerSpeed: 400,      // cap allows speed upgrades but never fully escapes
   playerFireRate: 8.0,
   playerShield: 500,
   playerMaxHP: 500,

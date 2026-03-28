@@ -8,12 +8,15 @@
 //   crimson: 25HP — 2-3 hits
 //   sentinel: 15HP — fast, fragile
 export const ENEMY_TYPES = {
-  // Survivor.io pacing: most enemies faster than player (180px/s base).
-  // Player can't outrun the horde — must fight through.
+  // Vampire Survivors / Survivor.io pacing:
+  // - Player is ~20% faster than basic enemies (can kite, weave through gaps)
+  // - Threat comes from VOLUME and SURROUNDING, not individual speed
+  // - A few elite types match or exceed player speed (rare, scary)
+  // - Player speed: 240px/s base
   grunt: {
     faction: 'ufo',
     sprites: ['cp_ufo_ship_01', 'cp_ufo_ship_02'],
-    speed: 170,           // slightly slower than player — basic fodder, catchable but not instant
+    speed: 130,           // ~54% of player — slow horde fodder, threat is numbers
     hp: 10,
     fireRate: 3000,
     tint: null,
@@ -21,7 +24,7 @@ export const ENEMY_TYPES = {
   zigzagger: {
     faction: 'pirate',
     sprites: ['cp_pir_ship_01', 'cp_pir_ship_02'],
-    speed: 200,           // faster than player — flanking threat
+    speed: 160,           // ~67% of player — faster flanker, can cut off escape routes
     hp: 18,
     fireRate: 5000,
     tint: 0x00ffff,
@@ -29,7 +32,7 @@ export const ENEMY_TYPES = {
   diver: {
     faction: 'pirate',
     sprites: ['cp_pir_ship_03', 'cp_pir_ship_04'],
-    speed: 320,           // much faster — lunging attack, real danger
+    speed: 280,           // faster than player — short lunge attack, real danger moments
     hp: 22,
     fireRate: 9999,
     tint: 0xff4444,
@@ -37,7 +40,7 @@ export const ENEMY_TYPES = {
   formation_leader: {
     faction: 'enemy',
     sprites: ['cp_enem_ship_01', 'cp_enem_ship_02'],
-    speed: 140,           // slow but relentless — tanky wall
+    speed: 100,           // slow tank wall — you run around them, not from them
     hp: 35,
     fireRate: 4500,
     tint: 0xffff00,
@@ -46,7 +49,7 @@ export const ENEMY_TYPES = {
   bomber: {
     faction: 'enemy',
     sprites: ['cp_enem_ship_03', 'cp_enem_ship_04'],
-    speed: 120,           // slow bomber — closing in is the threat
+    speed: 90,            // slowest — threat is the explosion, not the chase
     hp: 45,
     fireRate: 9999,
     tint: 0xff6600,
@@ -59,7 +62,7 @@ export const ENEMY_TYPES = {
   crimson: {
     faction: 'red',
     sprites: ['cp_red_ship_lv1', 'cp_red_ship_lv2', 'cp_red_ship_lv3'],
-    speed: 190,           // matches player — relentless pursuit
+    speed: 150,           // ~63% of player — mid-speed, relentless, tanky
     hp: 25,
     fireRate: 3500,
     tint: 0xff4444,
@@ -69,7 +72,7 @@ export const ENEMY_TYPES = {
   sentinel: {
     faction: 'gold',
     sprites: ['cp_gold_ship_lv1', 'cp_gold_ship_lv2', 'cp_gold_ship_lv3'],
-    speed: 260,           // fast flankers — can't be outrun
+    speed: 220,           // ~92% of player — barely outrunnable, forces engagement
     hp: 15,
     fireRate: 2500,
     tint: 0xffdd00,
@@ -106,14 +109,14 @@ export const ANNOUNCE_DURATION_MS = 0;         // Survivor.io: no wave announcem
 //
 //   Boss waves are 1v1: duration 0, no enemy spawns. Clear all mobs first.
 export const WAVE_CONFIGS = [
-  // ── Wave 1: Grunts only — quick intro (0:00–0:45) ────────────────────────
-  // Survivor.io pacing: surrounded from the start, never safe
+  // ── Wave 1: Grunts only — easy intro that ramps (0:00–0:45) ──────────────
+  // VS/Survivor.io pacing: starts comfortable, builds to mild pressure by wave end
   {
     waveNum: 1,
     duration: 45000,
-    spawnInterval: 600,       // doubled spawn rate — horde feel from wave 1
-    minAliveStart: 10,        // start surrounded
-    minAlive: 20,             // always 20+ enemies pressing in
+    spawnInterval: 800,       // moderate spawn rate — feels busy, not overwhelming
+    minAliveStart: 5,         // 5 enemies on screen at start — gentle
+    minAlive: 15,             // ramps to 15 by wave end — pressure building
     hpMultiplier: 1.0,
     contactRusherRatio: 0.0,
     enemies: [
@@ -125,9 +128,9 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 2,
     duration: 45000,
-    spawnInterval: 500,
-    minAliveStart: 15,
-    minAlive: 30,
+    spawnInterval: 650,
+    minAliveStart: 10,
+    minAlive: 22,
     hpMultiplier: 1.1,
     contactRusherRatio: 0.0,
     enemies: [
