@@ -8,7 +8,7 @@ progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # Project State
@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 23 of 30 (Additive Blending + Glow Foundation)
-Plan: 1 of 3
+Plan: 2 of 3
 Status: Executing
-Last activity: 2026-03-28 — Completed 23-01 (Additive blending + glow foundation)
+Last activity: 2026-03-28 — Completed 23-02 (Player glow + weapon bullet colors)
 
-Progress: [█░░░░░░░░░] 12%
+Progress: [██░░░░░░░░] 25%
 
 ## Performance Metrics
 
@@ -50,7 +50,7 @@ Progress: [█░░░░░░░░░] 12%
 | 21 | 2/2 | 6min | 3min |
 | 22 | 3/3 | 33min | 11min |
 
-| 23 | 1/3 | 6min | 6min |
+| 23 | 2/3 | 14min | 7min |
 
 *Updated after each plan completion*
 
@@ -67,6 +67,8 @@ Recent decisions affecting current work:
 - Boss arena and minimap overhaul combined — both are spatial/world-level features
 - Phase 26 (Game Feel) depends on both Phase 24 (shaders) AND Phase 25 (particles) — shake/flash/hitstop integrate with both
 - preFX glow pattern: addGlow() + tween outerStrength with yoyo for breathing; guard with if (sprite.preFX) for WebGL safety; store fx ref on game object
+- Weapon glowColor in WEAPON_CONFIGS auto-resolved in WeaponManager.spawnBullet() — weapons don't need to explicitly pass it
+- Recycled bullets: preFX.clear() before re-applying glow to prevent shader stacking (critical for 180 pooled bullets)
 
 ### Pending Todos
 
@@ -82,5 +84,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 23-01-PLAN.md
+Stopped at: Completed 23-02-PLAN.md
 Resume file: None
