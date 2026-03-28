@@ -92,7 +92,7 @@ export class XPManager {
 
     // Graphics layer for fallback drawing + magnet trails
     if (!this._gfx) {
-      this._gfx = this.scene.add.graphics().setDepth(5);
+      this._gfx = this.scene.add.graphics().setDepth(5).setBlendMode(Phaser.BlendModes.ADD);
     }
     this._gfx.clear();
 
