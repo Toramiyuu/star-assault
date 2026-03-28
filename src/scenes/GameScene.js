@@ -43,6 +43,7 @@ import { applyEnemyBulletGlow } from "../utils/CombatUtils.js";
 import { CameraFXManager } from "../systems/CameraFXManager.js";
 import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
 import { ParticleManager } from "../systems/ParticleManager.js";
+import { ComboCounter } from "../systems/ComboCounter.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -117,6 +118,8 @@ export class GameScene extends Scene {
     this.bg = new ParallaxBackground(this);
     this.explosions = new Explosions(this);
     this.hud = new HUD(this);
+    // Phase 27: Kill combo counter — x2+ rapid kills with color escalation
+    this.comboCounter = new ComboCounter(this);
     // Phase 24: Camera postFX — vignette (always-on), bloom (boss death / group kills)
     this.cameraFX = new CameraFXManager(this);
     // Phase 25: Centralized particle system with performance budget (PART-08)
@@ -844,6 +847,11 @@ export class GameScene extends Scene {
     if (this.minimapManager) {
       this.minimapManager.destroy();
       this.minimapManager = null;
+    }
+    // Phase 27: clean up combo counter on scene shutdown
+    if (this.comboCounter) {
+      this.comboCounter.destroy();
+      this.comboCounter = null;
     }
     // Phase 24: clean up camera postFX (vignette, bloom, tint)
     if (this.cameraFX) {

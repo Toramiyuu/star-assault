@@ -152,6 +152,9 @@ export function killEnemy(scene, enemy) {
   if (scene.killStreak % 5 === 0) {
     scene.voice?.fireChatter('kill_streak');
   }
+  // Phase 27: record kill for combo counter (x2+ rapid kills in 1s window)
+  scene.comboCounter?.recordKill();
+
   // Phase 24: track kill for group-kill bloom (5+ in 500ms triggers camera bloom flash)
   scene.cameraFX?.recordKill();
 
