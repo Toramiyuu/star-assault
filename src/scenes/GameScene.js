@@ -42,6 +42,7 @@ import { ENEMY_TYPES } from "../config/waves.js";
 import { applyEnemyBulletGlow } from "../utils/CombatUtils.js";
 import { CameraFXManager } from "../systems/CameraFXManager.js";
 import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
+import { ParticleManager } from "../systems/ParticleManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -118,6 +119,8 @@ export class GameScene extends Scene {
     this.hud = new HUD(this);
     // Phase 24: Camera postFX — vignette (always-on), bloom (boss death / group kills)
     this.cameraFX = new CameraFXManager(this);
+    // Phase 25: Centralized particle system with performance budget (PART-08)
+    this.particles = new ParticleManager(this);
     // Phase 12: DialogueOverlay — reusable JRPG-style portrait+dialogue overlay
     // All boss classes access this via this.scene.dialogueOverlay.show({ ... })
     this.dialogueOverlay = new DialogueOverlay(this);
@@ -843,6 +846,11 @@ export class GameScene extends Scene {
       this.cameraFX.destroy();
       this.cameraFX = null;
     }
+    // Phase 25: destroy all tracked particle emitters on scene shutdown
+    if (this.particles) {
+      this.particles.destroy();
+      this.particles = null;
+    }
     // Phase 22: reset camera zoom on shutdown so it never leaks to other scenes
     this.cameras.main.setZoom(1.0);
     window.__pauseGame = null;
@@ -959,6 +967,9 @@ export class GameScene extends Scene {
 
     // Narrative system — poll wave changes, trigger story events
     this.narrative?.update();
+
+    // Phase 25: update particle count + performance budget every frame
+    this.particles?.update();
 
     // Freeze gameplay during dialogue/cutscenes (enemies, weapons, timer, drops all pause)
     if (this.cutscenePlaying) {

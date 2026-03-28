@@ -208,7 +208,7 @@ class DebugLogger {
         runElapsed: Math.round((scene.runElapsed ?? 0) / 1000),
         isGameOver: scene.isGameOver,
         godMode: scene.godMode,
-        particleCount: 0,  // placeholder for v2.1 particle system
+        particleCount: scene.particles?.getParticleCount() ?? 0,
       };
     } catch (e) {
       return { note: 'snapshot failed', error: e.message };
