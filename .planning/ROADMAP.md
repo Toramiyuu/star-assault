@@ -40,7 +40,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 - [x] **Phase 14: Phaser 3 Migration + Landscape Foundation** - Engine swap, monkey-patches removed, 1920x1080 canvas confirmed, orientation lock active (completed 2026-03-28)
 - [x] **Phase 15: Camera Follow + World Bounds** - Player at world center (9600,5400), center-lock camera with lerp 0.08, four-edge world boundary enforcement (completed 2026-03-28)
 - [x] **Phase 16: HUD Audit + Landscape Layout** - All HUD elements setScrollFactor(0), landscape-repositioned, no drift as player moves to world corners (completed 2026-03-28)
-- [ ] **Phase 17: Parallax Starfield Background** - 3-layer procedural TileSprite starfield replaces ScrollingBackground, correct depth parallax in all directions
+- [x] **Phase 17: Parallax Starfield Background** - 3-layer procedural TileSprite starfield replaces ScrollingBackground, correct depth parallax in all directions (completed 2026-03-28)
 - [ ] **Phase 18: World-Space Enemy Spawning** - Enemies spawn in ring outside camera viewport using camera.worldView, all weapons functional after migration
 - [ ] **Phase 19: Diagnostic Logger** - DebugLogger singleton captures errors/warnings/metrics, game-metrics.json on session end, F9 dump accessible
 - [ ] **Phase 20: Totem System** - 8-12 totems scattered across world, proximity activation, spawn-surge risk, 6 reward types, dormant after use
@@ -101,9 +101,9 @@ Plans:
   2. Moving the player in any direction shows correct parallax depth — far layer moves slowest, near layer moves fastest, creating a sense of 3D space
   3. No star layer obscures game objects — all three layers render behind the player, enemies, projectiles, and HUD
   4. ScrollingBackground is completely removed — no import references or instantiation remain in the codebase
-**Plans:** 1 plan
+**Plans:** 1/1 plans complete
 Plans:
-- [ ] 17-01-PLAN.md — ParallaxBackground creation, scene integration, ScrollingBackground removal, visual verification
+- [x] 17-01-PLAN.md — ParallaxBackground creation, scene integration, ScrollingBackground removal, visual verification
 
 ### Phase 18: World-Space Enemy Spawning
 **Goal**: Enemies spawn in a ring outside the camera viewport at the player's current world position, all 9 weapons fire correctly, and physics collisions work as expected after the migration
@@ -177,7 +177,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | 14. Phaser 3 Migration + Landscape Foundation | 2/2 | Complete    | 2026-03-28 | - |
 | 15. Camera Follow + World Bounds | 2/2 | Complete    | 2026-03-28 | - |
 | 16. HUD Audit + Landscape Layout | 3/3 | Complete    | 2026-03-28 | - |
-| 17. Parallax Starfield Background | v2.0 | 0/1 | Planned | - |
+| 17. Parallax Starfield Background | v2.0 | 1/1 | Complete | 2026-03-28 |
 | 18. World-Space Enemy Spawning | v2.0 | 0/TBD | Not started | - |
 | 19. Diagnostic Logger | v2.0 | 0/TBD | Not started | - |
 | 20. Totem System | v2.0 | 0/TBD | Not started | - |

@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Phase 16 — HUD Audit + Landscape Layout
+**Current focus:** Phase 17 — Parallax Starfield Background
 
 ## Current Position
 
-Phase: 16 of 22 (HUD Audit + Landscape Layout)
-Plan: 3 of 3 (Phase 16 complete)
-Status: Phase 16 Complete
-Last activity: 2026-03-28 — Completed 16-03-PLAN.md (VirtualJoystick for mobile landscape)
+Phase: 17 of 22 (Parallax Starfield Background)
+Plan: 1 of 1 (Phase 17 complete)
+Status: Phase 17 Complete
+Last activity: 2026-03-28 — Completed 17-01-PLAN.md (3-layer parallax starfield background)
 
-Progress: [██████░░░░] 66% (6/9 plans completed)
+Progress: [███████░░░] 77% (7/9 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6 (v2.0 milestone)
+- Total plans completed: 7 (v2.0 milestone)
 - Average duration: 6min
-- Total execution time: 36min
+- Total execution time: 41min
 
 **By Phase:**
 
@@ -43,6 +43,7 @@ Progress: [██████░░░░] 66% (6/9 plans completed)
 | 14 | 2/2 | 11min | 5.5min |
 | 15 | 2/2 | 12min | 6min |
 | 16 | 3/3 | 20min | 6.7min |
+| 17 | 1/1 | 5min | 5min |
 
 *Updated after each plan completion*
 
@@ -83,9 +84,11 @@ None
 - Portrait constants cascade: 305+ references to GAME.WIDTH=1080, GAME.HEIGHT=1920 throughout codebase — fix incrementally per subsystem, not all at once
 - setScrollFactor(0) audit: every HUD/UI element needs this after center-lock camera enabled — missing it makes elements invisible at world center
 - TileSprite parallax: use setScrollFactor(0) + manual tilePositionX/Y update, NOT setScrollFactor(0.05) — see Phaser issue #6128
+- Procedural 512x512 POT canvas textures for parallax starfield — tex.refresh() mandatory for WebGL upload
+- ParallaxBackground depths: far=-4, mid=-3, near=-2 — all behind game objects at 0+
 
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 16-03-PLAN.md (VirtualJoystick for mobile landscape) — Phase 16 complete
+Stopped at: Completed 17-01-PLAN.md (3-layer parallax starfield background) — Phase 17 complete
 Resume file: None

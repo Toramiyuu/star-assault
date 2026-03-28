@@ -34,11 +34,11 @@ Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 
 ### Background
 
-- [ ] **BG-01**: 3-layer parallax starfield with procedurally generated textures
-- [ ] **BG-02**: Far layer: tiny dim stars, scrollFactor(0) + tilePosition * 0.05
-- [ ] **BG-03**: Mid layer: medium stars with color tints, tilePosition * 0.2
-- [ ] **BG-04**: Near layer: bright stars + faint nebula patches, tilePosition * 0.5
-- [ ] **BG-05**: All layers render behind game objects in display list
+- [x] **BG-01**: 3-layer parallax starfield with procedurally generated textures
+- [x] **BG-02**: Far layer: tiny dim stars, scrollFactor(0) + tilePosition * 0.05
+- [x] **BG-03**: Mid layer: medium stars with color tints, tilePosition * 0.2
+- [x] **BG-04**: Near layer: bright stars + faint nebula patches, tilePosition * 0.5
+- [x] **BG-05**: All layers render behind game objects in display list
 
 ### Totems
 
@@ -131,11 +131,11 @@ Deferred to v2.1 (Phase B — Visual Polish & Effects):
 | WORLD-04 | Phase 15 | Complete |
 | WORLD-05 | Phase 18 | Pending |
 | WORLD-06 | Phase 18 | Pending |
-| BG-01 | Phase 17 | Pending |
-| BG-02 | Phase 17 | Pending |
-| BG-03 | Phase 17 | Pending |
-| BG-04 | Phase 17 | Pending |
-| BG-05 | Phase 17 | Pending |
+| BG-01 | Phase 17 | Complete |
+| BG-02 | Phase 17 | Complete |
+| BG-03 | Phase 17 | Complete |
+| BG-04 | Phase 17 | Complete |
+| BG-05 | Phase 17 | Complete |
 | TOTEM-01 | Phase 20 | Pending |
 | TOTEM-02 | Phase 20 | Pending |
 | TOTEM-03 | Phase 20 | Pending |
