@@ -24,6 +24,18 @@ export function createPlayer(scene) {
     scene._playerGlowFx = scene.player.preFX.addGlow(0x4488ff, 2, 0, false, 0.1, 12);
   }
 
+  // Phase 24: Persistent 2px cyan outline via rexOutlinePipeline (VFX-09)
+  // Keeps the player ship readable even in heavy particle/explosion chaos.
+  // Pipeline-level effect stacks with preFX glow — no conflict.
+  const outlinePlugin = scene.plugins.get('rexOutlinePipeline');
+  if (outlinePlugin) {
+    outlinePlugin.add(scene.player, {
+      thickness: 2,
+      outlineColor: 0x44ccff,
+      quality: 0.1,
+    });
+  }
+
   scene.player.body.setSize(
     scene.player.width * 0.6,
     scene.player.height * 0.7,
