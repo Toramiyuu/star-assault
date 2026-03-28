@@ -147,14 +147,14 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 
 - [x] **ART-01**: Ludo-generated totem sprites with idle animations
 - [x] **ART-02**: Ludo-generated particle textures for key effects (explosions, shockwave, energy)
-- [ ] **ART-03**: Craftpix ship sprites utilized for enemy variety (unused assets in assets/craftpix-*)
+- [x] **ART-03**: Craftpix ship sprites utilized for enemy variety (unused assets in assets/craftpix-*)
 - [x] **ART-04**: Ambient space effects: drifting semi-transparent nebula sprites at far layer, debris at mid layer
 
 ### Final Polish
 
 - [x] **POLISH-01**: Weapon power-up visual feedback: glow pulse on icon + enhanced shots for 2s after level-up
 - [x] **POLISH-02**: Player death animation: hitstop 120ms, large explosion, high shake, slow-mo 0.3x for 1s, shockwave, fade to black
-- [ ] **POLISH-03**: Scene dissolve transitions (menu→game, game→results)
+- [x] **POLISH-03**: Scene dissolve transitions (menu→game, game→results)
 - [ ] **POLISH-04**: Game runs at 55+ FPS with 100+ enemies on screen (verified via game-metrics.json)
 
 ## Future Requirements
@@ -279,9 +279,9 @@ Deferred beyond v2.1:
 | ARENA-05 | Phase 29 | Complete |
 | POLISH-01 | Phase 30 | Complete |
 | POLISH-02 | Phase 30 | Complete |
-| POLISH-03 | Phase 30 | Pending |
+| POLISH-03 | Phase 30 | Complete |
 | POLISH-04 | Phase 30 | Pending |
-| ART-03 | Phase 30 | Pending |
+| ART-03 | Phase 30 | Complete |
 
 **Coverage:**
 - v2.0 requirements: 45 total — 45 mapped, 0 unmapped (Complete)
