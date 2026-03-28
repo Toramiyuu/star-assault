@@ -84,6 +84,25 @@ export const TOTEM = {
     DORMANT_COLOR: 0x444444,
 };
 
+// Boss encounter system -- Phase 22 world-space spawning + camera zoom
+export const BOSS_ENCOUNTER = {
+    SPAWN_OFFSET: 400,          // px beyond camera viewport edge for boss spawn
+    ZOOM_LEVEL: 0.85,           // camera zoom during boss fight
+    ZOOM_IN_DURATION: 1000,     // ms to zoom out on boss spawn
+    ZOOM_OUT_DURATION: 500,     // ms to zoom back on boss death
+    ZOOM_EASE_IN: 'Sine.easeInOut',
+    ZOOM_EASE_OUT: 'Sine.easeOut',
+    WARNING_DURATION: 1500,     // ms -- matches the existing _spawnBossSequence delay
+    WARNING_FLASH_COUNT: 3,     // number of pulse flashes
+    WARNING_FLASH_DURATION: 200,// ms per flash half-cycle
+    WARNING_ARROW_SIZE: 20,     // px -- triangle arrow dimensions
+    WARNING_COLOR: 0xff4444,
+    WARNING_TEXT_SIZE: '36px',
+    WARNING_DEPTH: 200,         // above everything, below upgrade cards
+    BULLET_CLEANUP_PAD: 300,    // px padding beyond camera.worldView for boss bullet cleanup
+    DEBUG_CATEGORY: 'GAME',     // DebugLogger category for boss events
+};
+
 // Minimap HUD overlay — Phase 21 MAP-01 through MAP-05
 // 16:9 aspect ratio (160x90) matches WORLD (19200x10800) — no distortion
 export const MINIMAP = {
