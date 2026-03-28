@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 30 of 30 (Final Polish + Performance)
-Plan: 2 of 3
-Status: executing
-Last activity: 2026-03-28 — Completed 30-02 (Scene dissolves + enemy ship variety)
+Plan: 3 of 3
+Status: complete
+Last activity: 2026-03-28 — Completed 30-03 (Performance audit: 57 FPS with 170 enemies)
 
-Progress: [█████████░] 90%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -68,6 +68,7 @@ Progress: [█████████░] 90%
 | Phase 29-02 P02 | 5min | 2 tasks | 6 files |
 | Phase 30-01 P01 | 4min | 2 tasks | 3 files |
 | Phase 30-02 P02 | 4min | 2 tasks | 5 files |
+| Phase 30-03 P03 | 17min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -124,6 +125,9 @@ Recent decisions affecting current work:
 - [Phase 30]: Weapon _enhancedUntil timestamp pattern: zero per-frame cost, simple expiry check in spawnBullet()
 - [Phase 30]: Only bootstrap scenes (Boot->Preload, Preload->Menu) keep raw scene.start — all player-facing transitions use dissolveToScene
 - [Phase 30]: Enemy ships 05/06 split one per type (05=formation_leader, 06=bomber) for balanced 3-variant visual variety
+- [Phase 30]: No particle optimizations needed: 57 FPS with 170 enemies, well above 55 target
+- [Phase 30]: DebugLogger.instance?.log() pattern: always use optional chaining for safe singleton access (CameraFXManager fixed)
+- [Phase 30]: Phaser 3.90 emitter.setAngle() replaces non-existent setParticleAngle() for particle emission angle
 
 ### Pending Todos
 
@@ -139,5 +143,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 30-02-PLAN.md
+Stopped at: Completed 30-03-PLAN.md — v2.1 milestone complete
 Resume file: None
