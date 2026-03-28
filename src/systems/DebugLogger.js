@@ -304,8 +304,35 @@ class DebugLogger {
     }
 
     this._saveToLocalStorage(trigger);
+    this._downloadAsFile(metrics);
     this.log('GAME', `Metrics exported (trigger=${trigger})`);
     return metrics;
+  }
+
+  /**
+   * Download metrics as a game-metrics.json file via Blob + anchor click.
+   * Uses a hidden anchor element to avoid popup blockers (no window.open).
+   * @param {object} metrics - The metrics object to download
+   */
+  _downloadAsFile(metrics) {
+    try {
+      const json = JSON.stringify(metrics, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'game-metrics.json';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      // Clean up after a short delay to ensure download starts
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 100);
+    } catch (_) {
+      // Download failed (sandbox, iframe, etc.) — localStorage still has the data
+    }
   }
 
   // ── localStorage persistence (DIAG-07) ────────────────────────────────────
