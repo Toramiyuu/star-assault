@@ -58,7 +58,10 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
   2. Both Phaser 4 monkey-patches are removed from main.js — no double-stop bug, no broken delayedCall behavior
   3. VirtualJoystick instantiates from phaser3-rex-plugins without throwing — smoke test passes before any other work
   4. Rotating a mobile device to portrait shows a "rotate device" overlay; landscape shows the game
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 14-01-PLAN.md -- Engine swap (Phaser 3.90 + rex plugins), monkey-patch removal, 1920x1080 config, smoke tests
+- [ ] 14-02-PLAN.md -- Orientation lock overlay, setTimeout workaround reverts, orientation smoke test
 
 ### Phase 15: Camera Follow + World Bounds
 **Goal**: The player spawns at world center, the camera follows with smooth lerp, and the player cannot travel outside the world boundary
@@ -162,7 +165,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 1-13. v1.0 UX Overhaul | v1.0 | see details | Complete | 2026-03-28 |
-| 14. Phaser 3 Migration + Landscape Foundation | v2.0 | 0/TBD | Not started | - |
+| 14. Phaser 3 Migration + Landscape Foundation | v2.0 | 0/2 | Planned | - |
 | 15. Camera Follow + World Bounds | v2.0 | 0/TBD | Not started | - |
 | 16. HUD Audit + Landscape Layout | v2.0 | 0/TBD | Not started | - |
 | 17. Parallax Starfield Background | v2.0 | 0/TBD | Not started | - |
