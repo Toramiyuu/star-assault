@@ -153,7 +153,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 - [x] **Phase 24: Shaders + Camera Effects** - Rexrainbow shaders (shockwave, outline, drop shadow, dissolve), camera vignette, bloom on big kills (completed 2026-03-28)
 - [x] **Phase 25: Particle System** - Death explosions, hit sparks, thrust trail, XP collection, bullet trails, totem ambient, boss warning rings, performance budget, particle textures (completed 2026-03-28)
 - [x] **Phase 26: Game Feel** - Screen shake, camera flash, hitstop/freeze frames, damage numbers, enemy knockback, boss camera integration (completed 2026-03-28)
-- [ ] **Phase 27: UI Polish + Ambient Atmosphere** - Kill combo counter, XP bar animation, health bar ghost, screen-edge indicators, ambient space nebula/debris
+- [x] **Phase 27: UI Polish + Ambient Atmosphere** - Kill combo counter, XP bar animation, health bar ghost, screen-edge indicators, ambient space nebula/debris (completed 2026-03-28)
 - [ ] **Phase 28: Totem UX Overhaul** - Activation radius circle, progress bar, gradual decay, Ludo totem art, activation celebration
 - [ ] **Phase 29: Minimap Overhaul + Boss Arena** - Fog of war, undiscovered totem markers, loot indicators, boss containment ring with boundary damage
 - [ ] **Phase 30: Final Polish + Performance** - Weapon power-up feedback, death animation with slow-mo, scene dissolve transitions, Craftpix enemy variety, 55+ FPS verification
@@ -232,7 +232,7 @@ Plans:
   3. The health bar shows a red ghost trail behind damage that fades over 500ms; below 25% HP, the health bar pulses and ties into the camera vignette — the player feels increasing urgency as health drops
   4. Red arrows at screen edges point toward the nearest 5-8 off-screen enemies; boss indicators are larger and gold/purple — the player always knows where threats are coming from
   5. Drifting semi-transparent nebula sprites float at the far parallax layer and small debris particles float at the mid layer — the space environment feels alive and atmospheric even when no enemies are present
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 Plans:
 - [ ] 27-01-PLAN.md — Kill combo counter + XP bar animation (UIPOL-01, UIPOL-02)
 - [ ] 27-02-PLAN.md — Health bar ghost + screen-edge indicators (UIPOL-03, UIPOL-04)
@@ -289,7 +289,7 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 24. Shaders + Camera Effects | 3/3 | Complete    | 2026-03-28 | - |
 | 25. Particle System | 3/3 | Complete    | 2026-03-28 | - |
 | 26. Game Feel | 2/2 | Complete    | 2026-03-28 | - |
-| 27. UI Polish + Ambient Atmosphere | 2/3 | In Progress|  | - |
+| 27. UI Polish + Ambient Atmosphere | 3/3 | Complete   | 2026-03-28 | - |
 | 28. Totem UX Overhaul | v2.1 | 0/TBD | Not started | - |
 | 29. Minimap Overhaul + Boss Arena | v2.1 | 0/TBD | Not started | - |
 | 30. Final Polish + Performance | v2.1 | 0/TBD | Not started | - |

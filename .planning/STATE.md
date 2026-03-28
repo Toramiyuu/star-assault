@@ -61,6 +61,7 @@ Progress: [██████░░░░] 62%
 | Phase 26 P02 | 2min | 2 tasks | 2 files |
 | Phase 27 P01 | 5min | 2 tasks | 6 files |
 | Phase 27 P03 | 4min | 2 tasks | 2 files |
+| Phase 27 P02 | 7min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -102,6 +103,8 @@ Recent decisions affecting current work:
 - [Phase 27]: CSS animation class pattern: add class, animationend listener removes class — prevents stale animation state
 - [Phase 27]: Ambient Image sprites use setScrollFactor(PARALLAX.FAR/MID) — works fine unlike TileSprites (Phaser #6128)
 - [Phase 27]: 17 total ambient sprites (5 nebulae + 12 debris) under 20-sprite performance budget; additive blend for nebulae
+- [Phase 27]: Ghost bar drawn BEFORE current HP fill — red trail shows behind green bar
+- [Phase 27]: EdgeIndicatorManager: single Graphics redraw per frame, 8 max arrows, 1.5x viewport range
 
 ### Pending Todos
 

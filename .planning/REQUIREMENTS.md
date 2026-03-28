@@ -118,8 +118,8 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 
 - [x] **UIPOL-01**: Kill combo counter: tracks kills within 1s, displays x2/x3/etc, color escalates (white→yellow→orange→red at x20+), scale-bounce on increment, resets after 1.5s
 - [x] **UIPOL-02**: XP bar tween animation (200ms Power2 ease, not instant); level-up flash + scale-bounce + particle burst
-- [ ] **UIPOL-03**: Health bar damage ghost (red trail showing previous HP, fades 500ms); low HP pulse + vignette tie-in
-- [ ] **UIPOL-04**: Screen-edge enemy indicators: red arrows for nearest 5-8 off-screen enemies, boss indicator larger + gold/purple
+- [x] **UIPOL-03**: Health bar damage ghost (red trail showing previous HP, fades 500ms); low HP pulse + vignette tie-in
+- [x] **UIPOL-04**: Screen-edge enemy indicators: red arrows for nearest 5-8 off-screen enemies, boss indicator larger + gold/purple
 
 ### Totem UX Overhaul
 
@@ -260,8 +260,8 @@ Deferred beyond v2.1:
 | FEEL-06 | Phase 26 | Complete |
 | UIPOL-01 | Phase 27 | Complete |
 | UIPOL-02 | Phase 27 | Complete |
-| UIPOL-03 | Phase 27 | Pending |
-| UIPOL-04 | Phase 27 | Pending |
+| UIPOL-03 | Phase 27 | Complete |
+| UIPOL-04 | Phase 27 | Complete |
 | ART-04 | Phase 27 | Complete |
 | TOTEM-10 | Phase 28 | Pending |
 | TOTEM-11 | Phase 28 | Pending |
