@@ -25,10 +25,10 @@ Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 
 ### Open World
 
-- [ ] **WORLD-01**: World bounds set to 19200x10800 with physics bounds
-- [ ] **WORLD-02**: Player starts at world center (9600, 5400)
-- [ ] **WORLD-03**: Center-lock camera follows player with smooth lerp (0.08)
-- [ ] **WORLD-04**: Camera bounds match world bounds
+- [x] **WORLD-01**: World bounds set to 19200x10800 with physics bounds
+- [x] **WORLD-02**: Player starts at world center (9600, 5400)
+- [x] **WORLD-03**: Center-lock camera follows player with smooth lerp (0.08)
+- [x] **WORLD-04**: Camera bounds match world bounds
 - [ ] **WORLD-05**: Enemies spawn in world-space ring outside camera viewport
 - [ ] **WORLD-06**: Enemy spawn uses camera.worldView (adapts to zoom changes)
 
@@ -125,10 +125,10 @@ Deferred to v2.1 (Phase B — Visual Polish & Effects):
 | LAND-03 | Phase 16 | Pending |
 | LAND-04 | Phase 16 | Pending |
 | LAND-05 | Phase 16 | Pending |
-| WORLD-01 | Phase 15 | Pending |
-| WORLD-02 | Phase 15 | Pending |
-| WORLD-03 | Phase 15 | Pending |
-| WORLD-04 | Phase 15 | Pending |
+| WORLD-01 | Phase 15 | Complete |
+| WORLD-02 | Phase 15 | Complete |
+| WORLD-03 | Phase 15 | Complete |
+| WORLD-04 | Phase 15 | Complete |
 | WORLD-05 | Phase 18 | Pending |
 | WORLD-06 | Phase 18 | Pending |
 | BG-01 | Phase 17 | Pending |

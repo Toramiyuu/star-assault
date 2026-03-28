@@ -8,7 +8,7 @@ progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 2
-  completed_plans: 2
+  completed_plans: 3
 ---
 
 # Project State
@@ -18,29 +18,30 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-28)
 
 **Core value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
-**Current focus:** Phase 14 — Phaser 3 Migration + Landscape Foundation
+**Current focus:** Phase 15 — Camera Follow + World Bounds
 
 ## Current Position
 
-Phase: 14 of 22 (Phaser 3 Migration + Landscape Foundation) -- COMPLETE
-Plan: 2 of 2 (all plans complete)
-Status: Phase 14 complete
-Last activity: 2026-03-28 — Completed 14-02-PLAN.md (Orientation lock + setTimeout reversion)
+Phase: 15 of 22 (Camera Follow + World Bounds)
+Plan: 1 of 2
+Status: Executing Phase 15
+Last activity: 2026-03-28 — Completed 15-01-PLAN.md (World bounds + camera follow + player spawn)
 
-Progress: [██░░░░░░░░] 22% (2/9 plans completed)
+Progress: [███░░░░░░░] 33% (3/9 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2 (v2.0 milestone)
-- Average duration: 5.5min
-- Total execution time: 11min
+- Total plans completed: 3 (v2.0 milestone)
+- Average duration: 6min
+- Total execution time: 18min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 14 | 2/2 | 11min | 5.5min |
+| 15 | 1/2 | 7min | 7min |
 
 *Updated after each plan completion*
 
@@ -59,6 +60,9 @@ Progress: [██░░░░░░░░] 22% (2/9 plans completed)
 
 - Orientation lock: CSS media query overlay (portrait+mobile) + best-effort lockOrientation API call
 - All Phaser 4 setTimeout workarounds reverted to scene.time.delayedCall() — proper scene lifecycle integration
+- WORLD constant coexists with GAME: GAME for viewport/HUD (1920x1080), WORLD for open-world (19200x10800)
+- Camera lerp 0.08 for smooth follow — not instant lock
+- Touch input uses p.worldX/p.worldY when camera follows player
 
 ### Pending Todos
 
@@ -74,5 +78,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 14-02-PLAN.md — Phase 14 fully complete (orientation lock + setTimeout reversion)
+Stopped at: Completed 15-01-PLAN.md (World bounds + camera follow + player spawn at world center)
 Resume file: None
