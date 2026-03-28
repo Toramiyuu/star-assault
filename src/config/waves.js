@@ -1,40 +1,44 @@
-// Enemy type base stats for horde-survival mode.
-// HP tuned for 3-shot-spread base gun at 10 damage/bullet:
-//   grunt: 20HP — dies to 1 direct salvo (all 3 bullets hit) or 2 single bullets
-//   zigzagger: 30HP — 2 salvos or ~3 bullets
-//   diver: 40HP — 2-3 salvos
-//   formation_leader: 80HP — shield absorbs first hit, then ~3-4 salvos
-//   bomber: 100HP — tanky, meant to reach player if not focused
+// Enemy HP tuned so L1 weapons can 1-2 shot grunts (Survivor.io early-game feel).
+// hpMultiplier on waves scales these up for late-game (×4.0 at wave 11).
+//   grunt: 10HP — 1-shot fodder from most L1 weapons
+//   zigzagger: 18HP — 1-2 hits
+//   diver: 22HP — 2 hits
+//   formation_leader: 35HP — tanky mini-elite, 3-4 hits
+//   bomber: 45HP — must be focused
+//   crimson: 25HP — 2-3 hits
+//   sentinel: 15HP — fast, fragile
 export const ENEMY_TYPES = {
+  // Survivor.io pacing: most enemies faster than player (180px/s base).
+  // Player can't outrun the horde — must fight through.
   grunt: {
     faction: 'ufo',
     sprites: ['cp_ufo_ship_01', 'cp_ufo_ship_02'],
-    speed: 90,
-    hp: 20,
+    speed: 170,           // slightly slower than player — basic fodder, catchable but not instant
+    hp: 10,
     fireRate: 3000,
     tint: null,
   },
   zigzagger: {
     faction: 'pirate',
     sprites: ['cp_pir_ship_01', 'cp_pir_ship_02'],
-    speed: 110,
-    hp: 30,
+    speed: 200,           // faster than player — flanking threat
+    hp: 18,
     fireRate: 5000,
     tint: 0x00ffff,
   },
   diver: {
     faction: 'pirate',
     sprites: ['cp_pir_ship_03', 'cp_pir_ship_04'],
-    speed: 200,
-    hp: 40,
+    speed: 320,           // much faster — lunging attack, real danger
+    hp: 22,
     fireRate: 9999,
     tint: 0xff4444,
   },
   formation_leader: {
     faction: 'enemy',
     sprites: ['cp_enem_ship_01', 'cp_enem_ship_02'],
-    speed: 70,
-    hp: 80,
+    speed: 140,           // slow but relentless — tanky wall
+    hp: 35,
     fireRate: 4500,
     tint: 0xffff00,
     shield: 2,
@@ -42,8 +46,8 @@ export const ENEMY_TYPES = {
   bomber: {
     faction: 'enemy',
     sprites: ['cp_enem_ship_03', 'cp_enem_ship_04'],
-    speed: 60,
-    hp: 100,
+    speed: 120,           // slow bomber — closing in is the threat
+    hp: 45,
     fireRate: 9999,
     tint: 0xff6600,
     shield: 2,
@@ -55,8 +59,8 @@ export const ENEMY_TYPES = {
   crimson: {
     faction: 'red',
     sprites: ['cp_red_ship_lv1', 'cp_red_ship_lv2', 'cp_red_ship_lv3'],
-    speed: 75,
-    hp: 60,
+    speed: 190,           // matches player — relentless pursuit
+    hp: 25,
     fireRate: 3500,
     tint: 0xff4444,
     shield: 1,
@@ -65,8 +69,8 @@ export const ENEMY_TYPES = {
   sentinel: {
     faction: 'gold',
     sprites: ['cp_gold_ship_lv1', 'cp_gold_ship_lv2', 'cp_gold_ship_lv3'],
-    speed: 150,
-    hp: 35,
+    speed: 260,           // fast flankers — can't be outrun
+    hp: 15,
     fireRate: 2500,
     tint: 0xffdd00,
   },
@@ -75,11 +79,11 @@ export const ENEMY_TYPES = {
 // ── Phase 7 wave structure constants ─────────────────────────────────────────
 export const WAVE_COUNT = 12;
 export const BOSS_WAVES = [4, 8, 12];
-export const SWARM_TRIGGER_MS = 30000;          // 30s into wave — SWARM INCOMING burst
+export const SWARM_TRIGGER_MS = 20000;          // 20s into wave — SWARM INCOMING burst (earlier = more horde feel)
 export const CRESCENDO_START_MS = 50000;       // 50s into 75s wave
 export const CRESCENDO_SPAWN_MULTIPLIER = 0.5; // halve the spawnInterval at crescendo
-export const CLEAR_PAUSE_MS = 2500;            // between-wave pause duration
-export const ANNOUNCE_DURATION_MS = 2000;      // Wave X text display time
+export const CLEAR_PAUSE_MS = 0;               // Survivor.io: seamless, no pause
+export const ANNOUNCE_DURATION_MS = 0;         // Survivor.io: no wave announcements
 
 // ── 12-wave arc config ────────────────────────────────────────────────────────
 // Normal wave shape:
@@ -89,93 +93,141 @@ export const ANNOUNCE_DURATION_MS = 2000;      // Wave X text display time
 // Boss wave shape:
 //   waveNum, boss (key string), duration: 0, enemies: []
 
-// Spawn density targets (Phase 14 density pass):
-//   Wave 1 goal: 4-5 enemies — player has 1 weapon at L1, needs some breathing room
-//   Wave 11 goal: ~50+ enemies, screen constantly full (player has 4-5 weapons by now)
+// Spawn density targets (Survivor.io parity):
+//   Minute 0-1: 3-5 enemies, very gentle, grunts only
+//   Minute 1-2: 8-15, zigzaggers trickle in
+//   Minute 2-3: 15-25, divers appear, density building
+//   Minute 3-4: 25-40, first elite types, horde feel
+//   Minute 5: boss + enemies keep spawning (no clear-all)
+//   Late game: 80-150+ enemies, screen is a sea of ships
+//
+//   minAliveStart → minAlive interpolates over wave duration.
+//   spawnInterval also tightens over the wave (×1.5 at start → ×1.0 at end).
+//
+//   Boss waves are 1v1: duration 0, no enemy spawns. Clear all mobs first.
 export const WAVE_CONFIGS = [
-  // ── Wave 1: Grunts only — gentle start ─────────────────────────────────────
+  // ── Wave 1: Grunts only — quick intro (0:00–0:45) ────────────────────────
+  // Survivor.io pacing: surrounded from the start, never safe
   {
     waveNum: 1,
-    duration: 75000,
-    spawnInterval: 2500,
-    minAlive: 4,
+    duration: 45000,
+    spawnInterval: 600,       // doubled spawn rate — horde feel from wave 1
+    minAliveStart: 10,        // start surrounded
+    minAlive: 20,             // always 20+ enemies pressing in
     hpMultiplier: 1.0,
     contactRusherRatio: 0.0,
     enemies: [
       { type: 'grunt', weight: 1 },
     ],
   },
-  // ── Wave 2: Grunts — more pressure ────────────────────────────────────────
+  // ── Wave 2: + Zigzaggers (0:45–1:30) ────────────────────────────────────
+  // Dogs equivalent — faster enemy type, moderate density
   {
     waveNum: 2,
-    duration: 75000,
-    spawnInterval: 2000,
-    minAlive: 7,
+    duration: 45000,
+    spawnInterval: 500,
+    minAliveStart: 15,
+    minAlive: 30,
     hpMultiplier: 1.1,
     contactRusherRatio: 0.0,
     enemies: [
-      { type: 'grunt', weight: 1 },
+      { type: 'grunt', weight: 4 },
+      { type: 'zigzagger', weight: 1 },
     ],
   },
-  // ── Wave 3: + Zigzaggers ──────────────────────────────────────────────────
+  // ── Wave 3: + Divers — density ramp (2:30–3:45) ──────────────────────────
+  // First real pressure wave — screen starts feeling busy
   {
     waveNum: 3,
     duration: 75000,
-    spawnInterval: 1600,
-    minAlive: 12,
-    hpMultiplier: 1.2,
+    spawnInterval: 650,
+    minAliveStart: 15,
+    minAlive: 35,
+    hpMultiplier: 1.3,
+    contactRusherRatio: 0.05,
+    enemies: [
+      { type: 'grunt', weight: 4 },
+      { type: 'zigzagger', weight: 2 },
+      { type: 'diver', weight: 1 },
+    ],
+  },
+  // ── Wave 4: BOSS 1 — 1v1 (clear all enemies first) ────────────────────────
+  {
+    waveNum: 4,
+    boss: 'boss_01',
+    bossHP: 800,
+    duration: 0,
+    enemies: [],
+  },
+  // ── Wave 5: + Formation Leaders — gentler post-boss ramp ─────────────────
+  // Eased: slower spawn, fewer minAlive, lower HP mult, divers/leaders less common
+  {
+    waveNum: 5,
+    duration: 75000,
+    spawnInterval: 750,
+    minAliveStart: 12,
+    minAlive: 30,
+    hpMultiplier: 1.3,
+    contactRusherRatio: 0.05,
+    enemies: [
+      { type: 'grunt', weight: 5 },
+      { type: 'zigzagger', weight: 2 },
+      { type: 'diver', weight: 1 },
+      { type: 'formation_leader', weight: 1 },
+    ],
+  },
+  // ── Wave 6: + Crimson faction — horde density (eased slightly) ───────────
+  {
+    waveNum: 6,
+    duration: 75000,
+    spawnInterval: 550,
+    minAliveStart: 20,
+    minAlive: 45,
+    hpMultiplier: 1.6,
     contactRusherRatio: 0.1,
     enemies: [
       { type: 'grunt', weight: 3 },
       { type: 'zigzagger', weight: 2 },
-    ],
-  },
-  // ── Wave 4: boss_01 (Area Boss 1) ─────────────────────────────────────────
-  {
-    waveNum: 4,
-    boss: 'boss_01',
-    bossHP: 800,   // Matches AreaBoss._getConfig() maxHP for boss_01
-    duration: 0,
-    enemies: [],
-  },
-  // ── Wave 5: + Divers ──────────────────────────────────────────────────────
-  {
-    waveNum: 5,
-    duration: 75000,
-    spawnInterval: 1400,
-    minAlive: 18,
-    hpMultiplier: 1.5,
-    contactRusherRatio: 0.15,
-    enemies: [
-      { type: 'grunt', weight: 3 },
-      { type: 'zigzagger', weight: 2 },
       { type: 'diver', weight: 2 },
-    ],
-  },
-  // ── Wave 6: + Formation Leaders ───────────────────────────────────────────
-  {
-    waveNum: 6,
-    duration: 75000,
-    spawnInterval: 1100,
-    minAlive: 24,
-    hpMultiplier: 2.0,
-    contactRusherRatio: 0.2,
-    enemies: [
-      { type: 'grunt', weight: 3 },
-      { type: 'zigzagger', weight: 2 },
-      { type: 'diver', weight: 2 },
-      { type: 'formation_leader', weight: 2 },
+      { type: 'formation_leader', weight: 1 },
       { type: 'crimson', weight: 2 },
     ],
   },
-  // ── Wave 7: + Bombers — all 5 types ──────────────────────────────────────
+  // ── Wave 7: + Bombers — all core types, true horde ───────────────────────
   {
     waveNum: 7,
     duration: 75000,
-    spawnInterval: 900,
-    minAlive: 30,
-    hpMultiplier: 2.5,
+    spawnInterval: 300,
+    minAliveStart: 40,
+    minAlive: 80,
+    hpMultiplier: 2.2,
     contactRusherRatio: 0.2,
+    enemies: [
+      { type: 'grunt', weight: 2 },
+      { type: 'zigzagger', weight: 2 },
+      { type: 'diver', weight: 2 },
+      { type: 'formation_leader', weight: 2 },
+      { type: 'bomber', weight: 1 },
+      { type: 'crimson', weight: 2 },
+    ],
+  },
+  // ── Wave 8: BOSS 2 — 1v1 (clear all enemies first) ───────────────────────
+  {
+    waveNum: 8,
+    boss: 'boss_02',
+    bossHP: 1500,
+    duration: 0,
+    enemies: [],
+  },
+  // ── Wave 9: + Sentinels — full roster, density ramp ──────────────────────
+  {
+    waveNum: 9,
+    duration: 75000,
+    spawnInterval: 250,
+    minAliveStart: 50,
+    minAlive: 100,
+    hpMultiplier: 2.8,
+    contactRusherRatio: 0.25,
     enemies: [
       { type: 'grunt', weight: 2 },
       { type: 'zigzagger', weight: 2 },
@@ -183,59 +235,36 @@ export const WAVE_CONFIGS = [
       { type: 'formation_leader', weight: 2 },
       { type: 'bomber', weight: 2 },
       { type: 'crimson', weight: 2 },
-    ],
-  },
-  // ── Wave 8: boss_02 (Area Boss 2) ─────────────────────────────────────────
-  {
-    waveNum: 8,
-    boss: 'boss_02',
-    bossHP: 1500,  // Matches AreaBoss._getConfig() maxHP for boss_02
-    duration: 0,
-    enemies: [],
-  },
-  // ── Wave 9: Leader + Bomber heavy ─────────────────────────────────────────
-  {
-    waveNum: 9,
-    duration: 75000,
-    spawnInterval: 650,
-    minAlive: 35,
-    hpMultiplier: 3.0,
-    contactRusherRatio: 0.25,
-    enemies: [
-      { type: 'grunt', weight: 2 },
-      { type: 'zigzagger', weight: 2 },
-      { type: 'diver', weight: 2 },
-      { type: 'formation_leader', weight: 3 },
-      { type: 'bomber', weight: 3 },
-      { type: 'crimson', weight: 2 },
       { type: 'sentinel', weight: 2 },
     ],
   },
-  // ── Wave 10 ────────────────────────────────────────────────────────────────
+  // ── Wave 10: Peak horde ───────────────────────────────────────────────────
   {
     waveNum: 10,
     duration: 75000,
-    spawnInterval: 500,
-    minAlive: 40,
-    hpMultiplier: 3.5,
+    spawnInterval: 200,
+    minAliveStart: 60,
+    minAlive: 120,
+    hpMultiplier: 3.2,
     contactRusherRatio: 0.25,
     enemies: [
       { type: 'grunt', weight: 2 },
       { type: 'zigzagger', weight: 2 },
       { type: 'diver', weight: 2 },
       { type: 'formation_leader', weight: 3 },
-      { type: 'bomber', weight: 3 },
+      { type: 'bomber', weight: 2 },
       { type: 'crimson', weight: 2 },
       { type: 'sentinel', weight: 2 },
     ],
   },
-  // ── Wave 11: Max density ──────────────────────────────────────────────────
+  // ── Wave 11: Max density — sea of enemies ─────────────────────────────────
   {
     waveNum: 11,
     duration: 75000,
-    spawnInterval: 400,
-    minAlive: 50,
-    hpMultiplier: 4.0,
+    spawnInterval: 180,
+    minAliveStart: 80,
+    minAlive: 150,
+    hpMultiplier: 3.8,
     contactRusherRatio: 0.3,
     enemies: [
       { type: 'grunt', weight: 2 },
@@ -247,11 +276,11 @@ export const WAVE_CONFIGS = [
       { type: 'sentinel', weight: 3 },
     ],
   },
-  // ── Wave 12: boss_aax (Final Boss Alex) ───────────────────────────────────
+  // ── Wave 12: FINAL BOSS — 1v1 (clear all enemies first) ────────────────
   {
     waveNum: 12,
     boss: 'boss_aax',
-    bossHP: 3000,  // Fix: AAXBoss was spawning with 0 HP (config.bossHP || 0 in WaveManager)
+    bossHP: 3000,
     duration: 0,
     enemies: [],
   },

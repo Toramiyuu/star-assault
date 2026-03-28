@@ -75,11 +75,13 @@ export function updateExhaust(scene, delta) {
     scene.exhaust.setTexture(`cp_player_exh_${scene.exhaustFrame}`);
   }
   // Exhaust trails behind the ship — rotates with the ship
+  // Ship faces UP at rotation=0. "Behind" is the opposite direction.
+  // Behind vector: (-sin(rot), cos(rot)) places exhaust below ship when rot=0,
+  // left of ship when rot=PI/2, etc.
   const exhOffset = 45 * (scene.player.scale / 0.1);
   const rot = scene.player.rotation;
-  // Offset in the direction opposite to the ship's facing (behind it)
   scene.exhaust.setPosition(
-    scene.player.x + Math.sin(rot) * exhOffset,
+    scene.player.x - Math.sin(rot) * exhOffset,
     scene.player.y + Math.cos(rot) * exhOffset,
   );
   scene.exhaust.setScale(scene.player.scale * 0.8);
