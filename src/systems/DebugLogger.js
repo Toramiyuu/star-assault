@@ -259,21 +259,59 @@ class DebugLogger {
   // ── Summary & export (DIAG-04) ────────────────────────────────────────────
 
   /**
-   * Compute a summary of entries by category.
+   * Compute a summary of entries by category, including FPS statistics
+   * derived from PERF entries (avgFps, minFps, maxFps, peakEnemyCount).
+   *
+   * The FPS fields are used by the performance audit (POLISH-04) to verify
+   * the game maintains 55+ FPS with 100+ enemies on screen.
    */
   _getSummary() {
     const counts = {};
     for (const cat of CATEGORIES) {
       counts[cat.toLowerCase()] = 0;
     }
+
+    // Collect FPS samples and peak enemy count from PERF entries
+    const fpsSamples = [];
+    let peakEnemyCount = 0;
+
     for (const entry of this._entries) {
       const key = entry.cat.toLowerCase();
       if (counts[key] !== undefined) counts[key]++;
+
+      // Extract FPS and enemy count from PERF context
+      if (entry.cat === 'PERF' && entry.ctx) {
+        const fps = entry.ctx.fps;
+        if (typeof fps === 'number' && fps > 0) {
+          fpsSamples.push(fps);
+        }
+        const enemies = entry.ctx.enemyCount;
+        if (typeof enemies === 'number' && enemies > peakEnemyCount) {
+          peakEnemyCount = enemies;
+        }
+      }
     }
+
+    // Compute FPS statistics (avgFps, minFps, maxFps)
+    let avgFps = 0;
+    let minFps = 0;
+    let maxFps = 0;
+    if (fpsSamples.length > 0) {
+      const sum = fpsSamples.reduce((a, b) => a + b, 0);
+      avgFps = Math.round(sum / fpsSamples.length);
+      minFps = Math.min(...fpsSamples);
+      maxFps = Math.max(...fpsSamples);
+    }
+
     return {
       ...counts,
       totalEntries: this._entries.length,
       sessionDuration: Date.now() - this._startTime,
+      avgFps,
+      minFps,
+      maxFps,
+      peakEnemyCount,
+      fpsSampleCount: fpsSamples.length,
     };
   }
 

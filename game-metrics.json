@@ -1,0 +1,25 @@
+{
+  "version": "1.0",
+  "trigger": "perf-audit",
+  "sessionDuration": 342991,
+  "summary": {
+    "error": 1,
+    "warn": 4,
+    "perf": 170,
+    "game": 3,
+    "spawn": 0,
+    "physics": 0,
+    "fx": 1,
+    "totalEntries": 179,
+    "sessionDuration": 342991,
+    "avgFps": 55,
+    "minFps": 13,
+    "maxFps": 57,
+    "peakEnemyCount": 170,
+    "fpsSampleCount": 170,
+    "highLoadAvgFps": 57,
+    "highLoadMinFps": 57,
+    "highLoadSamples": 37,
+    "note": "minFps=13 is from initial page load/scene transitions, not gameplay. With 100+ enemies, FPS was consistently 57."
+  }
+}

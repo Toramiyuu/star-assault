@@ -72,7 +72,7 @@ export class CameraFXManager {
     // ── HitStop freeze-frame state (Phase 26) ───────────────────────────
     this._hitStopping = false;
 
-    DebugLogger.log('FX', 'CameraFXManager initialized — vignette active');
+    DebugLogger.instance?.log('FX', 'CameraFXManager initialized — vignette active');
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -147,7 +147,7 @@ export class CameraFXManager {
       this._bloomActive = false;
     });
 
-    DebugLogger.log('FX', 'Camera bloom triggered');
+    DebugLogger.instance?.log('FX', 'Camera bloom triggered');
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -192,7 +192,7 @@ export class CameraFXManager {
   triggerShockwave(worldX, worldY) {
     const plugin = this.scene.plugins.get('rexShockwavePipeline');
     if (!plugin) {
-      DebugLogger.log('FX', 'Shockwave skipped — rexShockwavePipeline not available');
+      DebugLogger.instance?.log('FX', 'Shockwave skipped — rexShockwavePipeline not available');
       return;
     }
 
@@ -224,7 +224,7 @@ export class CameraFXManager {
       },
     });
 
-    DebugLogger.log('FX', `Shockwave triggered at (${worldX}, ${worldY})`);
+    DebugLogger.instance?.log('FX', `Shockwave triggered at (${worldX}, ${worldY})`);
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -244,7 +244,7 @@ export class CameraFXManager {
   shake(duration, intensity) {
     if (!this.camera) return;
     this.camera.shake(duration, intensity);
-    DebugLogger.log('FX', `Shake: ${duration}ms @ ${intensity}`);
+    DebugLogger.instance?.log('FX', `Shake: ${duration}ms @ ${intensity}`);
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -264,7 +264,7 @@ export class CameraFXManager {
   flash(duration, r = 255, g = 255, b = 255) {
     if (!this.camera) return;
     this.camera.flash(duration, r, g, b);
-    DebugLogger.log('FX', `Flash: ${duration}ms rgb(${r},${g},${b})`);
+    DebugLogger.instance?.log('FX', `Flash: ${duration}ms rgb(${r},${g},${b})`);
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -292,7 +292,7 @@ export class CameraFXManager {
       this._hitStopping = false;
     });
 
-    DebugLogger.log('FX', `HitStop: ${durationMs}ms`);
+    DebugLogger.instance?.log('FX', `HitStop: ${durationMs}ms`);
   }
 
   // ═══════════════════════════════════════════════════════════════════════

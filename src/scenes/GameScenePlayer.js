@@ -148,7 +148,8 @@ export function updateExhaust(scene, delta) {
       // Moving: particles exhaust opposite to movement, more frequent
       const moveAngle = Math.atan2(dy, dx) * (180 / Math.PI);
       const exhaustAngle = moveAngle + 180; // Opposite to movement
-      scene._thrustEmitter.setParticleAngle({ min: exhaustAngle - 15, max: exhaustAngle + 15 });
+      // Phaser 3.90: setAngle() sets particle emission angle (not setParticleAngle)
+      scene._thrustEmitter.setAngle({ min: exhaustAngle - 15, max: exhaustAngle + 15 });
       scene._thrustEmitter.setPosition(
         scene.player.x - (dx / speed) * exhOffset,
         scene.player.y - (dy / speed) * exhOffset,
@@ -161,7 +162,7 @@ export function updateExhaust(scene, delta) {
         scene.player.x - Math.sin(rot) * exhOffset,
         scene.player.y + Math.cos(rot) * exhOffset,
       );
-      scene._thrustEmitter.setParticleAngle({ min: 80, max: 100 });
+      scene._thrustEmitter.setAngle({ min: 80, max: 100 });
       scene._thrustEmitter.setFrequency(100);
       scene._thrustEmitter.setQuantity(1);
     }
