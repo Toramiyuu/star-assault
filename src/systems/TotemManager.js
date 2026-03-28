@@ -390,7 +390,7 @@ export class TotemManager {
     const { x, y, state, pulsePhase } = totem;
 
     if (state === TotemState.DORMANT) {
-      // Grey, no animation — visually signals "already used"
+      // Grey, no animation — visually signals "already used". No radius circle.
       this.gfx.fillStyle(TOTEM.DORMANT_COLOR, 0.4);
       this.gfx.fillCircle(x, y, 20);
       this.gfx.fillStyle(0x666666, 0.3);
@@ -413,6 +413,23 @@ export class TotemManager {
     const pulse = 0.5 + 0.5 * Math.sin(time * 0.003 + pulsePhase);
     const color = state === TotemState.ACTIVATING ? TOTEM.ACTIVATING_COLOR : TOTEM.READY_COLOR;
 
+    // ── Radius circle (drawn FIRST so it renders behind the totem glow) ──
+    // Semi-transparent ground-plane area indicating activation range
+    const circleAlpha = state === TotemState.ACTIVATING
+      ? TOTEM.RADIUS_CIRCLE_ALPHA * (0.8 + 0.2 * pulse)  // pulse during activation
+      : TOTEM.RADIUS_CIRCLE_ALPHA;
+    this.gfx.fillStyle(color, circleAlpha);
+    this.gfx.fillCircle(x, y, TOTEM.ACTIVATION_RANGE);
+
+    // Stroke ring at the edge — defines boundary clearly
+    const strokeAlpha = state === TotemState.ACTIVATING
+      ? TOTEM.RADIUS_CIRCLE_STROKE_ALPHA * (0.8 + 0.2 * pulse)
+      : TOTEM.RADIUS_CIRCLE_STROKE_ALPHA;
+    this.gfx.lineStyle(TOTEM.RADIUS_CIRCLE_STROKE_WIDTH, color, strokeAlpha);
+    this.gfx.strokeCircle(x, y, TOTEM.ACTIVATION_RANGE);
+
+    // ── Concentric glow circles (drawn on top of radius circle) ──
+
     // Outer glow ring (visible from distance)
     this.gfx.fillStyle(color, 0.08 * pulse);
     this.gfx.fillCircle(x, y, TOTEM.OUTER_GLOW_RADIUS);
@@ -429,7 +446,7 @@ export class TotemManager {
     this.gfx.fillStyle(0xffffff, 0.7);
     this.gfx.fillCircle(x, y, TOTEM.CENTER_RADIUS);
 
-    // Progress bar during ACTIVATING state
+    // ── Progress bar during ACTIVATING state ──
     if (state === TotemState.ACTIVATING) {
       const barX = x - TOTEM.PROGRESS_BAR_WIDTH / 2;
       const barY = y + TOTEM.PROGRESS_BAR_OFFSET_Y;
@@ -439,8 +456,13 @@ export class TotemManager {
       this.progressGfx.fillStyle(0x000000, 0.5);
       this.progressGfx.fillRect(barX, barY, TOTEM.PROGRESS_BAR_WIDTH, TOTEM.PROGRESS_BAR_HEIGHT);
 
-      // Fill proportional to activation progress
-      this.progressGfx.fillStyle(TOTEM.ACTIVATING_COLOR, 0.9);
+      // Border outline — subtle white frame for readability
+      this.progressGfx.lineStyle(1, 0xffffff, 0.3);
+      this.progressGfx.strokeRect(barX, barY, TOTEM.PROGRESS_BAR_WIDTH, TOTEM.PROGRESS_BAR_HEIGHT);
+
+      // Fill color: red-orange during decay to signal "losing progress", else activating color
+      const barColor = totem._decaying ? TOTEM.DECAY_COLOR : TOTEM.ACTIVATING_COLOR;
+      this.progressGfx.fillStyle(barColor, 0.9);
       this.progressGfx.fillRect(barX, barY,
         TOTEM.PROGRESS_BAR_WIDTH * Math.min(progress, 1), TOTEM.PROGRESS_BAR_HEIGHT);
     }
