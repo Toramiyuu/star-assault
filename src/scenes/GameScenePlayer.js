@@ -608,7 +608,18 @@ export function triggerVictory(scene) {
 }
 
 export function playerDeath(scene) {
-  // Phase 26: lethal hitStop freeze — dramatic pause before death sequence (FEEL-03)
+  // ═══════════════════════════════════════════════════════════════════════════
+  //  POLISH-02: Cinematic death sequence — 6-stage dramatic chain
+  //
+  //  Stage 1: HitStop 120ms           (existing — FEEL-03)
+  //  Stage 2: Large particle burst    (35+ particles, fiery explosion)
+  //  Stage 3: Heavy screen shake      (existing — BOSS_DEATH preset)
+  //  Stage 4: Shockwave ring          (expanding distortion from death pos)
+  //  Stage 5: Slow-motion 1s          (0.3x timescale, dramatic pause)
+  //  Stage 6: Fade to black → Results (800ms fade, then dissolve transition)
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  // Stage 1: Lethal hitStop freeze — dramatic pause before death FX
   scene.cameraFX?.hitStop(CameraFXManager.HITSTOP.PLAYER_LETHAL);
 
   scene.isGameOver = true;
@@ -619,6 +630,8 @@ export function playerDeath(scene) {
 
   scene.audio?.playPlayerDeath?.();
   scene.voice?.fireChatter('player_killed');
+
+  // ── Cleanup: hide player, disable physics, stop damage-state effects ───
   scene.player.setVisible(false);
   scene.player.body.enable = false;
   scene.exhaust.setVisible(false);
@@ -631,7 +644,6 @@ export function playerDeath(scene) {
     scene._smokeEmitter.destroy();
     scene._smokeEmitter = null;
   }
-  // PART-03: Destroy thrust trail emitter on death
   if (scene._thrustEmitter) {
     scene._thrustEmitter.destroy();
     scene._thrustEmitter = null;
@@ -642,24 +654,56 @@ export function playerDeath(scene) {
   }
   scene.audio.stopMusic();
   scene.scoreManager.waveReached = scene.waveManager.currentWave;
-  scene.explosions.play(
-    scene.player.x,
-    scene.player.y,
-    "cp_player_expl",
-    9,
-    0.20,
-  );
-  // Phase 26: dramatic death shake — strongest preset (FEEL-01)
+
+  // Cache death position — player sprite is hidden but coords still valid
+  const deathX = scene.player.x;
+  const deathY = scene.player.y;
+
+  // Stage 2: Large particle explosion — 35-particle fiery death burst
+  scene.particles?.burst(deathX, deathY, {
+    count: 35,
+    speed: { min: 80, max: 300 },
+    lifespan: { min: 400, max: 800 },
+    scale: { start: 0.5, end: 0 },
+    tint: [0xff4400, 0xff8800, 0xffcc00, 0xffffff],
+  });
+
+  // Existing spritesheet explosion — keep both for layered visual richness
+  scene.explosions.play(deathX, deathY, "cp_player_expl", 9, 0.20);
+
+  // Stage 3: Heavy screen shake — strongest preset (FEEL-01)
   scene.cameraFX?.shake(
     CameraFXManager.SHAKE.BOSS_DEATH.duration,
     CameraFXManager.SHAKE.BOSS_DEATH.intensity,
   );
-  scene.time.delayedCall(2000, () => {
-    const breakdown = scene.scoreManager.getBreakdown();
-    SceneTransitionManager.dissolveToScene(scene, "Results", {
-      breakdown,
-      seed: scene.registry.get("seed"),
-      loadout: scene.upgradeManager?.getLoadout?.() ?? null,
+
+  // Stage 4: Shockwave ring distortion from death position
+  scene.cameraFX?.triggerShockwave(deathX, deathY);
+
+  // Stage 5 & 6: Slow-mo + fade — delayed to let hitStop finish at normal speed.
+  // HitStop is 120ms; wait 150ms to ensure it completes before altering timeScale.
+  scene.time.delayedCall(150, () => {
+    // Enter slow-motion: 0.3x game speed for dramatic effect
+    scene.time.timeScale = 0.3;
+    // Phaser 3 physics timescale is inverse — 1/0.3 makes physics match game time
+    scene.physics.world.timeScale = 1 / 0.3;
+
+    // After 1 game-second (respects timeScale → ~3.3 real seconds), restore and fade
+    scene.time.delayedCall(1000, () => {
+      // Restore normal time
+      scene.time.timeScale = 1;
+      scene.physics.world.timeScale = 1;
+
+      // Stage 6: Fade to black, then transition to Results
+      scene.cameras.main.fadeOut(800, 0, 0, 0);
+      scene.cameras.main.once('camerafadeoutcomplete', () => {
+        const breakdown = scene.scoreManager.getBreakdown();
+        SceneTransitionManager.dissolveToScene(scene, "Results", {
+          breakdown,
+          seed: scene.registry.get("seed"),
+          loadout: scene.upgradeManager?.getLoadout?.() ?? null,
+        });
+      });
     });
   });
 }
