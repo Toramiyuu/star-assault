@@ -239,7 +239,33 @@ export function handleInput(scene, delta) {
     return;
   }
   const speed = (scene.playerSpeed || 300) * delta / 1000;
-  if (scene.touchTarget) {
+
+  // Phase 16-03: Joystick-driven movement on mobile — analog proportional input
+  // When joystick is active, it replaces tap-to-move entirely. Desktop input unchanged.
+  let joystickMoveX = 0, joystickMoveY = 0;
+  let joystickActive = false;
+
+  if (scene.isMobile && scene.joystick) {
+    const forceX = scene.joystick.forceX || 0;
+    const forceY = scene.joystick.forceY || 0;
+    const force = scene.joystick.force || 0;
+
+    if (force > 0) {
+      joystickActive = true;
+      // Normalize force: 0..1 range proportional to joystick radius
+      const normalizedForce = Math.min(force / (scene.joystick.radius || 100), 1);
+      const moveSpeed = speed * normalizedForce;
+      const dirX = forceX / force;
+      const dirY = forceY / force;
+      scene.player.x += dirX * moveSpeed;
+      scene.player.y += dirY * moveSpeed;
+      joystickMoveX = dirX;
+      joystickMoveY = dirY;
+    }
+  }
+
+  // Desktop / non-joystick: legacy tap-to-move (disabled on mobile when joystick exists)
+  if (!joystickActive && scene.touchTarget) {
     const dx = scene.touchTarget.x - scene.player.x;
     const dy = scene.touchTarget.y - 60 - scene.player.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
@@ -249,6 +275,8 @@ export function handleInput(scene, delta) {
       scene.player.y += (dy / dist) * ms;
     }
   }
+
+  // Desktop keyboard input (WASD / arrows) — always available
   let kbX = 0,
     kbY = 0;
   if (scene.cursors.left.isDown || scene.wasd.left.isDown) kbX = -1;
@@ -260,16 +288,20 @@ export function handleInput(scene, delta) {
     scene.player.x += (kbX / len) * speed;
     scene.player.y += (kbY / len) * speed;
   }
+
   // Clamp to world bounds, not viewport — Phase 15 (Pitfall 4 fix)
   scene.player.x = clamp(scene.player.x, 40, WORLD.WIDTH - 40);
   scene.player.y = clamp(scene.player.y, 40, WORLD.HEIGHT - 40);
 
   // Phase 13-03: update facingAngle for directional weapons (W10-W15, etc.)
-  // Keyboard input takes priority; fall back to touch direction; keep last-known when stationary
+  // Priority: keyboard > joystick > tap-to-move > keep last-known
   let moveX = 0, moveY = 0;
   if (kbX !== 0 || kbY !== 0) {
     moveX = kbX;
     moveY = kbY;
+  } else if (joystickActive) {
+    moveX = joystickMoveX;
+    moveY = joystickMoveY;
   } else if (scene.touchTarget) {
     const tdx = scene.touchTarget.x - scene.player.x;
     const tdy = scene.touchTarget.y - 60 - scene.player.y;
@@ -288,6 +320,9 @@ export function handleInput(scene, delta) {
   let targetBank = 0;
   if (kbX !== 0) {
     targetBank = BANK_MAX * Math.sign(kbX);
+  } else if (joystickActive) {
+    // Bank based on joystick horizontal direction
+    if (Math.abs(joystickMoveX) > 0.1) targetBank = BANK_MAX * Math.sign(joystickMoveX);
   } else if (scene.touchTarget) {
     const dxTouch = scene.touchTarget.x - scene.player.x;
     if (Math.abs(dxTouch) > 10) targetBank = BANK_MAX * Math.sign(dxTouch);

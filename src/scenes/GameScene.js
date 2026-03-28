@@ -149,6 +149,15 @@ export class GameScene extends Scene {
     setupCollisions(this);
     this.enemyHPBars = this.add.graphics().setDepth(50);
 
+    // Phase 16-03: VirtualJoystick for mobile landscape touch input
+    // Positioned in left third of screen — Survivor.io convention for VS-style games
+    this.isMobile = !!(this.sys.game.device.input.touch);
+    if (this.isMobile) {
+      this._createVirtualJoystick();
+    } else {
+      this.joystick = null;
+    }
+
     if (this.devMode) {
       this.godMode = true;
       this.add
@@ -237,6 +246,42 @@ export class GameScene extends Scene {
     // Bullet glow graphics removed — CraftPix bullet sprites already have visual presence
   }
 
+  /**
+   * Phase 16-03: Create a rexrainbow VirtualJoystick for mobile landscape input.
+   * Left-side placement (15% screen width) with analog movement.
+   * Both base and thumb are pinned to the viewport via setScrollFactor(0).
+   */
+  _createVirtualJoystick() {
+    const joystickPlugin = this.plugins.get('rexVirtualJoystick');
+    if (!joystickPlugin) {
+      console.warn('[Phase16] rexVirtualJoystick plugin not available — skipping joystick');
+      this.joystick = null;
+      return;
+    }
+
+    // Semi-transparent base and thumb circles pinned to viewport
+    const baseRadius = 100;
+    const thumbRadius = 40;
+    const baseCircle = this.add.circle(0, 0, baseRadius, 0x888888, 0.3)
+      .setDepth(500)
+      .setScrollFactor(0);
+    const thumbCircle = this.add.circle(0, 0, thumbRadius, 0xcccccc, 0.6)
+      .setDepth(501)
+      .setScrollFactor(0);
+
+    this.joystick = joystickPlugin.add(this, {
+      x: GAME.WIDTH * 0.15,      // 15% from left edge — well within left third
+      y: GAME.HEIGHT * 0.7,       // 70% from top — comfortable thumb zone
+      radius: baseRadius,
+      base: baseCircle,
+      thumb: thumbCircle,
+      dir: '8dir',
+      forceMin: 16,               // Dead zone — prevents micro-drift from resting thumbs
+      fixed: false,               // Joystick appears where user first touches (within radius)
+      enable: true,
+    });
+  }
+
   setupInput() {
     this.cursors = this.input.keyboard.createCursorKeys();
     this.wasd = this.input.keyboard.addKeys({
@@ -246,15 +291,23 @@ export class GameScene extends Scene {
       right: "D",
     });
     // Use worldX/worldY so touch targets are in world space — Phase 15 (Pitfall 2 fix)
+    // On mobile with joystick: disable tap-to-move (joystick handles all movement)
+    // On desktop: keep tap-to-move as fallback for mouse-driven movement
     this.input.on("pointerdown", (p) => {
-      this.touchTarget = { x: p.worldX, y: p.worldY };
+      if (!this.isMobile) {
+        this.touchTarget = { x: p.worldX, y: p.worldY };
+      }
       this.audio.resume();
     });
     this.input.on("pointermove", (p) => {
-      if (p.isDown) this.touchTarget = { x: p.worldX, y: p.worldY };
+      if (!this.isMobile && p.isDown) {
+        this.touchTarget = { x: p.worldX, y: p.worldY };
+      }
     });
     this.input.on("pointerup", () => {
-      this.touchTarget = null;
+      if (!this.isMobile) {
+        this.touchTarget = null;
+      }
     });
     this._devKeyState = {};
     this._onDevKeyDown = (e) => {
@@ -703,6 +756,11 @@ export class GameScene extends Scene {
     }
     if (this.floatingText) this.floatingText.reset();
     this.narrative?.destroy();
+    // Phase 16-03: clean up joystick on scene shutdown
+    if (this.joystick) {
+      this.joystick.destroy();
+      this.joystick = null;
+    }
     window.__pauseGame = null;
     this.pauseMenu = null;
     if (this.sandboxPanel) { this.sandboxPanel.destroy(); this.sandboxPanel = null; }
