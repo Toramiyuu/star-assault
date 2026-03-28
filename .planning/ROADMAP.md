@@ -203,9 +203,9 @@ Plans:
   5. DebugLogger warns at 1000 active particles, alerts at 2000, and hard-caps at 3000 — particle effects degrade gracefully under load instead of crashing
 **Plans:** 3/3 plans complete
 Plans:
-- [ ] 25-01-PLAN.md — ParticleManager foundation + placeholder textures + performance budget (PART-08, ART-02)
-- [ ] 25-02-PLAN.md — Combat particles: death bursts, hit sparks, thrust trail (PART-01, PART-02, PART-03)
-- [ ] 25-03-PLAN.md — World particles: XP collection, bullet trails, totem ambient, boss warning rings (PART-04, PART-05, PART-06, PART-07)
+- [x] 25-01-PLAN.md — ParticleManager foundation + placeholder textures + performance budget (PART-08, ART-02)
+- [x] 25-02-PLAN.md — Combat particles: death bursts, hit sparks, thrust trail (PART-01, PART-02, PART-03)
+- [x] 25-03-PLAN.md — World particles: XP collection, bullet trails, totem ambient, boss warning rings (PART-04, PART-05, PART-06, PART-07)
 
 ### Phase 26: Game Feel
 **Goal**: Every hit, kill, and major event produces satisfying screen shake, camera flash, and hitstop proportional to its magnitude — plus floating damage numbers and enemy knockback that make combat feel weighty and responsive
@@ -217,7 +217,10 @@ Plans:
   3. Boss kills, multi-kills (5+), player lethal damage, and totem activation trigger brief hitstop (50-120ms) — time freezes momentarily on impactful events, creating a "punch" sensation
   4. Damage numbers appear at hit positions with font size proportional to damage, yellow for crits (1.3x), tweening up 40px and fading over 600ms — the player sees exactly how much damage each hit deals
   5. Enemies visibly recoil on taking damage with velocity proportional to hit damage; heavy/boss enemies show reduced knockback (0.2x) — hits feel like they have physical impact
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 26-01-PLAN.md — CameraFXManager extensions: shake, flash, hitstop + combat/progression wiring (FEEL-01, FEEL-02, FEEL-03, FEEL-06)
+- [ ] 26-02-PLAN.md — Damage number refinement + velocity-based enemy knockback (FEEL-04, FEEL-05)
 
 ### Phase 27: UI Polish + Ambient Atmosphere
 **Goal**: The HUD communicates game state through animation and juice — kill streaks show an escalating combo counter, the XP bar tweens smoothly, the health bar reveals damage with a ghost trail, off-screen enemies are tracked with edge indicators — and the world feels alive with drifting ambient space effects
@@ -281,7 +284,7 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 23. Additive Blending + Glow Foundation | 3/3 | Complete    | 2026-03-28 | - |
 | 24. Shaders + Camera Effects | 3/3 | Complete    | 2026-03-28 | - |
 | 25. Particle System | 3/3 | Complete    | 2026-03-28 | - |
-| 26. Game Feel | v2.1 | 0/TBD | Not started | - |
+| 26. Game Feel | v2.1 | 0/2 | Planned | - |
 | 27. UI Polish + Ambient Atmosphere | v2.1 | 0/TBD | Not started | - |
 | 28. Totem UX Overhaul | v2.1 | 0/TBD | Not started | - |
 | 29. Minimap Overhaul + Boss Arena | v2.1 | 0/TBD | Not started | - |
