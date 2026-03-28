@@ -40,6 +40,7 @@ import { SandboxPanel } from "../ui/SandboxPanel.js";
 import { UPGRADES } from "../config/upgrades.js";
 import { ENEMY_TYPES } from "../config/waves.js";
 import { applyEnemyBulletGlow } from "../utils/CombatUtils.js";
+import { CameraFXManager } from "../systems/CameraFXManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -114,6 +115,8 @@ export class GameScene extends Scene {
     this.bg = new ParallaxBackground(this);
     this.explosions = new Explosions(this);
     this.hud = new HUD(this);
+    // Phase 24: Camera postFX — vignette (always-on), bloom (boss death / group kills)
+    this.cameraFX = new CameraFXManager(this);
     // Phase 12: DialogueOverlay — reusable JRPG-style portrait+dialogue overlay
     // All boss classes access this via this.scene.dialogueOverlay.show({ ... })
     this.dialogueOverlay = new DialogueOverlay(this);
@@ -556,6 +559,8 @@ export class GameScene extends Scene {
     }
 
     this.hp = Math.max(0, this.hp - remaining);
+    // Phase 24: update camera vignette intensity based on HP ratio
+    this.cameraFX?.updateHealthVignette(this.hp, this.playerMaxHP || 5);
     this.waveManager.markDamageTaken();
     this.audio.playPlayerHit();
     this.cameras.main.shake(180, 0.004);
@@ -679,6 +684,8 @@ export class GameScene extends Scene {
       const heal = Math.floor(this._hpRegenAccum);
       this._hpRegenAccum -= heal;
       this.hp = Math.min(this.hp + heal, maxHP);
+      // Phase 24: restore vignette when HP heals above 25%
+      this.cameraFX?.updateHealthVignette(this.hp, maxHP);
       this.statLogger?.logHealing(heal, 'hpRegen');
     }
   }
@@ -829,6 +836,11 @@ export class GameScene extends Scene {
     if (this.minimapManager) {
       this.minimapManager.destroy();
       this.minimapManager = null;
+    }
+    // Phase 24: clean up camera postFX (vignette, bloom, tint)
+    if (this.cameraFX) {
+      this.cameraFX.destroy();
+      this.cameraFX = null;
     }
     // Phase 22: reset camera zoom on shutdown so it never leaks to other scenes
     this.cameras.main.setZoom(1.0);

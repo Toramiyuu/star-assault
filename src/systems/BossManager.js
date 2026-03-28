@@ -631,6 +631,8 @@ export class BossManager {
       0.3,
     );
     scene.cameras.main.shake(500, 0.02);
+    // Phase 24: bloom flash on legacy boss death
+    scene.cameraFX?.triggerBloom();
     scene.audio.playBossExplosion();
     scene.showFloatingText(
       this.sprite.x,
