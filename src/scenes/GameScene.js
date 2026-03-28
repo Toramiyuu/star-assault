@@ -536,9 +536,18 @@ export class GameScene extends Scene {
     // Quantum Phase: extended invulnerability
     if (this.upgradeManager?.quantumPhaseTime > 0) {
       this.isInvulnerable = true;
+      // Invulnerability shine effect — Quantum Phase path (VFX-02)
+      if (this.player?.preFX) {
+        this._playerShineFx = this.player.preFX.addShine(0.5, 0.5, 5);
+      }
       const phaseTime = this.upgradeManager.quantumPhaseTime;
       this.time.delayedCall(phaseTime, () => {
         this.isInvulnerable = false;
+        // Remove Quantum Phase shine (VFX-02)
+        if (this._playerShineFx && this.player?.preFX) {
+          this.player.preFX.remove(this._playerShineFx);
+          this._playerShineFx = null;
+        }
         if (this.player?.active) this.player.setAlpha(1);
       });
     }
@@ -547,6 +556,21 @@ export class GameScene extends Scene {
     this.waveManager.markDamageTaken();
     this.audio.playPlayerHit();
     this.cameras.main.shake(180, 0.004);
+
+    // Red damage flash on player glow (VFX-02) — 300ms tween back to blue
+    if (this._playerGlowFx) {
+      this._playerGlowFx.color = 0xff0000;
+      this._playerGlowFx.outerStrength = 8;
+      this.tweens.add({
+        targets: this._playerGlowFx,
+        outerStrength: 2,
+        duration: 300,
+        ease: 'Power2',
+        onComplete: () => {
+          if (this._playerGlowFx) this._playerGlowFx.color = 0x4488ff;
+        },
+      });
+    }
 
     // Red edge vignette
     const vignette = this.add.graphics().setDepth(399).setScrollFactor(0);
@@ -569,6 +593,10 @@ export class GameScene extends Scene {
       return;
     }
     this.isInvulnerable = true;
+    // Invulnerability shine effect (VFX-02)
+    if (this.player?.preFX) {
+      this._playerShineFx = this.player.preFX.addShine(0.5, 0.5, 5);
+    }
     // White-red flash blink — stays visible on dark backgrounds (no alpha dimming)
     let blinkOn = true;
     const blinkTimer = this.time.addEvent({
@@ -584,6 +612,11 @@ export class GameScene extends Scene {
     this.time.delayedCall(PLAYER.INVULNERABILITY_DURATION, () => {
       blinkTimer.remove(false);
       this.isInvulnerable = false;
+      // Remove invulnerability shine (VFX-02)
+      if (this._playerShineFx && this.player?.preFX) {
+        this.player.preFX.remove(this._playerShineFx);
+        this._playerShineFx = null;
+      }
       if (this.player?.active) {
         this.player.setAlpha(1);
         this.player.setTint(0xdddddd); // restore default silver tint

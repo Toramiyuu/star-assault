@@ -17,6 +17,13 @@ export function createPlayer(scene) {
   scene.player = scene.physics.add.image(WORLD.CENTER_X, WORLD.CENTER_Y + 200, playerTexture);
   scene.player.setTint(0xdddddd);  // Silver-white hero tint (not 0xffffff — avoids fully white wash)
   scene.player.setScale(playerScale).setCollideWorldBounds(true).setDepth(10);
+
+  // Subtle blue ambient glow — player pops against dark starfield (VFX-02)
+  // preFX is WebGL-only; guard prevents crash on Canvas renderer fallback
+  if (scene.player.preFX) {
+    scene._playerGlowFx = scene.player.preFX.addGlow(0x4488ff, 2, 0, false, 0.1, 12);
+  }
+
   scene.player.body.setSize(
     scene.player.width * 0.6,
     scene.player.height * 0.7,
