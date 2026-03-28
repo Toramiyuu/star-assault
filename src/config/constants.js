@@ -59,3 +59,27 @@ export const POWERUPS = {
     MISSILE_DURATION: 6000,
     SCORE_MULTI_DURATION: 10000,
 };
+
+// Totem system — risk/reward world-space interactive objects (Phase 20)
+export const TOTEM = {
+    COUNT_MIN: 8,
+    COUNT_MAX: 12,
+    ACTIVATION_RANGE: 200,       // px — player must be within this distance
+    ACTIVATION_TIME_MS: 9000,    // 9 seconds to fully activate
+    SPAWN_SURGE_MULTIPLIER: 3.0, // 3x enemy spawn rate during activation
+    MIN_SPACING: 1500,           // minimum distance between totems
+    MARGIN: 500,                 // distance from world edges
+    PLACEMENT_ATTEMPTS: 50,      // rejection sampling limit per totem
+    // Visual
+    OUTER_GLOW_RADIUS: 60,
+    MID_GLOW_RADIUS: 35,
+    CORE_RADIUS: 16,
+    CENTER_RADIUS: 6,
+    PROGRESS_BAR_WIDTH: 60,
+    PROGRESS_BAR_HEIGHT: 6,
+    PROGRESS_BAR_OFFSET_Y: -45,  // above totem center
+    // Colors
+    READY_COLOR: 0x00ffcc,
+    ACTIVATING_COLOR: 0xffaa00,
+    DORMANT_COLOR: 0x444444,
+};
