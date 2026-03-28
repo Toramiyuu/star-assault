@@ -46,6 +46,29 @@ export function createPlayer(scene) {
   scene.exhaust = scene.add.image(WORLD.CENTER_X, WORLD.CENTER_Y + 245, 'cp_player_exh_0');
   scene.exhaust.setScale(playerScale * 0.8).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
 
+  // PART-03: Thrust trail — continuous blue-to-white particles behind ship.
+  // Complements the existing exhaust sprite with physics-based particles.
+  // Frequency scales with movement speed (updated per-frame in updateExhaust).
+  if (scene.particles) {
+    scene._thrustEmitter = scene.particles.continuous(
+      scene.player.x, scene.player.y,
+      {
+        texture: 'particle_soft',
+        lifespan: { min: 200, max: 400 },
+        speed: { min: 30, max: 80 },
+        scale: { start: 0.15, end: 0 },
+        alpha: { start: 0.7, end: 0 },
+        tint: [0x4488ff, 0x88ccff, 0xffffff],
+        frequency: 100,   // Idle frequency; updated per-frame in updateExhaust()
+        quantity: 1,
+        angle: { min: 80, max: 100 },  // Default: pointing down (ship faces up)
+      }
+    );
+    if (scene._thrustEmitter) {
+      scene._thrustEmitter.setDepth(8); // Behind player (depth 10) and smoke (depth 9)
+    }
+  }
+
   // HP/Shield bars below player (canvas-drawn, not DOM)
   scene._playerBarGfx = scene.add.graphics().setDepth(11);
 
@@ -106,6 +129,42 @@ export function updateExhaust(scene, delta) {
   );
   scene.exhaust.setScale(scene.player.scale * 0.8);
   scene.exhaust.setRotation(rot);
+
+  // PART-03: Update thrust trail position and intensity per frame.
+  // Placed here (not handleInput) because updateExhaust already has
+  // the exhaust offset and runs every frame regardless of input method.
+  if (scene._thrustEmitter?.scene) {
+    // Detect movement via position delta (works for keyboard AND touch/joystick)
+    const prevX = scene._thrustPrevX ?? scene.player.x;
+    const prevY = scene._thrustPrevY ?? scene.player.y;
+    const dx = scene.player.x - prevX;
+    const dy = scene.player.y - prevY;
+    const speed = Math.sqrt(dx * dx + dy * dy);
+    scene._thrustPrevX = scene.player.x;
+    scene._thrustPrevY = scene.player.y;
+
+    if (speed > 1) {
+      // Moving: particles exhaust opposite to movement, more frequent
+      const moveAngle = Math.atan2(dy, dx) * (180 / Math.PI);
+      const exhaustAngle = moveAngle + 180; // Opposite to movement
+      scene._thrustEmitter.setParticleAngle({ min: exhaustAngle - 15, max: exhaustAngle + 15 });
+      scene._thrustEmitter.setPosition(
+        scene.player.x - (dx / speed) * exhOffset,
+        scene.player.y - (dy / speed) * exhOffset,
+      );
+      scene._thrustEmitter.setFrequency(20);
+      scene._thrustEmitter.setQuantity(2);
+    } else {
+      // Idle: minimal particles, default behind ship (uses rotation-based offset)
+      scene._thrustEmitter.setPosition(
+        scene.player.x - Math.sin(rot) * exhOffset,
+        scene.player.y + Math.cos(rot) * exhOffset,
+      );
+      scene._thrustEmitter.setParticleAngle({ min: 80, max: 100 });
+      scene._thrustEmitter.setFrequency(100);
+      scene._thrustEmitter.setQuantity(1);
+    }
+  }
 }
 
 export function updateAimIndicator(scene) {
@@ -531,6 +590,11 @@ export function playerDeath(scene) {
   if (scene._smokeEmitter) {
     scene._smokeEmitter.destroy();
     scene._smokeEmitter = null;
+  }
+  // PART-03: Destroy thrust trail emitter on death
+  if (scene._thrustEmitter) {
+    scene._thrustEmitter.destroy();
+    scene._thrustEmitter = null;
   }
   if (scene._trailTimer) {
     scene._trailTimer.remove(false);
