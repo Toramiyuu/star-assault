@@ -733,6 +733,7 @@ export class PreloadScene extends Scene {
     this._generateDropTextures(); // programmatic fallback for any that didn't load
     this._processUpgradeIcons();  // circle-clip AI-generated upgrade icons
     this._generatePortraitPlaceholders(); // narrative system placeholder portraits
+    this._generateParticleTextures(); // ART-02: placeholder particle textures for Phase 25
     this.scene.start("Menu");
   }
 
@@ -1009,6 +1010,81 @@ export class PreloadScene extends Scene {
         ctx.textBaseline = 'middle';
         ctx.fillText(cfg.label, SIZE / 2, SIZE / 2);
       }
+    }
+  }
+
+  // ART-02: Placeholder particle textures — will be replaced with
+  // Ludo-generated art when user says "call Ludo now".
+  // Generates 4 texture keys used by all downstream particle emitters:
+  //   particle_circle (16x16), particle_spark (8x8),
+  //   particle_soft (32x32), particle_ring (32x32).
+  _generateParticleTextures() {
+    // 1. particle_circle — 16x16 filled white circle with soft alpha gradient
+    if (!this.textures.exists('particle_circle')) {
+      const SIZE_C = 16;
+      const canvas = document.createElement('canvas');
+      canvas.width = SIZE_C;
+      canvas.height = SIZE_C;
+      const ctx = canvas.getContext('2d');
+      // Radial gradient: center fully opaque white, edge transparent
+      const grad = ctx.createRadialGradient(
+        SIZE_C / 2, SIZE_C / 2, 0,
+        SIZE_C / 2, SIZE_C / 2, SIZE_C / 2,
+      );
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.4, 'rgba(255,255,255,0.8)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, SIZE_C, SIZE_C);
+      this.textures.addCanvas('particle_circle', canvas);
+    }
+
+    // 2. particle_spark — 8x8 bright white filled rectangle (tiny, fast)
+    if (!this.textures.exists('particle_spark')) {
+      const SIZE_S = 8;
+      const canvas = document.createElement('canvas');
+      canvas.width = SIZE_S;
+      canvas.height = SIZE_S;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(1, 1, SIZE_S - 2, SIZE_S - 2);
+      this.textures.addCanvas('particle_spark', canvas);
+    }
+
+    // 3. particle_soft — 32x32 larger soft circle (thrust trail, ambient effects)
+    if (!this.textures.exists('particle_soft')) {
+      const SIZE_L = 32;
+      const canvas = document.createElement('canvas');
+      canvas.width = SIZE_L;
+      canvas.height = SIZE_L;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createRadialGradient(
+        SIZE_L / 2, SIZE_L / 2, 0,
+        SIZE_L / 2, SIZE_L / 2, SIZE_L / 2,
+      );
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.3, 'rgba(255,255,255,0.6)');
+      grad.addColorStop(0.7, 'rgba(255,255,255,0.2)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, SIZE_L, SIZE_L);
+      this.textures.addCanvas('particle_soft', canvas);
+    }
+
+    // 4. particle_ring — 32x32 ring (stroke only, no fill, lineWidth 2)
+    //    Used for boss warning expanding ring effects.
+    if (!this.textures.exists('particle_ring')) {
+      const SIZE_R = 32;
+      const canvas = document.createElement('canvas');
+      canvas.width = SIZE_R;
+      canvas.height = SIZE_R;
+      const ctx = canvas.getContext('2d');
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(SIZE_R / 2, SIZE_R / 2, SIZE_R / 2 - 2, 0, Math.PI * 2);
+      ctx.stroke();
+      this.textures.addCanvas('particle_ring', canvas);
     }
   }
 
