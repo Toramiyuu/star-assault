@@ -149,7 +149,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 
 ### Phase Overview
 
-- [x] **Phase 23: Additive Blending + Glow Foundation** - Additive blend mode on energy objects, preFX glow on player/bullets/pickups, weapon-distinct bullet colors (completed 2026-03-28)
+- [x] **Phase 23: Additive Blending + Glow Foundation** - Additive blend mode on energy objects, preFX glow on player/bullets/pickups, weapon-distinct bullet colors (completed 2026-03-28)
 - [ ] **Phase 24: Shaders + Camera Effects** - Rexrainbow shaders (shockwave, outline, drop shadow, dissolve), camera vignette, bloom on big kills
 - [ ] **Phase 25: Particle System** - Death explosions, hit sparks, thrust trail, XP collection, bullet trails, totem ambient, boss warning rings, performance budget, particle textures
 - [ ] **Phase 26: Game Feel** - Screen shake, camera flash, hitstop/freeze frames, damage numbers, enemy knockback, boss camera integration
@@ -171,9 +171,9 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
   4. XP gems and pickups pulse with glow intensity over time — they are visually magnetic and eye-catching, not flat static sprites
 **Plans:** 3/3 plans complete
 Plans:
-- [ ] 23-01-PLAN.md — Additive blending on explosions + XP/pickup pulsing glow (VFX-01, VFX-05)
-- [ ] 23-02-PLAN.md — Player ship glow + weapon-distinct bullet colors (VFX-02, VFX-03)
-- [ ] 23-03-PLAN.md — Enemy bullet danger glow + visual verification (VFX-04)
+- [x] 23-01-PLAN.md — Additive blending on explosions + XP/pickup pulsing glow (VFX-01, VFX-05)
+- [x] 23-02-PLAN.md — Player ship glow + weapon-distinct bullet colors (VFX-02, VFX-03)
+- [x] 23-03-PLAN.md — Enemy bullet danger glow + visual verification (VFX-04)
 
 ### Phase 24: Shaders + Camera Effects
 **Goal**: Rexrainbow shader plugins add cinematic punch (shockwave, player outline, HUD shadows, scene transitions) and the camera provides constant atmospheric vignette plus dramatic bloom on high-impact events
@@ -185,7 +185,11 @@ Plans:
   3. Boss death and totem activation produce a visible expanding shockwave ring (600ms) via rexrainbow shader — a dramatic punctuation mark on major events
   4. The player ship has a persistent 2px cyan outline that keeps it readable even in heavy particle/explosion chaos
   5. Scene transitions between menu and game use a dissolve effect (800ms) instead of hard cuts — the game feels cohesive between screens
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 24-01-PLAN.md — Rex plugin registration + camera vignette/bloom (VFX-06, VFX-07)
+- [ ] 24-02-PLAN.md — Shockwave on boss/totem + player outline (VFX-08, VFX-09)
+- [ ] 24-03-PLAN.md — HUD drop shadows + dissolve scene transitions (VFX-10, VFX-11)
 
 ### Phase 25: Particle System
 **Goal**: Every combat interaction and world object has appropriate particle feedback — enemies explode on death, bullets spark on impact, the player trails thrust particles, XP collection implodes, weapons leave trails, totems drift ambient particles, and boss warnings pulse expanding rings — all within a managed performance budget
@@ -271,7 +275,7 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 1-13. v1.0 UX Overhaul | v1.0 | see details | Complete | 2026-03-28 |
 | 14-22. v2.0 Migration | v2.0 | 19/19 | Complete | 2026-03-28 |
 | 23. Additive Blending + Glow Foundation | 3/3 | Complete    | 2026-03-28 | - |
-| 24. Shaders + Camera Effects | v2.1 | 0/TBD | Not started | - |
+| 24. Shaders + Camera Effects | v2.1 | 0/3 | Planned | - |
 | 25. Particle System | v2.1 | 0/TBD | Not started | - |
 | 26. Game Feel | v2.1 | 0/TBD | Not started | - |
 | 27. UI Polish + Ambient Atmosphere | v2.1 | 0/TBD | Not started | - |
