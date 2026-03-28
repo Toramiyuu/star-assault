@@ -2167,8 +2167,9 @@ export class AreaBoss {
       );
     }
 
-    // Phase 24: bloom flash on boss death
+    // Phase 24: bloom flash + shockwave ring on boss death
     this.scene.cameraFX?.triggerBloom();
+    this.scene.cameraFX?.triggerShockwave(this.sprite.x, this.sprite.y);
 
     // Explosion + camera shake — use boss-specific explosion sprites (1-indexed, 8 frames)
     this.scene.explosions?.play?.(this.sprite.x, this.sprite.y, `${this._prefix}_expl`, 8, 0.25, 1);

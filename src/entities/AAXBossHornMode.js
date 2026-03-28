@@ -208,8 +208,9 @@ export function defeatBoss(boss) {
   );
   boss.scene.score = boss.scene.scoreManager.score;
   boss.scene.cameras.main.shake(600, 0.025);
-  // Phase 24: bloom flash on AAX boss death
+  // Phase 24: bloom flash + shockwave ring on AAX boss death
   boss.scene.cameraFX?.triggerBloom();
+  boss.scene.cameraFX?.triggerShockwave(boss.sprite.x, boss.sprite.y);
   boss.scene.audio?.playBossDeathExplosion?.();
   [boss.hudBg, boss.hudFill, boss.hudLabel].forEach((o) => o?.destroy());
   boss.hudBg = boss.hudFill = boss.hudLabel = null;

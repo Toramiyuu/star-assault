@@ -1644,8 +1644,9 @@ export class FiggyKunBoss {
       this.scene.showFloatingText?.(this.sprite.x, this.sprite.y - 80, `+${pts}`, '#ffcc00');
     }
 
-    // Phase 24: bloom flash on FiggyKun boss death
+    // Phase 24: bloom flash + shockwave ring on FiggyKun boss death
     this.scene.cameraFX?.triggerBloom();
+    this.scene.cameraFX?.triggerShockwave(this.sprite.x, this.sprite.y);
 
     // Explosion chain
     this.scene.explosions?.play?.(this.sprite.x, this.sprite.y, 'boss01_expl', 8, 0.25, 1);

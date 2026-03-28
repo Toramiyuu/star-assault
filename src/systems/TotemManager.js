@@ -289,6 +289,9 @@ export class TotemManager {
     // Apply the reward effect
     reward.apply(this.scene);
 
+    // Phase 24: shockwave ring on totem activation — dramatic visual punctuation
+    this.scene.cameraFX?.triggerShockwave(totem.x, totem.y);
+
     // Show floating text announcing the reward
     this.scene.showFloatingText?.(totem.x, totem.y - 80, reward.label, reward.color);
 

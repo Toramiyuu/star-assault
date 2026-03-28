@@ -140,6 +140,60 @@ export class CameraFXManager {
   }
 
   // ═══════════════════════════════════════════════════════════════════════
+  //  SHOCKWAVE — expanding ring distortion on boss death / totem activation
+  // ═══════════════════════════════════════════════════════════════════════
+
+  /**
+   * Trigger an expanding shockwave ring distortion centered at a world position.
+   * Uses rexShockwavePipeline applied to the main camera. The ring expands
+   * from waveRadius 0→the larger of viewport width/height over 600ms,
+   * then self-cleans the pipeline.
+   *
+   * Graceful degradation: if the plugin wasn't loaded (import failed in Plan 01),
+   * logs a warning and returns silently.
+   *
+   * @param {number} worldX — world-space X of the event (boss position, totem position)
+   * @param {number} worldY — world-space Y of the event
+   */
+  triggerShockwave(worldX, worldY) {
+    const plugin = this.scene.plugins.get('rexShockwavePipeline');
+    if (!plugin) {
+      DebugLogger.log('FX', 'Shockwave skipped — rexShockwavePipeline not available');
+      return;
+    }
+
+    // Convert world position to screen-space (camera-relative pixel coordinates).
+    // The shader expects pixel coords in renderer space, not normalized UV.
+    const screenX = worldX - this.camera.worldView.x;
+    const screenY = worldY - this.camera.worldView.y;
+
+    // Add shockwave postFX pipeline to the camera
+    const pipeline = plugin.add(this.camera, {
+      center: { x: screenX, y: screenY },
+      waveRadius: 0,
+      waveWidth: 15,
+      powBaseScale: 0.8,
+      powExponent: 0.1,
+    });
+
+    // Tween waveRadius from 0 → max(viewport width, height) over 600ms
+    // This creates the expanding ring effect
+    const maxRadius = Math.max(this.camera.width, this.camera.height);
+    this.scene.tweens.add({
+      targets: pipeline,
+      waveRadius: maxRadius,
+      duration: 600,
+      ease: 'Sine.easeOut',
+      onComplete: () => {
+        // Remove the pipeline from the camera to clean up GPU resources
+        plugin.remove(this.camera);
+      },
+    });
+
+    DebugLogger.log('FX', `Shockwave triggered at (${worldX}, ${worldY})`);
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
   //  CLEANUP
   // ═══════════════════════════════════════════════════════════════════════
 
