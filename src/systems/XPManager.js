@@ -59,6 +59,19 @@ export class XPManager {
     if (this.scene.textures.exists('vfx_xp_orb')) {
       orb.sprite = this.scene.add.sprite(x, y, 'vfx_xp_orb', orb._frame)
         .setScale(0.28).setDepth(5).setBlendMode(Phaser.BlendModes.ADD);
+      // Pulsing glow — makes XP gems visually magnetic (VFX-05)
+      if (orb.sprite.preFX) {
+        const fx = orb.sprite.preFX.addGlow(0x00ff88, 2, 0, false, 0.1, 12);
+        orb._glowFx = fx; // stored for cleanup
+        this.scene.tweens.add({
+          targets: fx,
+          outerStrength: 6,
+          yoyo: true,
+          repeat: -1,
+          duration: 800,
+          ease: 'Sine.easeInOut',
+        });
+      }
     }
 
     this.orbs.push(orb);
@@ -66,8 +79,11 @@ export class XPManager {
 
   _drawOrb(gfx, orb, time) {
     const pulse = 0.7 + 0.3 * Math.sin(time * 0.00785 + orb.x * 0.01);
-    // Outer glow (breathes with pulse) — subtle green, Survivor.io style
-    gfx.fillStyle(0x00ff88, 0.06 * pulse);
+    // Bloom halo — very faint, large radius for bloom-like effect
+    gfx.fillStyle(0x00ff88, 0.04 * pulse);
+    gfx.fillCircle(orb.x, orb.y, ORB_RADIUS * 2.5);
+    // Outer glow (breathes with pulse) — enhanced alpha for additive glow pop
+    gfx.fillStyle(0x00ff88, 0.12 * pulse);
     gfx.fillCircle(orb.x, orb.y, ORB_RADIUS * 2.0);
     // Mid glow
     gfx.fillStyle(0x22ff66, 0.2);

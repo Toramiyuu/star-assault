@@ -111,6 +111,20 @@ export class GroundDropManager {
     const texW = sprite.width || 80;
     sprite.setScale(35 / texW);
 
+    // Pulsing glow on pickups — makes them eye-catching (VFX-05)
+    let glowFx = null;
+    if (sprite.preFX) {
+      glowFx = sprite.preFX.addGlow(0xffaa00, 2, 0, false, 0.1, 12);
+      this.scene.tweens.add({
+        targets: glowFx,
+        outerStrength: 5,
+        yoyo: true,
+        repeat: -1,
+        duration: 1000,
+        ease: 'Sine.easeInOut',
+      });
+    }
+
     const drop = {
       x,
       y,
@@ -124,6 +138,7 @@ export class GroundDropManager {
       attracting: false,
       sparkleTimer: 0,
       frameTimer: null,
+      glowFx, // stored for cleanup reference
     };
 
     this.drops.push(drop);
