@@ -1,4 +1,4 @@
-# Requirements: Star Assault v2.0
+# Requirements: Star Assault
 
 **Defined:** 2026-03-28
 **Core Value:** The game must feel polished and satisfying — clear visual feedback on every action, intuitive HUD at a glance, instantly recognizable power-ups without reading text
@@ -76,28 +76,95 @@ Requirements for milestone v2.0 — Phaser 3 Migration & Architecture Overhaul.
 - [x] **BOSS-04**: Boss health bar at top of screen (UI layer, not world space)
 - [x] **BOSS-05**: Boss encounters logged in debug system (spawn time, health, damage, time-to-kill)
 
-## Future Requirements
+## v2.1 Requirements
 
-Deferred to v2.1 (Phase B — Visual Polish & Effects):
+Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 
 ### Visual FX
-- **VFX-01**: Additive blending on all projectiles, particles, energy pickups, explosions
-- **VFX-02**: Built-in Phaser 3 preFX/postFX (glow on player/weapons/gems, vignette, bloom)
-- **VFX-03**: Rexrainbow shader plugins (shockwave, outline, drop-shadow, dissolve)
-- **VFX-04**: Particle effects (enemy death, hit sparks, thrust, gem collection, bullet trails, totem ambient, boss warning)
+
+- [ ] **VFX-01**: Additive blending on all projectiles, particles, energy pickups, explosions (not player/enemies/UI/background)
+- [ ] **VFX-02**: Player ship has subtle preFX glow (blue); damage flash (red, 300ms); invulnerability shine effect
+- [ ] **VFX-03**: Each of 9 weapons has distinct glow color on bullets via preFX.addGlow
+- [ ] **VFX-04**: Enemy bullets have red/orange danger glow
+- [ ] **VFX-05**: XP gems/pickups have pulsing glow intensity tween
+- [ ] **VFX-06**: Subtle camera vignette (always on); intensifies + red tint when HP < 25%
+- [ ] **VFX-07**: Brief camera bloom on boss kill and large enemy group kills (250ms)
+- [ ] **VFX-08**: Rexrainbow shockwave on boss death and totem activation (600ms expanding ring)
+- [ ] **VFX-09**: Rexrainbow 2px outline on player ship (cyan, maintains readability in particle chaos)
+- [ ] **VFX-10**: Rexrainbow drop shadow on HUD elements (health bar, XP bar, score text)
+- [ ] **VFX-11**: Rexrainbow dissolve transition between menu and game scene (800ms)
+
+### Particles
+
+- [ ] **PART-01**: Every enemy death has visible particle burst (8-15 particles, 300-500ms, color-matched, additive)
+- [ ] **PART-02**: Hit sparks on bullet impact (3-5 tiny white/yellow particles, 80-120ms, very fast)
+- [ ] **PART-03**: Player ship thrust trail (continuous, blue-to-white, scales with movement/idle)
+- [ ] **PART-04**: XP gem collection implosion effect (5-8 particles toward player, color-matched)
+- [ ] **PART-05**: Weapon-specific bullet trails (1 per 30-50ms, same color as weapon glow, maxParticles cap 8-10)
+- [ ] **PART-06**: Totem ambient particles (slow drift/orbit, 1 per 200ms, 2s lifespan, visible from distance)
+- [ ] **PART-07**: Boss warning expanding red particle rings (3-4 rings over 2s before spawn)
+- [ ] **PART-08**: Particle performance budget: warn at 1000, alert at 2000, cap at 3000 via DebugLogger
 
 ### Game Feel
-- **FEEL-01**: Screen shake scaled to event significance
-- **FEEL-02**: Camera flash on boss death, level-up, totem activation
-- **FEEL-03**: Hitstop/freeze frames on significant kills and events
-- **FEEL-04**: Damage numbers with pooled text objects
-- **FEEL-05**: Enemy knockback on damage
+
+- [ ] **FEEL-01**: Screen shake scaled to event: bullet hit 0.003, player damage 0.015, enemy death 0.005, multi-kill 0.01, boss hit 0.008, boss death 0.035
+- [ ] **FEEL-02**: Camera flash: boss death (white 200ms), level-up (blue 150ms), totem activation (green 150ms)
+- [ ] **FEEL-03**: Hitstop: boss kill 80ms, multi-kill 5+ 50ms, player lethal damage 120ms, totem activation 60ms
+- [ ] **FEEL-04**: Damage numbers at hit position: white normal, yellow 1.3x crit, font scales with damage, tween up 40px + fade over 600ms, object pooled
+- [ ] **FEEL-05**: Enemy knockback on damage: velocity impulse proportional to damage, heavy/boss enemies 0.2x knockback
+- [ ] **FEEL-06**: Boss camera zoom preserved from v2.0 (0.85 on spawn, 1.0 on death) + integrated with new shake/flash
 
 ### UI Polish
-- **UI-01**: Kill counter with combo system (escalating visual feedback)
-- **UI-02**: XP bar smooth tween animation + level-up burst
-- **UI-03**: Health bar damage ghost + low-health pulse
-- **UI-04**: Screen-edge enemy indicators (red arrows for nearby off-screen enemies)
+
+- [ ] **UIPOL-01**: Kill combo counter: tracks kills within 1s, displays x2/x3/etc, color escalates (white→yellow→orange→red at x20+), scale-bounce on increment, resets after 1.5s
+- [ ] **UIPOL-02**: XP bar tween animation (200ms Power2 ease, not instant); level-up flash + scale-bounce + particle burst
+- [ ] **UIPOL-03**: Health bar damage ghost (red trail showing previous HP, fades 500ms); low HP pulse + vignette tie-in
+- [ ] **UIPOL-04**: Screen-edge enemy indicators: red arrows for nearest 5-8 off-screen enemies, boss indicator larger + gold/purple
+
+### Totem UX Overhaul
+
+- [ ] **TOTEM-10**: Visible activation radius circle on ground (200px, semi-transparent ring)
+- [ ] **TOTEM-11**: Progress bar above totem during activation (fills over 9s)
+- [ ] **TOTEM-12**: Gradual decay when leaving range (not instant reset — Megabonk-style tension)
+- [ ] **TOTEM-13**: Ludo-generated totem art replacing procedural Graphics API visuals
+- [ ] **TOTEM-14**: Totem activation celebration: hitstop + shockwave + camera flash + particle burst + reward text popup
+
+### Minimap Overhaul
+
+- [ ] **MAP-10**: Fog of war: only show explored area (player reveals map as they move)
+- [ ] **MAP-11**: Undiscovered totems shown as "?" markers, revealed on proximity
+- [ ] **MAP-12**: XP/drop indicators on minimap (or visual breadcrumbs showing loot left behind)
+
+### Boss Arena
+
+- [ ] **ARENA-01**: Boss encounter creates containment boundary ring around combat area
+- [ ] **ARENA-02**: Boundary visible as energy wall/mine line
+- [ ] **ARENA-03**: Player takes damage if touching boundary (discourages fleeing)
+- [ ] **ARENA-04**: Camera zoom out to show full arena (integrated with existing 0.85 zoom)
+- [ ] **ARENA-05**: Arena dissolves when boss dies
+
+### Art & Assets
+
+- [ ] **ART-01**: Ludo-generated totem sprites with idle animations
+- [ ] **ART-02**: Ludo-generated particle textures for key effects (explosions, shockwave, energy)
+- [ ] **ART-03**: Craftpix ship sprites utilized for enemy variety (unused assets in assets/craftpix-*)
+- [ ] **ART-04**: Ambient space effects: drifting semi-transparent nebula sprites at far layer, debris at mid layer
+
+### Final Polish
+
+- [ ] **POLISH-01**: Weapon power-up visual feedback: glow pulse on icon + enhanced shots for 2s after level-up
+- [ ] **POLISH-02**: Player death animation: hitstop 120ms, large explosion, high shake, slow-mo 0.3x for 1s, shockwave, fade to black
+- [ ] **POLISH-03**: Scene dissolve transitions (menu→game, game→results)
+- [ ] **POLISH-04**: Game runs at 55+ FPS with 100+ enemies on screen (verified via game-metrics.json)
+
+## Future Requirements
+
+Deferred beyond v2.1:
+
+- Boss AI patterns overhaul (more attack variety, telegraphed patterns)
+- Endless mode with scaling difficulty
+- Achievement system
+- Leaderboard improvements
 
 ## Out of Scope
 
