@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 29 of 30 (Minimap Overhaul + Boss Arena)
-Plan: 1 of 2
-Status: executing
-Last activity: 2026-03-28 — Completed 29-01 (Minimap fog of war, totem discovery, loot indicators)
+Plan: 2 of 2
+Status: phase-complete
+Last activity: 2026-03-28 — Completed 29-02 (Boss containment arena with energy wall, boundary damage, dissolve-on-death)
 
-Progress: [███████░░░] 68%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
@@ -65,6 +65,7 @@ Progress: [███████░░░] 68%
 | Phase 28-01 P01 | 4min | 2 tasks | 2 files |
 | Phase 28-02 P02 | 6min | 2 tasks | 3 files |
 | Phase 29-01 P01 | 7min | 2 tasks | 2 files |
+| Phase 29-02 P02 | 5min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -114,6 +115,8 @@ Recent decisions affecting current work:
 - [Phase 28]: Scale-bounce reward text popup (0->1.3->1.0->hold->fadeUp) replaces small showFloatingText; particle burst uses 20 particles in reward color
 - [Phase 29]: Fog of war uses 400px grid cells (48x27=1296 cells Uint8Array) — balances precision vs iteration cost; squared distance for totem discovery (no sqrt)
 - [Phase 29]: Totem discovery uses lazy Phaser.Text pool for "?" markers — only allocated when totems are in explored-but-undiscovered state
+- [Phase 29]: BossArenaManager: world-space Graphics ring (no setScrollFactor), centered on player at spawn, dissolve before zoom restore for simultaneous visual collapse
+- [Phase 29]: Arena containment: 900px radius at 0.85x zoom = ring edges near viewport edges; 15 DPS boundary damage with 500ms cooldown; single spawnBoss() activation covers all boss types
 
 ### Pending Todos
 
@@ -129,5 +132,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 29-01-PLAN.md
+Stopped at: Completed 29-02-PLAN.md
 Resume file: None

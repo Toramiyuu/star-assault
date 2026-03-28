@@ -137,11 +137,11 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 
 ### Boss Arena
 
-- [ ] **ARENA-01**: Boss encounter creates containment boundary ring around combat area
-- [ ] **ARENA-02**: Boundary visible as energy wall/mine line
-- [ ] **ARENA-03**: Player takes damage if touching boundary (discourages fleeing)
-- [ ] **ARENA-04**: Camera zoom out to show full arena (integrated with existing 0.85 zoom)
-- [ ] **ARENA-05**: Arena dissolves when boss dies
+- [x] **ARENA-01**: Boss encounter creates containment boundary ring around combat area
+- [x] **ARENA-02**: Boundary visible as energy wall/mine line
+- [x] **ARENA-03**: Player takes damage if touching boundary (discourages fleeing)
+- [x] **ARENA-04**: Camera zoom out to show full arena (integrated with existing 0.85 zoom)
+- [x] **ARENA-05**: Arena dissolves when boss dies
 
 ### Art & Assets
 
@@ -272,11 +272,11 @@ Deferred beyond v2.1:
 | MAP-10 | Phase 29 | Complete |
 | MAP-11 | Phase 29 | Complete |
 | MAP-12 | Phase 29 | Complete |
-| ARENA-01 | Phase 29 | Pending |
-| ARENA-02 | Phase 29 | Pending |
-| ARENA-03 | Phase 29 | Pending |
-| ARENA-04 | Phase 29 | Pending |
-| ARENA-05 | Phase 29 | Pending |
+| ARENA-01 | Phase 29 | Complete |
+| ARENA-02 | Phase 29 | Complete |
+| ARENA-03 | Phase 29 | Complete |
+| ARENA-04 | Phase 29 | Complete |
+| ARENA-05 | Phase 29 | Complete |
 | POLISH-01 | Phase 30 | Pending |
 | POLISH-02 | Phase 30 | Pending |
 | POLISH-03 | Phase 30 | Pending |

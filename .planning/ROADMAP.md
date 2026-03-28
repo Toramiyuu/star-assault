@@ -155,7 +155,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 - [x] **Phase 26: Game Feel** - Screen shake, camera flash, hitstop/freeze frames, damage numbers, enemy knockback, boss camera integration (completed 2026-03-28)
 - [x] **Phase 27: UI Polish + Ambient Atmosphere** - Kill combo counter, XP bar animation, health bar ghost, screen-edge indicators, ambient space nebula/debris (completed 2026-03-28)
 - [x] **Phase 28: Totem UX Overhaul** - Activation radius circle, progress bar, gradual decay, Ludo totem art, activation celebration (completed 2026-03-28)
-- [ ] **Phase 29: Minimap Overhaul + Boss Arena** - Fog of war, undiscovered totem markers, loot indicators, boss containment ring with boundary damage
+- [x] **Phase 29: Minimap Overhaul + Boss Arena** - Fog of war, undiscovered totem markers, loot indicators, boss containment ring with boundary damage (completed 2026-03-28)
 - [ ] **Phase 30: Final Polish + Performance** - Weapon power-up feedback, death animation with slow-mo, scene dissolve transitions, Craftpix enemy variety, 55+ FPS verification
 
 ## Phase Details
@@ -263,7 +263,7 @@ Plans:
   3. XP drops and loot left behind show as indicators on the minimap — the player can navigate back to uncollected rewards
   4. When a boss spawns, a visible containment boundary ring forms around the combat area; the boundary appears as an energy wall or mine line that the player can see
   5. Touching the boss arena boundary damages the player — fleeing is punished, and the arena dissolves when the boss dies, freeing the player
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 29-01-PLAN.md — Minimap fog of war + totem discovery markers + loot indicators (MAP-10, MAP-11, MAP-12)
 - [ ] 29-02-PLAN.md — Boss arena containment ring with energy wall visuals and boundary damage (ARENA-01, ARENA-02, ARENA-03, ARENA-04, ARENA-05)
@@ -297,5 +297,5 @@ Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 �
 | 26. Game Feel | 2/2 | Complete    | 2026-03-28 | - |
 | 27. UI Polish + Ambient Atmosphere | 3/3 | Complete    | 2026-03-28 | - |
 | 28. Totem UX Overhaul | 2/2 | Complete    | 2026-03-28 | - |
-| 29. Minimap Overhaul + Boss Arena | 1/2 | In Progress|  | - |
+| 29. Minimap Overhaul + Boss Arena | 2/2 | Complete   | 2026-03-28 | - |
 | 30. Final Polish + Performance | v2.1 | 0/TBD | Not started | - |
