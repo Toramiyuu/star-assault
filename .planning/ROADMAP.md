@@ -86,7 +86,11 @@ Plans:
   2. Touch input movement zone occupies the left third of the screen — thumb placement matches Survivor.io convention
   3. Virtual joystick appears on the left side for mobile touch — analog input moves the player proportionally
   4. All HUD positioning uses percentage-based coordinates — no hardcoded 1080x1920 pixel values remain in UI files
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 16-01-PLAN.md -- setScrollFactor(0) audit + hardcoded dimension fixes for gameplay HUD/overlays
+- [ ] 16-02-PLAN.md -- Menu/scene landscape repositioning (percentage-based coordinates)
+- [ ] 16-03-PLAN.md -- VirtualJoystick implementation + touch input zone adaptation
 
 ### Phase 17: Parallax Starfield Background
 **Goal**: A 3-layer procedurally generated starfield background replaces the old portrait ScrollingBackground, with correct depth parallax as the player moves in all four directions
@@ -170,7 +174,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 | 1-13. v1.0 UX Overhaul | v1.0 | see details | Complete | 2026-03-28 |
 | 14. Phaser 3 Migration + Landscape Foundation | 2/2 | Complete    | 2026-03-28 | - |
 | 15. Camera Follow + World Bounds | 2/2 | Complete    | 2026-03-28 | - |
-| 16. HUD Audit + Landscape Layout | v2.0 | 0/TBD | Not started | - |
+| 16. HUD Audit + Landscape Layout | v2.0 | 0/3 | Planned | - |
 | 17. Parallax Starfield Background | v2.0 | 0/TBD | Not started | - |
 | 18. World-Space Enemy Spawning | v2.0 | 0/TBD | Not started | - |
 | 19. Diagnostic Logger | v2.0 | 0/TBD | Not started | - |
