@@ -734,6 +734,7 @@ export class PreloadScene extends Scene {
     this._processUpgradeIcons();  // circle-clip AI-generated upgrade icons
     this._generatePortraitPlaceholders(); // narrative system placeholder portraits
     this._generateParticleTextures(); // ART-02: placeholder particle textures for Phase 25
+    this._generateAmbientTextures(); // ART-04: ambient nebula & debris textures for Phase 27
     this.scene.start("Menu");
   }
 
@@ -1085,6 +1086,65 @@ export class PreloadScene extends Scene {
       ctx.arc(SIZE_R / 2, SIZE_R / 2, SIZE_R / 2 - 2, 0, Math.PI * 2);
       ctx.stroke();
       this.textures.addCanvas('particle_ring', canvas);
+    }
+  }
+
+  // ART-04: Ambient space textures — semi-transparent nebula cloud and small debris chunk.
+  // Used by ParallaxBackground to populate far/mid parallax layers with drifting objects.
+  _generateAmbientTextures() {
+    // 1. nebula_ambient — 128x128 soft cloud shape via overlapping radial gradients
+    if (!this.textures.exists('nebula_ambient')) {
+      const SIZE_N = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = SIZE_N;
+      canvas.height = SIZE_N;
+      const ctx = canvas.getContext('2d');
+
+      // Three overlapping radial gradients for organic nebula shape
+      const colors = [
+        { r: 60, g: 80, b: 180 },   // blue
+        { r: 120, g: 40, b: 160 },   // purple
+        { r: 40, g: 140, b: 160 },   // teal
+      ];
+      for (let i = 0; i < 3; i++) {
+        const c = colors[i];
+        const ox = 64 + (i - 1) * 20;              // offset centers for organic shape
+        const oy = 64 + (i === 1 ? -15 : 10);
+        const grad = ctx.createRadialGradient(ox, oy, 0, ox, oy, 60);
+        grad.addColorStop(0, `rgba(${c.r},${c.g},${c.b},0.3)`);
+        grad.addColorStop(0.5, `rgba(${c.r},${c.g},${c.b},0.1)`);
+        grad.addColorStop(1, `rgba(${c.r},${c.g},${c.b},0)`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, SIZE_N, SIZE_N);
+      }
+      this.textures.addCanvas('nebula_ambient', canvas);
+    }
+
+    // 2. debris_ambient — 16x16 irregular polygon in grey/brown tones
+    if (!this.textures.exists('debris_ambient')) {
+      const SIZE_D = 16;
+      const canvas = document.createElement('canvas');
+      canvas.width = SIZE_D;
+      canvas.height = SIZE_D;
+      const ctx = canvas.getContext('2d');
+
+      // Irregular polygon for rocky debris look
+      ctx.fillStyle = 'rgba(140,130,120,0.8)';
+      ctx.beginPath();
+      ctx.moveTo(3, 6);
+      ctx.lineTo(7, 2);
+      ctx.lineTo(13, 4);
+      ctx.lineTo(14, 10);
+      ctx.lineTo(10, 14);
+      ctx.lineTo(4, 12);
+      ctx.closePath();
+      ctx.fill();
+
+      // Slight highlight edge for depth
+      ctx.strokeStyle = 'rgba(180,170,160,0.5)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      this.textures.addCanvas('debris_ambient', canvas);
     }
   }
 
