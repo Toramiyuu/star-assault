@@ -4,6 +4,7 @@
 import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { STORY } from '../config/story.js';
+import { SceneTransitionManager } from '../systems/SceneTransitionManager.js';
 
 const LINE_DELAY = 1200;
 const LINE_FADE = 800;
@@ -89,7 +90,7 @@ export class EpilogueScene extends Scene {
     this._advanced = true;
     this.cameras.main.fadeOut(400, 0, 0, 0);
     this.time.delayedCall(450, () => {
-      this.scene.start('Results', this._passthrough);
+      SceneTransitionManager.dissolveToScene(this, 'Results', this._passthrough);
     });
   }
 }

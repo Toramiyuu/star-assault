@@ -2,6 +2,7 @@ import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { UPGRADES } from '../config/upgrades.js';
 import { WEAPON_CONFIGS, WEAPON_STATS, WEAPON_RATINGS } from '../config/weapons.js';
+import { SceneTransitionManager } from '../systems/SceneTransitionManager.js';
 
 // ── Card layout — 3 vertical cards, vertically centred on 1920x1080 landscape ─
 const CARD_W   = 310;
@@ -353,7 +354,7 @@ export class StarterSelectScene extends Scene {
     this.game.registry.get('menuMusic')?.stop();
     this.game.registry.remove('menuMusic');
     // Prologue already shown before weapon select — go directly to Game
-    this.scene.start('Game', {
+    SceneTransitionManager.dissolveToScene(this, 'Game', {
       seed: this._seed, dev: this._devMode, starterWeaponId: this._selectedId,
     });
   }

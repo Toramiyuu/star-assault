@@ -6,6 +6,7 @@
 import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { STORY } from '../config/story.js';
+import { SceneTransitionManager } from '../systems/SceneTransitionManager.js';
 
 const LINE_DELAY = 800;  // ms between lines
 const LINE_FADE = 600;   // ms fade-in per line
@@ -155,7 +156,7 @@ export class PrologueScene extends Scene {
     this._skipped = true;
     this.cameras.main.fadeOut(400, 0, 0, 0);
     this.time.delayedCall(450, () => {
-      this.scene.start('StarterSelectScene', this._passthrough);
+      SceneTransitionManager.dissolveToScene(this, 'StarterSelectScene', this._passthrough);
     });
   }
 }
