@@ -69,6 +69,9 @@ export class WaveManager {
     this._swarmTriggered = false;
     this._clearingScreen = false;
 
+    // Totem spawn surge — TotemManager sets this to 3.0 during activation
+    this._totemSpawnMultiplier = 1.0;
+
     // Misc
     this._lastDelta = 16;
     this.waveDamageTaken = false;
@@ -464,8 +467,9 @@ export class WaveManager {
       return;
     }
 
-    // Regular spawn interval (ramped)
-    if (this.spawnElapsed >= currentInterval) {
+    // Regular spawn interval (ramped) — totem spawn surge divides interval
+    const totemMult = this._totemSpawnMultiplier || 1.0;
+    if (this.spawnElapsed >= currentInterval / totemMult) {
       this.spawnElapsed = 0;
       this.spawnEnemy(config, time);
     }
