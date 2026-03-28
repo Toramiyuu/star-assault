@@ -1,4 +1,4 @@
-import { GAME, WORLD, PLAYER } from "../config/constants.js";
+import { WORLD, PLAYER } from "../config/constants.js";
 
 const BULLET_SCALE = 0.08;
 
@@ -369,8 +369,13 @@ export function firePlayerBullet(scene) {
     b.setData('weaponId', 'mainGun');
     b.setData('_hitBoss', false);
 
+    // Camera-relative cleanup — player bullets recycled when 200px beyond visible viewport
+    const _sceneCam = scene.cameras.main;
     b.update = function () {
-      if (this.y < -50) {
+      const wv = _sceneCam.worldView;
+      const pad = 200;
+      if (this.x < wv.x - pad || this.x > wv.x + wv.width + pad ||
+          this.y < wv.y - pad || this.y > wv.y + wv.height + pad) {
         this.setActive(false).setVisible(false);
         this.body.enable = false;
       }
@@ -396,13 +401,13 @@ export function firePlayerBullet(scene) {
         );
         m.setVelocity(Math.cos(angle) * 600, Math.sin(angle) * 600);
         m.body.setSize(m.width * 0.4, m.height * 0.6);
+        // Camera-relative cleanup — homing missiles recycled when 200px beyond viewport
+        const _missileCam = scene.cameras.main;
         m.update = function () {
-          if (
-            this.y < -50 ||
-            this.y > GAME.HEIGHT + 50 ||
-            this.x < -50 ||
-            this.x > GAME.WIDTH + 50
-          ) {
+          const wv = _missileCam.worldView;
+          const pad = 200;
+          if (this.x < wv.x - pad || this.x > wv.x + wv.width + pad ||
+              this.y < wv.y - pad || this.y > wv.y + wv.height + pad) {
             this.setActive(false).setVisible(false);
             this.body.enable = false;
           }

@@ -1,4 +1,4 @@
-import { GAME } from "../config/constants.js";
+// GAME import removed — bullet cleanup now uses camera.worldView (Phase 18-02)
 
 /**
  * Diver dive-bomb spread fire — fires 3 bullets in a fan toward the player.
@@ -11,30 +11,37 @@ export function fireDiveSpread(scene, enemy) {
     by = enemy.y;
   const baseAngle = Math.atan2(player.y - by, player.x - bx);
   // Faction-appropriate bullet texture for divers — random frame 1-5 per bullet
-  const diveFaction = enemy.getData('faction') || 'pirate';
+  const rawDiveFaction = enemy.getData('faction') || 'pirate';
+  const diveFaction = rawDiveFaction === 'red' ? 'enemy' : rawDiveFaction === 'gold' ? 'pirate' : rawDiveFaction;
   const diveShotExists = scene.textures.exists(`cp_${diveFaction}_shot_1`);
   for (let i = -1; i <= 1; i++) {
     const b = scene.enemyBullets.get(bx, by);
     if (!b) continue;
     b.setActive(true).setVisible(true);
-    if (diveShotExists) {
+    const useLudoBulletD = scene.textures.exists('vfx_enemy_bullet');
+    if (useLudoBulletD) {
+      b.setTexture('vfx_enemy_bullet', 0).clearTint().setScale(0.08);
+      b.setBlendMode(Phaser.BlendModes.ADD);
+      b._ludoBullet = true;
+      b._bulletFrame = Math.floor(Math.random() * 36);
+    } else if (diveShotExists) {
       const frame = 1 + Math.floor(Math.random() * 5);
-      b.setTexture(`cp_${diveFaction}_shot_${frame}`).clearTint().setScale(0.08);
+      b.setTexture(`cp_${diveFaction}_shot_${frame}`).clearTint().setScale(0.18);
     } else {
       b.setScale(0.15).setTintFill(0xFFAA00);
     }
     b.body.enable = true;
     const angle = baseAngle + i * 0.3;
     b.setVelocity(Math.cos(angle) * 260, Math.sin(angle) * 260);
-    b.setRotation(angle - Math.PI / 2);
+    b.setRotation(angle + Math.PI / 2);
     b.body.setSize(b.width * 0.5, b.height * 0.5);
+    // Camera-relative cleanup — enemy bullets recycled when 200px beyond viewport
+    const _cam = scene.cameras.main;
     b.update = function () {
-      if (
-        this.y > GAME.HEIGHT + 50 ||
-        this.y < -50 ||
-        this.x < -50 ||
-        this.x > GAME.WIDTH + 50
-      ) {
+      const wv = _cam.worldView;
+      const pad = 200;
+      if (this.x < wv.x - pad || this.x > wv.x + wv.width + pad ||
+          this.y < wv.y - pad || this.y > wv.y + wv.height + pad) {
         this.setActive(false).setVisible(false);
         this.body.enable = false;
       }
@@ -52,26 +59,35 @@ export function fireAimedBullet(scene, enemy) {
   const b = scene.enemyBullets.get(enemy.x, enemy.y);
   if (!b) return;
   b.setActive(true).setVisible(true);
-  // Faction-appropriate bullet texture for zigzaggers — random frame 1-5
-  const aimFaction = enemy.getData('faction') || 'pirate';
+  const useLudoBulletA = scene.textures.exists('vfx_enemy_bullet');
+  if (useLudoBulletA) {
+    b.setTexture('vfx_enemy_bullet', 0).clearTint().setScale(0.08);
+    b.setBlendMode(Phaser.BlendModes.ADD);
+    b._ludoBullet = true;
+    b._bulletFrame = Math.floor(Math.random() * 36);
+  } else {
+  // Faction-appropriate bullet texture for zigzaggers — random frame 1-5 (fallback)
+  const rawAimFaction = enemy.getData('faction') || 'pirate';
+  const aimFaction = rawAimFaction === 'red' ? 'enemy' : rawAimFaction === 'gold' ? 'pirate' : rawAimFaction;
   if (scene.textures.exists(`cp_${aimFaction}_shot_1`)) {
     const frame = 1 + Math.floor(Math.random() * 5);
-    b.setTexture(`cp_${aimFaction}_shot_${frame}`).clearTint().setScale(0.08);
+    b.setTexture(`cp_${aimFaction}_shot_${frame}`).clearTint().setScale(0.18);
   } else {
     b.setScale(0.15).setTintFill(0xFFAA00);
+  }
   }
   b.body.enable = true;
   const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
   b.setVelocity(Math.cos(angle) * 220, Math.sin(angle) * 220);
-  b.setRotation(angle - Math.PI / 2);
+  b.setRotation(angle + Math.PI / 2);
   b.body.setSize(b.width * 0.5, b.height * 0.5);
+  // Camera-relative cleanup — aimed bullets recycled when 200px beyond viewport
+  const _aimCam = scene.cameras.main;
   b.update = function () {
-    if (
-      this.y > GAME.HEIGHT + 50 ||
-      this.y < -50 ||
-      this.x < -50 ||
-      this.x > GAME.WIDTH + 50
-    ) {
+    const wv = _aimCam.worldView;
+    const pad = 200;
+    if (this.x < wv.x - pad || this.x > wv.x + wv.width + pad ||
+        this.y < wv.y - pad || this.y > wv.y + wv.height + pad) {
       this.setActive(false).setVisible(false);
       this.body.enable = false;
     }

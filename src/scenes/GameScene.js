@@ -396,13 +396,13 @@ export class GameScene extends Scene {
     b.body.setSize(b.width * 0.5, b.height * 0.5);
     this.audio?.playEnemyBulletFire?.();
     b._bulletAnimTimer = 0;
+    // Camera-relative cleanup — enemy bullets recycled when 200px beyond visible viewport
+    const _cam = this.cameras.main;
     b.update = function (_, delta) {
-      if (
-        this.y > GAME.HEIGHT + 50 ||
-        this.y < -50 ||
-        this.x < -50 ||
-        this.x > GAME.WIDTH + 50
-      ) {
+      const wv = _cam.worldView;
+      const pad = 200;
+      if (this.x < wv.x - pad || this.x > wv.x + wv.width + pad ||
+          this.y < wv.y - pad || this.y > wv.y + wv.height + pad) {
         this.setActive(false).setVisible(false);
         this.body.enable = false;
         return;

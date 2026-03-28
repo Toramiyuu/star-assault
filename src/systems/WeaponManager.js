@@ -9,7 +9,7 @@
  *   - update(time, delta): iterate this.weapons, call weapon.update() on each
  */
 
-import { GAME } from '../config/constants.js';
+// GAME import removed — bullet cleanup now uses camera.worldView (Phase 18-02)
 import { WeaponSubsystem } from '../weapons/WeaponSubsystem.js';
 import { W01_PulseRing } from '../weapons/W01_PulseRing.js';
 import { W06_TrackerBolts } from '../weapons/W06_TrackerBolts.js';
@@ -108,6 +108,14 @@ export class WeaponManager {
   addWeapon(id, level) {
     if (this.weapons.has(id)) {
       this.weapons.get(id).setLevel(level);
+      return;
+    }
+
+    // Dynamic cap: weapon slots determined by ship evolution level
+    const maxSlots = this.scene.shipEvolution?.getWeaponSlots() ?? 4;
+    const wCount = [...this.weapons.keys()].filter(k => k.startsWith('W')).length;
+    if (id.startsWith('W') && wCount >= maxSlots) {
+      console.warn(`[WeaponManager] Max ${maxSlots} weapons reached (ship lv${this.scene.shipEvolution?.currentLevel || '?'}), cannot add ${id}`);
       return;
     }
 
@@ -227,13 +235,14 @@ export class WeaponManager {
     b.setActive(true).setVisible(true);
     // Use weapon-specific Nano Banana sprite if provided, else default bullet
     if (opts.textureKey) {
-      b.setTexture(opts.textureKey);
-      b.setBlendMode(Phaser.BlendModes.ADD); // effect sprites have black BG — ADD makes black transparent
+      b.setTexture(opts.textureKey, opts.frame ?? undefined);
+      b.setBlendMode(opts.blendMode ?? Phaser.BlendModes.ADD);
     } else {
       b.setTexture('player_bullet_1');
       b.setBlendMode(Phaser.BlendModes.NORMAL);
     }
     b.setScale(opts.scale || 0.08);
+    b.setDepth(14); // above boss sprites (depth 12)
     b.body.enable = true;
     b.setVelocity(vx, vy);
     // Skip rotation for weapon sprites (effect images look fine at any angle)
@@ -248,16 +257,32 @@ export class WeaponManager {
     else b.clearTint();
 
     const isCrit = opts.isCrit !== undefined ? opts.isCrit : this.rollCrit();
-    const damage = opts.damage || this.getFinalDamage(isCrit);
+    let damage;
+    if (opts.damage) {
+      // Scale weapon-specific damage by playerDamage stat (base 10)
+      const dmgMult = (this.scene.playerDamage || 10) / 10;
+      damage = Math.round(opts.damage * dmgMult);
+      if (isCrit) damage = Math.round(damage * 2);
+    } else {
+      damage = this.getFinalDamage(isCrit);
+    }
     const pierce = opts.pierce !== undefined ? opts.pierce : (this.scene.playerPierce || 0);
 
     b.setData('damage', damage);
     b.setData('isCrit', isCrit);
     b.setData('pierce', pierce);
     b.setData('pierceCount', 0);
+    b.setData('_hitBoss', false);
+    if (opts.hitElement) b.setData('hitElement', opts.hitElement);
+    if (opts.weaponId) b.setData('weaponId', opts.weaponId);
 
+    // Camera-relative cleanup — bullets recycled when 200px beyond visible viewport
+    const _scene = this.scene;
     b.update = function () {
-      if (this.y < -50 || this.y > GAME.HEIGHT + 50 || this.x < -50 || this.x > GAME.WIDTH + 50) {
+      const wv = _scene.cameras.main.worldView;
+      const pad = 200;
+      if (this.x < wv.x - pad || this.x > wv.x + wv.width + pad ||
+          this.y < wv.y - pad || this.y > wv.y + wv.height + pad) {
         this.setActive(false).setVisible(false);
         this.body.enable = false;
       }
@@ -279,13 +304,22 @@ export class WeaponManager {
         result.push(e);
       }
     });
-    // Also check boss
+    // Also check boss sprites
     const boss = this.scene.boss;
     if (boss?.active && boss.aaxBoss?.sprite?.active) {
       const bx = boss.aaxBoss.sprite.x - cx;
       const by = boss.aaxBoss.sprite.y - cy;
       if (Math.sqrt(bx * bx + by * by) < radius) {
         result.push(boss.aaxBoss.sprite);
+      }
+    }
+    // Area bosses (boss_01, boss_02, boss_03)
+    const areaBoss = boss?._activeAreaBoss;
+    if (areaBoss && !areaBoss._isDead && areaBoss.sprite?.active) {
+      const dx = areaBoss.sprite.x - cx;
+      const dy = areaBoss.sprite.y - cy;
+      if (Math.sqrt(dx * dx + dy * dy) < radius) {
+        result.push(areaBoss.sprite);
       }
     }
     return result;
@@ -297,12 +331,14 @@ export class WeaponManager {
   damageEnemiesInRadius(cx, cy, radius, damage) {
     const enemies = this.getEnemiesInRadius(cx, cy, radius);
     for (const e of enemies) {
-      // Check if it's a boss sprite
+      // Check if it's a boss sprite — route through takeDamage for HP floor logic
       if (this.scene.boss?.aaxBoss?.sprite === e) {
-        this.scene.boss.aaxBoss.hp -= damage;
-        if (this.scene.boss.aaxBoss.hp <= 0) {
-          this.scene.boss.aaxBoss.defeat();
-        }
+        this.scene.boss.aaxBoss.takeDamage(damage);
+        continue;
+      }
+      const areaBoss = this.scene.boss?._activeAreaBoss;
+      if (areaBoss && areaBoss.sprite === e) {
+        areaBoss.takeDamage(damage);
         continue;
       }
       let hp = e.getData('hp') - damage;
@@ -310,7 +346,7 @@ export class WeaponManager {
       if (hp <= 0) {
         const exh = e.getData?.('exhaustSprite');
         if (exh) exh.destroy();
-        this.scene.explosions.play(e.x, e.y, 'enemy_explosion', 9, 0.12);
+        this.scene.explosions.play(e.x, e.y, 'cp_enem_expl', 8, 0.12);
         this.scene.audio.playEnemyExplosion();
         const enemyType = e.getData('enemyType') || 'grunt';
         if (this.scene.xpManager) {
@@ -338,7 +374,13 @@ export class WeaponManager {
     const boss = this.scene.boss;
     if (boss?.active && boss.aaxBoss?.sprite?.active) {
       const d = Math.abs(boss.aaxBoss.sprite.x - player.x) + Math.abs(boss.aaxBoss.sprite.y - player.y);
-      if (d < minDist) closest = boss.aaxBoss.sprite;
+      if (d < minDist) { minDist = d; closest = boss.aaxBoss.sprite; }
+    }
+    // Area bosses (boss_01, boss_02, boss_03)
+    const areaBoss = boss?._activeAreaBoss;
+    if (areaBoss && !areaBoss._isDead && areaBoss.sprite?.active) {
+      const d = Math.abs(areaBoss.sprite.x - player.x) + Math.abs(areaBoss.sprite.y - player.y);
+      if (d < minDist) { minDist = d; closest = areaBoss.sprite; }
     }
     return closest;
   }
@@ -367,8 +409,25 @@ function spawnMuzzleFlash(scene, x, y, vx = 0, vy = -1) {
   const fx = x + nx * 20;
   const fy = y + ny * 20;
 
+  // Ludo spritesheet flash — 9 frames, plays once then destroys
+  if (scene.textures.exists('vfx_muzzle_flash')) {
+    const flash = scene.add.sprite(fx, fy, 'vfx_muzzle_flash', 0)
+      .setScale(0.22).setDepth(30).setBlendMode(Phaser.BlendModes.ADD);
+    flash.setRotation(Math.atan2(vy, vx) + Math.PI / 2);
+    let ff = 0;
+    const ft = scene.time.addEvent({
+      delay: 10, loop: true,
+      callback: () => {
+        ff++;
+        if (ff >= 9 || !flash.active) { ft.remove(); if (flash.scene) flash.destroy(); return; }
+        flash.setFrame(ff);
+      },
+    });
+    return;
+  }
+
+  // Fallback: Graphics-drawn flash
   const g = scene.add.graphics().setDepth(30);
-  // Bright white core with yellow glow
   g.fillStyle(0xffff88, 0.7);
   g.fillCircle(fx, fy, 10);
   g.fillStyle(0xffffff, 1.0);

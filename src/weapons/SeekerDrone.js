@@ -1,4 +1,4 @@
-import { GAME } from '../config/constants.js';
+// GAME import removed — bullet cleanup now uses camera.worldView (Phase 18-02)
 import { WeaponSubsystem } from './WeaponSubsystem.js';
 
 export class SeekerDrone extends WeaponSubsystem {
@@ -42,10 +42,13 @@ export class SeekerDrone extends WeaponSubsystem {
     const weapon = this;
     const speed = this.missileSpeed;
 
+    // Camera-relative cleanup — homing missiles recycled when 200px beyond viewport
+    const _droneCam = this.scene.cameras.main;
     bullet.update = function () {
-      // Out of bounds check
-      if (this.y < -50 || this.y > GAME.HEIGHT + 50 ||
-          this.x < -50 || this.x > GAME.WIDTH + 50) {
+      const wv = _droneCam.worldView;
+      const pad = 200;
+      if (this.x < wv.x - pad || this.x > wv.x + wv.width + pad ||
+          this.y < wv.y - pad || this.y > wv.y + wv.height + pad) {
         this.setActive(false).setVisible(false);
         this.body.enable = false;
         return;
