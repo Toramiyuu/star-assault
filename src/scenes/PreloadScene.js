@@ -134,8 +134,8 @@ export class PreloadScene extends Scene {
       this.load.image(`cp_pir_frag_${i}`, PIR + `Ship_Effects/Ship_Fragment_${i}.png`);
     }
 
-    // Enemy military faction — formation_leader + bomber tier (4 ship variants, 10-frame exhaust 0-indexed, 8-frame explosion, 4 fragments)
-    for (let i = 1; i <= 4; i++) {
+    // Enemy military faction — formation_leader + bomber tier (6 ship variants, 10-frame exhaust 0-indexed, 8-frame explosion, 4 fragments)
+    for (let i = 1; i <= 6; i++) {
       const id = String(i).padStart(2, '0');
       this.load.image(`cp_enem_ship_0${i}`,     ENM + `Ships/Ship_${id}.png`);
       this.load.image(`cp_enem_ship_0${i}_dmg`, ENM + `Ships/Damaged_Ship_${id}.png`);

@@ -39,7 +39,7 @@ export const ENEMY_TYPES = {
   },
   formation_leader: {
     faction: 'enemy',
-    sprites: ['cp_enem_ship_01', 'cp_enem_ship_02'],
+    sprites: ['cp_enem_ship_01', 'cp_enem_ship_02', 'cp_enem_ship_05'],
     speed: 100,           // slow tank wall — you run around them, not from them
     hp: 35,
     fireRate: 4500,
@@ -48,7 +48,7 @@ export const ENEMY_TYPES = {
   },
   bomber: {
     faction: 'enemy',
-    sprites: ['cp_enem_ship_03', 'cp_enem_ship_04'],
+    sprites: ['cp_enem_ship_03', 'cp_enem_ship_04', 'cp_enem_ship_06'],
     speed: 90,            // slowest — threat is the explosion, not the chase
     hp: 45,
     fireRate: 9999,
