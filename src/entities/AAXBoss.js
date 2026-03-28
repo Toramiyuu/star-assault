@@ -4,6 +4,8 @@ import {
   fireMouthSpread,
   fireSpiralBurst,
   fireScreamBlast,
+  fireBulletCurtain,
+  fireLaserSweep,
   updateAttackCycleP1,
   updateAttackCycleP2,
 } from "./AAXBossAttacks.js";
@@ -13,6 +15,8 @@ import {
   updateAura,
   updateLaserCollisions,
   announcePhase,
+  startCombatTaunts,
+  stopCombatTaunts,
 } from "./AAXBossEffects.js";
 
 const PHASE_FRAMES = [
@@ -128,10 +132,17 @@ export class AAXBoss {
     this.aura = scene.add.graphics().setDepth(11);
     buildHUD(this);
 
-    if (instant) {
+    const beginFight = () => {
       this.entryComplete = true;
       this.announcePhase(1);
       scene.audio.playBossLaughEntry();
+      startCombatTaunts(this);
+      // Set up initial taunts
+      scene.narrative?.onBossPhaseChange('boss_aax', 1);
+    };
+
+    if (instant) {
+      beginFight();
     } else {
       scene.tweens.add({
         targets: this.sprite,
@@ -139,9 +150,12 @@ export class AAXBoss {
         duration: 1500,
         ease: "Bounce.easeOut",
         onComplete: () => {
-          this.entryComplete = true;
-          this.announcePhase(1);
-          scene.audio.playBossLaughEntry();
+          // Narrative: AAX intro cutscene before fight
+          if (scene.narrative) {
+            scene.narrative.onBossIntro('boss_aax', beginFight);
+          } else {
+            beginFight();
+          }
         },
       });
     }
@@ -174,6 +188,13 @@ export class AAXBoss {
     updateAura(this, time);
     updateLaserCollisions(this);
     this._checkBulletHits();
+
+    // Narrative: periodic taunts (~every 12s)
+    this._tauntTimer = (this._tauntTimer || 0) + delta;
+    if (this._tauntTimer >= 12000 && !this.cutsceneActive) {
+      this._tauntTimer = 0;
+      this.scene.narrative?.triggerTaunt();
+    }
     this._checkPlayerCollision();
     // Phase 12: update Alex orbital face-drones and Horn Mode corrupted orbitals
     this._updateAlexOrbitals(delta);
@@ -182,35 +203,72 @@ export class AAXBoss {
 
     if (this.diveState !== 'none') return;
 
-    // Phase 4 (Horn Mode) — legacy independent timer attacks
+    // Phase 4 (Horn Mode) — relentless overlapping attacks
     if (this.hornModeActive) {
-      const spd = 1.4;
-      if (time - this.lastLaserTime > 2500 / spd) {
+      const spd = 1.6; // faster than before (was 1.4)
+      if (time - this.lastLaserTime > 2000 / spd) {
         this.lastLaserTime = time;
         fireLasers(this);
-        this.scene.time.delayedCall(280, () => {
+        this.scene.time.delayedCall(250, () => {
           if (this.active) fireLasers(this);
         });
       }
-      if (time - this.lastMouthTime > 2000 / spd) {
+      if (time - this.lastMouthTime > 1800 / spd) {
         this.lastMouthTime = time;
         fireMouthSpread(this);
-        this.scene.time.delayedCall(400, () => {
+        this.scene.time.delayedCall(350, () => {
           if (this.active) fireMouthSpread(this);
         });
-        this.scene.time.delayedCall(800, () => {
+        this.scene.time.delayedCall(700, () => {
           if (this.active) fireMouthSpread(this);
         });
       }
-      if (time - this.lastSpiralTime > 1500 / spd) {
+      if (time - this.lastSpiralTime > 1200 / spd) {
         this.lastSpiralTime = time;
         fireSpiralBurst(this);
       }
-      if (time - this.lastScreamTime > 4000 / spd) {
+      if (time - this.lastScreamTime > 3500 / spd) {
         this.lastScreamTime = time;
         fireScreamBlast(this);
       }
+      // Horn Mode also gets laser sweep every 5s and bullet curtain every 6s
+      this._hornLaserTimer = (this._hornLaserTimer || 0) + (time - (this._hornLastTime || time));
+      this._hornCurtainTimer = (this._hornCurtainTimer || 0) + (time - (this._hornLastTime || time));
+      this._hornLastTime = time;
+      if (this._hornLaserTimer > 5000) {
+        this._hornLaserTimer = 0;
+        this._hornLaserDir = (this._hornLaserDir || 1) * -1;
+        fireLaserSweep(this, this._hornLaserDir);
+      }
+      if (this._hornCurtainTimer > 6000) {
+        this._hornCurtainTimer = 0;
+        fireBulletCurtain(this, 3);
+      }
       return;
+    }
+
+    // Independent overlapping attacks (all pre-horn-mode phases)
+    this._aaxLaserSweepTimer = (this._aaxLaserSweepTimer || 0) + delta;
+    this._aaxCurtainTimer = (this._aaxCurtainTimer || 0) + delta;
+
+    if (this._isPhase2) {
+      // Phase 2: laser sweep every 6s, bullet curtain every 7s
+      if (this._aaxLaserSweepTimer > 6000) {
+        this._aaxLaserSweepTimer = 0;
+        this._aaxLaserDir = (this._aaxLaserDir || 1) * -1;
+        fireLaserSweep(this, this._aaxLaserDir);
+      }
+      if (this._aaxCurtainTimer > 7000) {
+        this._aaxCurtainTimer = 0;
+        fireBulletCurtain(this, 3);
+      }
+    } else {
+      // Phase 1: laser sweep every 9s
+      if (this._aaxLaserSweepTimer > 9000) {
+        this._aaxLaserSweepTimer = 0;
+        this._aaxLaserDir = (this._aaxLaserDir || 1) * -1;
+        fireLaserSweep(this, this._aaxLaserDir);
+      }
     }
 
     // Phase 1 / Phase 2 — choreographed rhythm cycles
@@ -397,13 +455,30 @@ export class AAXBoss {
     if (!this.sprite?.active) return;
     const cx = this.sprite.x;
     const cy = this.sprite.y;
-    const speed = 280;
-    for (let i = 0; i < 10; i++) {
-      const angle = Math.PI / 2 + ((i - 4.5) / 10) * (Math.PI * 0.6);
+    const speed = 400;
+    const useMissile = this.scene.textures.exists('cp_missile1_fly_0');
+    for (let i = 0; i < 12; i++) {
+      const angle = Math.PI / 2 + ((i - 5.5) / 12) * (Math.PI * 0.7);
       const b = this.scene.enemyBullets.get(cx, cy);
       if (!b) continue;
-      b.setActive(true).setVisible(true).setScale(0.35).setTintFill(0xff6600);
+      b.setActive(true).setVisible(true);
+      if (useMissile) {
+        b.setTexture('cp_missile1_fly_0').clearTint().setScale(0.20).setTint(0xff6600);
+        b.setRotation(angle + Math.PI / 2);
+        let af = 0;
+        const afTimer = this.scene.time.addEvent({
+          delay: 60, loop: true,
+          callback: () => {
+            if (!b.active) { afTimer.remove(); return; }
+            af = (af + 1) % 10;
+            b.setTexture(`cp_missile1_fly_${af}`);
+          },
+        });
+      } else {
+        b.setScale(0.35).setTintFill(0xff6600);
+      }
       b.body.enable = true;
+      b.setData('damage', 25);
       b.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
       b.body.setSize(b.width * 0.5, b.height * 0.5);
       b.update = function () {
@@ -420,6 +495,8 @@ export class AAXBoss {
     const ratio = this.hp / this.maxHP;
     if (ratio <= 0.25) {
       this._hornModeTriggered = true;
+      // Narrative: AAX phase 4 (horn mode / "FULL SEND")
+      this.scene.narrative?.onBossPhaseChange('boss_aax', 4);
       triggerHornModeTransition(this);
       return;
     }
@@ -429,6 +506,8 @@ export class AAXBoss {
       this.animFrame = 0;
       this.scene.cameras.main.shake(300, 0.012);
       this.announcePhase(newPhase);
+      // Narrative: AAX phase change
+      this.scene.narrative?.onBossPhaseChange('boss_aax', newPhase);
     }
   }
 
@@ -464,12 +543,13 @@ export class AAXBoss {
     const hw = this.sprite.displayWidth * 0.35;
     const hh = this.sprite.displayHeight * 0.35;
     if (dx < hw + 20 && dy < hh + 20) {
-      this.scene.damagePlayer();
+      this.scene.damagePlayer(20, 'bossContact'); // boss body contact damage
     }
   }
 
   onBulletHit(bullet) {
     if (!this.active) return;
+    this.scene.audio?.playBossHit?.();
     bullet.setActive(false).setVisible(false);
     bullet.body.enable = false;
     const pierce = bullet.getData('pierce') || 0;
@@ -536,13 +616,13 @@ export class AAXBoss {
       onComplete: () => flash.destroy(),
     });
 
-    // 2. FURY MODE! text
-    const txt = this.scene.add.text(GAME.WIDTH / 2, 800, 'FURY MODE!', {
+    // 2. FURY MODE! text — Y as fraction of viewport height
+    const txt = this.scene.add.text(GAME.WIDTH / 2, GAME.HEIGHT * 0.74, 'FURY MODE!', {
       fontFamily: 'monospace', fontSize: '80px', color: '#ff0000',
       stroke: '#000', strokeThickness: 8,
     }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
     this.scene.tweens.add({
-      targets: txt, alpha: 0, y: 680, duration: 1500,
+      targets: txt, alpha: 0, y: GAME.HEIGHT * 0.63, duration: 1500,
       onComplete: () => txt.destroy(),
     });
 
@@ -661,7 +741,7 @@ export class AAXBoss {
         orb.sprite.setPosition(ox, oy);
         orb.sprite.rotation += delta * 0.002;
         orb._fireTimer = (orb._fireTimer || 0) + delta;
-        if (orb._fireTimer > 2500) {
+        if (orb._fireTimer > 1600) {
           orb._fireTimer = 0;
           this._fireOrbitalShot(ox, oy);
           this.scene.time.delayedCall(80, () => {
@@ -697,9 +777,25 @@ export class AAXBoss {
     const angle = Math.atan2(player.y - oy, player.x - ox);
     const b = this.scene.enemyBullets.get(ox, oy);
     if (!b) return;
-    b.setActive(true).setVisible(true).setScale(0.3).setTintFill(0xaa44ff);
+    b.setActive(true).setVisible(true);
+    if (this.scene.textures.exists('cp_missile3_fly_0')) {
+      b.setTexture('cp_missile3_fly_0').clearTint().setScale(0.18).setTint(0xcc66ff);
+      b.setRotation(angle + Math.PI / 2);
+      let af = 0;
+      const afTimer = this.scene.time.addEvent({
+        delay: 60, loop: true,
+        callback: () => {
+          if (!b.active) { afTimer.remove(); return; }
+          af = (af + 1) % 10;
+          b.setTexture(`cp_missile3_fly_${af}`);
+        },
+      });
+    } else {
+      b.setScale(0.3).setTintFill(0xaa44ff);
+    }
     b.body.enable = true;
-    b.setVelocity(Math.cos(angle) * 260, Math.sin(angle) * 260);
+    b.setData('damage', 25);
+    b.setVelocity(Math.cos(angle) * 380, Math.sin(angle) * 380);
     b.body.setSize(b.width * 0.5, b.height * 0.5);
     b.update = function () {
       if (this.y > GAME.HEIGHT + 60 || this.y < -60 || this.x < -60 || this.x > GAME.WIDTH + 60) {
@@ -720,7 +816,7 @@ export class AAXBoss {
     orb.hp -= damage;
     if (orb.hp <= 0) {
       orb.dead = true;
-      this.scene.explosions?.play(orbSprite.x, orbSprite.y, 'enemy_explosion', 5, 0.15);
+      this.scene.explosions?.play(orbSprite.x, orbSprite.y, 'cp_enem_expl', 5, 0.15);
       orbSprite.destroy();
       // Check if all orbitals are dead
       const alive = this._alexOrbitals.filter(o => !o.dead);
@@ -741,7 +837,7 @@ export class AAXBoss {
     orb.hp -= damage;
     if (orb.hp <= 0) {
       orb.dead = true;
-      this.scene.explosions?.play(orbSprite.x, orbSprite.y, 'enemy_explosion', 5, 0.15);
+      this.scene.explosions?.play(orbSprite.x, orbSprite.y, 'cp_enem_expl', 5, 0.15);
       orbSprite.destroy();
       // Check if all horn orbitals are dead
       const alive = this._alexHornOrbitals.filter(o => !o.dead);
@@ -759,6 +855,49 @@ export class AAXBoss {
   }
 
   // ─── End Phase 12 Orbital Methods ───────────────────────────────────────────
+
+  /**
+   * Central damage entry point for non-bullet sources (weapons, auras, beams).
+   * Respects orbital HP floor and triggers phase checks.
+   */
+  takeDamage(amount) {
+    if (!this.active || this._isDead) return;
+
+    // Phase 12: Orbital HP floor
+    if (this._alexOrbitalFloorActive && this.hp - amount < this._alexOrbitalFloor) {
+      this.hp = this._alexOrbitalFloor;
+      this._redrawHUDFill?.();
+      this._checkPhase?.();
+      return;
+    }
+
+    this.hp -= amount;
+    this.scene.audio?.playBossHit?.();
+
+    // Hit flash
+    if (this.sprite?.active) {
+      this.sprite.setTint(0xff0000);
+      this.scene.time.delayedCall(100, () => {
+        if (this.sprite?.active) this.sprite.clearTint();
+      });
+    }
+
+    this._checkPhase?.();
+
+    // Fury check for Horn Mode
+    if (this.hornModeActive && !this._furyStarted && this.hp < this.maxHP * 0.5) {
+      this._startFury();
+      if (!this._alexHornOrbitalSpawned) {
+        this._alexHornOrbitalSpawned = true;
+        this.scene.time.delayedCall(1500, () => {
+          if (this.active) this._spawnHornOrbitals(2);
+        });
+      }
+    }
+
+    redrawHUDFill(this);
+    if (this.hp <= 0) this.defeat();
+  }
 
   defeat() {
     defeatBoss(this);

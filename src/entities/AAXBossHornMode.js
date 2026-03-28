@@ -1,5 +1,5 @@
 import { GAME } from "../config/constants.js";
-import { triggerPhase2Transformation } from "./AAXBossEffects.js";
+import { triggerPhase2Transformation, stopCombatTaunts } from "./AAXBossEffects.js";
 
 export function triggerHornModeTransition(boss) {
   boss.cutsceneActive = true;
@@ -44,6 +44,7 @@ function _continueHornModeTransition(boss) {
     })
     .setOrigin(0.5)
     .setDepth(300)
+    .setScrollFactor(0)
     .setScale(0);
 
   boss.scene.tweens.add({
@@ -195,6 +196,7 @@ export function cleanupAlexOrbitals(boss) {
 
 export function defeatBoss(boss) {
   console.warn("[BOSS] DEFEATED — hp:", boss.hp);
+  stopCombatTaunts(boss);
   // Phase 12: clean up all orbital drones before defeat sequence
   cleanupAlexOrbitals(boss);
   boss.active = false;
@@ -204,7 +206,7 @@ export function defeatBoss(boss) {
   );
   boss.scene.score = boss.scene.scoreManager.score;
   boss.scene.cameras.main.shake(600, 0.025);
-  boss.scene.audio.playBossExplosion();
+  boss.scene.audio?.playBossDeathExplosion?.();
   [boss.hudBg, boss.hudFill, boss.hudLabel].forEach((o) => o?.destroy());
   boss.hudBg = boss.hudFill = boss.hudLabel = null;
 
@@ -228,6 +230,7 @@ export function defeatBoss(boss) {
     })
     .setOrigin(0.5)
     .setDepth(300)
+    .setScrollFactor(0)
     .setScale(0.1);
   boss.scene.tweens.add({
     targets: defeatText,

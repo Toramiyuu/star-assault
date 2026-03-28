@@ -1,15 +1,17 @@
 import { GAME } from '../config/constants.js';
 
+// XP values calibrated to survivor.io pacing:
+// ~45-55 level-ups per 15-min run, level 3-4 at ~1:15
 const XP_PER_ENEMY = {
-  grunt: 5,
-  zigzagger: 12,
-  diver: 15,
-  formation_leader: 30,
-  bomber: 20,
-  crimson: 18,
-  sentinel: 14,
-  mine: 3,
-  boss: 500,
+  grunt: 2,
+  zigzagger: 4,
+  diver: 6,
+  formation_leader: 12,
+  bomber: 10,
+  crimson: 8,
+  sentinel: 5,
+  mine: 1,
+  boss: 200,
 };
 
 const COLLECT_DISTANCE = 40;
@@ -25,12 +27,14 @@ export class XPManager {
   }
 
   getThreshold() {
-    // Calibrated for 20-30 enemy density at 75s waves
-    // Survivor.io pacing: level up every ~4 kills early, scaling up mid/late
-    if (this.level < 5)  return 40;           // Levels 1-5:  ~3-4 grunt kills per level
-    if (this.level < 10) return 80;           // Levels 6-10: ~6-7 kills per level
-    if (this.level < 15) return 140;          // Levels 11-15
-    return 200 + (this.level - 15) * 20;     // Levels 16+: gradual slow
+    // Survivor.io pacing with 1-hit-kill grunts (high kill volume):
+    //   Linear ramp: 40 + level * 35
+    //   Level 0→1: 40 XP (~8-13s at ~3-5 kills/sec early)
+    //   Level 1→2: 75 XP (~12-15s)
+    //   Level 5→6: 215 XP (~15s with mid-game AoE weapons)
+    //   Level 15→16: 565 XP (~20s with late-game kill rate)
+    //   Target: ~25-30 level-ups in 15 min (matches Survivor.io)
+    return 40 + this.level * 35;
   }
 
   getXPForEnemy(enemyType) {
@@ -42,28 +46,38 @@ export class XPManager {
     const vx = (this.random() - 0.5) * 120;
     const vy = (this.random() - 0.5) * 80 + 30;
 
-    this.orbs.push({
+    const orb = {
       x, y, vx, vy,
       xp: xpValue,
       age: 0,
       collected: false,
-    });
+      sprite: null,
+      _frame: Math.floor(this.random() * 16), // stagger start frames
+    };
+
+    // Create Ludo sprite if available
+    if (this.scene.textures.exists('vfx_xp_orb')) {
+      orb.sprite = this.scene.add.sprite(x, y, 'vfx_xp_orb', orb._frame)
+        .setScale(0.28).setDepth(5).setBlendMode(Phaser.BlendModes.ADD);
+    }
+
+    this.orbs.push(orb);
   }
 
   _drawOrb(gfx, orb, time) {
     const pulse = 0.7 + 0.3 * Math.sin(time * 0.00785 + orb.x * 0.01);
-    // Outer glow (breathes with pulse) — cyan, distinct from orange enemy bullets
-    gfx.fillStyle(0x00CCFF, 0.15 * pulse);
-    gfx.fillCircle(orb.x, orb.y, ORB_RADIUS * 2.5);
+    // Outer glow (breathes with pulse) — subtle green, Survivor.io style
+    gfx.fillStyle(0x00ff88, 0.06 * pulse);
+    gfx.fillCircle(orb.x, orb.y, ORB_RADIUS * 2.0);
     // Mid glow
-    gfx.fillStyle(0x22DDFF, 0.4);
-    gfx.fillCircle(orb.x, orb.y, ORB_RADIUS * 1.5);
-    // Core (bright cyan)
-    gfx.fillStyle(0x66EEFF, 0.95);
+    gfx.fillStyle(0x22ff66, 0.2);
+    gfx.fillCircle(orb.x, orb.y, ORB_RADIUS * 1.3);
+    // Core (bright green crystal)
+    gfx.fillStyle(0x66ff88, 0.7);
     gfx.fillCircle(orb.x, orb.y, ORB_RADIUS);
-    // Bright center dot
-    gfx.fillStyle(0xffffff, 0.8);
-    gfx.fillCircle(orb.x, orb.y, ORB_RADIUS * 0.35);
+    // Center dot
+    gfx.fillStyle(0xffffff, 0.5);
+    gfx.fillCircle(orb.x, orb.y, ORB_RADIUS * 0.3);
   }
 
   update(time, delta) {
@@ -74,7 +88,9 @@ export class XPManager {
     const magnetRadius = this.scene.playerMagnet;
     const dt = delta / 1000;
 
-    // Initialize graphics layer if needed
+    const useLudo = this.scene.textures.exists('vfx_xp_orb');
+
+    // Graphics layer for fallback drawing + magnet trails
     if (!this._gfx) {
       this._gfx = this.scene.add.graphics().setDepth(5);
     }
@@ -86,6 +102,7 @@ export class XPManager {
 
       // Remove orbs that fall off screen
       if (orb.y > GAME.HEIGHT + 100 || orb.x < -100 || orb.x > GAME.WIDTH + 100) {
+        if (orb.sprite?.scene) orb.sprite.destroy();
         this.orbs.splice(i, 1);
         continue;
       }
@@ -97,6 +114,7 @@ export class XPManager {
       if (dist < COLLECT_DISTANCE) {
         this.scene.audio?.playXPCollect();
         this.addXP(orb.xp);
+        if (orb.sprite?.scene) orb.sprite.destroy();
         this.orbs.splice(i, 1);
         continue;
       }
@@ -106,14 +124,16 @@ export class XPManager {
         const step = Math.min(1, (900 * dt) / Math.max(dist, 1));
         orb.x += dx * step;
         orb.y += dy * step;
-        this._gfx.lineStyle(2, 0x00CCFF, 0.35);
-        this._gfx.lineBetween(orb.x, orb.y, orb.x + dx * 0.25, orb.y + dy * 0.25);
-        this._drawOrb(this._gfx, orb, time);
+        this._gfx.lineStyle(1, 0x00ff88, 0.15);
+        this._gfx.lineBetween(orb.x, orb.y, orb.x + dx * 0.2, orb.y + dy * 0.2);
+        if (orb.sprite) { orb.sprite.setPosition(orb.x, orb.y); }
+        else { this._drawOrb(this._gfx, orb, time); }
+        // Animate sprite frame
+        if (orb.sprite) { orb._frame = (orb._frame + 1) % 16; orb.sprite.setFrame(orb._frame); }
         continue;
       }
 
       if (dist < magnetRadius) {
-        // Accelerating pull — faster the closer they get
         const t = 1 - (dist / magnetRadius);
         const speed = 80 + t * t * 1200;
         const step = Math.min(1, (speed * dt) / dist);
@@ -122,12 +142,10 @@ export class XPManager {
         orb.vx = 0;
         orb.vy = 0;
       } else {
-        // Apply velocity with drag
         orb.x += orb.vx * dt;
         orb.y += orb.vy * dt;
         orb.vx *= 0.96;
         orb.vy *= 0.96;
-        // Slow drift down if nearly stationary
         if (Math.abs(orb.vx) < 1 && Math.abs(orb.vy) < 1) {
           orb.vy = 15;
         }
@@ -135,12 +153,22 @@ export class XPManager {
 
       // Draw magnet trail when being pulled
       if (dist < magnetRadius) {
-        const trailAlpha = 0.15 + 0.15 * (1 - dist / magnetRadius);
-        this._gfx.lineStyle(2, 0x00CCFF, trailAlpha);
+        const trailAlpha = 0.08 + 0.08 * (1 - dist / magnetRadius);
+        this._gfx.lineStyle(1, 0x00ff88, trailAlpha);
         this._gfx.lineBetween(orb.x, orb.y, orb.x + dx * 0.3, orb.y + dy * 0.3);
       }
 
-      this._drawOrb(this._gfx, orb, time);
+      // Update sprite position + frame, or fallback to Graphics draw
+      if (orb.sprite) {
+        orb.sprite.setPosition(orb.x, orb.y);
+        // Animate every ~3 frames (~50ms at 60fps) for gentle glow
+        if (orb.age % 150 < delta) {
+          orb._frame = (orb._frame + 1) % 16;
+          orb.sprite.setFrame(orb._frame);
+        }
+      } else {
+        this._drawOrb(this._gfx, orb, time);
+      }
     }
   }
 
@@ -155,6 +183,9 @@ export class XPManager {
   }
 
   onLevelUp() {
+    // Level-up SFX
+    this.scene.audio?.playLevelUp();
+
     // Ship evolution: swap player sprite to next tier
     this._evolveShip();
 
@@ -163,8 +194,14 @@ export class XPManager {
     }
   }
 
-  /** Swap player ship sprite based on XP level tier. */
+  /** Swap player ship sprite based on XP level tier.
+   *  ONLY fires if ShipEvolutionManager is not active — all visual ship
+   *  changes go through the nanobot storm animation instead. */
   _evolveShip() {
+    // Ship texture is exclusively managed by ShipEvolutionManager's nanobot storm.
+    // Skip if the evolution manager exists (it handles all sprite swaps).
+    if (this.scene.shipEvolution) return;
+
     const lv = this.level;
     let tier;
     if (lv >= 9)      tier = 5;
@@ -187,11 +224,12 @@ export class XPManager {
     player.setDisplaySize(savedW, savedH);
     player.body.setSize(player.width * 0.6, player.height * 0.7);
 
-    // Evolution flash effect
+    // Evolution SFX + flash effect
+    this.scene.audio?.playShipEvolve();
     player.setTint(0xffffff);
     const flash = this.scene.add.graphics().setDepth(400).setScrollFactor(0);
     flash.fillStyle(0x44aaff, 0.15);
-    flash.fillRect(0, 0, 1080, 1920);
+    flash.fillRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
     this.scene.tweens.add({
       targets: flash, alpha: 0, duration: 300,
       onComplete: () => flash.destroy(),

@@ -7,14 +7,30 @@ const PHASE_NAMES = [
   "NEVER GONNA HAPPEN!",
 ];
 
+// Combat taunts — said periodically during the fight (~15s intervals)
+const COMBAT_TAUNTS = [
+  "Is that all you've got?",
+  "You're slower than a cargo barge.",
+  "My shields are holding. Yours?",
+  "I've faced asteroids scarier than you.",
+  "Give up. Save us both the time.",
+  "You call those weapons?",
+  "I was built to end pilots like you.",
+  "Dodge this.",
+  "Still alive? Impressive.",
+  "Your ship is falling apart.",
+  "I can do this all day.",
+  "Running low on tricks, pilot?",
+];
+
 // Dark Souls-esque Phase 2 transformation sequence:
 // Dark overlay -> camera shake -> white flash -> TRANSFORMATION text -> aura shift
 export function triggerPhase2Transformation(boss, onComplete) {
   const scene = boss.scene;
 
-  // Step 1: Screen goes dark (500ms fade in)
+  // Step 1: Screen goes dark (500ms fade in) — pinned to camera viewport
   const overlay = scene.add.rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x000000, 0)
-    .setDepth(200);
+    .setDepth(200).setScrollFactor(0);
   scene.tweens.add({ targets: overlay, alpha: 0.75, duration: 500 });
 
   // Step 2: Camera shake immediately
@@ -23,7 +39,7 @@ export function triggerPhase2Transformation(boss, onComplete) {
   // Step 3: White flash at 700ms
   scene.time.delayedCall(700, () => {
     const flash = scene.add.rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0xffffff, 0)
-      .setDepth(201);
+      .setDepth(201).setScrollFactor(0);
     scene.tweens.add({
       targets: flash, alpha: 0.9, duration: 100,
       onComplete: () => {
@@ -44,7 +60,7 @@ export function triggerPhase2Transformation(boss, onComplete) {
       fontStyle: 'bold',
       stroke: '#000000',
       strokeThickness: 6,
-    }).setOrigin(0.5).setDepth(202).setAlpha(0);
+    }).setOrigin(0.5).setDepth(202).setScrollFactor(0).setAlpha(0);
 
     scene.tweens.add({
       targets: txt, alpha: 1, y: GAME.HEIGHT * 0.38, duration: 400, ease: 'Back.easeOut',
@@ -123,7 +139,7 @@ export function updateLaserCollisions(boss) {
       py >= laser.eyeR.y &&
       py <= laser.eyeR.y + laser.length;
     if (hitL || hitR) {
-      boss.scene.damagePlayer();
+      boss.scene.damagePlayer(25, 'bossLaser'); // boss laser damage
       return;
     }
   }
@@ -141,6 +157,7 @@ export function announcePhase(boss, n) {
     })
     .setOrigin(0.5)
     .setDepth(200)
+    .setScrollFactor(0)
     .setScale(0);
   boss.scene.tweens.add({
     targets: t,
@@ -159,4 +176,33 @@ export function announcePhase(boss, n) {
       });
     },
   });
+}
+
+/**
+ * Start periodic combat taunts (~15s interval).
+ * Call once after boss entry completes.
+ */
+export function startCombatTaunts(boss) {
+  if (boss._combatTauntTimer) return;
+  let tauntIdx = 0;
+  boss._combatTauntTimer = boss.scene.time.addEvent({
+    delay: 15000,
+    loop: true,
+    callback: () => {
+      if (!boss.sprite?.active || boss.scene.isGameOver || boss.cutsceneActive) return;
+      const line = COMBAT_TAUNTS[tauntIdx % COMBAT_TAUNTS.length];
+      tauntIdx++;
+      boss.scene.showFloatingText?.(boss.sprite.x, boss.sprite.y - 80, `"${line}"`, '#ff6666');
+    },
+  });
+}
+
+/**
+ * Stop combat taunts (call on boss death).
+ */
+export function stopCombatTaunts(boss) {
+  if (boss._combatTauntTimer) {
+    boss._combatTauntTimer.destroy();
+    boss._combatTauntTimer = null;
+  }
 }
