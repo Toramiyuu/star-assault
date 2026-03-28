@@ -38,7 +38,7 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 ### Phase Overview
 
 - [x] **Phase 14: Phaser 3 Migration + Landscape Foundation** - Engine swap, monkey-patches removed, 1920x1080 canvas confirmed, orientation lock active (completed 2026-03-28)
-- [ ] **Phase 15: Camera Follow + World Bounds** - Player at world center (9600,5400), center-lock camera with lerp 0.08, four-edge world boundary enforcement
+- [x] **Phase 15: Camera Follow + World Bounds** - Player at world center (9600,5400), center-lock camera with lerp 0.08, four-edge world boundary enforcement (completed 2026-03-28)
 - [ ] **Phase 16: HUD Audit + Landscape Layout** - All HUD elements setScrollFactor(0), landscape-repositioned, no drift as player moves to world corners
 - [ ] **Phase 17: Parallax Starfield Background** - 3-layer procedural TileSprite starfield replaces ScrollingBackground, correct depth parallax in all directions
 - [ ] **Phase 18: World-Space Enemy Spawning** - Enemies spawn in ring outside camera viewport using camera.worldView, all weapons functional after migration
@@ -72,7 +72,7 @@ Plans:
   2. Camera follows the player smoothly with lerp 0.08 — no jerky tracking, no instant lock
   3. Walking the player to any world edge stops movement at the boundary — no black space or wrap-around visible
   4. camera.worldView is correctly populated and readable (prerequisite for all downstream phases)
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 15-01-PLAN.md — Smoke tests + WORLD constants + physics/camera bounds + player spawn + camera follow + input fixes
 - [ ] 15-02-PLAN.md — Edge-case verification, fixes, and human visual verification of camera/bounds behavior
@@ -169,7 +169,7 @@ Phases execute in numeric order: 14 → 15 → 16 → 17 → 18 → 19 → 20 �
 |-------|-----------|----------------|--------|-----------|
 | 1-13. v1.0 UX Overhaul | v1.0 | see details | Complete | 2026-03-28 |
 | 14. Phaser 3 Migration + Landscape Foundation | 2/2 | Complete    | 2026-03-28 | - |
-| 15. Camera Follow + World Bounds | 1/2 | In Progress|  | - |
+| 15. Camera Follow + World Bounds | 2/2 | Complete   | 2026-03-28 | - |
 | 16. HUD Audit + Landscape Layout | v2.0 | 0/TBD | Not started | - |
 | 17. Parallax Starfield Background | v2.0 | 0/TBD | Not started | - |
 | 18. World-Space Enemy Spawning | v2.0 | 0/TBD | Not started | - |

@@ -8,7 +8,7 @@ progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 2
-  completed_plans: 3
+  completed_plans: 4
 ---
 
 # Project State
@@ -23,25 +23,25 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 15 of 22 (Camera Follow + World Bounds)
-Plan: 1 of 2
-Status: Executing Phase 15
-Last activity: 2026-03-28 — Completed 15-01-PLAN.md (World bounds + camera follow + player spawn)
+Plan: 2 of 2 (COMPLETE)
+Status: Phase 15 Complete
+Last activity: 2026-03-28 — Completed 15-02-PLAN.md (Edge-case verification + human sign-off)
 
-Progress: [███░░░░░░░] 33% (3/9 plans completed)
+Progress: [████░░░░░░] 44% (4/9 plans completed)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 3 (v2.0 milestone)
+- Total plans completed: 4 (v2.0 milestone)
 - Average duration: 6min
-- Total execution time: 18min
+- Total execution time: 23min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 14 | 2/2 | 11min | 5.5min |
-| 15 | 1/2 | 7min | 7min |
+| 15 | 2/2 | 12min | 6min |
 
 *Updated after each plan completion*
 
@@ -63,6 +63,7 @@ Progress: [███░░░░░░░] 33% (3/9 plans completed)
 - WORLD constant coexists with GAME: GAME for viewport/HUD (1920x1080), WORLD for open-world (19200x10800)
 - Camera lerp 0.08 for smooth follow — not instant lock
 - Touch input uses p.worldX/p.worldY when camera follows player
+- Bullet cleanup bounds (GAME vs WORLD) deferred to Phase 18 — enemy bullets at world center would be instantly recycled with current GAME bounds
 
 ### Pending Todos
 
@@ -78,5 +79,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-28
-Stopped at: Completed 15-01-PLAN.md (World bounds + camera follow + player spawn at world center)
+Stopped at: Completed 15-02-PLAN.md (Phase 15 complete — edge-case verification + sign-off)
 Resume file: None
