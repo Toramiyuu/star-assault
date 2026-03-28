@@ -113,6 +113,29 @@ export const BOSS_ENCOUNTER = {
     DEBUG_CATEGORY: 'GAME',     // DebugLogger category for boss events
 };
 
+// Boss containment arena — Phase 29 ARENA-01 through ARENA-05
+// Survivor.io-style ring that traps the player during boss encounters.
+// At 0.85x zoom the viewport is ~2260x1270 world px;
+// 900px radius = 1800px diameter fits comfortably with ring edges near viewport edges.
+export const BOSS_ARENA = {
+    RADIUS: 900,                // world px — large enough to fight in, small enough to feel contained
+    WALL_THICKNESS: 8,          // px visual thickness of inner energy ring
+    WALL_COLOR: 0xff4444,       // red energy wall
+    WALL_ALPHA: 0.6,            // semi-transparent energy feel
+    WALL_PULSE_SPEED: 0.003,    // sine wave speed for alpha pulsing
+    WALL_GLOW_COLOR: 0xff2200,  // outer glow ring color
+    WALL_GLOW_ALPHA: 0.25,
+    WALL_GLOW_THICKNESS: 16,    // wider outer glow ring (px)
+    DAMAGE_PER_SECOND: 15,      // damage rate when touching boundary — punishing but survivable
+    DAMAGE_COOLDOWN: 500,       // ms between damage ticks to prevent instant death
+    FORM_DURATION: 800,         // ms for ring to expand from 0 to full radius
+    DISSOLVE_DURATION: 600,     // ms for ring to fade and shrink on boss death
+    DEPTH: 8,                   // below player/enemies (10-12), above background (0-5)
+    MINE_COUNT: 24,             // number of small "mine" dots around the ring perimeter
+    MINE_RADIUS: 4,             // visual size of mine dots (px)
+    MINE_COLOR: 0xff6600,       // orange mine dots
+};
+
 // Minimap HUD overlay — Phase 21 MAP-01 through MAP-05
 // 16:9 aspect ratio (160x90) matches WORLD (19200x10800) — no distortion
 export const MINIMAP = {
