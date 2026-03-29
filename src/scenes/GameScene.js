@@ -1048,7 +1048,8 @@ export class GameScene extends Scene {
     updatePlayerDamageState(this);
     this.updateAimAngle();
 
-    if (this.gameStarted) this.weaponManager.update(time, delta);
+    // EMP hazard: skip weapon firing when disabled
+    if (this.gameStarted && !this.weaponsDisabled) this.weaponManager.update(time, delta);
 
     this.waveManager.update(time, delta);
 

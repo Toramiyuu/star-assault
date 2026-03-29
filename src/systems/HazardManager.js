@@ -12,6 +12,7 @@
 import { DebugLogger } from './DebugLogger.js';
 import { SolarFlare } from './hazards/SolarFlare.js';
 import { AsteroidStorm } from './hazards/AsteroidStorm.js';
+import { EMPPulse } from './hazards/EMPPulse.js';
 
 // ── Hazard type identifiers ──────────────────────────────────────────────────
 const HAZARD_TYPES = ['asteroid_storm', 'solar_flare', 'emp_pulse', 'black_hole'];
@@ -191,7 +192,7 @@ export class HazardManager {
    */
   _checkSpawns(runElapsed) {
     // Only check types that are currently implemented
-    const implementedTypes = ['asteroid_storm', 'solar_flare'];
+    const implementedTypes = ['asteroid_storm', 'solar_flare', 'emp_pulse'];
 
     for (const type of implementedTypes) {
       const pacing = PACING[type];
@@ -227,7 +228,10 @@ export class HazardManager {
       case 'asteroid_storm':
         hazard = new AsteroidStorm(this.scene, this.random);
         break;
-      // emp_pulse and black_hole will be implemented in Phase 31-02
+      case 'emp_pulse':
+        hazard = new EMPPulse(this.scene, this.random);
+        break;
+      // black_hole will be implemented in Task 2
       default:
         return;
     }

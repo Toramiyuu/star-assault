@@ -1028,7 +1028,8 @@ export class WaveManager {
       enemy.y < wv.y + wv.height + 40;
 
     // Survivor.io style: only elite enemies shoot — regular mobs are horde rushers
-    if (onScreen && enemy.getData('isElite')) {
+    // EMP pulse — all enemy weapons offline during active EMP
+    if (onScreen && enemy.getData('isElite') && !this.scene._empEnemyDisabled) {
       const fireRate = enemy.getData('fireRate');
       const lastFire = enemy.getData('lastFireTime');
       if (time - lastFire > fireRate) {
