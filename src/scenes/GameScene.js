@@ -58,6 +58,7 @@ import { WarpRiftManager } from "../systems/WarpRiftManager.js";
 import { BlackboxManager } from "../systems/BlackboxManager.js";
 import { WeaponFusionManager } from "../systems/WeaponFusionManager.js";
 import { TimeDilationManager } from "../systems/TimeDilationManager.js";
+import { ShrineManager } from "../systems/ShrineManager.js";
 import { DebugLogger } from "../systems/DebugLogger.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
@@ -185,6 +186,11 @@ export class GameScene extends Scene {
     this._totemXPMultiplier = 1.0; // XPManager reads this for totem XP surge reward
     this.totemManager = new TotemManager(this, this.random);
     this.totemManager.init();
+
+    // Shrine system — random encounter shrines with instant activation rewards
+    // Created after totemManager so shrines can check totem positions for spacing
+    this.shrineManager = new ShrineManager(this, this.random);
+    this.shrineManager.init();
 
     // Phase 32: Gravity well system — permanent world landmarks with gravitational pull
     // Created after totemManager.init() so wells can check totem positions for spacing
@@ -1077,6 +1083,11 @@ export class GameScene extends Scene {
     this.beaconDamageBoost = 0;
     this.beaconSpawnReduction = 0;
     this.inTerritory = false;
+    // Clean up shrine manager on scene shutdown
+    if (this.shrineManager) {
+      this.shrineManager.destroy();
+      this.shrineManager = null;
+    }
     // Phase 32: clean up gravity wells on scene shutdown
     if (this.gravityWellManager) {
       this.gravityWellManager.destroy();
@@ -1401,6 +1412,9 @@ export class GameScene extends Scene {
 
     // Totem proximity checks + visuals (after waveManager so spawn surge reads same frame)
     if (this.totemManager) this.totemManager.update(time, delta);
+
+    // Shrine proximity checks + visuals
+    if (this.shrineManager) this.shrineManager.update(time, delta);
 
     // Phase 21: Minimap overlay — only during active gameplay (not during countdown)
     if (this.gameStarted && this.minimapManager) this.minimapManager.update(time, delta);
