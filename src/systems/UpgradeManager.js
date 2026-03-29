@@ -1,4 +1,4 @@
-import { GAME, PLAYER } from '../config/constants.js';
+import { GAME, PLAYER, WORLD } from '../config/constants.js';
 import { UPGRADES, RARITY_WEIGHTS } from '../config/upgrades.js';
 import { SYNERGIES } from '../config/synergies.js';
 import { UpgradeCardUI } from '../ui/UpgradeCardUI.js';
@@ -339,6 +339,10 @@ export class UpgradeManager {
       if (weapon) {
         weapon._enhancedUntil = this.scene.time.now + 2000;
       }
+
+      // Power Spike Celebration — milestone when reaching 3 or 5 unique weapons
+      this._checkPowerSpike();
+
       return;
     }
 
@@ -712,6 +716,125 @@ export class UpgradeManager {
   /**
    * Returns array of { id, level } for currently equipped weapons.
    */
+  // ── Power Spike Celebration ─────────────────────────────────────────────
+
+  /**
+   * Check if the player has reached a weapon count milestone (3 or 5).
+   * Each milestone triggers a celebratory VFX sequence — once per run.
+   */
+  _checkPowerSpike() {
+    const weaponCount = this.weaponSlots.size;
+    const scene = this.scene;
+
+    // 3-weapon milestone: "ARSENAL GROWING!"
+    if (weaponCount >= 3 && !this._spike3Triggered) {
+      this._spike3Triggered = true;
+      this._playPowerSpikeCelebration(scene, 'ARSENAL GROWING!', '#ffaa00', 500, 0.3, 0.9, 20);
+      window.debugLog?.log('GAME', 'POWER_SPIKE', { milestone: 3, weapons: weaponCount });
+    }
+
+    // 5-weapon milestone: "FULLY ARMED!" — bigger celebration
+    if (weaponCount >= 5 && !this._spike5Triggered) {
+      this._spike5Triggered = true;
+      this._playPowerSpikeCelebration(scene, 'FULLY ARMED!', '#ff4444', 1000, 0.3, 0.85, 40);
+      window.debugLog?.log('GAME', 'POWER_SPIKE', { milestone: 5, weapons: weaponCount });
+    }
+  }
+
+  /**
+   * Play a power spike celebration: slow-mo, camera zoom, floating text, bloom, particles.
+   * @param {Phaser.Scene} scene
+   * @param {string} text — celebration message
+   * @param {string} color — CSS color for text
+   * @param {number} slowMoDuration — ms of slow-mo
+   * @param {number} timeScale — time scale during slow-mo (0.3 = 30%)
+   * @param {number} zoomLevel — camera zoom target
+   * @param {number} particleCount — burst particle count
+   */
+  _playPowerSpikeCelebration(scene, text, color, slowMoDuration, timeScale, zoomLevel, particleCount) {
+    const px = scene.player?.x ?? WORLD.CENTER_X;
+    const py = scene.player?.y ?? WORLD.CENTER_Y;
+
+    // Slow-mo effect
+    scene.time.timeScale = timeScale;
+    if (scene.physics?.world) scene.physics.world.timeScale = timeScale;
+
+    // Restore normal speed after duration
+    scene.time.delayedCall(slowMoDuration, () => {
+      scene.time.timeScale = 1.0;
+      if (scene.physics?.world) scene.physics.world.timeScale = 1.0;
+    });
+
+    // Camera zoom in then back
+    const cam = scene.cameras.main;
+    const origZoom = cam.zoom;
+    scene.tweens.add({
+      targets: cam,
+      zoom: zoomLevel,
+      duration: 200,
+      ease: 'Sine.easeOut',
+      yoyo: true,
+      hold: slowMoDuration - 400,
+      onComplete: () => cam.setZoom(origZoom),
+    });
+
+    // Camera bloom flash
+    scene.cameraFX?.flash(150, 255, 200, 100);
+
+    // Shockwave if available
+    scene.cameraFX?.triggerShockwave?.(px, py);
+
+    // Large floating text
+    const txt = scene.add.text(px, py - 100, text, {
+      fontSize: '40px',
+      fontFamily: 'Arial Black, Arial',
+      color,
+      stroke: '#000000',
+      strokeThickness: 5,
+      align: 'center',
+    });
+    txt.setOrigin(0.5).setDepth(25).setScrollFactor(1).setScale(0);
+
+    // Scale bounce animation
+    scene.tweens.add({
+      targets: txt,
+      scale: 1.3,
+      duration: 200,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        scene.tweens.add({
+          targets: txt,
+          scale: 1.0,
+          duration: 100,
+          onComplete: () => {
+            scene.time.delayedCall(800, () => {
+              scene.tweens.add({
+                targets: txt,
+                y: txt.y - 60,
+                alpha: 0,
+                duration: 600,
+                ease: 'Sine.easeIn',
+                onComplete: () => txt.destroy(),
+              });
+            });
+          },
+        });
+      },
+    });
+
+    // Particle burst
+    scene.particles?.burst(px, py, {
+      texture: 'particle_soft',
+      count: particleCount,
+      lifespan: 800,
+      speed: { min: 80, max: 250 },
+      scale: { start: 0.6, end: 0 },
+      alpha: { start: 1, end: 0 },
+      tint: [0xffcc00, 0xff8800, 0xffffff],
+      depth: 20,
+    });
+  }
+
   getEquippedWeapons() {
     const result = [];
     for (const [id, level] of this.weaponSlots) {
