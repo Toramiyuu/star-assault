@@ -28,10 +28,6 @@ const WARNING_DURATION = 3000; // 3 seconds
 // ── Out-of-bounds cleanup distance beyond camera viewport ────────────────────
 const OOB_PADDING = 1000; // px
 
-// ── Debris fade-out settings ─────────────────────────────────────────────────
-const DEBRIS_LIFETIME = 60000; // 60 seconds
-const DEBRIS_FADE_DURATION = 2000; // 2s fade to 0 alpha
-
 // ── Player collision radius estimate ─────────────────────────────────────────
 const PLAYER_RADIUS = 30;
 
@@ -277,54 +273,18 @@ export class AsteroidStorm {
   }
 
   /**
-   * Spawn a small debris marker at the given position (Phase 33 stub).
-   * Creates an 8x8 grey circle that persists for 60s then fades out.
+   * Spawn a crafting debris fragment via DebrisManager at the given position.
+   * Phase 33: replaces the old raw asteroidDebris stub array with the
+   * centralized DebrisManager lifecycle (spawn, persist, magnet, inventory).
    *
    * @param {number} x — world X position
    * @param {number} y — world Y position
    */
   _spawnDebris(x, y) {
     const scene = this.scene;
-
-    // Generate debris texture if it doesn't exist yet
-    if (!scene.textures.exists('hazard_debris')) {
-      const gfx = scene.add.graphics();
-      gfx.fillStyle(0x999999, 0.8);
-      gfx.fillCircle(4, 4, 4);
-      gfx.generateTexture('hazard_debris', 8, 8);
-      gfx.destroy();
-    }
-
-    const debris = scene.add.image(x, y, 'hazard_debris')
-      .setDepth(5)
-      .setAlpha(0.7);
-    debris.setData('debrisType', 'asteroid');
-
-    // Initialize scene.asteroidDebris array if not exists
-    if (!scene.asteroidDebris) {
-      scene.asteroidDebris = [];
-    }
-    scene.asteroidDebris.push(debris);
+    // Route through DebrisManager for full crafting integration
+    scene.debrisManager?.trySpawnDebris(x, y, 'asteroid');
     this._debrisCreated++;
-
-    // Debris persists for 60 seconds then fades out
-    scene.time.delayedCall(DEBRIS_LIFETIME, () => {
-      if (!debris.active) return;
-      scene.tweens.add({
-        targets: debris,
-        alpha: 0,
-        duration: DEBRIS_FADE_DURATION,
-        onComplete: () => {
-          debris.destroy();
-          // Remove from array
-          const arr = scene.asteroidDebris;
-          if (arr) {
-            const idx = arr.indexOf(debris);
-            if (idx >= 0) arr.splice(idx, 1);
-          }
-        },
-      });
-    });
   }
 
   // ── OUT-OF-BOUNDS CLEANUP ──────────────────────────────────────────────────

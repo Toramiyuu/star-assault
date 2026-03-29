@@ -194,6 +194,9 @@ export function killEnemy(scene, enemy) {
     scene.upgradeManager.checkDeathNova(x, y);
   }
 
+  // Phase 33: Debris fragment spawn — 30% chance, matching enemy type
+  scene.debrisManager?.trySpawnDebris(x, y, enemyType);
+
   // 13. Emit kill event for weapon listeners (Counterbattery L3, SympatheticDetonator, etc.)
   // Must fire BEFORE destroy() so listeners can still access enemy.getData() and position
   scene.events.emit('enemyKilled', enemy);
