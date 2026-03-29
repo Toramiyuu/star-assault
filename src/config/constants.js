@@ -256,3 +256,30 @@ export const HAZARDS = {
     PULL_STRENGTH_MAX: 300,    // max pull force at center
   },
 };
+
+// Shield surfing / ramming — Phase 34 System 5 (phase-c-prompt.md)
+// Turns the ship's shield into an offensive weapon with a 5-level upgrade path.
+// L1 passive block, L2 contact damage, L3 size+knockback, L4+ ram (Plan 02).
+export const SHIELD_SURF = {
+  LEVELS: 5,                           // max upgrade level
+  BASE_RADIUS: 40,                     // L1 shield arc radius in pixels
+  L3_RADIUS_MULT: 1.5,                // 50% larger at L3+
+  CONTACT_DAMAGE_MULT: 0.5,           // L2: 50% of base weapon damage
+  KNOCKBACK_FORCE: 300,               // L3: knockback velocity on contact (px/s)
+  CONTACT_COOLDOWN: 500,              // ms between contact damage ticks per enemy
+  RAM_SPEED_THRESHOLD: 0.8,           // 80% of max speed to trigger ram
+  RAM_DAMAGE_MULT: 3.0,               // 3x damage during ram
+  RAM_CHAIN_MAX: 20,                  // enemies per charge before cooldown
+  RAM_COOLDOWN: 3000,                 // ms cooldown after 20-chain
+  L5_SHOCKWAVE_RADIUS: 200,           // AoE radius on ram impact at L5
+  SHIELD_ARC_ANGLE: Math.PI * 0.6,    // front-facing arc, ~108 degrees
+  GLOW_COLORS: [
+    0x44ccff,  // L1 — cool cyan
+    0x44ffcc,  // L2 — green-cyan
+    0x88ffaa,  // L3 — bright green
+    0xffaa44,  // L4 — amber
+    0xff6644,  // L5 — hot orange-red
+  ],
+  DEPTH: 155,                          // above player, below HUD
+  STALE_CLEANUP_INTERVAL: 2000,       // ms between contact cooldown map cleanup passes
+};
