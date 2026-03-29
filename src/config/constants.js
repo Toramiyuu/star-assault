@@ -331,3 +331,27 @@ export const SHIELD_SURF = {
   DEPTH: 155,                          // above player, below HUD
   STALE_CLEANUP_INTERVAL: 2000,       // ms between contact cooldown map cleanup passes
 };
+
+// Pocket dimension (warp rift interior) — Phase 37 Plan 02 (phase-c-prompt.md System 3)
+// 15-second survival arena with elite enemies, rapid spawn waves, and massive rewards
+export const POCKET_DIMENSION = {
+  WIDTH: 1920,
+  HEIGHT: 1080,
+  SURVIVAL_TIME: 15000,        // 15 seconds to survive
+  ELITE_HP_MULT: 2.0,          // 2x HP on all pocket dimension enemies
+  ELITE_SPEED_MULT: 1.5,       // 1.5x speed on all pocket dimension enemies
+  SPAWN_INTERVAL: 800,         // ms between spawn pulses (rapid)
+  ENEMIES_PER_WAVE: 3,         // enemies spawned per pulse
+  MAX_ENEMIES: 25,             // cap active enemies in pocket dimension
+  REWARD_XP_MULT: 5,           // 5x XP value for rift rewards
+  MINIBOSS_RUN_TIME: 900000,   // 15 minutes in ms — pocket dimensions get mini-boss
+  MINIBOSS_HP: 800,            // mini-boss health pool
+  MINIBOSS_SPEED: 100,         // mini-boss movement speed (px/s)
+  MINIBOSS_FIRE_INTERVAL: 1500,// ms between mini-boss projectile shots
+  MINIBOSS_BULLET_CAP: 5,     // max mini-boss bullets on screen
+  PLAYER_CONTACT_COOLDOWN: 500,// ms invulnerability between contact damage ticks
+  WEAPON_FIRE_RATE: 300,       // ms auto-fire interval (simplified weapon)
+  WEAPON_DAMAGE: 15,           // default bullet damage
+  BULLET_SPEED: 600,           // px/s bullet velocity
+  RETURN_INVULN_DURATION: 10000, // 10s invulnerability on return to GameScene
+};
