@@ -285,7 +285,7 @@ Plans:
 
 ### Phase Overview
 
-- [ ] **Phase 31: Environmental Hazards** - Solar flares, asteroid storms, EMP pulses, and black holes make space itself a threat to player and enemies alike
+- [x] **Phase 31: Environmental Hazards** - Solar flares, asteroid storms, EMP pulses, and black holes make space itself a threat to player and enemies alike (completed 2026-03-29)
 - [ ] **Phase 32: Gravitational Slingshot** - Permanent gravity wells across the map let players curve around asteroids for speed boosts, invulnerability, and damage multipliers
 - [ ] **Phase 33: Ship Debris Crafting** - Enemy kills drop typed debris fragments that auto-assemble into orbiting drone companions
 - [ ] **Phase 34: Shield Surfing** - Shield weapon upgrade path turns movement into offense with a ram-through-enemies playstyle
@@ -308,7 +308,7 @@ Plans:
   3. An EMP pulse disables all weapons (player and enemy) for 3 seconds with a visible blue static overlay — the player must rely on movement alone during the blackout
   4. A black hole (appearing only after minute 15) pulls all entities within 2000px toward its center for 12 seconds — contact with the center is instant death for anything
   5. Hazard pacing follows the timeline: asteroid storms from minute 3, solar flares from minute 5, EMP from minute 7, black holes from minute 15 — never more than 2 hazards active simultaneously
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 31-01-PLAN.md -- HazardManager foundation + Solar Flare + Asteroid Storm (HAZ-01, HAZ-02, HAZ-05, HAZ-06, PERF-01, PERF-03)
 - [ ] 31-02-PLAN.md -- EMP Pulse + Black Hole + pacing verification (HAZ-03, HAZ-04, HAZ-05, HAZ-06, PERF-01, PERF-02, PERF-03)
@@ -440,7 +440,7 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 28. Totem UX Overhaul | v2.1 | 2/2 | Complete | 2026-03-28 |
 | 29. Minimap + Boss Arena | v2.1 | 2/2 | Complete | 2026-03-28 |
 | 30. Final Polish + Performance | v2.1 | 3/3 | Complete | 2026-03-28 |
-| 31. Environmental Hazards | 1/2 | In Progress|  | - |
+| 31. Environmental Hazards | 2/2 | Complete   | 2026-03-29 | - |
 | 32. Gravitational Slingshot | v3.0 | 0/? | Not started | - |
 | 33. Ship Debris Crafting | v3.0 | 0/? | Not started | - |
 | 34. Shield Surfing | v3.0 | 0/? | Not started | - |

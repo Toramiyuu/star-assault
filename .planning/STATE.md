@@ -8,7 +8,7 @@ progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 2
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # Project State
@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 31 of 40 (Environmental Hazards) — in progress
-Plan: 1 of 2
-Status: Plan 31-01 complete (HazardManager + SolarFlare + AsteroidStorm)
-Last activity: 2026-03-29 — Phase 31 Plan 01 executed (3 tasks, 5 files, 7min)
+Phase: 31 of 40 (Environmental Hazards) — complete
+Plan: 2 of 2
+Status: Phase 31 complete — all 4 hazard types operational (HazardManager + SolarFlare + AsteroidStorm + EMPPulse + BlackHole)
+Last activity: 2026-03-29 — Phase 31 Plan 02 executed (3 tasks, 6 files, 8min)
 
-Progress: [█░░░░░░░░░] 5%
+Progress: [██░░░░░░░░] 10%
 
 ## Performance Metrics
 
@@ -48,6 +48,7 @@ Progress: [█░░░░░░░░░] 5%
 | 28 | 2/2 | 10min | 5min |
 | 29 | 2/2 | 12min | 6min |
 | 30 | 3/3 | 25min | 8.3min |
+| 31 | 2/2 | 15min | 7.5min |
 
 *Updated after each plan completion*
 
@@ -64,6 +65,10 @@ Recent decisions affecting current work:
 - HazardManager spawn checks throttled to 500ms intervals with 60% spawn chance to prevent deterministic patterns
 - Solar flare uses AABB overlap for wall sweep damage; asteroids use distance-based circle collision
 - Debris stubs stored on scene.asteroidDebris array for Phase 33 crafting integration
+- EMP uses scene-level flags (weaponsDisabled/_empEnemyDisabled) for zero-coupling weapon disable
+- Black hole gravity uses velocity addition with 600 px/s cap to prevent teleporting
+- Boss resists black hole: 30% pull, 10% maxHP/s at center, never instant-killed
+- Dev tools H key cycles hazards; Shift+H dumps status — available for all future phases
 
 ### Pending Todos
 
@@ -78,5 +83,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 31-01-PLAN.md (HazardManager + SolarFlare + AsteroidStorm)
+Stopped at: Completed 31-02-PLAN.md (EMPPulse + BlackHole + DevTools — Phase 31 complete)
 Resume file: None
