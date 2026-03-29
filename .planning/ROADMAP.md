@@ -290,7 +290,8 @@ Plans:
 - [x] **Phase 33: Ship Debris Crafting** - Enemy kills drop typed debris fragments that auto-assemble into orbiting drone companions (completed 2026-03-29)
 - [x] **Phase 34: Shield Surfing** - Shield weapon upgrade path turns movement into offense with a ram-through-enemies playstyle (completed 2026-03-29)
 - [x] **Phase 35: Distress Signal / Escorts** - Timed rescue events add permanent NPC companion ships to the player fleet (completed 2026-03-29)
-- [x] **Phase 36: Beacon Network** - Player-placed beacons create safe zones and connected territories with passive benefits (completed 2026-03-29)
+- [x] **Phase 36: Beacon Network** - Player-placed beacons create safe zones and connected territories with passive benefits
+ (completed 2026-03-29)
 - [ ] **Phase 37: Warp Rift Zones** - Portals teleport the player into pocket dimension arenas with elite enemies and premium rewards
 - [ ] **Phase 38: Blackbox Bounty** - Boss/elite drops create a risk/reward delivery system with powerful scan station rewards
 - [ ] **Phase 39: Weapon Fusion** - Max-level weapon pairs merge into procedurally generated hybrid weapons with blended properties
@@ -398,7 +399,10 @@ Plans:
   3. Surviving the 15 seconds awards 5x value XP gems and a guaranteed weapon upgrade — the player returns to the normal map at the same position with rewards kept
   4. Dying inside the rift costs a life and returns the player to the normal map with no rewards — plus 10 seconds of invulnerability on return (enemies may have swarmed the entry point)
   5. After minute 15, pocket dimensions contain a mini-boss — each rift entry is logged to DebugLogger (survival/death, time survived, enemies killed, rewards)
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 37-01-PLAN.md — WarpRiftManager foundation: portal lifecycle, pacing, visuals, minimap/edge indicators + PocketDimensionScene skeleton with dissolve transitions (WARP-01, WARP-02, WARP-04, PERF-01, PERF-03)
+- [ ] 37-02-PLAN.md — Pocket dimension combat: elite enemies, 15s timer, rewards (5x XP + weapon upgrade), death handling, mini-boss after 15min, FPS verification (WARP-02, WARP-03, WARP-04, WARP-05, PERF-01, PERF-02, PERF-03)
 
 ### Phase 38: Blackbox Bounty
 **Goal**: Bosses and rare elites drop glowing blackbox data cores; carrying them to scan stations unlocks powerful rewards — but while carrying, the player is marked with doubled aggro, increased spawns, and reduced speed, creating a tense delivery run
@@ -461,7 +465,7 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 34. Shield Surfing | 2/2 | Complete    | 2026-03-29 | - |
 | 35. Distress Signal / Escorts | 2/2 | Complete    | 2026-03-29 | - |
 | 36. Beacon Network | 2/2 | Complete    | 2026-03-29 | - |
-| 37. Warp Rift Zones | v3.0 | 0/? | Not started | - |
+| 37. Warp Rift Zones | v3.0 | 0/2 | Planning | - |
 | 38. Blackbox Bounty | v3.0 | 0/? | Not started | - |
 | 39. Weapon Fusion | v3.0 | 0/? | Not started | - |
 | 40. Time Dilation | v3.0 | 0/? | Not started | - |
