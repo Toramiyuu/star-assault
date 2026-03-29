@@ -673,17 +673,19 @@ export class GameScene extends Scene {
       CameraFXManager.SHAKE.PLAYER_DAMAGE.intensity,
     );
 
-    // Red damage flash on player glow (VFX-02) — 300ms tween back to blue
+    // Red damage flash on player glow (VFX-02) — 300ms tween back to shield-based state
     if (this._playerGlowFx) {
       this._playerGlowFx.color = 0xff0000;
       this._playerGlowFx.outerStrength = 8;
+      this._damageFlashActive = true;
       this.tweens.add({
         targets: this._playerGlowFx,
-        outerStrength: 2,
+        outerStrength: 0, // tween to 0, shield tracker will set correct value next frame
         duration: 300,
         ease: 'Power2',
         onComplete: () => {
-          if (this._playerGlowFx) this._playerGlowFx.color = 0x4488ff;
+          this._damageFlashActive = false;
+          // Don't set color here — let updateShieldRecharge handle it
         },
       });
     }
@@ -745,10 +747,17 @@ export class GameScene extends Scene {
     if (this.playerShield <= 0) return;
 
     // Shield glow tracks shield percentage — fades when broken, returns as it recharges
-    if (this._playerGlowFx) {
+    // Skip during damage flash tween to avoid fighting with it
+    if (this._playerGlowFx && !this._damageFlashActive) {
       const shieldRatio = Math.max(0, this.playerShieldCurrent / this.playerShield);
-      this._playerGlowFx.outerStrength = 2 * shieldRatio;  // 0 when empty, 2 when full
-      this._playerGlowFx.color = shieldRatio > 0.5 ? 0x4488ff : 0x224488; // dim blue when low
+      this._playerGlowFx.outerStrength = 3 * shieldRatio;  // 0 when empty, 3 when full (visible glow)
+      if (shieldRatio <= 0) {
+        this._playerGlowFx.color = 0x112233; // nearly invisible when shield broken
+      } else if (shieldRatio < 0.5) {
+        this._playerGlowFx.color = 0x224488; // dim blue when low
+      } else {
+        this._playerGlowFx.color = 0x4488ff; // full blue when healthy
+      }
     }
 
     if (this.playerShieldCurrent >= this.playerShield) {

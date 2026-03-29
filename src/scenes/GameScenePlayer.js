@@ -122,7 +122,7 @@ export function updateExhaust(scene, delta) {
   // Ship faces UP at rotation=0. "Behind" is the opposite direction.
   // Behind vector: (-sin(rot), cos(rot)) places exhaust below ship when rot=0,
   // left of ship when rot=PI/2, etc.
-  const exhOffset = 45 * (scene.player.scale / 0.1);
+  const exhOffset = 60 * (scene.player.scale / 0.1); // extended so exhaust clears the shield glow
   const rot = scene.player.rotation;
   scene.exhaust.setPosition(
     scene.player.x - Math.sin(rot) * exhOffset,
