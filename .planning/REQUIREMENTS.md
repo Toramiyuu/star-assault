@@ -157,9 +157,100 @@ Requirements for milestone v2.1 — Phase B: Visual Polish & Game Feel.
 - [x] **POLISH-03**: Scene dissolve transitions (menu→game, game→results)
 - [x] **POLISH-04**: Game runs at 55+ FPS with 100+ enemies on screen (verified via game-metrics.json)
 
+## v3.0 Requirements
+
+Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
+
+### Environmental Hazards (System 7)
+
+- [ ] **HAZ-01**: Solar flare wall sweeps across map with 5s warning, massive damage to all, directional indicator
+- [ ] **HAZ-02**: Asteroid storm: 8-15 asteroids over 10s, damage player + enemies, leave debris for crafting
+- [ ] **HAZ-03**: EMP pulse disables all weapons (player + enemy) for 3s with visual static overlay
+- [ ] **HAZ-04**: Black hole (15+ min): 2000px gravity pull, instant death at center, 12s duration
+- [ ] **HAZ-05**: Pacing: storms from min 3, flares from min 5, EMP from min 7, black holes from min 15
+- [ ] **HAZ-06**: Max 2 hazards active simultaneously, hazard events logged to DebugLogger
+
+### Gravitational Slingshot (System 1)
+
+- [ ] **GRAV-01**: 8-12 gravity wells placed across world map as permanent features
+- [ ] **GRAV-02**: Detection radius 400px, slingshot sweet spot 150-250px, collision 80px
+- [ ] **GRAV-03**: Active slingshot: invulnerability, 3x weapon damage, intensified particle trail
+- [ ] **GRAV-04**: Slingshot exit: 2x speed in tangent direction, decays over 2s
+- [ ] **GRAV-05**: Visual: distortion rings, pulsing glow, particles pulled inward
+
+### Ship Debris Crafting (System 2)
+
+- [ ] **DEBRIS-01**: 30% enemy death chance spawns debris fragment matching enemy type
+- [ ] **DEBRIS-02**: Debris persists 60s, 100px magnet radius, tracked per type in inventory
+- [ ] **DEBRIS-03**: 15 same-type fragments auto-assembles drone companion (construction animation)
+- [ ] **DEBRIS-04**: Drone orbits player at 150px, fires enemy weapon every 1-2s, lasts 60s, max 3
+- [ ] **DEBRIS-05**: Max 200 debris fragments in world (oldest despawn), logged to DebugLogger
+
+### Shield Surfing (System 5)
+
+- [ ] **SHIELD-01**: Shield weapon 5-level upgrade path (block → contact damage → size → ram → shockwave)
+- [ ] **SHIELD-02**: Ram mode at 80% max speed: 3x damage, chains through up to 20 enemies
+- [ ] **SHIELD-03**: Ram visual: shield glows, energy builds, particle trail, shake on each ram kill
+- [ ] **SHIELD-04**: Synergy with slingshot: slingshot exit speed auto-triggers ram mode
+- [ ] **SHIELD-05**: 3s cooldown after 20-enemy chain, ram damage scales with speed
+
+### Distress Signal / Escorts (System 6)
+
+- [ ] **DIST-01**: Timed distress events: NPC ship 2000-4000px from player, 45s window to arrive
+- [ ] **DIST-02**: Protection phase: 30s repair timer, 3x enemy spawn in area, NPC has health bar
+- [ ] **DIST-03**: Successful rescue: NPC joins as companion (auto-fires, follows at 200px offset)
+- [ ] **DIST-04**: Max 3 companions, each has own health, random weapon type, persist until destroyed
+- [ ] **DIST-05**: Pacing: first at ~90s, every 3-4min, max 5-6 per run
+
+### Beacon Network (System 8)
+
+- [ ] **BEACON-01**: Beacon placement unlocks at level 5, 1 beacon every 3 levels, max 9 per run
+- [ ] **BEACON-02**: Individual beacon: 200px radius, -30% enemy spawn rate, +15% weapon damage
+- [ ] **BEACON-03**: Territory: 3 beacons within 3000px form triangle with passive XP gen + auto-turrets + HP regen
+- [ ] **BEACON-04**: Beacon health 500HP, enemies target beacons from wave 10+, player can repair (5s)
+- [ ] **BEACON-05**: Visual: energy beam connections, territory tint, turret sprites, attack warning
+
+### Warp Rift Zones (System 3)
+
+- [ ] **WARP-01**: Random warp rifts spawn every 2-3min, active 30s, purple portal visual + minimap blip
+- [ ] **WARP-02**: Pocket dimension: 1920x1080 single-screen arena, 15s survival, elite enemies (2x HP, 1.5x speed)
+- [ ] **WARP-03**: Rewards: 5x XP gems + guaranteed weapon upgrade on survival
+- [ ] **WARP-04**: Death inside: lose a life, respawn normal map. 10s invulnerability on return
+- [ ] **WARP-05**: Late game (15+ min): pocket dimensions contain mini-boss
+
+### Blackbox Bounty (System 9)
+
+- [ ] **BBOX-01**: Blackbox drops from boss (100%) and rare elite (10%), glowing cube at death position
+- [ ] **BBOX-02**: While carrying: doubled enemy aggro, +50% spawn rate per box, -10% speed per box, max 3
+- [ ] **BBOX-03**: 3-4 scan stations on map (blue minimap dots), 3s decode timer per box
+- [ ] **BBOX-04**: Rewards: permanent weapon skip, stat boost, unique ability, or bonus drone. Stacking multiplies options
+- [ ] **BBOX-05**: Dropped on death, 30s to recollect, logged to DebugLogger
+
+### Weapon Fusion (System 4)
+
+- [ ] **FUSION-01**: When 2+ weapons at max level, "FUSION AVAILABLE" prompt appears
+- [ ] **FUSION-02**: Fusion algorithm: blended projectile type, averaged damage *1.3, faster fire rate, combined count + pattern
+- [ ] **FUSION-03**: Fused weapon replaces both parents, can level 3 more times, procedural name generation
+- [ ] **FUSION-04**: Max 2 fusions per run, dual-colour glow trail, logged to game-metrics.json
+- [ ] **FUSION-05**: Some fusions weak, some OP — emergent unpredictability is the design intent
+
+### Time Dilation (System 10)
+
+- [ ] **TDIL-01**: Time Dilation is a totem subtype (2-3 per map), uses existing totem activation mechanic
+- [ ] **TDIL-02**: Active: 600px radius field, 20s duration, enemies 50% speed/fire, player unchanged, 2x XP inside
+- [ ] **TDIL-03**: Field attracts enemies from 3000px radius (temporal anomaly lure)
+- [ ] **TDIL-04**: Expiry: 3s flicker warning, bubble pops with shockwave, 2s player speed boost to escape
+- [ ] **TDIL-05**: Visual: shimmering dome boundary, blue/purple tint inside, bullets visibly slow at boundary
+
+### Performance & Integration
+
+- [ ] **PERF-01**: All 10 systems log events to DebugLogger (slingshots, drones, rifts, fusions, etc.)
+- [ ] **PERF-02**: FPS stays above 50 after each system added (verified via game-metrics.json)
+- [ ] **PERF-03**: Entity budgets enforced: 200 debris, 15 asteroids, 100 time-dilated enemies, 500 total entities
+
 ## Future Requirements
 
-Deferred beyond v2.1:
+Deferred beyond v3.0:
 
 - Boss AI patterns overhaul (more attack variety, telegraphed patterns)
 - Endless mode with scaling difficulty
