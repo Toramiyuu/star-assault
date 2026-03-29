@@ -12,9 +12,13 @@ The game must feel polished and satisfying to play — clear visual feedback on 
 
 Phases 14-22 complete. Phaser 3.90, 1920x1080 landscape, open world (19200x10800), camera follow, world-space spawning, parallax background, totems, minimap, boss world-space, diagnostic logger.
 
-## Current Milestone: v2.1 — Phase B: Visual Polish & Game Feel
+## Previous Milestone: v2.1 — Phase B: Visual Polish & Game Feel (SHIPPED)
 
-**Goal:** Transform the game from "functionally correct" to "feels amazing to play" — every kill, hit, death, and interaction should have satisfying visual and tactile feedback matching Survivor.io / Vampire Survivors quality.
+Phases 23-30 complete. Additive blending, preFX glow, rexrainbow shaders, particles, screen shake, hitstop, damage numbers, knockback, combo counter, totem UX, fog of war minimap, boss arena, dissolve transitions, 57 FPS verified.
+
+## Current Milestone: v3.0 — Phase C: Innovative Gameplay Systems
+
+**Goal:** Add 10 innovative gameplay systems that differentiate Star Assault from standard VS clones by leveraging the space setting — gravity slingshots, debris crafting, warp rifts, weapon fusion, shield ramming, distress escorts, environmental hazards, beacon networks, blackbox bounties, and time dilation fields.
 
 **Target features:**
 - Additive blending on all energy/luminous objects (bullets, particles, pickups, explosions)
