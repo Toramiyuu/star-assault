@@ -56,6 +56,7 @@ import { CompanionManager } from "../systems/CompanionManager.js";
 import { BeaconManager } from "../systems/BeaconManager.js";
 import { WarpRiftManager } from "../systems/WarpRiftManager.js";
 import { BlackboxManager } from "../systems/BlackboxManager.js";
+import { WeaponFusionManager } from "../systems/WeaponFusionManager.js";
 import { DebugLogger } from "../systems/DebugLogger.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
@@ -226,6 +227,9 @@ export class GameScene extends Scene {
     this.blackboxSpawnBonus = 0;
     this.blackboxSpeedPenalty = 0;
     this.blackboxAggroMult = 1.0;
+
+    // Phase 39: Weapon fusion system — detect max-level pairs, fusion UI, blended weapons
+    this.weaponFusionManager = new WeaponFusionManager(this);
 
     // Phase 38 P02: Decode event triggers reward selection UI with stacking multiplier
     this.events.on('blackboxDecoded', (data) => {
@@ -1014,6 +1018,11 @@ export class GameScene extends Scene {
       this.blackboxManager.destroy();
       this.blackboxManager = null;
     }
+    // Phase 39: clean up weapon fusion manager on scene shutdown
+    if (this.weaponFusionManager) {
+      this.weaponFusionManager.destroy();
+      this.weaponFusionManager = null;
+    }
     this.blackboxesCarried = 0;
     this.blackboxSpawnBonus = 0;
     this.blackboxSpeedPenalty = 0;
@@ -1382,6 +1391,9 @@ export class GameScene extends Scene {
 
     // Phase 38: blackbox bounty — pickup, carry penalties, decode, death drops
     this.blackboxManager?.update(time, delta);
+
+    // Phase 39: weapon fusion — throttled max-level detection + prompt trigger
+    this.weaponFusionManager?.update(time, delta);
 
     // Phase 37: check if player has entered a warp rift — stop frame processing on entry
     if (this.warpRiftManager?.checkPlayerEntry(this.player.x, this.player.y)) return;

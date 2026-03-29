@@ -337,6 +337,11 @@ class DebugLogger {
         const runStats = scene.statLogger.dump();
         if (runStats) metrics.runStats = runStats;
       }
+      // Phase 39: include weapon fusion log in metrics
+      if (scene?.weaponFusionManager) {
+        const fusionLog = scene.weaponFusionManager.getFusionLog();
+        if (fusionLog.length > 0) metrics.fusions = fusionLog;
+      }
     } catch (_) {
       // RunStatLogger integration is optional — silently ignore failures
     }

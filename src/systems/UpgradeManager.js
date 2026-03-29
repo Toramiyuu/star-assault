@@ -176,6 +176,16 @@ export class UpgradeManager {
       return true;
     });
 
+    // Phase 39: inject fused weapon upgrades into the pool
+    if (this._fusedUpgrades) {
+      for (const fu of this._fusedUpgrades) {
+        const owned = this.ownedUpgrades.get(fu.id) || 0;
+        if (owned > 0 && owned < fu.maxLevel) {
+          pool.push(fu);
+        }
+      }
+    }
+
     if (pool.length === 0 && META_REWARDS.every(m => this._usedMetaIds.has(m.id))) return [];
 
     // Calculate effective weights per rarity
@@ -259,6 +269,22 @@ export class UpgradeManager {
     if (metaReward) {
       metaReward._apply?.(this.scene);
       this._usedMetaIds.add(id);
+      return;
+    }
+
+    // Phase 39: handle fused weapon leveling (not in UPGRADES array)
+    if (id.startsWith('FUSED_')) {
+      const currentLv = this.ownedUpgrades.get(id) || 0;
+      const newLv = currentLv + 1;
+      this.weaponSlots.set(id, newLv);
+      this.ownedUpgrades.set(id, newLv);
+      // Find and level the FusedWeapon instance directly
+      const weapon = this.scene.weaponManager?.weapons?.get(id);
+      if (weapon) {
+        weapon.setLevel(newLv);
+        weapon._enhancedUntil = this.scene.time.now + 2000;
+      }
+      this.scene.events.emit('weaponLevelUp', id, newLv);
       return;
     }
 

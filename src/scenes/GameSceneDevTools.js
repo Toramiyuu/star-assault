@@ -307,6 +307,28 @@ export function handleDevKey(scene, name, event) {
       }
     }
   }
+  // ── Phase 39: Weapon fusion dev tools (F key) ────────────────────────────
+  if (name === "F" && scene.devMode && !scene.isGameOver) {
+    if (event?.shiftKey) {
+      // Shift+F: dump fusion status to console
+      const wfm = scene.weaponFusionManager;
+      if (wfm) {
+        const status = wfm.getStatus();
+        console.log('[Fusion Status]', status);
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `FUSION: ${status.fusionCount}/${status.maxFusions} | fused: ${status.fusedWeapons.join(', ') || 'none'}`,
+          "#FFD700");
+      }
+    } else {
+      // F: force 2 random owned weapons to max level for testing fusion
+      const wfm = scene.weaponFusionManager;
+      if (wfm) {
+        const count = wfm.forceMaxLevel();
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `FORCE MAX LEVEL (${count} weapons maxed)`, "#FFD700");
+      }
+    }
+  }
   // ── Phase 38: Blackbox bounty dev tools (X key) ──────────────────────────
   if (name === "X" && scene.devMode && !scene.isGameOver) {
     if (event?.shiftKey) {
