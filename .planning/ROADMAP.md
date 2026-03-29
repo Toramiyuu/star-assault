@@ -477,4 +477,4 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 37. Warp Rift Zones | 2/2 | Complete    | 2026-03-29 | - |
 | 38. Blackbox Bounty | 2/2 | Complete    | 2026-03-29 | - |
 | 39. Weapon Fusion | 2/2 | Complete    | 2026-03-29 | - |
-| 40. Time Dilation | 2/2 | Complete   | 2026-03-29 | - |
+| 40. Time Dilation | 2/2 | Complete    | 2026-03-29 | - |
