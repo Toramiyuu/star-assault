@@ -355,3 +355,30 @@ export const POCKET_DIMENSION = {
   BULLET_SPEED: 600,           // px/s bullet velocity
   RETURN_INVULN_DURATION: 10000, // 10s invulnerability on return to GameScene
 };
+
+// Blackbox bounty system — Phase 38 System 9 (phase-c-prompt.md)
+// Boss kills and rare elites drop data cores; deliver to scan stations for rewards.
+// Carrying blackboxes paints a target: doubled aggro, +50% spawn rate, -10% speed per box.
+export const BLACKBOX = {
+  DROP_CHANCE_ELITE: 0.10,          // 10% chance from elite kills
+  DROP_CHANCE_BOSS: 1.0,            // 100% from boss kills
+  MAX_CARRIED: 3,                   // max blackboxes player can carry
+  AGGRO_MULTIPLIER: 2.0,            // doubled enemy aggro radius per box
+  SPAWN_RATE_BONUS: 0.50,           // +50% spawn rate per box carried
+  SPEED_PENALTY: 0.10,              // -10% speed per box carried
+  PICKUP_RADIUS: 60,                // px — fly over to collect
+  WORLD_PERSIST_TIME: 0,            // indefinite — world blackboxes don't despawn
+  DEATH_DROP_RECOLLECT: 30000,      // 30s to recollect after death
+  DEATH_DROP_BLINK_START: 10000,    // start blinking at 10s remaining
+  SCAN_STATION_COUNT: 4,            // 4 fixed stations on map
+  DECODE_TIME: 3000,                // 3s decode timer per blackbox
+  DECODE_RADIUS: 80,                // px — must be within to decode
+  SPRITE_SIZE: 20,                  // procedural blackbox cube size
+  GLOW_COLOR: 0x44ccff,             // cyan glow for blackbox
+  STATION_COLOR: 0x4488ff,          // blue color for scan stations
+  STATION_SIZE: 28,                 // procedural station sprite size
+  STATION_MINIMAP_COLOR: 0x4488ff,  // blue dots on minimap
+  DEPTH: 145,                       // above debris, below player
+  STATION_DEPTH: 140,               // below blackboxes
+  UI_DEPTH: 900,                    // HUD layer for carried count
+};
