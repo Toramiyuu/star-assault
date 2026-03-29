@@ -5,8 +5,15 @@
  *   L1: Passive shield block (visual arc only)
  *   L2: Contact damage to enemies within shield arc
  *   L3: Increased size (1.5x) + knockback on contact
- *   L4: Ram-through at speed (implemented in Plan 02)
- *   L5: Ram shockwave AoE (implemented in Plan 02)
+ *   L4: Ram-through at speed (chain-kills up to 20 enemies, 3x speed-scaled dmg)
+ *   L5: Ram shockwave AoE (rex shockwave + 50% splash on each kill)
+ *
+ * Ram mode activates when the player moves above 80% of max speed with L4+.
+ * Each kill chains (no collision stop) until the 20-enemy cap, after which a
+ * 3-second cooldown prevents further activation.
+ *
+ * Slingshot synergy (SHIELD-04): exiting a gravitational slingshot at 2x speed
+ * auto-triggers ram mode via triggerRamFromSlingshot().
  *
  * The shield arc is drawn via Phaser Graphics API, centered on the player
  * and oriented toward scene.facingAngle. Contact damage uses distance +
@@ -22,6 +29,7 @@
 import { SHIELD_SURF } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
 import { killEnemy } from '../utils/CombatUtils.js';
+import { CameraFXManager } from './CameraFXManager.js';
 
 export class ShieldSurfManager {
   /**
@@ -48,10 +56,28 @@ export class ShieldSurfManager {
     /** Timer for periodic cleanup of stale cooldown entries */
     this._lastCleanupTime = 0;
 
-    // ── Ram state (used by Plan 02, initialized here for completeness) ──
+    // ── Ram state (L4+ mechanics) ────────────────────────────────────────
+    /** Whether ram mode is currently active */
     this.ramActive = false;
+    /** Number of enemies hit this charge (0-20) */
     this.ramChainCount = 0;
+    /** Remaining cooldown in ms (0 = ready) */
     this.ramCooldownRemaining = 0;
+    /** Player speed magnitude when ram was activated (for damage scaling) */
+    this._ramStartSpeed = 0;
+    /** Accumulated damage during this ram chain (for logging) */
+    this._ramTotalDamage = 0;
+    /** Previous frame player position — for frame-to-frame speed calc */
+    this._prevPlayerX = 0;
+    this._prevPlayerY = 0;
+    /** Computed per-frame speed in px/s */
+    this._frameSpeed = 0;
+    /** How long the player has been below deactivation threshold (ms) */
+    this._ramSlowTimer = 0;
+    /** Throttle timer for ram trail particle emission (ms) */
+    this._lastRamTrailTime = 0;
+    /** Shockwave cascade guard — one shockwave wave per frame max */
+    this._shockwaveThisFrame = false;
 
     // Clean up on scene shutdown
     scene.events.on('shutdown', () => this.destroy());
@@ -85,7 +111,6 @@ export class ShieldSurfManager {
 
   /**
    * Returns the current effective shield arc radius.
-   * Used by Plan 02 for ram detection zone.
    * @returns {number} radius in pixels
    */
   getShieldRadius() {
@@ -94,12 +119,34 @@ export class ShieldSurfManager {
   }
 
   /**
-   * Check if ram mode is available (L4+ and cooldown expired).
-   * Used by Plan 02.
+   * Check if ram mode is available (L4+ and cooldown expired and not active).
+   * Called by GravityWellManager for slingshot synergy.
    * @returns {boolean}
    */
   isRamReady() {
-    return this.level >= 4 && this.ramCooldownRemaining <= 0;
+    return this.level >= 4 && this.ramCooldownRemaining <= 0 && !this.ramActive;
+  }
+
+  /**
+   * Force-activate ram mode from a slingshot exit (SHIELD-04 synergy).
+   * Slingshot exit speed is above threshold by definition (2x base), so we
+   * skip the normal speed check.
+   *
+   * @param {number} exitSpeed — magnitude of slingshot exit velocity
+   */
+  triggerRamFromSlingshot(exitSpeed) {
+    if (this.level < 4 || this.ramCooldownRemaining > 0) return;
+
+    this.ramActive = true;
+    this.ramChainCount = 0;
+    this._ramStartSpeed = exitSpeed;
+    this._ramTotalDamage = 0;
+    this._ramSlowTimer = 0;
+
+    DebugLogger.instance?.log('GAME', 'SLINGSHOT_RAM_COMBO', {
+      slingshotExitSpeed: Math.round(exitSpeed),
+      shieldLevel: this.level,
+    });
   }
 
   // ── Per-frame update ────────────────────────────────────────────────────────
@@ -112,17 +159,45 @@ export class ShieldSurfManager {
     // Shield not acquired — skip everything
     if (this.level === 0) return;
 
-    // Tick ram cooldown (for Plan 02)
+    // Reset per-frame shockwave guard
+    this._shockwaveThisFrame = false;
+
+    // Tick ram cooldown
     if (this.ramCooldownRemaining > 0) {
       this.ramCooldownRemaining = Math.max(0, this.ramCooldownRemaining - delta);
+    }
+
+    // Calculate per-frame speed (px/s) for ram activation check
+    this._updateFrameSpeed(delta);
+
+    // L4+: ram activation / deactivation logic
+    if (this.level >= 4) {
+      this._updateRamState(time, delta);
     }
 
     // Draw the shield arc visual
     this._drawShieldArc(time);
 
-    // L2+: check for enemy contact within shield arc
-    if (this.level >= 2) {
+    // L2+: check for enemy contact within shield arc (non-ram path)
+    // During ram, collision is handled by _checkRamCollisions instead
+    if (this.level >= 2 && !this.ramActive) {
       this._checkContactDamage(time, delta);
+    }
+
+    // Ram active: check for enemies in path and chain through them
+    if (this.ramActive) {
+      this._checkRamCollisions(time);
+
+      // Emit ram trail particles (throttled to every 30ms)
+      if (time - this._lastRamTrailTime >= 30) {
+        this._lastRamTrailTime = time;
+        const player = this.scene.player;
+        if (player?.active) {
+          this.scene.particles?.emitRamTrail(
+            player.x, player.y, this.scene.facingAngle ?? -Math.PI / 2
+          );
+        }
+      }
     }
 
     // Periodic cleanup of stale cooldown entries
@@ -132,11 +207,313 @@ export class ShieldSurfManager {
     }
   }
 
+  // ── Frame speed calculation ─────────────────────────────────────────────────
+
+  /**
+   * Compute player speed from frame-to-frame position delta.
+   * More accurate than velocity magnitude for detecting actual movement
+   * (accounts for collisions, world bounds, etc.).
+   *
+   * @param {number} delta — ms since last frame
+   */
+  _updateFrameSpeed(delta) {
+    const player = this.scene.player;
+    if (!player?.active) {
+      this._frameSpeed = 0;
+      return;
+    }
+
+    const dx = player.x - this._prevPlayerX;
+    const dy = player.y - this._prevPlayerY;
+    const dtSec = delta / 1000;
+
+    // Avoid division by zero on first frame
+    this._frameSpeed = dtSec > 0 ? Math.sqrt(dx * dx + dy * dy) / dtSec : 0;
+
+    this._prevPlayerX = player.x;
+    this._prevPlayerY = player.y;
+  }
+
+  // ── Ram state machine ──────────────────────────────────────────────────────
+
+  /**
+   * Check ram activation / deactivation conditions each frame.
+   * Activation: moving above 80% max speed, L4+, cooldown expired, not active.
+   * Deactivation: speed drops below 50% of threshold for >200ms.
+   *
+   * @param {number} time — Phaser scene time (ms)
+   * @param {number} delta — ms since last frame
+   */
+  _updateRamState(time, delta) {
+    const playerMaxSpeed = this.scene.playerSpeed || 300;
+    const activationThreshold = playerMaxSpeed * SHIELD_SURF.RAM_SPEED_THRESHOLD;
+
+    if (!this.ramActive) {
+      // ── Activation check ──
+      if (this._frameSpeed > activationThreshold &&
+          this.ramCooldownRemaining <= 0) {
+        this.ramActive = true;
+        this.ramChainCount = 0;
+        this._ramStartSpeed = this._frameSpeed;
+        this._ramTotalDamage = 0;
+        this._ramSlowTimer = 0;
+
+        DebugLogger.instance?.log('GAME', 'RAM_ACTIVATED', {
+          speed: Math.round(this._frameSpeed),
+          level: this.level,
+        });
+      }
+    } else {
+      // ── Deactivation check: speed below 50% of threshold for >200ms ──
+      const deactivationThreshold = activationThreshold * 0.5;
+      if (this._frameSpeed < deactivationThreshold) {
+        this._ramSlowTimer += delta;
+        if (this._ramSlowTimer > 200) {
+          this._endRam('speed_drop');
+        }
+      } else {
+        this._ramSlowTimer = 0;
+      }
+    }
+  }
+
+  /**
+   * End the current ram chain — deactivate ram and log results.
+   * @param {string} reason — 'chain_max' | 'speed_drop'
+   */
+  _endRam(reason) {
+    const wasChainMax = reason === 'chain_max';
+
+    DebugLogger.instance?.log('GAME', 'RAM_CHAIN_COMPLETE', {
+      enemiesHit: this.ramChainCount,
+      totalDamage: Math.round(this._ramTotalDamage),
+      speed: Math.round(this._frameSpeed),
+      reason,
+      cooldownMs: wasChainMax ? SHIELD_SURF.RAM_COOLDOWN : 0,
+    });
+
+    this.ramActive = false;
+    this._ramSlowTimer = 0;
+
+    // Only apply cooldown when chain max is reached
+    if (wasChainMax) {
+      this.ramCooldownRemaining = SHIELD_SURF.RAM_COOLDOWN;
+
+      // Show floating text once on cooldown start
+      const player = this.scene.player;
+      if (player?.active) {
+        this.scene.showFloatingText?.(
+          player.x, player.y - 80, 'SHIELD RECHARGING', '#6666aa'
+        );
+      }
+    }
+  }
+
+  // ── Ram collision detection ────────────────────────────────────────────────
+
+  /**
+   * While ram is active, iterate all enemies and apply ram damage to those
+   * within the shield arc radius in the forward direction.
+   *
+   * Uses the same distance + arc angle check as contact damage but with
+   * higher damage scaling and no per-enemy cooldown (chain through).
+   *
+   * @param {number} time — Phaser scene time (ms)
+   */
+  _checkRamCollisions(time) {
+    const scene = this.scene;
+    const player = scene.player;
+    if (!player?.active || scene.isGameOver) return;
+
+    const enemies = scene.enemies?.getChildren();
+    if (!enemies) return;
+
+    const px = player.x;
+    const py = player.y;
+    const facing = scene.facingAngle ?? -Math.PI / 2;
+    const radius = this.getShieldRadius();
+    const halfArc = SHIELD_SURF.SHIELD_ARC_ANGLE / 2;
+
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      // Stop if chain maxed
+      if (this.ramChainCount >= SHIELD_SURF.RAM_CHAIN_MAX) {
+        this._endRam('chain_max');
+        return;
+      }
+
+      const enemy = enemies[i];
+      if (!enemy?.active) continue;
+      if (enemy.getData('isBoss')) continue;
+
+      // Distance check
+      const dx = enemy.x - px;
+      const dy = enemy.y - py;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > radius || dist < 1) continue;
+
+      // Arc angle check — enemy must be within the forward-facing shield arc
+      const angleToEnemy = Math.atan2(dy, dx);
+      let angleDiff = angleToEnemy - facing;
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+      if (Math.abs(angleDiff) > halfArc) continue;
+
+      // Apply ram damage to this enemy
+      this._applyRamDamage(enemy);
+    }
+  }
+
+  /**
+   * Apply ram damage to a single enemy. Shared by both the per-frame
+   * collision scan and the onEnemyHitPlayer override (handleRamCollision).
+   *
+   * Damage = baseDamage * RAM_DAMAGE_MULT * speedScaling
+   * speedScaling = clamp(frameSpeed / playerMaxSpeed, 1.0, 2.5)
+   *
+   * @param {Phaser.GameObjects.Sprite} enemy — the enemy to damage
+   */
+  _applyRamDamage(enemy) {
+    const scene = this.scene;
+    if (!enemy?.active) return;
+
+    const playerMaxSpeed = scene.playerSpeed || 300;
+    const baseDamage = scene.playerStats?.get?.('playerDamage') ||
+                       scene.playerDamage || 10;
+
+    // Speed scaling: faster = more damage, capped at 2.5x
+    const speedScaling = Math.min(
+      Math.max(this._frameSpeed / playerMaxSpeed, 1.0),
+      2.5
+    );
+    const ramDamage = Math.round(baseDamage * SHIELD_SURF.RAM_DAMAGE_MULT * speedScaling);
+
+    // Apply damage
+    const hp = enemy.getData('hp') ?? 10;
+    const newHp = hp - ramDamage;
+    enemy.setData('hp', newHp);
+
+    // Track chain
+    this.ramChainCount++;
+    this._ramTotalDamage += ramDamage;
+
+    // White flash on hit (80ms)
+    enemy.setTintFill(0xffffff);
+    scene.time.delayedCall(80, () => { if (enemy.active) enemy.clearTint(); });
+
+    // Camera shake per ram hit
+    scene.cameraFX?.shake(80, 0.008);
+
+    // Knockback in movement direction (strong push)
+    if (enemy.body) {
+      const facing = scene.facingAngle ?? -Math.PI / 2;
+      enemy.body.velocity.x += Math.cos(facing) * SHIELD_SURF.KNOCKBACK_FORCE * 1.5;
+      enemy.body.velocity.y += Math.sin(facing) * SHIELD_SURF.KNOCKBACK_FORCE * 1.5;
+    }
+
+    // Ram impact particles
+    scene.particles?.emitRamImpact?.(enemy.x, enemy.y);
+
+    if (newHp <= 0) {
+      // Enemy dies — use full kill pipeline (debris, XP, score)
+      killEnemy(scene, enemy);
+
+      // L5 shockwave on kill
+      if (this.level >= 5 && !this._shockwaveThisFrame) {
+        this._triggerL5Shockwave(enemy.x, enemy.y, ramDamage);
+        this._shockwaveThisFrame = true; // prevent infinite cascade this frame
+      }
+    }
+
+    // Floating damage number
+    if (scene.floatingText) {
+      scene.floatingText.spawn(enemy.x, enemy.y, ramDamage, 'normal');
+    }
+  }
+
+  /**
+   * Called from onEnemyHitPlayer when ram is active — the physics-overlap
+   * collision path. Uses the same damage/chain logic as the update() scan.
+   *
+   * @param {Phaser.GameObjects.Sprite} enemy — the enemy that hit the player
+   */
+  handleRamCollision(enemy) {
+    if (!this.ramActive) return;
+    if (this.ramChainCount >= SHIELD_SURF.RAM_CHAIN_MAX) {
+      this._endRam('chain_max');
+      return;
+    }
+    if (enemy.getData('isBoss')) return;
+    this._applyRamDamage(enemy);
+  }
+
+  // ── L5 shockwave AoE ──────────────────────────────────────────────────────
+
+  /**
+   * Trigger an AoE shockwave at the death position of a ram-killed enemy (L5).
+   * Uses CameraFXManager.triggerShockwave() for the visual effect and deals
+   * 50% of ram damage to nearby enemies within L5_SHOCKWAVE_RADIUS.
+   *
+   * Cascade capped by _shockwaveThisFrame flag to prevent infinite loops.
+   *
+   * @param {number} x — death position X
+   * @param {number} y — death position Y
+   * @param {number} ramDamage — the ram damage that killed the triggering enemy
+   */
+  _triggerL5Shockwave(x, y, ramDamage) {
+    const scene = this.scene;
+
+    // Visual shockwave via rex pipeline
+    scene.cameraFX?.triggerShockwave(x, y);
+
+    // AoE damage: 50% of ram damage to enemies in radius
+    const aoeDamage = Math.round(ramDamage * 0.5);
+    const radius = SHIELD_SURF.L5_SHOCKWAVE_RADIUS;
+    const enemies = scene.enemies?.getChildren();
+    if (!enemies) return;
+
+    let aoeCount = 0;
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (!e?.active) continue;
+      if (e.getData('isBoss')) continue;
+
+      const dx = e.x - x;
+      const dy = e.y - y;
+      if (dx * dx + dy * dy > radius * radius) continue;
+
+      // Deal AoE damage
+      const hp = e.getData('hp') ?? 10;
+      const newHp = hp - aoeDamage;
+      e.setData('hp', newHp);
+      aoeCount++;
+
+      // Flash orange for shockwave hit
+      e.setTintFill(0xff8800);
+      scene.time.delayedCall(100, () => { if (e.active) e.clearTint(); });
+
+      if (newHp <= 0) {
+        killEnemy(scene, e);
+        // No recursive shockwave — cascade capped by _shockwaveThisFrame
+      }
+    }
+
+    if (aoeCount > 0) {
+      DebugLogger.instance?.log('GAME', 'RAM_SHOCKWAVE', {
+        x: Math.round(x),
+        y: Math.round(y),
+        enemiesHit: aoeCount,
+        aoeDamage,
+      });
+    }
+  }
+
   // ── Shield arc rendering ──────────────────────────────────────────────────
 
   /**
    * Draw a semi-transparent shield arc in front of the player using Graphics API.
    * Color and size scale with level; alpha pulses gently for a living feel.
+   * Ram mode: bright white-orange with energy funnel lines.
+   * Cooldown: dimmed and greyed out.
    *
    * @param {number} time — Phaser scene time (ms)
    */
@@ -150,15 +527,27 @@ export class ShieldSurfManager {
     const py = player.y;
     const facing = this.scene.facingAngle ?? -Math.PI / 2;
 
-    // Color from level (0-indexed array)
-    const color = SHIELD_SURF.GLOW_COLORS[this.level - 1] || 0x44ccff;
+    // ── Determine arc color, alpha, and pulse rate based on state ──
+    let color, baseAlpha, pulseRate;
 
-    // Effective radius — L3+ gets 50% size increase
+    if (this.ramActive) {
+      // Ram active: bright white-orange, faster pulse
+      color = 0xffcc44;
+      baseAlpha = 0.6 + 0.2 * Math.sin(time * 0.008);
+      pulseRate = 0.008;
+    } else if (this.ramCooldownRemaining > 0) {
+      // Cooldown: dimmed grey, slow flicker
+      color = 0x666688;
+      baseAlpha = 0.15 + 0.05 * Math.sin(time * 0.004);
+      pulseRate = 0.004;
+    } else {
+      // Normal: level-based color, gentle pulse
+      color = SHIELD_SURF.GLOW_COLORS[this.level - 1] || 0x44ccff;
+      baseAlpha = 0.3 + 0.1 * Math.sin(time * 0.003);
+      pulseRate = 0.003;
+    }
+
     const radius = this.getShieldRadius();
-
-    // Pulsing alpha for a gentle breathing effect
-    const baseAlpha = 0.3 + 0.1 * Math.sin(time * 0.003);
-
     const halfArc = SHIELD_SURF.SHIELD_ARC_ANGLE / 2;
     const startAngle = facing - halfArc;
     const endAngle = facing + halfArc;
@@ -178,16 +567,40 @@ export class ShieldSurfManager {
     this._gfx.strokePath();
 
     // ── L4+: brighter inner glow line for ram-ready visual ──
-    if (this.level >= 4) {
+    if (this.level >= 4 && !this.ramActive) {
       const innerRadius = radius * 0.6;
       this._gfx.lineStyle(1.5, 0xffffff, baseAlpha * 0.6);
       this._gfx.beginPath();
       this._gfx.arc(px, py, innerRadius, startAngle, endAngle, false);
       this._gfx.strokePath();
     }
+
+    // ── Ram active: V-shaped energy funnel lines converging toward center ──
+    if (this.ramActive) {
+      const funnelAlpha = 0.4 + 0.3 * Math.sin(time * 0.01);
+      this._gfx.lineStyle(1.5, 0xffffff, funnelAlpha);
+
+      // 4 converging lines from arc edges toward a point in front of the ship
+      const tipDist = radius * 1.2; // convergence point ahead of arc
+      const tipX = px + Math.cos(facing) * tipDist;
+      const tipY = py + Math.sin(facing) * tipDist;
+
+      for (let li = 0; li < 4; li++) {
+        // Spread lines along the arc edge
+        const t = (li / 3) - 0.5; // -0.5 to 0.5
+        const lineAngle = facing + t * SHIELD_SURF.SHIELD_ARC_ANGLE * 0.8;
+        const fromX = px + Math.cos(lineAngle) * radius;
+        const fromY = py + Math.sin(lineAngle) * radius;
+
+        this._gfx.beginPath();
+        this._gfx.moveTo(fromX, fromY);
+        this._gfx.lineTo(tipX, tipY);
+        this._gfx.strokePath();
+      }
+    }
   }
 
-  // ── Contact damage logic (L2+) ────────────────────────────────────────────
+  // ── Contact damage logic (L2+, non-ram path) ─────────────────────────────
 
   /**
    * Check all active enemies for proximity within the shield arc.
@@ -302,5 +715,8 @@ export class ShieldSurfManager {
       this._gfx = null;
     }
     this._contactCooldowns.clear();
+    this.ramActive = false;
+    this.ramChainCount = 0;
+    this.ramCooldownRemaining = 0;
   }
 }

@@ -595,6 +595,11 @@ export class GravityWellManager {
       wellY: Math.round(well.y),
     });
 
+    // Shield Surf synergy: slingshot exit auto-triggers ram mode (SHIELD-04)
+    if (scene.shieldSurfManager?.isRamReady()) {
+      scene.shieldSurfManager.triggerRamFromSlingshot(exitSpeedMag);
+    }
+
     // Reset slingshot well reference
     this._slingshotWell = null;
   }

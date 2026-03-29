@@ -382,6 +382,13 @@ function onEnemyBulletHitPlayer(scene, bullet) {
 
 function onEnemyHitPlayer(scene, enemy) {
   if (!enemy.active) return;
+
+  // Shield surf ram: player plows through enemies instead of taking damage
+  if (scene.shieldSurfManager?.ramActive) {
+    scene.shieldSurfManager.handleRamCollision(enemy);
+    return; // ram handles the collision, player takes no damage
+  }
+
   // Guard: never destroy boss sprites via enemy contact handler
   const areaBoss = scene.boss?._activeAreaBoss;
   if (areaBoss && areaBoss.sprite === enemy) {
