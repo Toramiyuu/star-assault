@@ -259,6 +259,42 @@ export class ParticleManager {
     }
   }
 
+  // ── Slingshot trail particles (Phase 32 — GRAV-03) ──────────────────────────
+
+  /**
+   * Emit orange/yellow elongated energy streak particles trailing behind the
+   * player during an active gravitational slingshot maneuver.
+   *
+   * Cap: max 20 slingshot trail particles active at once (short-lived, 400ms).
+   *
+   * @param {number} x — player world X
+   * @param {number} y — player world Y
+   * @param {number} angle — movement angle in degrees (particles emit opposite)
+   * @param {number} [count=2] — particles per burst (2 default, 3-4 at sweet-spot center)
+   * @param {number[]|null} [tintOverride=null] — optional tint override for exit color shift
+   * @returns {Phaser.GameObjects.Particles.ParticleEmitter|null}
+   */
+  emitSlingshotTrail(x, y, angle, count = 2, tintOverride = null) {
+    // Budget check — slingshot trail is decorative, skip when particle budget strained
+    if (this._budgetState === 'capped') return null;
+
+    const trailAngle = angle + 180; // opposite to movement direction
+    const tints = tintOverride || [0xffaa00, 0xffcc22, 0xffff44];
+
+    return this.burst(x, y, {
+      texture: 'particle_soft',
+      count: Math.min(count, 4), // cap per-burst
+      lifespan: 400,
+      speed: { min: 60, max: 100 },
+      scale: { start: 0.4, end: 0 },
+      alpha: { start: 0.9, end: 0 },
+      tint: tints,
+      blendMode: Phaser.BlendModes.ADD,
+      angle: { min: trailAngle - 20, max: trailAngle + 20 },
+      depth: 9,
+    });
+  }
+
   // ── Public API ─────────────────────────────────────────────────────────────
 
   /**

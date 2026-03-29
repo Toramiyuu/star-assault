@@ -659,6 +659,7 @@ export class GravityWellManager {
    * Emit orange/yellow slingshot trail particles behind the player
    * during active SLINGSHOTTING state.
    *
+   * Uses ParticleManager.emitSlingshotTrail() for centralized particle management.
    * Intensifies closer to the center of the sweet spot (dist closer to 150px).
    *
    * @param {Phaser.GameObjects.Image} player — the player sprite
@@ -666,47 +667,37 @@ export class GravityWellManager {
    */
   _emitSlingshotTrail(player, sweetSpotDist) {
     const pm = this.scene.particles;
-    if (!pm) return;
+    if (!pm?.emitSlingshotTrail) return;
 
     // Particle count scales with proximity to sweet-spot center
     // Center of sweet spot is at (150+250)/2 = 200px
-    // Closer to 150px = more intense
+    // Closer to 150px = more intense (3-4 particles vs 2)
     const sweetCenter = (GRAVITY_WELL.SWEET_SPOT_MIN + GRAVITY_WELL.SWEET_SPOT_MAX) / 2;
     const proximity = 1 - Math.abs(sweetSpotDist - sweetCenter) /
       ((GRAVITY_WELL.SWEET_SPOT_MAX - GRAVITY_WELL.SWEET_SPOT_MIN) / 2);
     const count = proximity > 0.5 ? 4 : 2;
 
-    // Trail behind player movement direction
+    // Trail angle: opposite to player movement direction
     const vx = player.body?.velocity?.x || 0;
     const vy = player.body?.velocity?.y || 0;
     const speed = Math.sqrt(vx * vx + vy * vy);
-    const moveAngle = speed > 10
-      ? Math.atan2(vy, vx) * (180 / Math.PI) + 180  // opposite to movement
-      : 90; // default downward
+    const moveAngleDeg = speed > 10
+      ? Math.atan2(vy, vx) * (180 / Math.PI)
+      : -90; // default: facing up
 
-    pm.burst(player.x, player.y, {
-      texture: 'particle_soft',
-      count,
-      lifespan: 400,
-      speed: { min: 60, max: 100 },
-      scale: { start: 0.4, end: 0 },
-      alpha: { start: 0.9, end: 0 },
-      tint: [0xffaa00, 0xffcc22, 0xffff44],
-      blendMode: 1, // ADD
-      angle: { min: moveAngle - 20, max: moveAngle + 20 },
-      depth: 9,
-    });
+    pm.emitSlingshotTrail(player.x, player.y, moveAngleDeg, count);
   }
 
   /**
    * Emit exit trail particles — color shifts from orange to white as boost decays.
+   * Uses ParticleManager.emitSlingshotTrail() with tint override for color shift.
    *
    * @param {Phaser.GameObjects.Image} player — the player sprite
    * @param {number} decayFactor — 1.0 = full boost, 0.0 = boost expired
    */
   _emitExitTrail(player, decayFactor) {
     const pm = this.scene.particles;
-    if (!pm) return;
+    if (!pm?.emitSlingshotTrail) return;
 
     // Color shift: orange at full boost, white near end
     const tints = decayFactor > 0.5
@@ -716,22 +707,11 @@ export class GravityWellManager {
     const vx = this._exitVelocity.x;
     const vy = this._exitVelocity.y;
     const speed = Math.sqrt(vx * vx + vy * vy);
-    const moveAngle = speed > 10
-      ? Math.atan2(vy, vx) * (180 / Math.PI) + 180
-      : 90;
+    const moveAngleDeg = speed > 10
+      ? Math.atan2(vy, vx) * (180 / Math.PI)
+      : -90;
 
-    pm.burst(player.x, player.y, {
-      texture: 'particle_soft',
-      count: 2,
-      lifespan: 300,
-      speed: { min: 40, max: 80 },
-      scale: { start: 0.3, end: 0 },
-      alpha: { start: 0.7 * decayFactor, end: 0 },
-      tint: tints,
-      blendMode: 1, // ADD
-      angle: { min: moveAngle - 25, max: moveAngle + 25 },
-      depth: 9,
-    });
+    pm.emitSlingshotTrail(player.x, player.y, moveAngleDeg, 2, tints);
   }
 
   // ── Public API for damage tracking during slingshot ────────────────────────
