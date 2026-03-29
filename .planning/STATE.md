@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: "Phase C: Innovative Gameplay Systems"
-status: roadmap-created
-last_updated: "2026-03-28"
+status: in-progress
+last_updated: "2026-03-29"
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 2
-  completed_plans: 2
+  completed_plans: 3
 ---
 
 # Project State
@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 32 of 40 (Gravitational Slingshot)
-Plan: 2 of 2
-Status: Phase 32 complete — full gravitational slingshot system (wells + slingshot mechanic)
-Last activity: 2026-03-29 — Phase 32 Plan 02 executed (3 tasks, 5 files, 7min)
+Phase: 33 of 40 (Ship Debris Crafting)
+Plan: 1 of 2
+Status: Phase 33 Plan 01 complete — DebrisManager foundation with spawn/collect/inventory
+Last activity: 2026-03-29 — Phase 33 Plan 01 executed (3 tasks, 6 files, 5min)
 
-Progress: [███░░░░░░░] 20%
+Progress: [███░░░░░░░] 25%
 
 ## Performance Metrics
 
@@ -53,6 +53,7 @@ Progress: [███░░░░░░░] 20%
 *Updated after each plan completion*
 | Phase 32 P01 | 5min | 2 tasks | 5 files |
 | Phase 32 P02 | 7min | 3 tasks | 5 files |
+| Phase 33 P01 | 5min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -76,6 +77,10 @@ Recent decisions affecting current work:
 - [Phase 32]: Slingshot damage multiplier applied at collision pipeline level (scene.slingshotDamageMultiplier) for zero-coupling
 - [Phase 32]: Exit velocity uses tangent direction from cross product for natural orbital-exit trajectories
 - [Phase 32]: ParticleManager.emitSlingshotTrail() API centralizes slingshot particles with budget awareness
+- [Phase 33]: Graphics API procedural textures for debris fragments (no sprite assets needed)
+- [Phase 33]: DebrisManager.trySpawnDebris(x,y,type) API for all debris sources (enemy kills + asteroid storms)
+- [Phase 33]: Oldest-first FIFO despawn when 200 world cap exceeded
+- [Phase 33]: AsteroidStorm debris fully routed through DebrisManager, old stub removed
 
 ### Pending Todos
 
@@ -90,5 +95,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 32-02-PLAN.md (slingshot state machine + invuln + 3x damage + trail + exit boost)
+Stopped at: Completed 33-01-PLAN.md (DebrisManager foundation — spawn, collect, inventory, cap)
 Resume file: None

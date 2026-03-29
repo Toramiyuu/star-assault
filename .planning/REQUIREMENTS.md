@@ -180,11 +180,11 @@ Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
 
 ### Ship Debris Crafting (System 2)
 
-- [ ] **DEBRIS-01**: 30% enemy death chance spawns debris fragment matching enemy type
-- [ ] **DEBRIS-02**: Debris persists 60s, 100px magnet radius, tracked per type in inventory
+- [x] **DEBRIS-01**: 30% enemy death chance spawns debris fragment matching enemy type
+- [x] **DEBRIS-02**: Debris persists 60s, 100px magnet radius, tracked per type in inventory
 - [ ] **DEBRIS-03**: 15 same-type fragments auto-assembles drone companion (construction animation)
 - [ ] **DEBRIS-04**: Drone orbits player at 150px, fires enemy weapon every 1-2s, lasts 60s, max 3
-- [ ] **DEBRIS-05**: Max 200 debris fragments in world (oldest despawn), logged to DebugLogger
+- [x] **DEBRIS-05**: Max 200 debris fragments in world (oldest despawn), logged to DebugLogger
 
 ### Shield Surfing (System 5)
 
@@ -389,11 +389,11 @@ Deferred beyond v3.0:
 | GRAV-03 | Phase 32 | Complete |
 | GRAV-04 | Phase 32 | Complete |
 | GRAV-05 | Phase 32 | Complete |
-| DEBRIS-01 | Phase 33 | Pending |
-| DEBRIS-02 | Phase 33 | Pending |
+| DEBRIS-01 | Phase 33 | Complete |
+| DEBRIS-02 | Phase 33 | Complete |
 | DEBRIS-03 | Phase 33 | Pending |
 | DEBRIS-04 | Phase 33 | Pending |
-| DEBRIS-05 | Phase 33 | Pending |
+| DEBRIS-05 | Phase 33 | Complete |
 | SHIELD-01 | Phase 34 | Pending |
 | SHIELD-02 | Phase 34 | Pending |
 | SHIELD-03 | Phase 34 | Pending |
