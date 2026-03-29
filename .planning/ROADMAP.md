@@ -289,7 +289,7 @@ Plans:
 - [x] **Phase 32: Gravitational Slingshot** - Permanent gravity wells across the map let players curve around asteroids for speed boosts, invulnerability, and damage multipliers (completed 2026-03-29)
 - [x] **Phase 33: Ship Debris Crafting** - Enemy kills drop typed debris fragments that auto-assemble into orbiting drone companions (completed 2026-03-29)
 - [x] **Phase 34: Shield Surfing** - Shield weapon upgrade path turns movement into offense with a ram-through-enemies playstyle (completed 2026-03-29)
-- [ ] **Phase 35: Distress Signal / Escorts** - Timed rescue events add permanent NPC companion ships to the player fleet
+- [x] **Phase 35: Distress Signal / Escorts** - Timed rescue events add permanent NPC companion ships to the player fleet (completed 2026-03-29)
 - [ ] **Phase 36: Beacon Network** - Player-placed beacons create safe zones and connected territories with passive benefits
 - [ ] **Phase 37: Warp Rift Zones** - Portals teleport the player into pocket dimension arenas with elite enemies and premium rewards
 - [ ] **Phase 38: Blackbox Bounty** - Boss/elite drops create a risk/reward delivery system with powerful scan station rewards
@@ -368,7 +368,7 @@ Plans:
   3. Successfully protecting the NPC through 30 seconds of repair causes it to join the player fleet as a companion — it follows at 200px offset, auto-fires a random companion weapon at nearby enemies, and has its own health bar
   4. Maximum 3 companions active at once, each persisting until destroyed by boss AoE or accumulated damage — the player builds a fleet over the course of a run
   5. Distress events follow the pacing: first at ~90 seconds, every 3-4 minutes after, maximum 5-6 per run — each event is logged to DebugLogger (responded/ignored, success/fail, companion weapon type)
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 35-01-PLAN.md — DistressManager foundation: event scheduling, NPC ship spawn, 45s arrival window, 30s protection phase, NPC health bar, 3x spawn surge (DIST-01, DIST-02, DIST-05, PERF-01)
 - [ ] 35-02-PLAN.md — CompanionManager: formation following, auto-fire, per-companion health, max 3, FPS verification (DIST-03, DIST-04, PERF-01, PERF-02, PERF-03)
@@ -456,7 +456,7 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 32. Gravitational Slingshot | v3.0 | 2/2 | Complete | 2026-03-29 |
 | 33. Ship Debris Crafting | 2/2 | Complete    | 2026-03-29 | - |
 | 34. Shield Surfing | 2/2 | Complete    | 2026-03-29 | - |
-| 35. Distress Signal / Escorts | 1/2 | In Progress|  | - |
+| 35. Distress Signal / Escorts | 2/2 | Complete   | 2026-03-29 | - |
 | 36. Beacon Network | v3.0 | 0/? | Not started | - |
 | 37. Warp Rift Zones | v3.0 | 0/? | Not started | - |
 | 38. Blackbox Bounty | v3.0 | 0/? | Not started | - |

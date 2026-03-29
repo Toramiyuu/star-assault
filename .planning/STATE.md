@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 35 of 40 (Distress Signal / Escorts)
-Plan: 1 of 2
-Status: Phase 35 Plan 01 complete — DistressManager foundation with event lifecycle
-Last activity: 2026-03-29 — Phase 35 Plan 01 executed (2 tasks, 5 files, 6min)
+Plan: 2 of 2
+Status: Phase 35 complete — CompanionManager with formation following, auto-fire, health
+Last activity: 2026-03-29 — Phase 35 Plan 02 executed (2 tasks, 5 files, 6min)
 
-Progress: [█████░░░░░] 50%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -58,6 +58,7 @@ Progress: [█████░░░░░] 50%
 | Phase 34 P01 | 5min | 2 tasks | 5 files |
 | Phase 34 P02 | 7min | 2 tasks | 4 files |
 | Phase 35 P01 | 6min | 2 tasks | 5 files |
+| Phase 35 P02 | 6min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -101,6 +102,10 @@ Recent decisions affecting current work:
 - [Phase 35]: DistressManager owns its own Graphics objects for health bar and edge indicator (avoids modifying EdgeIndicatorManager)
 - [Phase 35]: NPC damage uses distance check loop vs all enemies (no physics bodies for perf)
 - [Phase 35]: 'distressRescueComplete' event emitted for Plan 02 companion integration
+- [Phase 35]: Companions follow in formation at 200px offset (NOT orbital like drones) — distinct movement pattern
+- [Phase 35]: Companion bullet damage 20 (vs drone 15) — bigger investment = bigger reward
+- [Phase 35]: C key for companion dev tool (plan said G but it conflicts with gravity well teleport)
+- [Phase 35]: Per-enemy damage cooldown via Map keyed by spawnTime for unique identification
 
 ### Pending Todos
 
@@ -115,5 +120,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 35-01-PLAN.md (DistressManager foundation — event lifecycle, NPC ship, health bar, minimap, dev tools)
+Stopped at: Completed 35-02-PLAN.md (CompanionManager — formation following, auto-fire, health, recruitment animation, minimap)
 Resume file: None
