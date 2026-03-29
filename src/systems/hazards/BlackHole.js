@@ -59,6 +59,7 @@ export class BlackHole {
     this._warningDot = null;
     this._warningRings = [];
     this._bhSprite = null;
+    this._bhAnimSprite = null;  // Animated spritesheet sprite (behind Graphics disk)
     this._diskGfx = null;
     this._diskAngle = 0;
 
@@ -150,10 +151,34 @@ export class BlackHole {
     // Clean up warning visuals
     this._destroyWarningVisuals();
 
-    // Create main black hole sprite at center position
+    // Create animated black hole sprite BEHIND the Graphics accretion disk (depth 10)
+    // if the Ludo animated spritesheet is available
+    const useAnim = scene.anims.exists('anim_black_hole');
+    if (useAnim) {
+      this._bhAnimSprite = scene.add.sprite(this._centerX, this._centerY, 'ludo_black_hole_anim', 0)
+        .setDepth(10)  // behind the accretion disk (11) and static sprite (12)
+        .setScale(0.5);
+      this._bhAnimSprite.play('anim_black_hole');
+
+      // Scale animated sprite up over first 2 seconds, matching visual radius
+      scene.tweens.add({
+        targets: this._bhAnimSprite,
+        scaleX: 1.5,
+        scaleY: 1.5,
+        duration: 2000,
+        ease: 'Sine.easeOut',
+      });
+    }
+
+    // Create main black hole sprite at center position (static fallback / overlay)
     this._bhSprite = scene.add.image(this._centerX, this._centerY, 'hazard_blackhole')
       .setDepth(12)
       .setScale(0.5); // starts small, scales up
+
+    // If animated sprite exists, make static sprite semi-transparent overlay
+    if (useAnim) {
+      this._bhSprite.setAlpha(0.4);
+    }
 
     // Scale up over first 2 seconds
     scene.tweens.add({
@@ -410,7 +435,7 @@ export class BlackHole {
   _startCollapse() {
     const scene = this.scene;
 
-    // Scale down black hole to 0 over 1 second
+    // Scale down black hole sprites to 0 over 1 second
     if (this._bhSprite && this._bhSprite.active) {
       scene.tweens.add({
         targets: this._bhSprite,
@@ -422,6 +447,23 @@ export class BlackHole {
           if (this._bhSprite) {
             this._bhSprite.destroy();
             this._bhSprite = null;
+          }
+        },
+      });
+    }
+
+    // Collapse animated sprite in sync
+    if (this._bhAnimSprite && this._bhAnimSprite.active) {
+      scene.tweens.add({
+        targets: this._bhAnimSprite,
+        scaleX: 0,
+        scaleY: 0,
+        duration: 1000,
+        ease: 'Power2',
+        onComplete: () => {
+          if (this._bhAnimSprite) {
+            this._bhAnimSprite.destroy();
+            this._bhAnimSprite = null;
           }
         },
       });
@@ -530,6 +572,7 @@ export class BlackHole {
     const bhAmbient = this.scene?.sound?.get('black_hole_ambient');
     if (bhAmbient) bhAmbient.stop();
 
+    if (this._bhAnimSprite) { this._bhAnimSprite.destroy(); this._bhAnimSprite = null; }
     if (this._bhSprite) { this._bhSprite.destroy(); this._bhSprite = null; }
     if (this._diskGfx) { this._diskGfx.destroy(); this._diskGfx = null; }
 

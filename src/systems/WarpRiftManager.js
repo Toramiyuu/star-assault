@@ -214,13 +214,22 @@ export class WarpRiftManager {
     x = Math.max(margin, Math.min(WORLD.WIDTH - margin, x));
     y = Math.max(margin, Math.min(WORLD.HEIGHT - margin, y));
 
-    // Create portal sprite — compute scale so display is ~96px regardless of source size
-    const sprite = this.scene.add.sprite(x, y, 'warprift_portal');
+    // Create portal sprite — use animated spritesheet if available, else static
+    const useAnim = this.scene.anims.exists('anim_warp_portal');
+    const portalKey = useAnim ? 'ludo_warp_portal_anim' : 'warprift_portal';
+    const sprite = this.scene.add.sprite(x, y, portalKey, 0);
     sprite.setBlendMode(Phaser.BlendModes.ADD);
     sprite.setDepth(10);
-    const texW = sprite.texture.source[0]?.width || PORTAL_SIZE;
-    const portalBase = (96 / texW);  // 96px display target (64px * 1.5)
+
+    // Compute scale so display is ~96px regardless of source frame size
+    const texW = useAnim ? 128 : (sprite.texture.source[0]?.width || PORTAL_SIZE);
+    const portalBase = (96 / texW);  // 96px display target
     sprite.setScale(portalBase);
+
+    // Play looping portal animation if available
+    if (useAnim) {
+      sprite.play('anim_warp_portal');
+    }
 
     // Pulsing scale tween (0.9x to 1.1x of base scale)
     this.scene.tweens.add({
@@ -541,13 +550,20 @@ export class WarpRiftManager {
     const y = Math.max(200, Math.min(WORLD.HEIGHT - 200,
       player.y + Math.sin(angle) * 500));
 
-    // Create portal sprite — compute scale for ~96px display
-    const sprite = this.scene.add.sprite(x, y, 'warprift_portal');
+    // Create portal sprite — use animated spritesheet if available, else static
+    const devUseAnim = this.scene.anims.exists('anim_warp_portal');
+    const devPortalKey = devUseAnim ? 'ludo_warp_portal_anim' : 'warprift_portal';
+    const sprite = this.scene.add.sprite(x, y, devPortalKey, 0);
     sprite.setBlendMode(Phaser.BlendModes.ADD);
     sprite.setDepth(10);
-    const devTexW = sprite.texture.source[0]?.width || PORTAL_SIZE;
+    const devTexW = devUseAnim ? 128 : (sprite.texture.source[0]?.width || PORTAL_SIZE);
     const devBase = (96 / devTexW);
     sprite.setScale(devBase);
+
+    // Play looping portal animation if available
+    if (devUseAnim) {
+      sprite.play('anim_warp_portal');
+    }
 
     this.scene.tweens.add({
       targets: sprite,

@@ -79,6 +79,12 @@ export class PreloadScene extends Scene {
     // Ambient
     this.load.image('ludo_nebula', 'assets/ludo/nebula_cloud.webp');
 
+    // Ludo animated spritesheets (4x4 grids = 16 frames each)
+    this.load.spritesheet('ludo_totem_ready_anim', 'assets/ludo/totem_ready_spritesheet.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_totem_activating_anim', 'assets/ludo/totem_activating_spritesheet.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_warp_portal_anim', 'assets/ludo/warp_portal_spritesheet.webp', { frameWidth: 128, frameHeight: 128 });
+    this.load.spritesheet('ludo_black_hole_anim', 'assets/ludo/black_hole_spritesheet.webp', { frameWidth: 128, frameHeight: 128 });
+
     this.load.image("player", "assets/ships/player.png");
     for (let i = 1; i <= 7; i++) {
       this.load.image(
@@ -799,6 +805,7 @@ export class PreloadScene extends Scene {
     this._generateParticleTextures(); // ART-02: placeholder particle textures for Phase 25
     this._generateAmbientTextures(); // ART-04: ambient nebula & debris textures for Phase 27
     this._generateTotemTextures();   // TOTEM-13: procedural totem sprite textures for Phase 28
+    this._createLudoAnimations();    // Create animations from Ludo animated spritesheets
     this.scene.start("Menu");
   }
 
@@ -1374,6 +1381,50 @@ export class PreloadScene extends Scene {
       );
       ctx.globalAlpha = 1.0;
       this.textures.addCanvas('totem_sprite_dormant', canvas);
+    }
+  }
+
+  /**
+   * Create Phaser animations from Ludo-generated animated spritesheets.
+   * Each spritesheet is a 4x4 grid (16 frames). Guard with texture existence
+   * checks so the game still works if any spritesheet failed to load.
+   */
+  _createLudoAnimations() {
+    // Totem ready — slow idle loop (8 fps)
+    if (this.textures.exists('ludo_totem_ready_anim')) {
+      this.anims.create({
+        key: 'anim_totem_ready',
+        frames: this.anims.generateFrameNumbers('ludo_totem_ready_anim', { start: 0, end: 15 }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+    // Totem activating — faster energy buildup loop (10 fps)
+    if (this.textures.exists('ludo_totem_activating_anim')) {
+      this.anims.create({
+        key: 'anim_totem_activating',
+        frames: this.anims.generateFrameNumbers('ludo_totem_activating_anim', { start: 0, end: 15 }),
+        frameRate: 10,
+        repeat: -1,
+      });
+    }
+    // Warp portal — swirling portal loop (12 fps)
+    if (this.textures.exists('ludo_warp_portal_anim')) {
+      this.anims.create({
+        key: 'anim_warp_portal',
+        frames: this.anims.generateFrameNumbers('ludo_warp_portal_anim', { start: 0, end: 15 }),
+        frameRate: 12,
+        repeat: -1,
+      });
+    }
+    // Black hole — slow ominous rotation (6 fps)
+    if (this.textures.exists('ludo_black_hole_anim')) {
+      this.anims.create({
+        key: 'anim_black_hole',
+        frames: this.anims.generateFrameNumbers('ludo_black_hole_anim', { start: 0, end: 15 }),
+        frameRate: 6,
+        repeat: -1,
+      });
     }
   }
 

@@ -227,14 +227,22 @@ export class TotemManager {
 
   /**
    * Create the Phaser sprite for a totem and start its idle animation.
-   * Replaces the old Graphics-based concentric circle rendering.
+   * Uses Ludo animated spritesheet if available, otherwise static texture.
    */
   _createTotemSprite(totem) {
-    const sprite = this.scene.add.sprite(totem.x, totem.y, 'totem_sprite_ready');
+    // Prefer animated spritesheet over static texture for richer visuals
+    const useAnim = this.scene.anims.exists('anim_totem_ready');
+    const textureKey = useAnim ? 'ludo_totem_ready_anim' : 'totem_sprite_ready';
+    const sprite = this.scene.add.sprite(totem.x, totem.y, textureKey, 0);
     sprite.setScale(TOTEM.SPRITE_SCALE);
     sprite.setDepth(TOTEM.SPRITE_DEPTH);
     sprite.setScrollFactor(1); // world-space
     totem._sprite = sprite;
+
+    // Play looping ready animation if available
+    if (useAnim) {
+      sprite.play('anim_totem_ready');
+    }
 
     // Start idle bob/breathe animation for READY totems
     this._startIdleAnimation(totem);
@@ -625,9 +633,14 @@ export class TotemManager {
   _drawTotem(totem, time) {
     const { x, y, state, pulsePhase } = totem;
 
-    // ── Update sprite texture based on state ──
+    // ── Update sprite texture/animation based on state ──
     if (totem._sprite?.scene) {
+      const hasAnimReady = this.scene.anims.exists('anim_totem_ready');
+      const hasAnimActivating = this.scene.anims.exists('anim_totem_activating');
+
       if (state === TotemState.DORMANT) {
+        // Stop any playing animation and switch to static dormant texture
+        if (totem._sprite.anims?.isPlaying) totem._sprite.stop();
         totem._sprite.setTexture('totem_sprite_dormant');
         totem._sprite.setAlpha(0.5);
         // No radius circle for dormant totems
@@ -635,19 +648,38 @@ export class TotemManager {
       }
 
       if (state === TotemState.GRANTING) {
-        // Brief flash: activating texture, white tint, scale burst
-        totem._sprite.setTexture('totem_sprite_activating');
+        // Brief flash: activating texture/anim, white tint, scale burst
+        if (hasAnimActivating && totem._sprite.anims?.currentAnim?.key !== 'anim_totem_activating') {
+          totem._sprite.play('anim_totem_activating');
+        } else if (!hasAnimActivating) {
+          totem._sprite.setTexture('totem_sprite_activating');
+        }
         totem._sprite.setTint(0xffffff);
         totem._sprite.setScale(TOTEM.SPRITE_SCALE * 1.3);
         // No radius circle during brief GRANTING flash
         return;
       }
 
-      // READY or ACTIVATING
-      const textureKey = state === TotemState.ACTIVATING
-        ? 'totem_sprite_activating'
-        : 'totem_sprite_ready';
-      totem._sprite.setTexture(textureKey);
+      // READY or ACTIVATING — switch animation/texture only if not already playing
+      if (state === TotemState.ACTIVATING) {
+        if (hasAnimActivating) {
+          if (totem._sprite.anims?.currentAnim?.key !== 'anim_totem_activating') {
+            totem._sprite.play('anim_totem_activating');
+          }
+        } else {
+          totem._sprite.setTexture('totem_sprite_activating');
+        }
+      } else {
+        // READY state
+        if (hasAnimReady) {
+          if (totem._sprite.anims?.currentAnim?.key !== 'anim_totem_ready') {
+            totem._sprite.play('anim_totem_ready');
+          }
+        } else {
+          totem._sprite.setTexture('totem_sprite_ready');
+        }
+      }
+
       // Phase 40: Time dilation totems get purple/blue tint for visual distinction
       if (totem._isTimeDilation) {
         totem._sprite.setTint(TIME_DILATION.DOME_COLOR);
