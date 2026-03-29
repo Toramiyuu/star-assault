@@ -123,6 +123,35 @@ export function handleDevKey(scene, name, event) {
       }
     }
   }
+  // ── Phase 33: Debris dev tools ───────────────────────────────────────────────
+  if (name === "D" && scene.devMode && !scene.isGameOver) {
+    if (event?.shiftKey) {
+      // Shift+D: dump debris status to console
+      const dm = scene.debrisManager;
+      if (dm) {
+        const inv = dm.getInventory();
+        const count = dm.getDebrisCount();
+        console.log('[Debris Status]', { count, inventory: inv });
+        const invStr = Object.entries(inv).map(([k, v]) => `${k}:${v}`).join(' ') || 'empty';
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `DEBRIS: ${count} world | inv: ${invStr}`, "#44ffcc");
+      }
+    } else {
+      // D: spawn 5 debris fragments of random types around the player
+      const dm = scene.debrisManager;
+      const player = scene.player;
+      if (dm && player?.active) {
+        const types = ['grunt', 'zigzagger', 'diver', 'formation_leader', 'bomber', 'asteroid'];
+        for (let i = 0; i < 5; i++) {
+          const type = types[Math.floor(Math.random() * types.length)];
+          const ox = player.x + (Math.random() - 0.5) * 400;
+          const oy = player.y + (Math.random() - 0.5) * 400;
+          dm.forceSpawnDebris(ox, oy, type);
+        }
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2, "SPAWN 5 DEBRIS", "#44ffcc");
+      }
+    }
+  }
   if (name === "F9") {
     // Dump full debug log to console (DIAG-07) — no import needed, reads window global
     const logger = window.debugLog;

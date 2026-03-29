@@ -48,6 +48,7 @@ import { ComboCounter } from "../systems/ComboCounter.js";
 import { BossArenaManager } from "../systems/BossArenaManager.js";
 import { HazardManager } from "../systems/HazardManager.js";
 import { GravityWellManager } from "../systems/GravityWellManager.js";
+import { DebrisManager } from "../systems/DebrisManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -179,6 +180,11 @@ export class GameScene extends Scene {
     // Created after totemManager.init() so wells can check totem positions for spacing
     this.gravityWellManager = new GravityWellManager(this, this.random);
     this.gravityWellManager.init();
+
+    // Phase 33: Debris crafting system — spawn, collect, inventory, drones
+    // Created after gravityWellManager; DebrisManager handles debris lifecycle
+    DebrisManager.createTextures(this);
+    this.debrisManager = new DebrisManager(this);
 
     // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
     // Created after totemManager so it can read totems array for dot positions
@@ -907,6 +913,11 @@ export class GameScene extends Scene {
       this.hazardManager.destroy();
       this.hazardManager = null;
     }
+    // Phase 33: clean up debris manager on scene shutdown
+    if (this.debrisManager) {
+      this.debrisManager.destroy();
+      this.debrisManager = null;
+    }
     // Phase 32: clean up gravity wells on scene shutdown
     if (this.gravityWellManager) {
       this.gravityWellManager.destroy();
@@ -1086,6 +1097,9 @@ export class GameScene extends Scene {
 
     // Phase 32: update gravity wells (visuals, particles, player proximity physics)
     this.gravityWellManager?.update(time, delta);
+
+    // Phase 33: update debris fragments (rotation, lifetime, magnet collection)
+    this.debrisManager?.update(time, delta);
 
     this.enemies.getChildren().forEach((e) => {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);
