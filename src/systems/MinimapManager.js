@@ -64,6 +64,7 @@ export class MinimapManager {
     this._drawTotems();
     this._drawGravityWells();
     this._drawDrones();
+    this._drawDistress(time);
     this._drawBoss(time);
     this._drawPlayer(); // drawn last so it renders on top of overlapping dots
   }
@@ -276,6 +277,25 @@ export class MinimapManager {
       this.gfx.fillStyle(tint, 0.9);
       this.gfx.fillCircle(pos.x, pos.y, 3); // slightly larger than debris (2px)
     }
+  }
+
+  /** Phase 35: Pulsing yellow dot for active distress NPC — respects fog of war. */
+  _drawDistress(time) {
+    const evt = this.scene.distressManager?._activeEvent;
+    if (!evt?.npcSprite?.active) return;
+
+    // Respect fog of war: only draw if NPC cell is explored
+    const col = Math.floor(evt.x / MINIMAP.FOG_CELL_SIZE);
+    const row = Math.floor(evt.y / MINIMAP.FOG_CELL_SIZE);
+    if (col < 0 || col >= this._fogCols || row < 0 || row >= this._fogRows) return;
+    if (this._exploredGrid[row * this._fogCols + col] === 0) return;
+
+    const pos = this._worldToMinimap(evt.x, evt.y);
+
+    // Pulsing effect: modulate alpha between 0.5-1.0 with sine wave
+    const pulse = 0.5 + 0.5 * Math.sin(time * 0.005);
+    this.gfx.fillStyle(0xffcc00, 0.5 + 0.5 * pulse);
+    this.gfx.fillCircle(pos.x, pos.y, 4); // larger than loot dots, smaller than boss
   }
 
   /** Pulsing red dot for the boss when active — always visible (critical threat). */

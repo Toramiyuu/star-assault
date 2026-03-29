@@ -51,6 +51,7 @@ import { GravityWellManager } from "../systems/GravityWellManager.js";
 import { DebrisManager } from "../systems/DebrisManager.js";
 import { DroneManager } from "../systems/DroneManager.js";
 import { ShieldSurfManager } from "../systems/ShieldSurfManager.js";
+import { DistressManager } from "../systems/DistressManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -194,6 +195,10 @@ export class GameScene extends Scene {
 
     // Phase 34: Shield surf / ramming build — offensive shield upgrade path
     this.shieldSurfManager = new ShieldSurfManager(this);
+
+    // Phase 35: Distress signal / escort events — NPC rescue for companion reward
+    DistressManager.createTextures(this);
+    this.distressManager = new DistressManager(this, this.random);
 
     // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
     // Created after totemManager so it can read totems array for dot positions
@@ -937,6 +942,11 @@ export class GameScene extends Scene {
       this.shieldSurfManager.destroy();
       this.shieldSurfManager = null;
     }
+    // Phase 35: clean up distress manager on scene shutdown
+    if (this.distressManager) {
+      this.distressManager.destroy();
+      this.distressManager = null;
+    }
     // Phase 32: clean up gravity wells on scene shutdown
     if (this.gravityWellManager) {
       this.gravityWellManager.destroy();
@@ -1125,6 +1135,9 @@ export class GameScene extends Scene {
 
     // Phase 34: shield surf arc rendering, contact damage, knockback
     this.shieldSurfManager?.update(time, delta);
+
+    // Phase 35: distress signal events (schedule, announce, protect, resolve)
+    this.distressManager?.update(time, delta);
 
     this.enemies.getChildren().forEach((e) => {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);

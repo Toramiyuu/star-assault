@@ -137,10 +137,15 @@ export function handleDevKey(scene, name, event) {
           const remaining = Math.max(0, 60000 - (scene.time.now - d.spawnTime));
           return `${d.type}(${Math.round(remaining / 1000)}s)`;
         }).join(', ') || 'none';
+        // Phase 35: include distress status in Shift+D dump
+        const distMgr = scene.distressManager;
+        const distStatus = distMgr?.getStatus();
         console.log('[Debris Status]', { count, inventory: inv, drones: droneCount, droneInfo });
+        if (distStatus) console.log('[Distress Status]', distStatus);
         const invStr = Object.entries(inv).map(([k, v]) => `${k}:${v}`).join(' ') || 'empty';
+        const distStr = distStatus ? ` | DIST: ${distStatus.state} #${distStatus.eventCount}` : '';
         scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
-          `DEBRIS: ${count} | inv: ${invStr} | DRONES: ${droneCount}`, "#44ffcc");
+          `DEBRIS: ${count} | inv: ${invStr} | DRONES: ${droneCount}${distStr}`, "#44ffcc");
       }
     } else {
       // D: spawn 5 debris fragments of random types around the player
@@ -170,6 +175,16 @@ export function handleDevKey(scene, name, event) {
       drm._devCycleIndex = idx + 1;
       scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
         `FORCE DRONE: ${type} (${drm.getDroneCount()}/${3})`, "#ff88ff");
+    }
+  }
+  // ── Phase 35: Distress signal dev tools ────────────────────────────────────
+  if (name === "Y" && scene.devMode && !scene.isGameOver) {
+    // Y: force-trigger a distress event immediately
+    const dm = scene.distressManager;
+    if (dm) {
+      dm._announceEvent();
+      scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+        `DISTRESS EVENT TRIGGERED (#${dm._eventCount + 1})`, "#ffcc00");
     }
   }
   if (name === "F9") {
