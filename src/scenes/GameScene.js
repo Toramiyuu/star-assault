@@ -54,6 +54,7 @@ import { ShieldSurfManager } from "../systems/ShieldSurfManager.js";
 import { DistressManager } from "../systems/DistressManager.js";
 import { CompanionManager } from "../systems/CompanionManager.js";
 import { BeaconManager } from "../systems/BeaconManager.js";
+import { WarpRiftManager } from "../systems/WarpRiftManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -212,6 +213,10 @@ export class GameScene extends Scene {
     this.beaconDamageBoost = 0;    // read by collision pipeline for +15% damage in beacon zone
     this.beaconSpawnReduction = 0; // read by WaveManager for -30% spawn in beacon zone
     this.inTerritory = false;      // true when player is inside a beacon territory triangle
+
+    // Phase 37: Warp rift system — portal spawning, entry, pocket dimension transition
+    WarpRiftManager.createTextures(this);
+    this.warpRiftManager = new WarpRiftManager(this, this.random);
 
     // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
     // Created after totemManager so it can read totems array for dot positions
@@ -977,6 +982,11 @@ export class GameScene extends Scene {
       this.beaconManager.destroy();
       this.beaconManager = null;
     }
+    // Phase 37: clean up warp rift manager on scene shutdown
+    if (this.warpRiftManager) {
+      this.warpRiftManager.destroy();
+      this.warpRiftManager = null;
+    }
     this.beaconDamageBoost = 0;
     this.beaconSpawnReduction = 0;
     this.inTerritory = false;
@@ -1177,6 +1187,12 @@ export class GameScene extends Scene {
 
     // Phase 36: beacon network — level milestones, zone effects, pulsing visuals
     this.beaconManager?.update(time, delta);
+
+    // Phase 37: warp rift portals — pacing, visuals, edge indicators
+    this.warpRiftManager?.update(time, delta);
+
+    // Phase 37: check if player has entered a warp rift — stop frame processing on entry
+    if (this.warpRiftManager?.checkPlayerEntry(this.player.x, this.player.y)) return;
 
     this.enemies.getChildren().forEach((e) => {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);

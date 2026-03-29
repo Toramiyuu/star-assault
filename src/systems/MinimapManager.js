@@ -67,6 +67,7 @@ export class MinimapManager {
     this._drawBeacons();
     this._drawDistress(time);
     this._drawCompanions();
+    this._drawWarpRifts(time);
     this._drawBoss(time);
     this._drawPlayer(); // drawn last so it renders on top of overlapping dots
   }
@@ -365,6 +366,24 @@ export class MinimapManager {
       // Use companion tint color for minimap dot
       this.gfx.fillStyle(c.tint || 0xcccccc, 0.85);
       this.gfx.fillCircle(pos.x, pos.y, 3);
+    }
+  }
+
+  /** Phase 37: Purple pulsing dot for active warp rifts — always visible regardless of fog. */
+  _drawWarpRifts(time) {
+    const rifts = this.scene.warpRiftManager?.getRifts();
+    if (!rifts || rifts.length === 0) return;
+
+    for (let i = 0; i < rifts.length; i++) {
+      const r = rifts[i];
+      if (!r.isActive) continue;
+
+      const pos = this._worldToMinimap(r.x, r.y);
+
+      // Pulsing effect: modulate alpha between 0.5-1.0 with sine wave
+      const pulse = 0.5 + 0.5 * Math.sin(time * 0.006);
+      this.gfx.fillStyle(0x8844ff, 0.5 + 0.5 * pulse);
+      this.gfx.fillCircle(pos.x, pos.y, 4);
     }
   }
 

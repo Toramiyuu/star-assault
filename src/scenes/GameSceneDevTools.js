@@ -259,6 +259,28 @@ export function handleDevKey(scene, name, event) {
         `DISTRESS EVENT TRIGGERED (#${dm._eventCount + 1})`, "#ffcc00");
     }
   }
+  // ── Phase 37: Warp rift dev tools (R key — W conflicts with WASD movement) ─
+  if (name === "R" && scene.devMode && !scene.isGameOver) {
+    if (event?.shiftKey) {
+      // Shift+R: dump warp rift status to console
+      const wrm = scene.warpRiftManager;
+      if (wrm) {
+        const status = wrm.getStatus();
+        console.log('[WarpRift Status]', status);
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `RIFTS: ${status.activeCount} active | remaining: ${status.remaining.join('s, ')}s | run: ${status.runElapsed}s`,
+          "#8844ff");
+      }
+    } else {
+      // R: force-spawn a warp rift 500px from player
+      const wrm = scene.warpRiftManager;
+      if (wrm) {
+        wrm.forceSpawn();
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `WARP RIFT SPAWNED (${wrm.getRifts().length} active)`, "#8844ff");
+      }
+    }
+  }
   if (name === "F9") {
     // Dump full debug log to console (DIAG-07) — no import needed, reads window global
     const logger = window.debugLog;
