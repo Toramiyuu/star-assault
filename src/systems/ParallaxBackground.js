@@ -55,6 +55,12 @@ export class ParallaxBackground {
     // Ambient drifting sprites — non-interactive, purely visual atmosphere
     this._spawnNebulae(scene);
     this._spawnDebris(scene);
+
+    // Ambient world movement — neutral formation ships and shooting stars
+    this._spawnAmbientShips(scene);
+    this._shootingStars = [];
+    this._nextShootingStarTime = 10000 + Math.random() * 10000; // 10-20s initial delay
+    this._shootingStarTimer = 0;
   }
 
   // ── Texture generation (private) ─────────────────────────────────────────
@@ -252,6 +258,49 @@ export class ParallaxBackground {
     }
   }
 
+  // ── Ambient Ships (private) ─────────────────────────────────────────────
+
+  /**
+   * Spawn 3-5 neutral formation ships that fly slowly across the world
+   * in straight lines at the mid parallax layer. Uses existing CraftPix
+   * enemy sprites with blue tint and low alpha for a distant, neutral feel.
+   * When they exit world bounds, wrap to the opposite side.
+   */
+  _spawnAmbientShips(scene) {
+    /** @type {Phaser.GameObjects.Image[]} */
+    this._ambientShips = [];
+
+    // Use CraftPix enemy sprites for neutral ships
+    const shipKeys = ['cp_ufo_ship_01', 'cp_ufo_ship_02'];
+    const SHIP_COUNT = 3 + Math.floor(Math.random() * 3); // 3-5 ships
+
+    for (let i = 0; i < SHIP_COUNT; i++) {
+      const key = shipKeys[Math.floor(Math.random() * shipKeys.length)];
+      // Only use if the texture is loaded
+      if (!scene.textures.exists(key)) continue;
+
+      const sx = Math.random() * WORLD.WIDTH;
+      const sy = Math.random() * WORLD.HEIGHT;
+
+      // Random direction angle for straight-line flight
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 15 + Math.random() * 25; // 15-40 px/s — very slow, ambient
+
+      const ship = scene.add.image(sx, sy, key)
+        .setDepth(DEPTHS.MID + 0.8)   // slightly above mid debris
+        .setAlpha(0.15)                // ghostly/distant
+        .setScale(0.04 + Math.random() * 0.02) // small, background scale
+        .setScrollFactor(PARALLAX.MID)
+        .setTint(0x4488ff)             // blue neutral tint
+        .setRotation(angle + Math.PI / 2); // face movement direction
+
+      ship.setData('driftAngle', angle);
+      ship.setData('driftSpeed', speed);
+
+      this._ambientShips.push(ship);
+    }
+  }
+
   // ── Update (camera-driven) ───────────────────────────────────────────────
 
   /**
@@ -295,6 +344,105 @@ export class ParallaxBackground {
       if (deb.y < -100) deb.y = WORLD.HEIGHT + 100;
       if (deb.y > WORLD.HEIGHT + 100) deb.y = -100;
     }
+
+    // Ambient ships: straight-line flight with world-edge wrapping
+    if (this._ambientShips) {
+      for (const ship of this._ambientShips) {
+        const angle = ship.getData('driftAngle');
+        const speed = ship.getData('driftSpeed');
+        ship.x += Math.cos(angle) * speed * dt;
+        ship.y += Math.sin(angle) * speed * dt;
+
+        // Wrap around world bounds when exiting
+        if (ship.x < -200) ship.x = WORLD.WIDTH + 200;
+        if (ship.x > WORLD.WIDTH + 200) ship.x = -200;
+        if (ship.y < -200) ship.y = WORLD.HEIGHT + 200;
+        if (ship.y > WORLD.HEIGHT + 200) ship.y = -200;
+      }
+    }
+
+    // Shooting stars: spawn periodically, update active ones
+    this._updateShootingStars(dt);
+  }
+
+  // ── Shooting Stars ──────────────────────────────────────────────────────
+
+  /**
+   * Every 10-20s, spawn a bright white streak that zooms across the screen
+   * at 2000px/s at a random angle. Lasts 0.5s then fades. "Living sky" feel.
+   */
+  _updateShootingStars(dt) {
+    // Accumulate time for next spawn
+    this._shootingStarTimer += dt * 1000; // convert to ms
+
+    if (this._shootingStarTimer >= this._nextShootingStarTime) {
+      this._shootingStarTimer = 0;
+      this._nextShootingStarTime = 10000 + Math.random() * 10000; // 10-20s
+      this._spawnShootingStar();
+    }
+
+    // Update active shooting stars
+    for (let i = this._shootingStars.length - 1; i >= 0; i--) {
+      const star = this._shootingStars[i];
+      star.age += dt;
+
+      // Move at high speed
+      star.gfx.x += star.vx * dt;
+      star.gfx.y += star.vy * dt;
+
+      // Fade out over 0.5s lifetime
+      const alpha = Math.max(0, 1 - star.age / 0.5);
+      star.gfx.setAlpha(alpha * 0.8);
+
+      // Remove when expired
+      if (star.age >= 0.5) {
+        star.gfx.destroy();
+        this._shootingStars.splice(i, 1);
+      }
+    }
+  }
+
+  /**
+   * Spawn a single shooting star as a bright white line streak
+   * at a random position near the camera viewport.
+   */
+  _spawnShootingStar() {
+    const cam = this._scene.cameras.main;
+    const wv = cam.worldView;
+
+    // Spawn near the current viewport for visibility
+    const sx = wv.x + Math.random() * wv.width;
+    const sy = wv.y + Math.random() * wv.height * 0.5; // upper half of screen
+
+    // Random angle (mostly diagonal, like a real meteor)
+    const angle = (Math.PI / 6) + Math.random() * (Math.PI / 3); // 30-90 degrees
+    const speed = 2000; // 2000 px/s
+
+    // Create a bright streak using Graphics
+    const gfx = this._scene.add.graphics();
+    gfx.setDepth(DEPTHS.NEAR + 0.5);
+    gfx.setScrollFactor(1); // world-space
+
+    // Draw a bright line with glow
+    const len = 40 + Math.random() * 30; // 40-70px trail length
+    const dx = -Math.cos(angle) * len;
+    const dy = -Math.sin(angle) * len;
+
+    // Bright core
+    gfx.lineStyle(2, 0xffffff, 1.0);
+    gfx.lineBetween(0, 0, dx, dy);
+    // Outer glow
+    gfx.lineStyle(4, 0xaaccff, 0.4);
+    gfx.lineBetween(0, 0, dx * 0.7, dy * 0.7);
+
+    gfx.setPosition(sx, sy);
+
+    this._shootingStars.push({
+      gfx,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      age: 0,
+    });
   }
 
   // ── Compatibility stubs ──────────────────────────────────────────────────
@@ -318,11 +466,21 @@ export class ParallaxBackground {
     if (this._mid) { this._mid.destroy(); this._mid = null; }
     if (this._near) { this._near.destroy(); this._near = null; }
 
-    // Destroy ambient nebula and debris sprites
+    // Destroy ambient nebula, debris, and ship sprites
     this._nebulae?.forEach(n => n.destroy());
     this._debris?.forEach(d => d.destroy());
+    this._ambientShips?.forEach(s => s.destroy());
     this._nebulae = [];
     this._debris = [];
+    this._ambientShips = [];
+
+    // Clean up shooting stars
+    if (this._shootingStars) {
+      for (const star of this._shootingStars) {
+        if (star.gfx?.scene) star.gfx.destroy();
+      }
+      this._shootingStars = [];
+    }
 
     // Clean up generated canvas textures so they don't persist across restarts
     const texMgr = this._scene?.textures;
