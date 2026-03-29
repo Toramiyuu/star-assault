@@ -353,7 +353,10 @@ Plans:
   3. After ramming through 20 enemies, a 3-second cooldown activates before ram mode can trigger again — the player must manage charge timing
   4. Exiting a gravitational slingshot at 2x speed automatically triggers ram mode if the shield is level 4+ — the two systems combine for devastating slingshot-ram combos
   5. Each ram chain is logged to DebugLogger with enemies hit, total damage, and speed at impact
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 34-01-PLAN.md — ShieldSurfManager foundation: 5-level upgrade path, contact damage, knockback, Graphics API shield arc (SHIELD-01, PERF-01)
+- [ ] 34-02-PLAN.md — Ram mechanics: speed-threshold activation, 3x damage chaining, slingshot synergy, L5 shockwave, particles, FPS verification (SHIELD-02, SHIELD-03, SHIELD-04, SHIELD-05, PERF-01, PERF-02, PERF-03)
 
 ### Phase 35: Distress Signal / Escorts
 **Goal**: NPC ships periodically send distress signals; the player can fly to the location, protect the damaged ship during repairs, and gain a permanent companion that follows and fights alongside them
@@ -449,7 +452,7 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 31. Environmental Hazards | v3.0 | 2/2 | Complete | 2026-03-29 |
 | 32. Gravitational Slingshot | v3.0 | 2/2 | Complete | 2026-03-29 |
 | 33. Ship Debris Crafting | 2/2 | Complete    | 2026-03-29 | - |
-| 34. Shield Surfing | v3.0 | 0/? | Not started | - |
+| 34. Shield Surfing | v3.0 | 0/2 | Planned | - |
 | 35. Distress Signal / Escorts | v3.0 | 0/? | Not started | - |
 | 36. Beacon Network | v3.0 | 0/? | Not started | - |
 | 37. Warp Rift Zones | v3.0 | 0/? | Not started | - |
