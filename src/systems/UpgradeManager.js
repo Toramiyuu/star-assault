@@ -329,6 +329,12 @@ export class UpgradeManager {
     const newLevelData = upgrade.levels[newLevel - 1];
     this._applyUpgradeValues(upgrade, newLevelData);
 
+    // Phase 34: Shield Surf level routing — shieldSurfLevel is not a PlayerStats stat,
+    // it drives the ShieldSurfManager level directly
+    if (newLevelData?.values?.shieldSurfLevel != null) {
+      this.scene.shieldSurfManager?.setLevel(newLevelData.values.shieldSurfLevel);
+    }
+
     // Passive stat side effects — heal on max-increase pickups
     if (newLevelData?.values?.playerMaxHP !== undefined) {
       this.scene.hp = Math.min((this.scene.hp || 1) + 20, this.scene.playerMaxHP);

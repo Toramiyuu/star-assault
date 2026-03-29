@@ -50,6 +50,7 @@ import { HazardManager } from "../systems/HazardManager.js";
 import { GravityWellManager } from "../systems/GravityWellManager.js";
 import { DebrisManager } from "../systems/DebrisManager.js";
 import { DroneManager } from "../systems/DroneManager.js";
+import { ShieldSurfManager } from "../systems/ShieldSurfManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -190,6 +191,9 @@ export class GameScene extends Scene {
     // Phase 33 Plan 02: Drone companion system — assembly, orbit, firing, expiry
     DroneManager.createTextures(this);
     this.droneManager = new DroneManager(this);
+
+    // Phase 34: Shield surf / ramming build — offensive shield upgrade path
+    this.shieldSurfManager = new ShieldSurfManager(this);
 
     // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
     // Created after totemManager so it can read totems array for dot positions
@@ -928,6 +932,11 @@ export class GameScene extends Scene {
       this.droneManager.destroy();
       this.droneManager = null;
     }
+    // Phase 34: clean up shield surf manager on scene shutdown
+    if (this.shieldSurfManager) {
+      this.shieldSurfManager.destroy();
+      this.shieldSurfManager = null;
+    }
     // Phase 32: clean up gravity wells on scene shutdown
     if (this.gravityWellManager) {
       this.gravityWellManager.destroy();
@@ -1113,6 +1122,9 @@ export class GameScene extends Scene {
 
     // Phase 33 Plan 02: update drone companions (orbit, firing, bullet movement)
     this.droneManager?.update(time, delta);
+
+    // Phase 34: shield surf arc rendering, contact damage, knockback
+    this.shieldSurfManager?.update(time, delta);
 
     this.enemies.getChildren().forEach((e) => {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);
