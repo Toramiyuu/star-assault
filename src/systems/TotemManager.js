@@ -643,7 +643,11 @@ export class TotemManager {
         if (totem._sprite.anims?.isPlaying) totem._sprite.stop();
         totem._sprite.setTexture('totem_sprite_dormant');
         totem._sprite.setAlpha(0.5);
-        // No radius circle for dormant totems
+        // Remove glow FX — dormant totems have no activation indicator
+        if (totem._glowFX) {
+          totem._sprite.preFX?.remove(totem._glowFX);
+          totem._glowFX = null;
+        }
         return;
       }
 
@@ -689,17 +693,28 @@ export class TotemManager {
       totem._sprite.setScale(TOTEM.SPRITE_SCALE);
     }
 
-    // ── Radius indicator ring (READY and ACTIVATING only) ──
-    // Sprite handles the totem visual; Graphics draws ONLY the thin activation range ring
+    // ── Glow effect replaces the old Graphics strokeCircle radius ring ──
+    // preFX glow on the totem sprite communicates "approach me" more naturally
+    // than a thin geometric circle. Pulsing outerStrength conveys activation range.
     const pulse = 0.5 + 0.5 * Math.sin(time * 0.003 + pulsePhase);
-    const color = state === TotemState.ACTIVATING ? TOTEM.ACTIVATING_COLOR : TOTEM.READY_COLOR;
 
-    // Thin stroke ring at the edge — defines activation boundary clearly
-    const strokeAlpha = state === TotemState.ACTIVATING
-      ? TOTEM.RADIUS_CIRCLE_STROKE_ALPHA * (0.8 + 0.2 * pulse)
-      : TOTEM.RADIUS_CIRCLE_STROKE_ALPHA;
-    this.gfx.lineStyle(TOTEM.RADIUS_CIRCLE_STROKE_WIDTH, color, strokeAlpha);
-    this.gfx.strokeCircle(x, y, TOTEM.ACTIVATION_RANGE);
+    if (totem._sprite?.scene && totem._sprite.preFX) {
+      if (state === TotemState.ACTIVATING) {
+        // Bright pulsing glow during activation — orange/gold to match activating color
+        if (!totem._glowFX) {
+          totem._glowFX = totem._sprite.preFX.addGlow(0xffaa00, 4, 0, false, 0.1, 24);
+        }
+        totem._glowFX.color = 0xffaa00;
+        totem._glowFX.outerStrength = 3 + pulse * 5; // pulse between 3-8
+      } else {
+        // READY state: subtle teal glow pulsing gently
+        if (!totem._glowFX) {
+          totem._glowFX = totem._sprite.preFX.addGlow(0x00ffcc, 4, 0, false, 0.1, 24);
+        }
+        totem._glowFX.color = totem._isTimeDilation ? TIME_DILATION.DOME_COLOR : 0x00ffcc;
+        totem._glowFX.outerStrength = 2 + pulse * 2; // gentle pulse between 2-4
+      }
+    }
 
     // ── Progress bar during ACTIVATING state ──
     if (state === TotemState.ACTIVATING) {
@@ -726,9 +741,14 @@ export class TotemManager {
   // ── Cleanup ─────────────────────────────────────────────────────────────
 
   destroy() {
-    // Clean up sprites, tweens, and ambient particle emitters for all totems
+    // Clean up sprites, tweens, glow FX, and ambient particle emitters for all totems
     for (const totem of this.totems) {
       this._stopIdleAnimation(totem);
+      // Remove glow FX before destroying sprite
+      if (totem._glowFX && totem._sprite?.preFX) {
+        totem._sprite.preFX.remove(totem._glowFX);
+        totem._glowFX = null;
+      }
       if (totem._sprite?.scene) {
         totem._sprite.destroy();
       }
