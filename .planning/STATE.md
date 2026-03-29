@@ -8,7 +8,7 @@ progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 2
-  completed_plans: 3
+  completed_plans: 4
 ---
 
 # Project State
@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 33 of 40 (Ship Debris Crafting)
-Plan: 1 of 2
-Status: Phase 33 Plan 01 complete — DebrisManager foundation with spawn/collect/inventory
-Last activity: 2026-03-29 — Phase 33 Plan 01 executed (3 tasks, 6 files, 5min)
+Plan: 2 of 2
+Status: Phase 33 Plan 02 complete — DroneManager with assembly, orbit, firing, expiry
+Last activity: 2026-03-29 — Phase 33 Plan 02 executed (3 tasks, 5 files, 5min)
 
-Progress: [███░░░░░░░] 25%
+Progress: [███░░░░░░░] 30%
 
 ## Performance Metrics
 
@@ -54,6 +54,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 32 P01 | 5min | 2 tasks | 5 files |
 | Phase 32 P02 | 7min | 3 tasks | 5 files |
 | Phase 33 P01 | 5min | 3 tasks | 6 files |
+| Phase 33 P02 | 5min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,9 @@ Recent decisions affecting current work:
 - [Phase 33]: DebrisManager.trySpawnDebris(x,y,type) API for all debris sources (enemy kills + asteroid storms)
 - [Phase 33]: Oldest-first FIFO despawn when 200 world cap exceeded
 - [Phase 33]: AsteroidStorm debris fully routed through DebrisManager, old stub removed
+- [Phase 33]: Manual bullet array with per-drone cap (3) for lightweight drone projectile management
+- [Phase 33]: Drone kills delegate to killEnemy() pipeline for full debris/XP/score integration
+- [Phase 33]: ENEMY_TYPE_TINTS exported from DebrisManager for shared color mapping
 
 ### Pending Todos
 
@@ -95,5 +99,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 33-01-PLAN.md (DebrisManager foundation — spawn, collect, inventory, cap)
+Stopped at: Completed 33-02-PLAN.md (DroneManager — assembly, orbit, firing, expiry, minimap)
 Resume file: None

@@ -287,7 +287,7 @@ Plans:
 
 - [x] **Phase 31: Environmental Hazards** - Solar flares, asteroid storms, EMP pulses, and black holes make space itself a threat to player and enemies alike (completed 2026-03-29)
 - [x] **Phase 32: Gravitational Slingshot** - Permanent gravity wells across the map let players curve around asteroids for speed boosts, invulnerability, and damage multipliers (completed 2026-03-29)
-- [ ] **Phase 33: Ship Debris Crafting** - Enemy kills drop typed debris fragments that auto-assemble into orbiting drone companions
+- [x] **Phase 33: Ship Debris Crafting** - Enemy kills drop typed debris fragments that auto-assemble into orbiting drone companions (completed 2026-03-29)
 - [ ] **Phase 34: Shield Surfing** - Shield weapon upgrade path turns movement into offense with a ram-through-enemies playstyle
 - [ ] **Phase 35: Distress Signal / Escorts** - Timed rescue events add permanent NPC companion ships to the player fleet
 - [ ] **Phase 36: Beacon Network** - Player-placed beacons create safe zones and connected territories with passive benefits
@@ -338,7 +338,7 @@ Plans:
   3. Collecting 15 fragments of the same type triggers a visible construction animation (pieces fly together) and spawns an orbiting drone companion that fires the corresponding enemy weapon every 1-2 seconds
   4. Maximum 3 active drones orbit the player at 150px radius (evenly spaced), each lasting 60 seconds with a visible countdown — the player manages drone uptime as a resource
   5. Maximum 200 debris fragments exist in the world at once (oldest despawn first), enforced and logged to DebugLogger — no performance degradation from debris accumulation
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 33-01-PLAN.md — DebrisManager foundation: spawn from kills + asteroid storms, 60s persist, magnet collection, per-type inventory, 200 cap (DEBRIS-01, DEBRIS-02, DEBRIS-05, PERF-01, PERF-03)
 - [ ] 33-02-PLAN.md — DroneManager: assembly animation, orbital mechanics, weapon firing, 60s lifespan, max 3, FPS verification (DEBRIS-03, DEBRIS-04, PERF-01, PERF-02, PERF-03)
@@ -448,7 +448,7 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 30. Final Polish + Performance | v2.1 | 3/3 | Complete | 2026-03-28 |
 | 31. Environmental Hazards | v3.0 | 2/2 | Complete | 2026-03-29 |
 | 32. Gravitational Slingshot | v3.0 | 2/2 | Complete | 2026-03-29 |
-| 33. Ship Debris Crafting | 1/2 | In Progress|  | - |
+| 33. Ship Debris Crafting | 2/2 | Complete   | 2026-03-29 | - |
 | 34. Shield Surfing | v3.0 | 0/? | Not started | - |
 | 35. Distress Signal / Escorts | v3.0 | 0/? | Not started | - |
 | 36. Beacon Network | v3.0 | 0/? | Not started | - |
