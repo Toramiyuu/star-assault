@@ -303,6 +303,26 @@ export class WaveManager {
   }
 
   /**
+   * Ensure the light pillar texture exists (vertical gradient white→transparent).
+   * Rendered once to a reusable canvas texture — stretched per-pillar via setDisplaySize.
+   */
+  _ensurePillarTexture() {
+    if (this.scene.textures.exists('_light_pillar')) return;
+
+    const w = 4;
+    const h = 64;
+    const gfx = this.scene.make.graphics({ add: false });
+    // Vertical gradient: fully opaque white at bottom, fading to transparent at top
+    for (let row = 0; row < h; row++) {
+      const alpha = 1 - (row / h); // 1.0 at top (y=0) → 0 at bottom
+      gfx.fillStyle(0xffffff, alpha);
+      gfx.fillRect(0, row, w, 1);
+    }
+    gfx.generateTexture('_light_pillar', w, h);
+    gfx.destroy();
+  }
+
+  /**
    * Spawn 1-3 treasure chests within the camera viewport on wave clear.
    * Each chest uses a reusable Image texture, plus a light pillar VFX beam and sparkle particles.
    */
@@ -323,20 +343,28 @@ export class WaveManager {
       const x = Phaser.Math.Clamp(cx, 50, WORLD.WIDTH - 50);
       const y = Phaser.Math.Clamp(cy, 50, WORLD.HEIGHT - 50);
 
-      // Chest Image — reusable texture instead of per-chest Graphics
-      const chestImg = this.scene.add.image(x, y, '_treasure_chest');
+      // Chest Image — prefer craftpix bonus sprite for polished look, fallback to procedural
+      const chestKey = this.scene.textures.exists('cp_bonus_rockets')
+        ? 'cp_bonus_rockets' : '_treasure_chest';
+      const chestImg = this.scene.add.image(x, y, chestKey);
       chestImg.setDepth(14);
       chestImg.setScrollFactor(1);
+      // Scale craftpix bonus sprites down to chest-appropriate size (they're large source images)
+      if (chestKey === 'cp_bonus_rockets') {
+        chestImg.setDisplaySize(36, 36);
+        chestImg.setTint(0xffdd44); // golden tint to reinforce "treasure" feel
+      }
 
-      // Light pillar — tall gold beam visible from far away (VFX beam, Graphics is appropriate)
-      const pillar = this.scene.add.graphics();
+      // Light pillar — tall golden beam using a stretched Image with ADDITIVE blend.
+      // Uses the soft particle texture stretched to a thin tall column for a clean glow effect.
+      this._ensurePillarTexture();
+      const pillar = this.scene.add.image(x, y - 500, '_light_pillar');
       pillar.setDepth(13);
       pillar.setScrollFactor(1);
-      pillar.lineStyle(3, 0xffcc00, 0.3);
-      pillar.lineBetween(x, y, x, y - 1000);
-      // Wider faint glow beam
-      pillar.lineStyle(8, 0xffaa00, 0.1);
-      pillar.lineBetween(x, y, x, y - 1000);
+      pillar.setDisplaySize(12, 1000); // thin tall beam
+      pillar.setTint(0xffcc00);
+      pillar.setAlpha(0.35);
+      pillar.setBlendMode(Phaser.BlendModes.ADD); // additive glow — no hard edges
 
       // Sparkle particle effect using ParticleManager
       const sparkle = this.scene.particles?.continuous(x, y, {
