@@ -1,4 +1,4 @@
-import { WORLD, TOTEM } from '../config/constants.js';
+import { WORLD, TOTEM, TIME_DILATION } from '../config/constants.js';
 import { WaveState } from './WaveManager.js';
 import { CameraFXManager } from './CameraFXManager.js';
 
@@ -188,6 +188,32 @@ export class TotemManager {
       // PART-06: Start ambient particles for READY totems immediately
       this._startAmbientParticles(newTotem);
     }
+
+    // Phase 40: Designate TIME_DILATION.TOTEM_COUNT totems as time dilation subtype.
+    // Uses seeded random to pick which indices become time dilation (deterministic per seed).
+    this._designateTimeDilationTotems();
+  }
+
+  /**
+   * Randomly designate N totems as time dilation subtype using seeded random.
+   * Shuffles a copy of indices and picks the first TOTEM_COUNT entries.
+   */
+  _designateTimeDilationTotems() {
+    const count = Math.min(TIME_DILATION.TOTEM_COUNT, this.totems.length);
+    if (count <= 0) return;
+
+    // Fisher-Yates shuffle on indices using seeded random
+    const indices = this.totems.map((_, i) => i);
+    for (let i = indices.length - 1; i > 0; i--) {
+      const j = Math.floor(this.random() * (i + 1));
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+
+    // Mark the first `count` shuffled indices as time dilation
+    for (let k = 0; k < count; k++) {
+      const totem = this.totems[indices[k]];
+      totem._isTimeDilation = true;
+    }
   }
 
   // LUDO ART REQUEST (trigger: user says "call Ludo now"):
@@ -333,7 +359,13 @@ export class TotemManager {
     totem.state = TotemState.GRANTING;
     this.activeTotemIndex = -1;
     this._onActivationEnd();
-    this._grantReward(index);
+
+    // Phase 40: Time dilation totems activate the field instead of granting a reward
+    if (totem._isTimeDilation) {
+      this._grantTimeDilationReward(index);
+    } else {
+      this._grantReward(index);
+    }
   }
 
   // ── Spawn surge coordination ────────────────────────────────────────────
@@ -416,6 +448,55 @@ export class TotemManager {
     });
   }
 
+  /**
+   * Phase 40: Activate time dilation field at the totem position.
+   * Uses same celebration effects as normal reward but shows "TIME DILATION" label
+   * and delegates to TimeDilationManager instead of granting a random reward.
+   */
+  _grantTimeDilationReward(index) {
+    const totem = this.totems[index];
+
+    // Stop idle animation
+    this._stopIdleAnimation(totem);
+
+    // Activate the time dilation field via manager
+    this.scene.timeDilationManager?.activateField(totem.x, totem.y);
+
+    // Celebration effects — same as normal reward for satisfying feedback
+    this.scene.cameraFX?.triggerShockwave(totem.x, totem.y);
+    const tf = CameraFXManager.FLASH.TOTEM_ACTIVATION;
+    this.scene.cameraFX?.flash(tf.duration, tf.r, tf.g, tf.b);
+    this.scene.cameraFX?.hitStop(CameraFXManager.HITSTOP.TOTEM_ACTIVATION);
+
+    // Purple particle burst matching time dilation theme
+    this.scene.particles?.burst(totem.x, totem.y, {
+      texture: 'particle_soft',
+      count: 20,
+      lifespan: 800,
+      speed: { min: 80, max: 250 },
+      scale: { start: 0.6, end: 0 },
+      alpha: { start: 1, end: 0 },
+      tint: [TIME_DILATION.DOME_COLOR, 0x8866ff, 0xaaaaff],
+      depth: 20,
+    });
+
+    // Show "TIME DILATION" reward popup in purple
+    this._showRewardPopup(totem, {
+      label: 'TIME DILATION',
+      color: '#6644ff',
+    });
+
+    // Transition to DORMANT after brief flash
+    this.scene.time.delayedCall(500, () => {
+      totem.state = TotemState.DORMANT;
+      this._stopAmbientParticles(totem);
+    });
+
+    window.debugLog?.log('GAME', 'TOTEM_REWARD', {
+      index, type: 'time_dilation', label: 'TIME DILATION',
+    });
+  }
+
   // ── Phase 28-02: Celebration helpers ─────────────────────────────────
 
   /** Convert CSS color string like '#ff8800' to integer 0xff8800 for Phaser tint. */
@@ -480,6 +561,11 @@ export class TotemManager {
     if (totem._ambientEmitter?.scene) return; // Already has one
     if (!this.scene.particles) return;
 
+    // Phase 40: Time dilation totems use purple/blue ambient tint
+    const ambientTint = totem._isTimeDilation
+      ? [TIME_DILATION.DOME_COLOR, 0x8866ff, 0xaaaaff]
+      : [TOTEM.READY_COLOR, 0x88ffdd, 0xffffff];
+
     // Slow upward-drifting particles — visible from a distance, low particle count
     const emitter = this.scene.particles.continuous(totem.x, totem.y, {
       texture: 'particle_soft',
@@ -487,7 +573,7 @@ export class TotemManager {
       speed: { min: 8, max: 25 },
       scale: { start: 0.2, end: 0.05 },
       alpha: { start: 0.5, end: 0 },
-      tint: [TOTEM.READY_COLOR, 0x88ffdd, 0xffffff],
+      tint: ambientTint,
       frequency: 200,  // 1 particle per 200ms — very low count, high visibility
       quantity: 1,
       angle: { min: 250, max: 290 },  // Mostly upward drift
@@ -552,7 +638,12 @@ export class TotemManager {
         ? 'totem_sprite_activating'
         : 'totem_sprite_ready';
       totem._sprite.setTexture(textureKey);
-      totem._sprite.clearTint();
+      // Phase 40: Time dilation totems get purple/blue tint for visual distinction
+      if (totem._isTimeDilation) {
+        totem._sprite.setTint(TIME_DILATION.DOME_COLOR);
+      } else {
+        totem._sprite.clearTint();
+      }
       totem._sprite.setScale(TOTEM.SPRITE_SCALE);
     }
 

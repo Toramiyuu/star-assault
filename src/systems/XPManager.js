@@ -216,7 +216,9 @@ export class XPManager {
   addXP(amount) {
     // Totem reward: XP multiplier (set by TotemManager, default 1.0)
     const totemMult = this.scene._totemXPMultiplier || 1.0;
-    this.xp += Math.round(amount * totemMult);
+    // Phase 40: Time dilation field 2x XP multiplier (set by TimeDilationManager)
+    const tdMult = this.scene._timeDilationXPMultiplier || 1.0;
+    this.xp += Math.round(amount * totemMult * tdMult);
     const threshold = this.getThreshold();
     if (this.xp >= threshold) {
       this.xp -= threshold;

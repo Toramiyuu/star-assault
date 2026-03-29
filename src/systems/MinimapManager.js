@@ -1,4 +1,4 @@
-import { GAME, WORLD, MINIMAP, GRAVITY_WELL, BEACON, BLACKBOX } from '../config/constants.js';
+import { GAME, WORLD, MINIMAP, GRAVITY_WELL, BEACON, BLACKBOX, TIME_DILATION } from '../config/constants.js';
 import { TotemState } from './TotemManager.js';
 
 // Totem dot colors matching TotemManager's visual scheme
@@ -167,7 +167,10 @@ export class MinimapManager {
 
       if (this._discoveredTotems.has(i)) {
         // Discovered — draw colored dot matching totem state
-        const color = TOTEM_MAP_COLORS[t.state] ?? 0x444444;
+        // Phase 40: Time dilation totems use purple/blue dot color
+        const color = t._isTimeDilation
+          ? (t.state === TotemState.DORMANT ? 0x444444 : TIME_DILATION.DOME_COLOR)
+          : (TOTEM_MAP_COLORS[t.state] ?? 0x444444);
         this.gfx.fillStyle(color, 0.9);
         this.gfx.fillCircle(pos.x, pos.y, MINIMAP.TOTEM_RADIUS);
       } else {

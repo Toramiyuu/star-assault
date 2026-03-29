@@ -1,4 +1,4 @@
-import { GAME, WORLD, SCORING, BEACON } from "../config/constants.js";
+import { GAME, WORLD, SCORING, BEACON, TIME_DILATION } from "../config/constants.js";
 import {
   WAVE_CONFIGS,
   ENEMY_TYPES,
@@ -805,6 +805,9 @@ export class WaveManager {
     // SlowField/FrostVeil passive CC: read slowFactor before any velocity application
     const slowFactor = enemy.getData('slowFactor') ?? 1.0;
 
+    // Phase 40: Time dilation field — enemies inside the field move at reduced speed
+    const tdFactor = enemy.getData('timeDilationFactor') ?? 1.0;
+
     // Phase 36 Plan 02: beacon targeting — enemies with beaconTarget path toward nearest beacon
     if (enemy.getData('beaconTarget')) {
       const targetBeacon = this.scene.beaconManager?.getNearestBeacon(enemy.x, enemy.y);
@@ -815,10 +818,10 @@ export class WaveManager {
         const bAngle = Math.atan2(bdy, bdx);
 
         if (!enemy.getData('_frozen')) {
-          // Path toward beacon
+          // Path toward beacon (apply time dilation factor)
           enemy.body.setVelocity(
-            Math.cos(bAngle) * speed * slowFactor,
-            Math.sin(bAngle) * speed * slowFactor,
+            Math.cos(bAngle) * speed * slowFactor * tdFactor,
+            Math.sin(bAngle) * speed * slowFactor * tdFactor,
           );
         }
 
@@ -860,8 +863,8 @@ export class WaveManager {
         const perpX = -Math.sin(angle) * sineOffset;
         const perpY = Math.cos(angle) * sineOffset;
         enemy.body.setVelocity(
-          (Math.cos(angle) * speed + perpX * 2) * slowFactor,
-          (Math.sin(angle) * speed + perpY * 2) * slowFactor,
+          (Math.cos(angle) * speed + perpX * 2) * slowFactor * tdFactor,
+          (Math.sin(angle) * speed + perpY * 2) * slowFactor * tdFactor,
         );
         break;
       }
@@ -873,8 +876,8 @@ export class WaveManager {
             enemy.setScale(ENEMY_SCALES.diver || DEFAULT_ENEMY_SCALE);
             const dist = Math.hypot(dx, dy) || 1;
             enemy.body.setVelocity(
-              (dx / dist) * speed * slowFactor,
-              (dy / dist) * speed * slowFactor,
+              (dx / dist) * speed * slowFactor * tdFactor,
+              (dy / dist) * speed * slowFactor * tdFactor,
             );
             // Only elite divers fire spread shots
             if (enemy.getData('isElite')) fireDiveSpread(this.scene, enemy);
@@ -896,14 +899,14 @@ export class WaveManager {
             enemy.setTint(0xff0000);
             const pulse = 1 + 0.15 * Math.sin(elapsed * 0.02);
             enemy.setScale((ENEMY_SCALES.diver || DEFAULT_ENEMY_SCALE) * pulse);
-            enemy.body.setVelocity(Math.cos(angle) * 20 * slowFactor, Math.sin(angle) * 20 * slowFactor);
+            enemy.body.setVelocity(Math.cos(angle) * 20 * slowFactor * tdFactor, Math.sin(angle) * 20 * slowFactor * tdFactor);
           } else {
-            enemy.body.setVelocity(Math.cos(angle) * 40 * slowFactor, Math.sin(angle) * 40 * slowFactor);
+            enemy.body.setVelocity(Math.cos(angle) * 40 * slowFactor * tdFactor, Math.sin(angle) * 40 * slowFactor * tdFactor);
           }
         } else {
           enemy.body.setVelocity(
-            Math.cos(angle) * speed * slowFactor,
-            Math.sin(angle) * speed * slowFactor,
+            Math.cos(angle) * speed * slowFactor * tdFactor,
+            Math.sin(angle) * speed * slowFactor * tdFactor,
           );
         }
         break;
@@ -914,8 +917,8 @@ export class WaveManager {
 
         if (state === 'approach') {
           enemy.body.setVelocity(
-            Math.cos(angle) * speed * slowFactor,
-            Math.sin(angle) * speed * slowFactor,
+            Math.cos(angle) * speed * slowFactor * tdFactor,
+            Math.sin(angle) * speed * slowFactor * tdFactor,
           );
           if (dist <= 220) {
             enemy.setData('bomberState', 'telegraph');
@@ -953,8 +956,8 @@ export class WaveManager {
       }
       case 'formation_leader':
         enemy.body.setVelocity(
-          Math.cos(angle) * speed * slowFactor,
-          Math.sin(angle) * speed * slowFactor,
+          Math.cos(angle) * speed * slowFactor * tdFactor,
+          Math.sin(angle) * speed * slowFactor * tdFactor,
         );
         // 3D: Shield pulse — cyan ring every 3s when shielded
         if ((enemy.getData('shield') || 0) > 0) {
@@ -996,7 +999,7 @@ export class WaveManager {
             const ct2 = this.scene.time.addEvent({ delay: 50, loop: true, callback: () => { cf2++; if (cf2 >= 9 || !cs2.active) { ct2.remove(); if (cs2.scene) cs2.destroy(); return; } cs2.setFrame(cf2); } });
           }
         }
-        enemy.body.setVelocity(Math.cos(angle) * speed * slowFactor, Math.sin(angle) * speed * slowFactor);
+        enemy.body.setVelocity(Math.cos(angle) * speed * slowFactor * tdFactor, Math.sin(angle) * speed * slowFactor * tdFactor);
         break;
       }
       case 'crimson': {
@@ -1039,15 +1042,15 @@ export class WaveManager {
           });
         }
         if (!enemy.getData('_phasing')) {
-          enemy.body.setVelocity(Math.cos(angle) * speed * slowFactor, Math.sin(angle) * speed * slowFactor);
+          enemy.body.setVelocity(Math.cos(angle) * speed * slowFactor * tdFactor, Math.sin(angle) * speed * slowFactor * tdFactor);
         }
         break;
       }
       default:
         // Grunt: pure homing (or contact rush)
         enemy.body.setVelocity(
-          Math.cos(angle) * speed * slowFactor,
-          Math.sin(angle) * speed * slowFactor,
+          Math.cos(angle) * speed * slowFactor * tdFactor,
+          Math.sin(angle) * speed * slowFactor * tdFactor,
         );
         break;
     }
@@ -1099,7 +1102,10 @@ export class WaveManager {
     if (onScreen && enemy.getData('isElite') && !this.scene._empEnemyDisabled) {
       const fireRate = enemy.getData('fireRate');
       const lastFire = enemy.getData('lastFireTime');
-      if (time - lastFire > fireRate) {
+      // Phase 40: Time dilation doubles fire interval (50% fire rate) inside field
+      const tdFireFactor = enemy.getData('timeDilationFactor') ?? 1.0;
+      const effectiveFireRate = fireRate * (tdFireFactor < 1.0 ? TIME_DILATION.ENEMY_FIRE_FACTOR : 1.0);
+      if (time - lastFire > effectiveFireRate) {
         enemy.setData('lastFireTime', time);
         if (enemyType === 'zigzagger') {
           fireAimedBullet(this.scene, enemy);

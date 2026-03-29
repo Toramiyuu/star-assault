@@ -202,6 +202,12 @@ export function killEnemy(scene, enemy) {
     scene.blackboxManager?.tryDropBlackbox(x, y, true);
   }
 
+  // Phase 40: Track kills inside time dilation field for diagnostic stats
+  if (scene.timeDilationManager?.isInsideField(x, y)) {
+    const xpValue = scene.xpManager?.getXPForEnemy(enemyType) ?? 0;
+    scene.timeDilationManager.incrementKillStats(isElite ? Math.round(xpValue * 2.5) : xpValue);
+  }
+
   // 13. Emit kill event for weapon listeners (Counterbattery L3, SympatheticDetonator, etc.)
   // Must fire BEFORE destroy() so listeners can still access enemy.getData() and position
   scene.events.emit('enemyKilled', enemy);

@@ -307,6 +307,38 @@ export function handleDevKey(scene, name, event) {
       }
     }
   }
+  // ── Phase 40: Time dilation dev tools (T key) ────────────────────────────
+  if (name === "T" && scene.devMode && !scene.isGameOver) {
+    if (event?.shiftKey) {
+      // Shift+T: dump time dilation status to console
+      const tdm = scene.timeDilationManager;
+      if (tdm) {
+        const active = tdm.isActive();
+        const affected = tdm._affectedEnemies?.size ?? 0;
+        const kills = tdm._totalKillsInField;
+        const xp = tdm._totalXPInField;
+        const field = tdm._activeField;
+        const remaining = field ? Math.max(0, field.duration - (scene.time.now - field.startTime)) : 0;
+        console.log('[TimeDilation Status]', {
+          active, affected, kills, xp,
+          position: field ? `(${Math.round(field.x)},${Math.round(field.y)})` : 'none',
+          remaining: `${Math.round(remaining / 1000)}s`,
+        });
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `TDIL: ${active ? 'ACTIVE' : 'inactive'} | ${affected} enemies | ${kills} kills | ${Math.round(remaining / 1000)}s left`,
+          "#6644ff");
+      }
+    } else {
+      // T: force-activate time dilation field at player position
+      const tdm = scene.timeDilationManager;
+      const player = scene.player;
+      if (tdm && player?.active) {
+        tdm.activateField(player.x, player.y);
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          'TIME DILATION ACTIVATED', "#6644ff");
+      }
+    }
+  }
   // ── Phase 39: Weapon fusion dev tools (F key) ────────────────────────────
   if (name === "F" && scene.devMode && !scene.isGameOver) {
     if (event?.shiftKey) {

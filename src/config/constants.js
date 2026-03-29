@@ -356,6 +356,33 @@ export const POCKET_DIMENSION = {
   RETURN_INVULN_DURATION: 10000, // 10s invulnerability on return to GameScene
 };
 
+// Time dilation field — Phase 40 System 10 (phase-c-prompt.md)
+// Totem subtype that creates a localised slow-motion farming bubble.
+// Enemies slow to 50%, player unaffected, 2x XP, enemies attracted from 3000px.
+export const TIME_DILATION = {
+  FIELD_RADIUS: 600,          // px — dome radius
+  DURATION_MS: 20000,         // 20 seconds active
+  ENEMY_SPEED_FACTOR: 0.5,    // 50% speed inside field
+  ENEMY_FIRE_FACTOR: 2.0,     // double the fire interval = 50% fire rate
+  XP_MULTIPLIER: 2.0,         // 2x XP for kills inside
+  ATTRACT_RADIUS: 3000,       // px — enemy attraction range
+  ATTRACT_FORCE: 80,          // px/s additional velocity toward field center
+  MAX_AFFECTED_ENEMIES: 100,  // PERF-03 cap
+  WARNING_TIME_MS: 3000,      // 3s flicker warning before expiry
+  SPEED_BOOST_DURATION: 2000, // 2s player speed boost on expiry
+  SPEED_BOOST_AMOUNT: 0.6,    // +60% speed boost on expiry
+  TOTEM_COUNT: 2,             // How many of the total totems are time dilation type
+  // Visual
+  DOME_COLOR: 0x6644ff,       // purple/blue dome
+  DOME_ALPHA: 0.12,           // subtle fill
+  DOME_STROKE_COLOR: 0x8866ff,
+  DOME_STROKE_ALPHA: 0.6,
+  DOME_STROKE_WIDTH: 3,
+  TINT_COLOR: 0x6644ff,       // blue/purple tint inside
+  TINT_ALPHA: 0.06,           // very subtle interior tint
+  ATTRACT_CHECK_INTERVAL: 500,// ms — throttle attraction checks
+};
+
 // Blackbox bounty system — Phase 38 System 9 (phase-c-prompt.md)
 // Boss kills and rare elites drop data cores; deliver to scan stations for rewards.
 // Carrying blackboxes paints a target: doubled aggro, +50% spawn rate, -10% speed per box.
