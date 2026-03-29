@@ -90,8 +90,11 @@ export class HazardManager {
     // Guard: only generate once per game instance
     if (scene.textures.exists('hazard_flare_wall')) return;
 
-    // TODO: Replace with Ludo-generated solar flare wall texture
-    // hazard_flare_wall — 1920x200 orange/yellow gradient rectangle
+    // ── Solar flare wall ────────────────────────────────────────────────────
+    // Ludo texture ludo_solar_flare is a 768x768 flare image.
+    // SolarFlare.js uses 'hazard_flare_wall' as a TileSprite (1920x200),
+    // so we keep the procedural tile-able texture but could alias for a
+    // standalone sprite. For tile-compatibility, always generate procedural.
     const flareGfx = scene.add.graphics();
     for (let x = 0; x < 1920; x += 4) {
       const t = x / 1920;
@@ -104,46 +107,75 @@ export class HazardManager {
     flareGfx.generateTexture('hazard_flare_wall', 1920, 200);
     flareGfx.destroy();
 
-    // TODO: Replace with Ludo-generated asteroid sprites (4 variants)
-    // hazard_asteroid_0 through hazard_asteroid_3 — 32x32 rocky gray circles
-    for (let i = 0; i < 4; i++) {
-      const astGfx = scene.add.graphics();
-      const baseGrey = 100 + i * 20;
-      // Main rocky body
-      astGfx.fillStyle(Phaser.Display.Color.GetColor(baseGrey, baseGrey - 10, baseGrey - 20), 1);
-      astGfx.fillCircle(16, 16, 14);
-      // Darker spots for texture variation
-      astGfx.fillStyle(Phaser.Display.Color.GetColor(baseGrey - 40, baseGrey - 50, baseGrey - 50), 0.8);
-      astGfx.fillCircle(10 + i * 3, 12, 4);
-      astGfx.fillCircle(20 - i * 2, 20, 3);
-      astGfx.generateTexture(`hazard_asteroid_${i}`, 32, 32);
-      astGfx.destroy();
+    // ── Asteroid sprites ────────────────────────────────────────────────────
+    // Use ludo_asteroid_1/2 if loaded; alias them to hazard_asteroid_0..3
+    // (two Ludo variants alternated across four slots).
+    const hasLudoAst = scene.textures.exists('ludo_asteroid_1');
+    if (hasLudoAst) {
+      for (let i = 0; i < 4; i++) {
+        const ludoKey = (i % 2 === 0) ? 'ludo_asteroid_1' : 'ludo_asteroid_2';
+        const targetKey = `hazard_asteroid_${i}`;
+        if (!scene.textures.exists(targetKey)) {
+          scene.textures.addImage(
+            targetKey,
+            scene.textures.get(ludoKey).source[0].image,
+          );
+        }
+      }
+    } else {
+      // Procedural fallback — 32x32 rocky gray circles
+      for (let i = 0; i < 4; i++) {
+        const astGfx = scene.add.graphics();
+        const baseGrey = 100 + i * 20;
+        astGfx.fillStyle(Phaser.Display.Color.GetColor(baseGrey, baseGrey - 10, baseGrey - 20), 1);
+        astGfx.fillCircle(16, 16, 14);
+        astGfx.fillStyle(Phaser.Display.Color.GetColor(baseGrey - 40, baseGrey - 50, baseGrey - 50), 0.8);
+        astGfx.fillCircle(10 + i * 3, 12, 4);
+        astGfx.fillCircle(20 - i * 2, 20, 3);
+        astGfx.generateTexture(`hazard_asteroid_${i}`, 32, 32);
+        astGfx.destroy();
+      }
     }
 
-    // TODO: Replace with Ludo-generated EMP overlay texture
-    // hazard_emp_overlay — 1920x1080 blue semi-transparent rectangle
-    const empGfx = scene.add.graphics();
-    empGfx.fillStyle(0x2244ff, 0.15);
-    empGfx.fillRect(0, 0, 1920, 1080);
-    empGfx.generateTexture('hazard_emp_overlay', 1920, 1080);
-    empGfx.destroy();
+    // ── EMP overlay ─────────────────────────────────────────────────────────
+    // ludo_emp_overlay is a 768x768 image. EMPPulse uses 'hazard_emp_overlay'
+    // as a full-screen overlay (1920x1080), so we keep procedural for sizing.
+    if (scene.textures.exists('ludo_emp_overlay')) {
+      scene.textures.addImage(
+        'hazard_emp_overlay',
+        scene.textures.get('ludo_emp_overlay').source[0].image,
+      );
+    } else {
+      const empGfx = scene.add.graphics();
+      empGfx.fillStyle(0x2244ff, 0.15);
+      empGfx.fillRect(0, 0, 1920, 1080);
+      empGfx.generateTexture('hazard_emp_overlay', 1920, 1080);
+      empGfx.destroy();
+    }
 
-    // TODO: Replace with Ludo-generated black hole sprite
-    // hazard_blackhole — 96x96 dark circle with purple/blue accretion ring
-    const bhGfx = scene.add.graphics();
-    bhGfx.fillStyle(0x220044, 0.6);
-    bhGfx.fillCircle(48, 48, 40);
-    bhGfx.lineStyle(4, 0x8844ff, 0.8);
-    bhGfx.strokeCircle(48, 48, 36);
-    bhGfx.lineStyle(2, 0x4488ff, 0.5);
-    bhGfx.strokeCircle(48, 48, 44);
-    bhGfx.fillStyle(0x000000, 1);
-    bhGfx.fillCircle(48, 48, 16);
-    bhGfx.generateTexture('hazard_blackhole', 96, 96);
-    bhGfx.destroy();
+    // ── Black hole ──────────────────────────────────────────────────────────
+    // ludo_black_hole → alias to 'hazard_blackhole' (96x96 usage)
+    if (scene.textures.exists('ludo_black_hole')) {
+      scene.textures.addImage(
+        'hazard_blackhole',
+        scene.textures.get('ludo_black_hole').source[0].image,
+      );
+    } else {
+      const bhGfx = scene.add.graphics();
+      bhGfx.fillStyle(0x220044, 0.6);
+      bhGfx.fillCircle(48, 48, 40);
+      bhGfx.lineStyle(4, 0x8844ff, 0.8);
+      bhGfx.strokeCircle(48, 48, 36);
+      bhGfx.lineStyle(2, 0x4488ff, 0.5);
+      bhGfx.strokeCircle(48, 48, 44);
+      bhGfx.fillStyle(0x000000, 1);
+      bhGfx.fillCircle(48, 48, 16);
+      bhGfx.generateTexture('hazard_blackhole', 96, 96);
+      bhGfx.destroy();
+    }
 
-    // TODO: Replace with Ludo-generated warning arrow sprite
-    // hazard_warning_arrow — 48x48 triangular arrow shape (orange)
+    // ── Warning arrow ───────────────────────────────────────────────────────
+    // No Ludo replacement for the warning arrow — keep procedural
     const arrowGfx = scene.add.graphics();
     arrowGfx.fillStyle(0xff8800, 1);
     arrowGfx.fillTriangle(24, 4, 4, 44, 44, 44);

@@ -197,14 +197,23 @@ export class ParallaxBackground {
     /** @type {Phaser.GameObjects.Image[]} */
     this._nebulae = [];
 
+    // Use Ludo nebula art if available (768px), otherwise procedural (128px)
+    const nebulaKey = scene.textures.exists('ludo_nebula') ? 'ludo_nebula' : 'nebula_ambient';
+    // Adjust base scale: ludo_nebula is ~768px, nebula_ambient is 128px.
+    // Target display range is 512–1152px, so for 768px source use smaller scale.
+    const isLudoNebula = (nebulaKey === 'ludo_nebula');
+
     const NEBULA_COUNT = 10;  // more nebulae for denser atmosphere
     for (let i = 0; i < NEBULA_COUNT; i++) {
       const nx = Math.random() * WORLD.WIDTH;
       const ny = Math.random() * WORLD.HEIGHT;
-      const nebula = scene.add.image(nx, ny, 'nebula_ambient')
+      const baseScale = isLudoNebula
+        ? (0.7 + Math.random() * 0.8)   // 768px * 0.7–1.5 = 538–1152px display
+        : (4 + Math.random() * 5);       // 128px * 4–9 = 512–1152px display
+      const nebula = scene.add.image(nx, ny, nebulaKey)
         .setDepth(DEPTHS.FAR + 0.5)
         .setAlpha(0.2 + Math.random() * 0.15)    // 0.2–0.35 alpha — more visible
-        .setScale(4 + Math.random() * 5)          // larger clouds (512–1152px)
+        .setScale(baseScale)
         .setScrollFactor(PARALLAX.MID)            // mid parallax so they move noticeably
         .setBlendMode(Phaser.BlendModes.ADD);
 

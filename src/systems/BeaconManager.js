@@ -83,28 +83,35 @@ export class BeaconManager {
   static createTextures(scene) {
     const size = BEACON.SPRITE_SIZE;
 
-    // 24x24 procedural beacon texture: sci-fi pylon with glowing top node
+    // 24x24 beacon texture: use Ludo art if available, otherwise procedural
     if (!scene.textures.exists('beacon_base')) {
-      const g = scene.add.graphics();
+      if (scene.textures.exists('ludo_beacon')) {
+        scene.textures.addImage(
+          'beacon_base',
+          scene.textures.get('ludo_beacon').source[0].image,
+        );
+      } else {
+        const g = scene.add.graphics();
 
-      // Narrow base (dark metallic)
-      g.fillStyle(0x336666, 1);
-      g.fillRect(size * 0.35, size * 0.55, size * 0.30, size * 0.45);
+        // Narrow base (dark metallic)
+        g.fillStyle(0x336666, 1);
+        g.fillRect(size * 0.35, size * 0.55, size * 0.30, size * 0.45);
 
-      // Mid-section (lighter metallic)
-      g.fillStyle(0x448888, 1);
-      g.fillRect(size * 0.30, size * 0.35, size * 0.40, size * 0.25);
+        // Mid-section (lighter metallic)
+        g.fillStyle(0x448888, 1);
+        g.fillRect(size * 0.30, size * 0.35, size * 0.40, size * 0.25);
 
-      // Top node glow (cyan core)
-      g.fillStyle(0x00ccff, 1);
-      g.fillCircle(size * 0.5, size * 0.25, size * 0.18);
+        // Top node glow (cyan core)
+        g.fillStyle(0x00ccff, 1);
+        g.fillCircle(size * 0.5, size * 0.25, size * 0.18);
 
-      // Inner bright core
-      g.fillStyle(0xaaffff, 1);
-      g.fillCircle(size * 0.5, size * 0.25, size * 0.08);
+        // Inner bright core
+        g.fillStyle(0xaaffff, 1);
+        g.fillCircle(size * 0.5, size * 0.25, size * 0.08);
 
-      g.generateTexture('beacon_base', size, size);
-      g.destroy();
+        g.generateTexture('beacon_base', size, size);
+        g.destroy();
+      }
     }
 
     // 8x8 turret placeholder for territory turret markers
@@ -214,13 +221,19 @@ export class BeaconManager {
       if (dx * dx + dy * dy < BEACON.MIN_SPACING * BEACON.MIN_SPACING) return;
     }
 
-    // Create beacon object
+    // Create beacon object — scale Ludo art (768px) to SPRITE_SIZE display
+    const beaconSprite = this.scene.add.image(px, py, 'beacon_base').setDepth(7);
+    const beaconTexW = beaconSprite.texture.source[0]?.width || BEACON.SPRITE_SIZE;
+    if (beaconTexW > BEACON.SPRITE_SIZE) {
+      beaconSprite.setDisplaySize(BEACON.SPRITE_SIZE, BEACON.SPRITE_SIZE);
+    }
+
     const beacon = {
       x: px,
       y: py,
       hp: BEACON.BEACON_HP,
       maxHP: BEACON.BEACON_HP,
-      sprite: this.scene.add.image(px, py, 'beacon_base').setDepth(7),
+      sprite: beaconSprite,
       placedAt: this.scene.time.now,
       isDestroyed: false,
     };

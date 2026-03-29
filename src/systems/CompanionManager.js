@@ -96,34 +96,41 @@ export class CompanionManager {
    * @param {Phaser.Scene} scene
    */
   static createTextures(scene) {
-    // 28x28 companion ship — tapered hull, smaller than player but distinct from drones
+    // 28x28 companion ship — use Ludo art if available, otherwise procedural
     if (!scene.textures.exists('companion_ship')) {
-      const size = 28;
-      const gfx = scene.add.graphics();
+      if (scene.textures.exists('ludo_companion')) {
+        scene.textures.addImage(
+          'companion_ship',
+          scene.textures.get('ludo_companion').source[0].image,
+        );
+      } else {
+        const size = 28;
+        const gfx = scene.add.graphics();
 
-      // Hull body — sleek diamond/arrow shape
-      gfx.fillStyle(0xffffff, 1);
-      gfx.beginPath();
-      gfx.moveTo(14, 2);    // nose
-      gfx.lineTo(24, 12);   // right wing
-      gfx.lineTo(20, 24);   // right engine
-      gfx.lineTo(14, 20);   // tail center
-      gfx.lineTo(8, 24);    // left engine
-      gfx.lineTo(4, 12);    // left wing
-      gfx.closePath();
-      gfx.fillPath();
+        // Hull body — sleek diamond/arrow shape
+        gfx.fillStyle(0xffffff, 1);
+        gfx.beginPath();
+        gfx.moveTo(14, 2);    // nose
+        gfx.lineTo(24, 12);   // right wing
+        gfx.lineTo(20, 24);   // right engine
+        gfx.lineTo(14, 20);   // tail center
+        gfx.lineTo(8, 24);    // left engine
+        gfx.lineTo(4, 12);    // left wing
+        gfx.closePath();
+        gfx.fillPath();
 
-      // Engine glow at rear
-      gfx.fillStyle(0x44aaff, 0.9);
-      gfx.fillCircle(10, 23, 3);
-      gfx.fillCircle(18, 23, 3);
+        // Engine glow at rear
+        gfx.fillStyle(0x44aaff, 0.9);
+        gfx.fillCircle(10, 23, 3);
+        gfx.fillCircle(18, 23, 3);
 
-      // Cockpit accent
-      gfx.fillStyle(0xaaddff, 0.7);
-      gfx.fillCircle(14, 10, 3);
+        // Cockpit accent
+        gfx.fillStyle(0xaaddff, 0.7);
+        gfx.fillCircle(14, 10, 3);
 
-      gfx.generateTexture('companion_ship', size, size);
-      gfx.destroy();
+        gfx.generateTexture('companion_ship', size, size);
+        gfx.destroy();
+      }
     }
 
     // 5x5 companion bullet — bright circle, slightly larger than drone bullets (4x4)
@@ -166,11 +173,13 @@ export class CompanionManager {
       data.npcSprite.destroy();
     }
 
-    // Create companion sprite at NPC's last position
+    // Create companion sprite at NPC's last position.
+    // For Ludo art (768px source), compute base scale for ~28px display.
     const sprite = scene.add.image(x, y, 'companion_ship')
       .setTint(tint)
       .setDepth(25)
       .setScale(0); // starts at 0 for recruitment tween
+    const compBaseScale = Math.min(1.0, 28 / (sprite.texture.source[0]?.width || 28));
 
     // Build companion data object
     const companion = {
@@ -194,11 +203,11 @@ export class CompanionManager {
 
     // ── Recruitment animation ──
 
-    // a. Scale tween 0 -> 1.0 with Bounce ease
+    // a. Scale tween 0 -> baseScale with Bounce ease
     scene.tweens.add({
       targets: sprite,
-      scaleX: 1.0,
-      scaleY: 1.0,
+      scaleX: compBaseScale,
+      scaleY: compBaseScale,
       duration: 500,
       ease: 'Bounce.easeOut',
     });

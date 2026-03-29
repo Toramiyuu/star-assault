@@ -63,37 +63,44 @@ export class DroneManager {
    * @param {Phaser.Scene} scene
    */
   static createTextures(scene) {
-    // 24x24 drone sprite -- diamond/hexagonal shape with bright center glow
+    // 24x24 drone sprite -- use Ludo art if available, otherwise procedural
     if (!scene.textures.exists('drone_sprite')) {
-      const size = 24;
-      const gfx = scene.add.graphics();
+      if (scene.textures.exists('ludo_drone')) {
+        scene.textures.addImage(
+          'drone_sprite',
+          scene.textures.get('ludo_drone').source[0].image,
+        );
+      } else {
+        const size = 24;
+        const gfx = scene.add.graphics();
 
-      // Outer glow (soft circle)
-      gfx.fillStyle(0xffffff, 0.15);
-      gfx.fillCircle(size / 2, size / 2, size / 2);
+        // Outer glow (soft circle)
+        gfx.fillStyle(0xffffff, 0.15);
+        gfx.fillCircle(size / 2, size / 2, size / 2);
 
-      // Hexagonal body (6-point shape)
-      gfx.fillStyle(0xffffff, 0.8);
-      gfx.beginPath();
-      const cx = size / 2;
-      const cy = size / 2;
-      const r = 8;
-      for (let i = 0; i < 6; i++) {
-        const angle = (Math.PI / 3) * i - Math.PI / 2;
-        const px = cx + r * Math.cos(angle);
-        const py = cy + r * Math.sin(angle);
-        if (i === 0) gfx.moveTo(px, py);
-        else gfx.lineTo(px, py);
+        // Hexagonal body (6-point shape)
+        gfx.fillStyle(0xffffff, 0.8);
+        gfx.beginPath();
+        const cx = size / 2;
+        const cy = size / 2;
+        const r = 8;
+        for (let i = 0; i < 6; i++) {
+          const angle = (Math.PI / 3) * i - Math.PI / 2;
+          const px = cx + r * Math.cos(angle);
+          const py = cy + r * Math.sin(angle);
+          if (i === 0) gfx.moveTo(px, py);
+          else gfx.lineTo(px, py);
+        }
+        gfx.closePath();
+        gfx.fillPath();
+
+        // Bright center core
+        gfx.fillStyle(0xffffff, 1);
+        gfx.fillCircle(cx, cy, 3);
+
+        gfx.generateTexture('drone_sprite', size, size);
+        gfx.destroy();
       }
-      gfx.closePath();
-      gfx.fillPath();
-
-      // Bright center core
-      gfx.fillStyle(0xffffff, 1);
-      gfx.fillCircle(cx, cy, 3);
-
-      gfx.generateTexture('drone_sprite', size, size);
-      gfx.destroy();
     }
 
     // 4x4 drone bullet -- small bright circle
@@ -131,12 +138,16 @@ export class DroneManager {
     const tint = ENEMY_TYPE_TINTS[enemyType] || DEFAULT_TINT;
     const totalDrones = this.drones.length + 1;
 
-    // Create the drone sprite at player position, starting at scale 0
+    // Create the drone sprite at player position, starting at scale 0.
+    // For Ludo art (768px source), compute a base scale that yields ~24px display.
     const sprite = scene.add.image(player.x, player.y, 'drone_sprite')
       .setTint(tint)
       .setDepth(25)
       .setScale(0)
       .setBlendMode(Phaser.BlendModes.ADD);
+    const droneBaseScale = (sprite.texture.key === '__MISSING')
+      ? 1.0
+      : Math.min(1.0, 24 / sprite.texture.source[0].width);
 
     // Build the drone data object
     const drone = {
@@ -177,11 +188,11 @@ export class DroneManager {
       });
     }
 
-    // d. Tween drone sprite: scale 0 -> 1.0 with Bounce.easeOut
+    // d. Tween drone sprite: scale 0 -> baseScale with Bounce.easeOut
     scene.tweens.add({
       targets: sprite,
-      scaleX: 1.0,
-      scaleY: 1.0,
+      scaleX: droneBaseScale,
+      scaleY: droneBaseScale,
       duration: 400,
       ease: 'Bounce.easeOut',
     });
@@ -546,6 +557,10 @@ export class DroneManager {
       .setDepth(25)
       .setScale(0)
       .setBlendMode(Phaser.BlendModes.ADD);
+    // Compute base scale for Ludo art (768px -> 24px display)
+    const rewardBaseScale = (sprite.texture.key === '__MISSING')
+      ? 1.0
+      : Math.min(1.0, 24 / sprite.texture.source[0].width);
 
     // Offset spawnTime into the future so age < DRONE_DURATION for the extended lifespan.
     // Normal lifespan = DEBRIS.DRONE_DURATION. Extended by shifting spawn time forward.
@@ -569,11 +584,11 @@ export class DroneManager {
     this.drones.push(drone);
     this._redistributeOrbits();
 
-    // Pop-in animation
+    // Pop-in animation (scale to computed base, not 1.0)
     scene.tweens.add({
       targets: sprite,
-      scaleX: 1.0,
-      scaleY: 1.0,
+      scaleX: rewardBaseScale,
+      scaleY: rewardBaseScale,
       duration: 400,
       ease: 'Bounce.easeOut',
     });

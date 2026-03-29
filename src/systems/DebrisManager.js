@@ -48,26 +48,34 @@ export class DebrisManager {
    * @param {Phaser.Scene} scene
    */
   static createTextures(scene) {
-    // Debris fragment — irregular polygon shape
+    // Debris fragment — use Ludo texture if available, otherwise procedural
     if (!scene.textures.exists('debris_fragment')) {
-      const size = DEBRIS.SPRITE_SIZE;
-      const gfx = scene.add.graphics();
-      gfx.fillStyle(0xffffff, 1); // white base, tinted per-type at spawn
-      // Irregular polygon (6 points) for a "broken metal shard" look
-      gfx.beginPath();
-      gfx.moveTo(2, 1);
-      gfx.lineTo(8, 0);
-      gfx.lineTo(11, 3);
-      gfx.lineTo(10, 9);
-      gfx.lineTo(5, 11);
-      gfx.lineTo(1, 7);
-      gfx.closePath();
-      gfx.fillPath();
-      // Small highlight for depth
-      gfx.fillStyle(0xffffff, 0.4);
-      gfx.fillRect(4, 3, 3, 2);
-      gfx.generateTexture('debris_fragment', size, size);
-      gfx.destroy();
+      if (scene.textures.exists('ludo_debris_fragment')) {
+        // Alias Ludo art to the key DebrisManager expects
+        scene.textures.addImage(
+          'debris_fragment',
+          scene.textures.get('ludo_debris_fragment').source[0].image,
+        );
+      } else {
+        const size = DEBRIS.SPRITE_SIZE;
+        const gfx = scene.add.graphics();
+        gfx.fillStyle(0xffffff, 1); // white base, tinted per-type at spawn
+        // Irregular polygon (6 points) for a "broken metal shard" look
+        gfx.beginPath();
+        gfx.moveTo(2, 1);
+        gfx.lineTo(8, 0);
+        gfx.lineTo(11, 3);
+        gfx.lineTo(10, 9);
+        gfx.lineTo(5, 11);
+        gfx.lineTo(1, 7);
+        gfx.closePath();
+        gfx.fillPath();
+        // Small highlight for depth
+        gfx.fillStyle(0xffffff, 0.4);
+        gfx.fillRect(4, 3, 3, 2);
+        gfx.generateTexture('debris_fragment', size, size);
+        gfx.destroy();
+      }
     }
 
     // Glow circle — used for magnet-attraction visual feedback
@@ -129,11 +137,13 @@ export class DebrisManager {
       this.debris.splice(0, 1);
     }
 
-    // Create the fragment Image
+    // Create the fragment Image — scale to SPRITE_SIZE if using Ludo art (768px source)
+    const useLudo = scene.textures.exists('ludo_debris_fragment');
     const fragment = scene.add.image(x, y, 'debris_fragment')
       .setDepth(15)  // below enemies (20), above background
       .setTint(ENEMY_TYPE_TINTS[enemyType] || DEFAULT_TINT)
       .setRotation(Math.random() * Math.PI * 2); // random initial rotation
+    if (useLudo) fragment.setDisplaySize(DEBRIS.SPRITE_SIZE, DEBRIS.SPRITE_SIZE);
 
     // Store metadata for lifecycle management
     fragment.setData('enemyType', enemyType);

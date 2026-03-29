@@ -88,30 +88,38 @@ export class WarpRiftManager {
   static createTextures(scene) {
     if (scene.textures.exists('warprift_portal')) return;
 
-    // 64x64 purple/blue swirling concentric rings with additive glow
-    const portalGfx = scene.add.graphics();
-    const cx = PORTAL_SIZE / 2;
-    const cy = PORTAL_SIZE / 2;
+    // Use Ludo warp portal art if available, otherwise procedural
+    if (scene.textures.exists('ludo_warp_portal')) {
+      scene.textures.addImage(
+        'warprift_portal',
+        scene.textures.get('ludo_warp_portal').source[0].image,
+      );
+    } else {
+      // 64x64 purple/blue swirling concentric rings with additive glow
+      const portalGfx = scene.add.graphics();
+      const cx = PORTAL_SIZE / 2;
+      const cy = PORTAL_SIZE / 2;
 
-    // Outer glow
-    portalGfx.fillStyle(0x4400aa, 0.3);
-    portalGfx.fillCircle(cx, cy, 30);
+      // Outer glow
+      portalGfx.fillStyle(0x4400aa, 0.3);
+      portalGfx.fillCircle(cx, cy, 30);
 
-    // Concentric rings — alternating purple/blue with decreasing alpha
-    const ringColors = [0x8844ff, 0x4466ff, 0xaa44ff, 0x6644cc, 0xcc66ff];
-    for (let i = 0; i < ringColors.length; i++) {
-      const radius = 26 - i * 5;
-      if (radius <= 0) continue;
-      portalGfx.lineStyle(2, ringColors[i], 0.7 - i * 0.1);
-      portalGfx.strokeCircle(cx, cy, radius);
+      // Concentric rings — alternating purple/blue with decreasing alpha
+      const ringColors = [0x8844ff, 0x4466ff, 0xaa44ff, 0x6644cc, 0xcc66ff];
+      for (let i = 0; i < ringColors.length; i++) {
+        const radius = 26 - i * 5;
+        if (radius <= 0) continue;
+        portalGfx.lineStyle(2, ringColors[i], 0.7 - i * 0.1);
+        portalGfx.strokeCircle(cx, cy, radius);
+      }
+
+      // Bright center
+      portalGfx.fillStyle(0xcc88ff, 0.9);
+      portalGfx.fillCircle(cx, cy, 5);
+
+      portalGfx.generateTexture('warprift_portal', PORTAL_SIZE, PORTAL_SIZE);
+      portalGfx.destroy();
     }
-
-    // Bright center
-    portalGfx.fillStyle(0xcc88ff, 0.9);
-    portalGfx.fillCircle(cx, cy, 5);
-
-    portalGfx.generateTexture('warprift_portal', PORTAL_SIZE, PORTAL_SIZE);
-    portalGfx.destroy();
 
     // 8x8 purple particle dot for emitter
     const particleGfx = scene.add.graphics();
@@ -206,17 +214,19 @@ export class WarpRiftManager {
     x = Math.max(margin, Math.min(WORLD.WIDTH - margin, x));
     y = Math.max(margin, Math.min(WORLD.HEIGHT - margin, y));
 
-    // Create portal sprite from procedural texture
+    // Create portal sprite — compute scale so display is ~96px regardless of source size
     const sprite = this.scene.add.sprite(x, y, 'warprift_portal');
     sprite.setBlendMode(Phaser.BlendModes.ADD);
     sprite.setDepth(10);
-    sprite.setScale(1.5);
+    const texW = sprite.texture.source[0]?.width || PORTAL_SIZE;
+    const portalBase = (96 / texW);  // 96px display target (64px * 1.5)
+    sprite.setScale(portalBase);
 
-    // Pulsing scale tween (0.9 to 1.1 of base scale)
+    // Pulsing scale tween (0.9x to 1.1x of base scale)
     this.scene.tweens.add({
       targets: sprite,
-      scaleX: { from: 1.35, to: 1.65 },
-      scaleY: { from: 1.35, to: 1.65 },
+      scaleX: { from: portalBase * 0.9, to: portalBase * 1.1 },
+      scaleY: { from: portalBase * 0.9, to: portalBase * 1.1 },
       yoyo: true,
       repeat: -1,
       duration: 800,
@@ -271,7 +281,7 @@ export class WarpRiftManager {
       spawnTime: time,
       duration: RIFT_ACTIVE_DURATION,
       isActive: true,
-      _baseScale: 1.5,
+      _baseScale: portalBase,
     };
 
     this._rifts.push(rift);
@@ -526,16 +536,18 @@ export class WarpRiftManager {
     const y = Math.max(200, Math.min(WORLD.HEIGHT - 200,
       player.y + Math.sin(angle) * 500));
 
-    // Create portal sprite
+    // Create portal sprite — compute scale for ~96px display
     const sprite = this.scene.add.sprite(x, y, 'warprift_portal');
     sprite.setBlendMode(Phaser.BlendModes.ADD);
     sprite.setDepth(10);
-    sprite.setScale(1.5);
+    const devTexW = sprite.texture.source[0]?.width || PORTAL_SIZE;
+    const devBase = (96 / devTexW);
+    sprite.setScale(devBase);
 
     this.scene.tweens.add({
       targets: sprite,
-      scaleX: { from: 1.35, to: 1.65 },
-      scaleY: { from: 1.35, to: 1.65 },
+      scaleX: { from: devBase * 0.9, to: devBase * 1.1 },
+      scaleY: { from: devBase * 0.9, to: devBase * 1.1 },
       yoyo: true, repeat: -1, duration: 800,
       ease: 'Sine.easeInOut',
     });
@@ -578,7 +590,7 @@ export class WarpRiftManager {
       spawnTime: this.scene.time.now,
       duration: RIFT_ACTIVE_DURATION,
       isActive: true,
-      _baseScale: 1.5,
+      _baseScale: devBase,
     };
 
     this._rifts.push(rift);

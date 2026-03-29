@@ -73,6 +73,10 @@ export class GravityWellManager {
     this._invulnGraceRemaining = 0;   // ms of post-exit invulnerability grace
     this._lastTrailEmitTime = 0;      // throttle for slingshot trail particles
 
+    // Ludo planet sprites placed at each well center (if loaded)
+    /** @type {Phaser.GameObjects.Image[]} */
+    this._planetSprites = [];
+
     // Clean up on scene shutdown
     scene.events.on('shutdown', () => this.destroy());
   }
@@ -144,6 +148,19 @@ export class GravityWellManager {
         x, y,
         pulsePhase: this.random() * Math.PI * 2,
       });
+    }
+
+    // Place Ludo planet sprites at each well center (alternating planet_1/planet_2)
+    const hasLudoPlanet = this.scene.textures.exists('ludo_gravity_planet_1');
+    if (hasLudoPlanet) {
+      for (let i = 0; i < this.wells.length; i++) {
+        const well = this.wells[i];
+        const key = (i % 2 === 0) ? 'ludo_gravity_planet_1' : 'ludo_gravity_planet_2';
+        const sprite = this.scene.add.image(well.x, well.y, key)
+          .setDepth(GRAVITY_WELL.DEPTH - 1) // below distortion rings
+          .setDisplaySize(96, 96);           // 768px -> 96px display size
+        this._planetSprites.push(sprite);
+      }
     }
 
     // Log placement to DebugLogger
@@ -752,5 +769,11 @@ export class GravityWellManager {
     }
     this._particles = [];
     this.wells = [];
+
+    // Destroy Ludo planet sprites
+    for (const sprite of this._planetSprites) {
+      if (sprite?.active) sprite.destroy();
+    }
+    this._planetSprites = [];
   }
 }

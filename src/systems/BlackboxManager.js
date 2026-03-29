@@ -114,18 +114,30 @@ export class BlackboxManager {
    * satellite-dish visuals via Graphics API.
    */
   _createScanStations() {
+    const hasLudoStation = this.scene.textures.exists('ludo_scan_station');
+
     for (let i = 0; i < STATION_POSITIONS.length; i++) {
       const pos = STATION_POSITIONS[i];
-      const gfx = this.scene.add.graphics();
-      gfx.setDepth(BLACKBOX.STATION_DEPTH);
+      let gfx = null;
+      let sprite = null;
 
-      // Draw satellite dish shape: base circle + antenna line + dish arc
-      this._drawStationGraphic(gfx, pos.x, pos.y);
+      if (hasLudoStation) {
+        // Use Ludo scan station art — display at STATION_SIZE
+        sprite = this.scene.add.image(pos.x, pos.y, 'ludo_scan_station')
+          .setDepth(BLACKBOX.STATION_DEPTH)
+          .setDisplaySize(BLACKBOX.STATION_SIZE, BLACKBOX.STATION_SIZE);
+      } else {
+        // Procedural fallback: satellite dish via Graphics API
+        gfx = this.scene.add.graphics();
+        gfx.setDepth(BLACKBOX.STATION_DEPTH);
+        this._drawStationGraphic(gfx, pos.x, pos.y);
+      }
 
       this._scanStations.push({
         x: pos.x,
         y: pos.y,
         gfx,
+        sprite,
         _pulsePhase: i * 1.5, // offset pulse phase per station for visual variety
       });
     }
@@ -183,12 +195,21 @@ export class BlackboxManager {
    * @param {number} y -- world y position
    */
   spawnBlackbox(x, y) {
-    const gfx = this.scene.add.graphics();
-    gfx.setDepth(BLACKBOX.DEPTH);
-    this._drawBlackboxGraphic(gfx, x, y);
+    // Use Ludo blackbox sprite if available, otherwise procedural Graphics
+    let gfx = null;
+    let sprite = null;
+    if (this.scene.textures.exists('ludo_blackbox')) {
+      sprite = this.scene.add.image(x, y, 'ludo_blackbox')
+        .setDepth(BLACKBOX.DEPTH)
+        .setDisplaySize(BLACKBOX.SPRITE_SIZE, BLACKBOX.SPRITE_SIZE);
+    } else {
+      gfx = this.scene.add.graphics();
+      gfx.setDepth(BLACKBOX.DEPTH);
+      this._drawBlackboxGraphic(gfx, x, y);
+    }
 
     const bb = {
-      x, y, gfx,
+      x, y, gfx, sprite,
       _pulsePhase: Math.random() * Math.PI * 2,
       _rotAngle: 0,
     };
@@ -306,6 +327,7 @@ export class BlackboxManager {
       if (dx * dx + dy * dy < r2) {
         // Pick up this blackbox
         bb.gfx?.destroy();
+        bb.sprite?.destroy();
         this._worldBlackboxes.splice(i, 1);
         this.scene.blackboxesCarried++;
 
@@ -468,12 +490,20 @@ export class BlackboxManager {
       const x = px + offsetX;
       const y = py;
 
-      const gfx = this.scene.add.graphics();
-      gfx.setDepth(BLACKBOX.DEPTH);
-      this._drawBlackboxGraphic(gfx, x, y);
+      let ddGfx = null;
+      let ddSprite = null;
+      if (this.scene.textures.exists('ludo_blackbox')) {
+        ddSprite = this.scene.add.image(x, y, 'ludo_blackbox')
+          .setDepth(BLACKBOX.DEPTH)
+          .setDisplaySize(BLACKBOX.SPRITE_SIZE, BLACKBOX.SPRITE_SIZE);
+      } else {
+        ddGfx = this.scene.add.graphics();
+        ddGfx.setDepth(BLACKBOX.DEPTH);
+        this._drawBlackboxGraphic(ddGfx, x, y);
+      }
 
       this._deathDrops.push({
-        x, y, gfx,
+        x, y, gfx: ddGfx, sprite: ddSprite,
         timer: BLACKBOX.DEATH_DROP_RECOLLECT,
         _pulsePhase: Math.random() * Math.PI * 2,
       });
@@ -506,6 +536,7 @@ export class BlackboxManager {
       // Expired — remove
       if (dd.timer <= 0) {
         dd.gfx?.destroy();
+        dd.sprite?.destroy();
         this._deathDrops.splice(i, 1);
         DebugLogger.instance?.log('BBOX',
           `[Blackbox] Death drop expired at (${Math.round(dd.x)}, ${Math.round(dd.y)}) — lost`);
@@ -513,9 +544,11 @@ export class BlackboxManager {
       }
 
       // Blink effect when < 10s remaining
-      if (dd.timer < BLACKBOX.DEATH_DROP_BLINK_START && dd.gfx) {
+      if (dd.timer < BLACKBOX.DEATH_DROP_BLINK_START) {
         const blink = Math.sin(time * 0.012) > 0;
-        dd.gfx.setAlpha(blink ? 1.0 : 0.3);
+        const blinkAlpha = blink ? 1.0 : 0.3;
+        if (dd.gfx) dd.gfx.setAlpha(blinkAlpha);
+        if (dd.sprite) dd.sprite.setAlpha(blinkAlpha);
       }
 
       // Recollect check — same as normal pickup
@@ -524,6 +557,7 @@ export class BlackboxManager {
         const dy = py - dd.y;
         if (dx * dx + dy * dy < r2) {
           dd.gfx?.destroy();
+          dd.sprite?.destroy();
           this._deathDrops.splice(i, 1);
           this.scene.blackboxesCarried++;
 
@@ -549,11 +583,12 @@ export class BlackboxManager {
       const st = this._scanStations[i];
       const pulse = 0.3 + 0.2 * Math.sin(time * 0.003 + st._pulsePhase);
 
-      // Redraw outer glow ring with pulsing alpha (minimal redraw — only the ring)
-      // We avoid full redraw by setting alpha on the entire Graphics object
-      // (all station elements pulse together — lightweight)
+      // Pulse alpha on whichever visual is active (Graphics or Ludo sprite)
       if (st.gfx) {
         st.gfx.setAlpha(0.7 + pulse);
+      }
+      if (st.sprite?.active) {
+        st.sprite.setAlpha(0.7 + pulse);
       }
     }
   }
@@ -1183,18 +1218,21 @@ export class BlackboxManager {
     // World blackboxes
     for (let i = 0; i < this._worldBlackboxes.length; i++) {
       this._worldBlackboxes[i].gfx?.destroy();
+      this._worldBlackboxes[i].sprite?.destroy();
     }
     this._worldBlackboxes = [];
 
     // Death drops
     for (let i = 0; i < this._deathDrops.length; i++) {
       this._deathDrops[i].gfx?.destroy();
+      this._deathDrops[i].sprite?.destroy();
     }
     this._deathDrops = [];
 
     // Scan stations
     for (let i = 0; i < this._scanStations.length; i++) {
       this._scanStations[i].gfx?.destroy();
+      this._scanStations[i].sprite?.destroy();
     }
     this._scanStations = [];
 

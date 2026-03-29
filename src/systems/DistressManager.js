@@ -88,28 +88,38 @@ export class DistressManager {
 
     const size = DISTRESS.NPC_SPRITE_SIZE;
 
-    // NPC ship — wider cargo-like hull, distinct from player's fighter shape
-    const shipGfx = scene.add.graphics();
-    shipGfx.fillStyle(0xffffff, 1);
+    // Use Ludo NPC cargo ship art if available, otherwise procedural fallback.
+    // The actual NPC type (cargo/fighter/science) is randomized at spawn time.
+    // We alias the default 'npc_ship' to ludo_npc_cargo as the base texture.
+    if (scene.textures.exists('ludo_npc_cargo')) {
+      scene.textures.addImage(
+        'npc_ship',
+        scene.textures.get('ludo_npc_cargo').source[0].image,
+      );
+    } else {
+      // NPC ship — wider cargo-like hull, distinct from player's fighter shape
+      const shipGfx = scene.add.graphics();
+      shipGfx.fillStyle(0xffffff, 1);
 
-    // Hull body — wide rectangle
-    shipGfx.fillRect(4, 10, 24, 14);
-    // Cockpit — small triangle at top center
-    shipGfx.fillTriangle(16, 2, 10, 10, 22, 10);
-    // Engine pods — left and right side
-    shipGfx.fillRect(0, 18, 6, 10);
-    shipGfx.fillRect(26, 18, 6, 10);
-    // Cargo bay accent lines
-    shipGfx.lineStyle(1, 0xaaaaaa, 0.8);
-    shipGfx.lineBetween(8, 14, 24, 14);
-    shipGfx.lineBetween(8, 18, 24, 18);
-    // Engine glow
-    shipGfx.fillStyle(0x44aaff, 0.8);
-    shipGfx.fillRect(1, 28, 4, 3);
-    shipGfx.fillRect(27, 28, 4, 3);
+      // Hull body — wide rectangle
+      shipGfx.fillRect(4, 10, 24, 14);
+      // Cockpit — small triangle at top center
+      shipGfx.fillTriangle(16, 2, 10, 10, 22, 10);
+      // Engine pods — left and right side
+      shipGfx.fillRect(0, 18, 6, 10);
+      shipGfx.fillRect(26, 18, 6, 10);
+      // Cargo bay accent lines
+      shipGfx.lineStyle(1, 0xaaaaaa, 0.8);
+      shipGfx.lineBetween(8, 14, 24, 14);
+      shipGfx.lineBetween(8, 18, 24, 18);
+      // Engine glow
+      shipGfx.fillStyle(0x44aaff, 0.8);
+      shipGfx.fillRect(1, 28, 4, 3);
+      shipGfx.fillRect(27, 28, 4, 3);
 
-    shipGfx.generateTexture('npc_ship', size, size);
-    shipGfx.destroy();
+      shipGfx.generateTexture('npc_ship', size, size);
+      shipGfx.destroy();
+    }
 
     // Distress beacon — 8x8 red pulsing dot
     const beaconGfx = scene.add.graphics();
@@ -296,11 +306,22 @@ export class DistressManager {
     const x = Phaser.Math.Clamp(rawX, margin, WORLD.WIDTH - margin);
     const y = Phaser.Math.Clamp(rawY, margin, WORLD.HEIGHT - margin);
 
-    // Create NPC ship sprite
-    const npcSprite = scene.add.image(x, y, 'npc_ship')
+    // Pick a random Ludo NPC texture if available, otherwise use default 'npc_ship'
+    const ludoNpcKeys = ['ludo_npc_cargo', 'ludo_npc_fighter', 'ludo_npc_science'];
+    const availableLudoNpcs = ludoNpcKeys.filter(k => scene.textures.exists(k));
+    const npcTextureKey = availableLudoNpcs.length > 0
+      ? availableLudoNpcs[Math.floor(this.random() * availableLudoNpcs.length)]
+      : 'npc_ship';
+
+    // Create NPC ship sprite — scale Ludo art (768px) to ~48px display
+    const npcSprite = scene.add.image(x, y, npcTextureKey)
       .setDepth(12)
-      .setTint(0xccff44)  // yellow-green tint for distressed ship
-      .setScale(1.5);     // slightly larger for visibility
+      .setTint(0xccff44);  // yellow-green tint for distressed ship
+    if (availableLudoNpcs.length > 0) {
+      npcSprite.setDisplaySize(48, 48);  // 768px -> 48px display
+    } else {
+      npcSprite.setScale(1.5);           // 32px * 1.5 = 48px display
+    }
 
     // Random weapon type from pool
     const weaponType = WEAPON_TYPES[Math.floor(this.random() * WEAPON_TYPES.length)];
