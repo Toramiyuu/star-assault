@@ -374,7 +374,7 @@ export class WeaponFusionManager {
 
     // SFX: fusion merge sound
     if (this.scene.sound?.get('fusion_merge')) {
-      this.scene.sound.play('fusion_merge', { volume: 0.6 });
+      this.scene.sound.play('fusion_merge', { volume: 0.5 });
     }
 
     // Close prompt

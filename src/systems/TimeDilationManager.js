@@ -445,7 +445,7 @@ export class TimeDilationManager {
 
     // SFX: time dilation bubble pop on expiry
     if (scene.sound?.get('time_bubble_pop')) {
-      scene.sound.play('time_bubble_pop', { volume: 0.6 });
+      scene.sound.play('time_bubble_pop', { volume: 0.5 });
     }
 
     // Hitstop: 80ms freeze for dramatic punch

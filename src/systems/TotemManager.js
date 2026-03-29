@@ -120,6 +120,7 @@ export class TotemManager {
     this.totems = [];
     this.activeTotemIndex = -1;   // only one totem can activate at a time
     this.spawnSurgeActive = false;
+    this._firstTotemHintShown = false; // one-time discovery prompt
 
     // World-space graphics — depth 5: above background, below player
     this.gfx = scene.add.graphics();
@@ -302,6 +303,15 @@ export class TotemManager {
       if (totem.state !== TotemState.READY && totem.state !== TotemState.ACTIVATING) continue;
 
       const dist = Math.hypot(player.x - totem.x, player.y - totem.y);
+
+      // One-time discovery hint when player first approaches any totem (500px range)
+      if (!this._firstTotemHintShown && dist <= 500) {
+        this._firstTotemHintShown = true;
+        this.scene.showFloatingText?.(
+          player.x, player.y - 80,
+          'TOTEM DETECTED - Approach to activate!', '#00ffff',
+        );
+      }
 
       if (dist <= TOTEM.ACTIVATION_RANGE) {
         // Player is within range

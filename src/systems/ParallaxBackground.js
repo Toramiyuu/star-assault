@@ -203,7 +203,7 @@ export class ParallaxBackground {
     // Target display range is 512–1152px, so for 768px source use smaller scale.
     const isLudoNebula = (nebulaKey === 'ludo_nebula');
 
-    const NEBULA_COUNT = 10;  // more nebulae for denser atmosphere
+    const NEBULA_COUNT = 15;  // increased for denser atmosphere between encounters
     for (let i = 0; i < NEBULA_COUNT; i++) {
       const nx = Math.random() * WORLD.WIDTH;
       const ny = Math.random() * WORLD.HEIGHT;
@@ -233,7 +233,7 @@ export class ParallaxBackground {
     /** @type {Phaser.GameObjects.Image[]} */
     this._debris = [];
 
-    const DEBRIS_COUNT = 20;   // more debris for visual richness
+    const DEBRIS_COUNT = 35;   // increased to fill space between encounters
     for (let i = 0; i < DEBRIS_COUNT; i++) {
       const dx = Math.random() * WORLD.WIDTH;
       const dy = Math.random() * WORLD.HEIGHT;

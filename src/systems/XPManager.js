@@ -117,6 +117,9 @@ export class XPManager {
       const orb = this.orbs[i];
       orb.age += delta;
 
+      // Auto-magnetize orbs older than 8s to prevent XP being permanently left behind
+      if (orb.age > 8000 && !orb.magnetized) orb.magnetized = true;
+
       // Camera-relative cleanup — remove orbs that drift beyond visible viewport
       // NEVER clean up magnetized orbs — they're being pulled to the player from anywhere
       if (!orb.magnetized) {

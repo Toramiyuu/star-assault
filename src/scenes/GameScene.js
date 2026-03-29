@@ -298,7 +298,28 @@ export class GameScene extends Scene {
         this.audio.resume();
         this.audio.startMusic();
         this.waveManager.startNextWave();
+
+        // Ambient audio loops — subtle background atmosphere during gameplay
+        this._startAmbientLoops();
       });
+    }
+  }
+
+  /**
+   * Start ambient background audio loops for immersion.
+   * Engine hum and space ambient drone — both very low volume so they sit
+   * beneath music and SFX without competing.
+   */
+  _startAmbientLoops() {
+    // Engine hum: low rumble simulating ship engine
+    if (this.cache.audio.exists('engine_hum') && !this.sound?.get('engine_hum')) {
+      this._engineHum = this.sound.add('engine_hum', { volume: 0.08, loop: true });
+      this._engineHum.play();
+    }
+    // Space ambient: subtle cosmic background drone
+    if (this.cache.audio.exists('space_ambient') && !this.sound?.get('space_ambient')) {
+      this._spaceAmbient = this.sound.add('space_ambient', { volume: 0.05, loop: true });
+      this._spaceAmbient.play();
     }
   }
 
@@ -946,6 +967,12 @@ export class GameScene extends Scene {
   }
 
   shutdown() {
+    // Stop ambient audio loops to prevent leaking into other scenes
+    if (this._engineHum?.isPlaying) { this._engineHum.stop(); this._engineHum.destroy(); }
+    this._engineHum = null;
+    if (this._spaceAmbient?.isPlaying) { this._spaceAmbient.stop(); this._spaceAmbient.destroy(); }
+    this._spaceAmbient = null;
+
     if (this._onDevKeyDown) {
       window.removeEventListener("keydown", this._onDevKeyDown);
       window.removeEventListener("keyup", this._onDevKeyUp);
@@ -1183,6 +1210,9 @@ export class GameScene extends Scene {
     this.audio?.resume?.();
     this.audio?.startMusic?.();
     this.waveManager?.startNextWave();
+
+    // Ambient audio loops on rift return (no countdown path)
+    this._startAmbientLoops();
 
     // ── Apply rewards from pocket dimension (Plan 02 — full reward system) ─
     if (data.survived && data.rewards) {
@@ -1460,6 +1490,30 @@ export class GameScene extends Scene {
 
     // Kill streak bonus: fire rate boost
     this.killStreakBonus = Math.min(0.5, (this.killStreak || 0) * 0.025);
+
+    // ── System discovery hints — one-time floating text tips ──────────────
+    this._checkDiscoveryHints();
+  }
+
+  /**
+   * Show one-time floating text hints when the player discovers key systems.
+   * Each hint is gated by a boolean flag so it only fires once per run.
+   */
+  _checkDiscoveryHints() {
+    const px = this.player?.x ?? 0;
+    const py = this.player?.y ?? 0;
+
+    // Beacon unlock hint — fires when player reaches level 5
+    if (!this._hintBeaconShown && this.beaconManager && (this.xpManager?.level ?? 0) >= 5) {
+      this._hintBeaconShown = true;
+      this.showFloatingText(px, py - 80, 'BEACON UNLOCKED - Press V to place!', '#00ccff');
+    }
+
+    // Debris crafting hint — fires when 10+ debris fragments are in the world
+    if (!this._hintDebrisShown && this.debrisManager && this.debrisManager.getDebrisCount() >= 10) {
+      this._hintDebrisShown = true;
+      this.showFloatingText(px, py - 80, 'DEBRIS: Collect 15 of same type to build a drone!', '#44ffcc');
+    }
   }
 }
 

@@ -73,6 +73,15 @@ export class BeaconManager {
 
     // HUD notification state -- prevent spamming
     this._notificationShown = false;
+
+    // Persistent HUD text showing available beacon count (top-right, camera-fixed)
+    this._beaconHudText = scene.add.text(GAME.WIDTH - 20, 10, '', {
+      fontFamily: 'Arial',
+      fontSize: '18px',
+      color: '#00ccff',
+      stroke: '#000000',
+      strokeThickness: 3,
+    }).setOrigin(1, 0).setDepth(500).setScrollFactor(0).setVisible(false);
   }
 
   /**
@@ -149,6 +158,24 @@ export class BeaconManager {
     this._drawBeaconHealthBars();
     this._updateRepair(time, delta);
     this._updateAttackWarnings(delta);
+    this._updateBeaconHud();
+  }
+
+  // ── Beacon HUD hint ───────────────────────────────────────────────────────────
+
+  /**
+   * Show/hide persistent top-right HUD text: "V = Place Beacon (x{count})".
+   * Visible only when the player has earned beacons but hasn't placed them all.
+   */
+  _updateBeaconHud() {
+    if (!this._beaconHudText?.scene) return;
+
+    if (this._availableCount > 0) {
+      this._beaconHudText.setText(`V = Place Beacon (x${this._availableCount})`);
+      this._beaconHudText.setVisible(true);
+    } else {
+      this._beaconHudText.setVisible(false);
+    }
   }
 
   // ── Level milestones ──────────────────────────────────────────────────────────
@@ -1037,6 +1064,10 @@ export class BeaconManager {
     if (this._warningGfx) {
       this._warningGfx.destroy();
       this._warningGfx = null;
+    }
+    if (this._beaconHudText) {
+      this._beaconHudText.destroy();
+      this._beaconHudText = null;
     }
 
     // Reset scene-level properties
