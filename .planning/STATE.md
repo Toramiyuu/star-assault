@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 34 of 40 (Shield Surfing)
-Plan: 1 of 2
-Status: Phase 34 Plan 01 complete — ShieldSurfManager with 5-level upgrade, contact damage, knockback
-Last activity: 2026-03-29 — Phase 34 Plan 01 executed (2 tasks, 5 files, 5min)
+Plan: 2 of 2 (COMPLETE)
+Status: Phase 34 complete — Shield surfing system fully implemented (L1-L5, ram mode, slingshot synergy, shockwave)
+Last activity: 2026-03-29 — Phase 34 Plan 02 executed (2 tasks, 4 files, 7min)
 
-Progress: [████░░░░░░] 35%
+Progress: [████░░░░░░] 40%
 
 ## Performance Metrics
 
@@ -56,6 +56,7 @@ Progress: [████░░░░░░] 35%
 | Phase 33 P01 | 5min | 3 tasks | 6 files |
 | Phase 33 P02 | 5min | 3 tasks | 5 files |
 | Phase 34 P01 | 5min | 2 tasks | 5 files |
+| Phase 34 P02 | 7min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -90,6 +91,11 @@ Recent decisions affecting current work:
 - [Phase 34]: Distance + arc angle check for contact damage (no physics bodies for perf)
 - [Phase 34]: ShieldSurfManager is standalone manager, NOT WeaponSubsystem — separate from 10-weapon pool
 - [Phase 34]: shieldSurfLevel routed through UpgradeManager values pipeline with explicit setLevel() call
+- [Phase 34]: Frame-to-frame position delta for ram speed detection (more accurate than velocity with gravity/collisions)
+- [Phase 34]: 200ms grace period before ram deactivation on speed drop (prevents flicker during brief collisions)
+- [Phase 34]: Per-frame shockwave cascade cap (_shockwaveThisFrame) prevents infinite L5 chain explosions
+- [Phase 34]: Ram collision override returns early from onEnemyHitPlayer (player invincible during ram)
+- [Phase 34]: Slingshot exit auto-triggers ram via GravityWellManager._triggerSlingshotExit() hook
 
 ### Pending Todos
 
@@ -104,5 +110,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 34-01-PLAN.md (ShieldSurfManager — 5-level upgrade, contact damage, knockback, arc rendering)
+Stopped at: Completed 34-02-PLAN.md (Ram mode, slingshot synergy, L5 shockwave, particle trails — Phase 34 complete)
 Resume file: None
