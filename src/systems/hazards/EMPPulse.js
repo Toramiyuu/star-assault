@@ -161,14 +161,20 @@ export class EMPPulse {
     // Grey-out weapon icons if HUD supports it
     scene.hud?.setWeaponIconsGreyed?.(true);
 
-    // ── Static overlay ── full-screen blue tint + animated static lines
-    this._overlayGfx = scene.add.graphics()
-      .setScrollFactor(0)
-      .setDepth(398);
-
-    // Blue tint rectangle
-    this._overlayGfx.fillStyle(0x2244ff, 0.12);
-    this._overlayGfx.fillRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
+    // ── Static overlay ── EMP static sprite if available, fallback to blue tint rect
+    if (scene.textures.exists('ludo_emp_static')) {
+      this._overlayGfx = scene.add.image(GAME.WIDTH / 2, GAME.HEIGHT / 2, 'ludo_emp_static')
+        .setScrollFactor(0)
+        .setDepth(398)
+        .setDisplaySize(GAME.WIDTH, GAME.HEIGHT)
+        .setAlpha(0.18); // semi-transparent overlay
+    } else {
+      this._overlayGfx = scene.add.graphics()
+        .setScrollFactor(0)
+        .setDepth(398);
+      this._overlayGfx.fillStyle(0x2244ff, 0.12);
+      this._overlayGfx.fillRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
+    }
 
     // Graphics for animated static lines (drawn on top of overlay)
     this._staticGfx = scene.add.graphics()

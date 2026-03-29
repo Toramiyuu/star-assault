@@ -96,9 +96,12 @@ export class CompanionManager {
    * @param {Phaser.Scene} scene
    */
   static createTextures(scene) {
-    // 28x28 companion ship — use Ludo art if available, otherwise procedural
+    // Companion ship — prefer animated spritesheet > static Ludo > procedural
     if (!scene.textures.exists('companion_ship')) {
-      if (scene.textures.exists('ludo_companion')) {
+      if (scene.textures.exists('ludo_companion_anim')) {
+        // Animated spritesheet available — flag for consumers to use add.sprite()
+        scene._companionUseAnim = true;
+      } else if (scene.textures.exists('ludo_companion')) {
         scene.textures.addImage(
           'companion_ship',
           scene.textures.get('ludo_companion').source[0].image,
@@ -174,12 +177,23 @@ export class CompanionManager {
     }
 
     // Create companion sprite at NPC's last position.
-    // For Ludo art (768px source), compute base scale for ~28px display.
-    const sprite = scene.add.image(x, y, 'companion_ship')
+    // Use animated spritesheet when available, otherwise static image.
+    const useAnim = scene._companionUseAnim && scene.anims.exists('anim_companion');
+    const compSpriteKey = useAnim ? 'ludo_companion_anim' : 'companion_ship';
+    const sprite = useAnim
+      ? scene.add.sprite(x, y, compSpriteKey, 0)
+      : scene.add.image(x, y, compSpriteKey);
+    sprite
       .setTint(tint)
       .setDepth(25)
       .setScale(0); // starts at 0 for recruitment tween
-    const compBaseScale = Math.min(1.0, 28 / (sprite.texture.source[0]?.width || 28));
+    if (useAnim) {
+      sprite.setDisplaySize(28, 28); // anim frame -> 28px display
+      sprite.play('anim_companion');
+    }
+    const compBaseScale = useAnim
+      ? sprite.scaleX
+      : Math.min(1.0, 28 / (sprite.texture.source[0]?.width || 28));
 
     // Build companion data object
     const companion = {

@@ -114,6 +114,8 @@ export class BlackboxManager {
    * satellite-dish visuals via Graphics API.
    */
   _createScanStations() {
+    const hasAnimStation = this.scene.textures.exists('ludo_scan_station_anim') &&
+      this.scene.anims.exists('anim_scan_station');
     const hasLudoStation = this.scene.textures.exists('ludo_scan_station');
 
     for (let i = 0; i < STATION_POSITIONS.length; i++) {
@@ -121,8 +123,14 @@ export class BlackboxManager {
       let gfx = null;
       let sprite = null;
 
-      if (hasLudoStation) {
-        // Use Ludo scan station art — display at STATION_SIZE
+      if (hasAnimStation) {
+        // Animated scan station — scanning beam sweep
+        sprite = this.scene.add.sprite(pos.x, pos.y, 'ludo_scan_station_anim', 0)
+          .setDepth(BLACKBOX.STATION_DEPTH)
+          .setDisplaySize(BLACKBOX.STATION_SIZE, BLACKBOX.STATION_SIZE);
+        sprite.play('anim_scan_station');
+      } else if (hasLudoStation) {
+        // Static Ludo scan station art
         sprite = this.scene.add.image(pos.x, pos.y, 'ludo_scan_station')
           .setDepth(BLACKBOX.STATION_DEPTH)
           .setDisplaySize(BLACKBOX.STATION_SIZE, BLACKBOX.STATION_SIZE);
@@ -195,10 +203,17 @@ export class BlackboxManager {
    * @param {number} y -- world y position
    */
   spawnBlackbox(x, y) {
-    // Use Ludo blackbox sprite if available, otherwise procedural Graphics
+    // Use animated blackbox > static Ludo > procedural Graphics
+    const hasAnim = this.scene.textures.exists('ludo_blackbox_anim') &&
+      this.scene.anims.exists('anim_blackbox');
     let gfx = null;
     let sprite = null;
-    if (this.scene.textures.exists('ludo_blackbox')) {
+    if (hasAnim) {
+      sprite = this.scene.add.sprite(x, y, 'ludo_blackbox_anim', 0)
+        .setDepth(BLACKBOX.DEPTH)
+        .setDisplaySize(BLACKBOX.SPRITE_SIZE, BLACKBOX.SPRITE_SIZE);
+      sprite.play('anim_blackbox');
+    } else if (this.scene.textures.exists('ludo_blackbox')) {
       sprite = this.scene.add.image(x, y, 'ludo_blackbox')
         .setDepth(BLACKBOX.DEPTH)
         .setDisplaySize(BLACKBOX.SPRITE_SIZE, BLACKBOX.SPRITE_SIZE);
@@ -502,7 +517,14 @@ export class BlackboxManager {
 
       let ddGfx = null;
       let ddSprite = null;
-      if (this.scene.textures.exists('ludo_blackbox')) {
+      const ddHasAnim = this.scene.textures.exists('ludo_blackbox_anim') &&
+        this.scene.anims.exists('anim_blackbox');
+      if (ddHasAnim) {
+        ddSprite = this.scene.add.sprite(x, y, 'ludo_blackbox_anim', 0)
+          .setDepth(BLACKBOX.DEPTH)
+          .setDisplaySize(BLACKBOX.SPRITE_SIZE, BLACKBOX.SPRITE_SIZE);
+        ddSprite.play('anim_blackbox');
+      } else if (this.scene.textures.exists('ludo_blackbox')) {
         ddSprite = this.scene.add.image(x, y, 'ludo_blackbox')
           .setDepth(BLACKBOX.DEPTH)
           .setDisplaySize(BLACKBOX.SPRITE_SIZE, BLACKBOX.SPRITE_SIZE);

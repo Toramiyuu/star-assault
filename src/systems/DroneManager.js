@@ -63,9 +63,14 @@ export class DroneManager {
    * @param {Phaser.Scene} scene
    */
   static createTextures(scene) {
-    // 24x24 drone sprite -- use Ludo art if available, otherwise procedural
+    // Drone sprite — prefer animated spritesheet > static Ludo > procedural
+    // When animated spritesheet is available, 'drone_sprite' key is set to the
+    // anim sheet so add.sprite() + play() works. Flag for consumers.
     if (!scene.textures.exists('drone_sprite')) {
-      if (scene.textures.exists('ludo_drone')) {
+      if (scene.textures.exists('ludo_drone_anim')) {
+        // Use animated spritesheet directly — consumers create via add.sprite()
+        scene._droneUseAnim = true;
+      } else if (scene.textures.exists('ludo_drone')) {
         scene.textures.addImage(
           'drone_sprite',
           scene.textures.get('ludo_drone').source[0].image,
@@ -139,15 +144,26 @@ export class DroneManager {
     const totalDrones = this.drones.length + 1;
 
     // Create the drone sprite at player position, starting at scale 0.
-    // For Ludo art (768px source), compute a base scale that yields ~24px display.
-    const sprite = scene.add.image(player.x, player.y, 'drone_sprite')
+    // Use animated spritesheet when available, otherwise static image.
+    const useAnim = scene._droneUseAnim && scene.anims.exists('anim_drone');
+    const spriteKey = useAnim ? 'ludo_drone_anim' : 'drone_sprite';
+    const sprite = useAnim
+      ? scene.add.sprite(player.x, player.y, spriteKey, 0)
+      : scene.add.image(player.x, player.y, spriteKey);
+    sprite
       .setTint(tint)
       .setDepth(25)
       .setScale(0)
       .setBlendMode(Phaser.BlendModes.ADD);
-    const droneBaseScale = (sprite.texture.key === '__MISSING')
-      ? 1.0
-      : Math.min(1.0, 24 / sprite.texture.source[0].width);
+    if (useAnim) {
+      sprite.setDisplaySize(24, 24); // anim spritesheet frame -> 24px display
+      sprite.play('anim_drone');
+    }
+    const droneBaseScale = useAnim
+      ? sprite.scaleX // already set by setDisplaySize
+      : (sprite.texture.key === '__MISSING')
+        ? 1.0
+        : Math.min(1.0, 24 / sprite.texture.source[0].width);
 
     // Build the drone data object
     const drone = {
@@ -557,15 +573,26 @@ export class DroneManager {
     }
 
     const tint = 0x44ffcc;
-    const sprite = scene.add.image(player.x, player.y, 'drone_sprite')
+    const useAnim = scene._droneUseAnim && scene.anims.exists('anim_drone');
+    const rSpriteKey = useAnim ? 'ludo_drone_anim' : 'drone_sprite';
+    const sprite = useAnim
+      ? scene.add.sprite(player.x, player.y, rSpriteKey, 0)
+      : scene.add.image(player.x, player.y, rSpriteKey);
+    sprite
       .setTint(tint)
       .setDepth(25)
       .setScale(0)
       .setBlendMode(Phaser.BlendModes.ADD);
+    if (useAnim) {
+      sprite.setDisplaySize(24, 24);
+      sprite.play('anim_drone');
+    }
     // Compute base scale for Ludo art (768px -> 24px display)
-    const rewardBaseScale = (sprite.texture.key === '__MISSING')
-      ? 1.0
-      : Math.min(1.0, 24 / sprite.texture.source[0].width);
+    const rewardBaseScale = useAnim
+      ? sprite.scaleX
+      : (sprite.texture.key === '__MISSING')
+        ? 1.0
+        : Math.min(1.0, 24 / sprite.texture.source[0].width);
 
     // Offset spawnTime into the future so age < DRONE_DURATION for the extended lifespan.
     // Normal lifespan = DEBRIS.DRONE_DURATION. Extended by shifting spawn time forward.

@@ -59,6 +59,21 @@ export class MinimapManager {
     this._explored50 = false;
     this._explored75 = false;
     this._explored100 = false;
+
+    // Sci-fi frame overlay on top of the minimap (Ludo-generated)
+    this._frameOverlay = null;
+    if (scene.textures.exists('ludo_minimap_frame')) {
+      // Frame extends slightly beyond minimap bounds for decorative edge overhang
+      const frameOverhang = 8; // px beyond minimap edges
+      this._frameOverlay = scene.add.image(
+        this._mapX + MINIMAP.WIDTH / 2,
+        this._mapY + MINIMAP.HEIGHT / 2,
+        'ludo_minimap_frame',
+      )
+        .setDisplaySize(MINIMAP.WIDTH + frameOverhang * 2, MINIMAP.HEIGHT + frameOverhang * 2)
+        .setDepth(MINIMAP.DEPTH + 1) // render ON TOP of minimap graphics
+        .setScrollFactor(0);
+    }
   }
 
   update(time, _delta) {
@@ -570,6 +585,11 @@ export class MinimapManager {
       this._questionMarks[i].destroy();
     }
     this._questionMarks = [];
+
+    if (this._frameOverlay) {
+      this._frameOverlay.destroy();
+      this._frameOverlay = null;
+    }
 
     if (this.gfx) {
       this.gfx.destroy();

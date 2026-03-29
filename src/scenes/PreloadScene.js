@@ -70,10 +70,23 @@ export class PreloadScene extends Scene {
     this.load.image('ludo_npc_fighter', 'assets/ludo/npc_fighter.webp');
     this.load.image('ludo_npc_science', 'assets/ludo/npc_science.webp');
     this.load.image('ludo_companion', 'assets/ludo/companion_ship.webp');
+    // Shrines (5 types — replaces procedural Graphics circles + letter icons)
+    this.load.image('ludo_shrine_heal', 'assets/ludo/shrine_heal.webp');
+    this.load.image('ludo_shrine_damage', 'assets/ludo/shrine_damage.webp');
+    this.load.image('ludo_shrine_speed', 'assets/ludo/shrine_speed.webp');
+    this.load.image('ludo_shrine_mystery', 'assets/ludo/shrine_mystery.webp');
+    this.load.image('ludo_shrine_cursed', 'assets/ludo/shrine_cursed.webp');
     // Beacons + Blackbox
     this.load.image('ludo_beacon', 'assets/ludo/beacon_pylon.webp');
+    this.load.image('ludo_beacon_turret', 'assets/ludo/beacon_turret.webp');
     this.load.image('ludo_blackbox', 'assets/ludo/blackbox_cube.webp');
     this.load.image('ludo_scan_station', 'assets/ludo/scan_station.webp');
+    // Companions
+    this.load.image('ludo_companion_turret', 'assets/ludo/companion_turret.webp');
+    // Hazard overlays (replaces procedural Graphics walls/overlays)
+    this.load.image('ludo_solar_flare_wall', 'assets/ludo/solar_flare_wall.webp');
+    this.load.image('ludo_emp_static', 'assets/ludo/emp_static.webp');
+    this.load.image('ludo_arena_wall', 'assets/ludo/arena_wall.webp');
     // Time dilation
     this.load.image('ludo_time_dome', 'assets/ludo/time_dome.webp');
     // Ambient
@@ -84,6 +97,21 @@ export class PreloadScene extends Scene {
     this.load.spritesheet('ludo_totem_activating_anim', 'assets/ludo/totem_activating_spritesheet.webp', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('ludo_warp_portal_anim', 'assets/ludo/warp_portal_spritesheet.webp', { frameWidth: 128, frameHeight: 128 });
     this.load.spritesheet('ludo_black_hole_anim', 'assets/ludo/black_hole_spritesheet.webp', { frameWidth: 128, frameHeight: 128 });
+    // Shrine animated spritesheets (4x4 grids = 16 frames each)
+    this.load.spritesheet('ludo_shrine_heal_anim', 'assets/ludo/shrine_heal_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_shrine_speed_anim', 'assets/ludo/shrine_speed_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_shrine_mystery_anim', 'assets/ludo/shrine_mystery_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_shrine_cursed_anim', 'assets/ludo/shrine_cursed_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    // World object animated spritesheets (4x4 grids = 16 frames each)
+    this.load.spritesheet('ludo_gravity_planet_anim', 'assets/ludo/gravity_planet_anim.webp', { frameWidth: 96, frameHeight: 96 });
+    this.load.spritesheet('ludo_drone_anim', 'assets/ludo/drone_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_beacon_anim', 'assets/ludo/beacon_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_blackbox_anim', 'assets/ludo/blackbox_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_scan_station_anim', 'assets/ludo/scan_station_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_npc_ship_anim', 'assets/ludo/npc_ship_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_companion_anim', 'assets/ludo/companion_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    // Additional static Ludo assets (non-spritesheet)
+    this.load.image('ludo_minimap_frame', 'assets/ludo/minimap_frame.webp');
 
     this.load.image("player", "assets/ships/player.png");
     for (let i = 1; i <= 7; i++) {
@@ -1423,6 +1451,105 @@ export class PreloadScene extends Scene {
         key: 'anim_black_hole',
         frames: this.anims.generateFrameNumbers('ludo_black_hole_anim', { start: 0, end: 15 }),
         frameRate: 6,
+        repeat: -1,
+      });
+    }
+    // Shrine heal — green healing pulse (8 fps)
+    if (this.textures.exists('ludo_shrine_heal_anim')) {
+      this.anims.create({
+        key: 'anim_shrine_heal',
+        frames: this.anims.generateFrameNumbers('ludo_shrine_heal_anim', { start: 0, end: 15 }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+    // Shrine speed — yellow lightning flash (10 fps)
+    if (this.textures.exists('ludo_shrine_speed_anim')) {
+      this.anims.create({
+        key: 'anim_shrine_speed',
+        frames: this.anims.generateFrameNumbers('ludo_shrine_speed_anim', { start: 0, end: 15 }),
+        frameRate: 10,
+        repeat: -1,
+      });
+    }
+    // Shrine mystery — purple swirl (8 fps)
+    if (this.textures.exists('ludo_shrine_mystery_anim')) {
+      this.anims.create({
+        key: 'anim_shrine_mystery',
+        frames: this.anims.generateFrameNumbers('ludo_shrine_mystery_anim', { start: 0, end: 15 }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+    // Shrine cursed — dark red ominous pulse (6 fps)
+    if (this.textures.exists('ludo_shrine_cursed_anim')) {
+      this.anims.create({
+        key: 'anim_shrine_cursed',
+        frames: this.anims.generateFrameNumbers('ludo_shrine_cursed_anim', { start: 0, end: 15 }),
+        frameRate: 6,
+        repeat: -1,
+      });
+    }
+    // Gravity planet — slow rotation (4 fps)
+    if (this.textures.exists('ludo_gravity_planet_anim')) {
+      this.anims.create({
+        key: 'anim_gravity_planet',
+        frames: this.anims.generateFrameNumbers('ludo_gravity_planet_anim', { start: 0, end: 15 }),
+        frameRate: 4,
+        repeat: -1,
+      });
+    }
+    // Drone — idle hover bob (8 fps)
+    if (this.textures.exists('ludo_drone_anim')) {
+      this.anims.create({
+        key: 'anim_drone',
+        frames: this.anims.generateFrameNumbers('ludo_drone_anim', { start: 0, end: 15 }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+    // Beacon — light beam pulse (8 fps)
+    if (this.textures.exists('ludo_beacon_anim')) {
+      this.anims.create({
+        key: 'anim_beacon',
+        frames: this.anims.generateFrameNumbers('ludo_beacon_anim', { start: 0, end: 15 }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+    // Blackbox — holographic flicker (10 fps)
+    if (this.textures.exists('ludo_blackbox_anim')) {
+      this.anims.create({
+        key: 'anim_blackbox',
+        frames: this.anims.generateFrameNumbers('ludo_blackbox_anim', { start: 0, end: 15 }),
+        frameRate: 10,
+        repeat: -1,
+      });
+    }
+    // Scan station — scanning beam sweep (8 fps)
+    if (this.textures.exists('ludo_scan_station_anim')) {
+      this.anims.create({
+        key: 'anim_scan_station',
+        frames: this.anims.generateFrameNumbers('ludo_scan_station_anim', { start: 0, end: 15 }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+    // NPC ship — damage smoke effect (6 fps)
+    if (this.textures.exists('ludo_npc_ship_anim')) {
+      this.anims.create({
+        key: 'anim_npc_ship',
+        frames: this.anims.generateFrameNumbers('ludo_npc_ship_anim', { start: 0, end: 15 }),
+        frameRate: 6,
+        repeat: -1,
+      });
+    }
+    // Companion — engine glow (8 fps)
+    if (this.textures.exists('ludo_companion_anim')) {
+      this.anims.create({
+        key: 'anim_companion',
+        frames: this.anims.generateFrameNumbers('ludo_companion_anim', { start: 0, end: 15 }),
+        frameRate: 8,
         repeat: -1,
       });
     }

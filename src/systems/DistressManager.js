@@ -306,21 +306,32 @@ export class DistressManager {
     const x = Phaser.Math.Clamp(rawX, margin, WORLD.WIDTH - margin);
     const y = Phaser.Math.Clamp(rawY, margin, WORLD.HEIGHT - margin);
 
-    // Pick a random Ludo NPC texture if available, otherwise use default 'npc_ship'
+    // Use animated NPC ship spritesheet if available, else static Ludo, else procedural
+    const hasAnimNpc = scene.textures.exists('ludo_npc_ship_anim') && scene.anims.exists('anim_npc_ship');
     const ludoNpcKeys = ['ludo_npc_cargo', 'ludo_npc_fighter', 'ludo_npc_science'];
     const availableLudoNpcs = ludoNpcKeys.filter(k => scene.textures.exists(k));
-    const npcTextureKey = availableLudoNpcs.length > 0
-      ? availableLudoNpcs[Math.floor(this.random() * availableLudoNpcs.length)]
-      : 'npc_ship';
 
-    // Create NPC ship sprite — scale Ludo art (768px) to ~48px display
-    const npcSprite = scene.add.image(x, y, npcTextureKey)
-      .setDepth(12)
-      .setTint(0xccff44);  // yellow-green tint for distressed ship
-    if (availableLudoNpcs.length > 0) {
-      npcSprite.setDisplaySize(48, 48);  // 768px -> 48px display
+    let npcSprite;
+    if (hasAnimNpc) {
+      // Animated damage smoke NPC — best visual
+      npcSprite = scene.add.sprite(x, y, 'ludo_npc_ship_anim', 0)
+        .setDepth(12)
+        .setTint(0xccff44)
+        .setDisplaySize(48, 48);
+      npcSprite.play('anim_npc_ship');
+    } else if (availableLudoNpcs.length > 0) {
+      // Static Ludo NPC texture (random type)
+      const npcTextureKey = availableLudoNpcs[Math.floor(this.random() * availableLudoNpcs.length)];
+      npcSprite = scene.add.image(x, y, npcTextureKey)
+        .setDepth(12)
+        .setTint(0xccff44)
+        .setDisplaySize(48, 48);
     } else {
-      npcSprite.setScale(1.5);           // 32px * 1.5 = 48px display
+      // Procedural fallback
+      npcSprite = scene.add.image(x, y, 'npc_ship')
+        .setDepth(12)
+        .setTint(0xccff44)
+        .setScale(1.5);           // 32px * 1.5 = 48px display
     }
 
     // Random weapon type from pool

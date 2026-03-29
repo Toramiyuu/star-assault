@@ -137,13 +137,13 @@ export class DebrisManager {
       this.debris.splice(0, 1);
     }
 
-    // Create the fragment Image — scale to SPRITE_SIZE if using Ludo art (768px source)
+    // Create the fragment Image — scale Ludo art (768px source) to 16x16 display
     const useLudo = scene.textures.exists('ludo_debris_fragment');
     const fragment = scene.add.image(x, y, 'debris_fragment')
       .setDepth(15)  // below enemies (20), above background
       .setTint(ENEMY_TYPE_TINTS[enemyType] || DEFAULT_TINT)
       .setRotation(Math.random() * Math.PI * 2); // random initial rotation
-    if (useLudo) fragment.setDisplaySize(DEBRIS.SPRITE_SIZE, DEBRIS.SPRITE_SIZE);
+    if (useLudo) fragment.setDisplaySize(16, 16);
 
     // Store metadata for lifecycle management
     fragment.setData('enemyType', enemyType);

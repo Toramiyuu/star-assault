@@ -92,9 +92,12 @@ export class BeaconManager {
   static createTextures(scene) {
     const size = BEACON.SPRITE_SIZE;
 
-    // 24x24 beacon texture: use Ludo art if available, otherwise procedural
+    // Beacon base texture — prefer animated spritesheet > static Ludo > procedural
     if (!scene.textures.exists('beacon_base')) {
-      if (scene.textures.exists('ludo_beacon')) {
+      if (scene.textures.exists('ludo_beacon_anim')) {
+        // Animated spritesheet — flag for consumers to use add.sprite()
+        scene._beaconUseAnim = true;
+      } else if (scene.textures.exists('ludo_beacon')) {
         scene.textures.addImage(
           'beacon_base',
           scene.textures.get('ludo_beacon').source[0].image,
@@ -123,15 +126,22 @@ export class BeaconManager {
       }
     }
 
-    // 8x8 turret placeholder for territory turret markers
+    // Turret texture — use Ludo beacon_turret if available, otherwise procedural 8x8
     if (!scene.textures.exists('beacon_turret')) {
-      const g = scene.add.graphics();
-      g.fillStyle(0x44aacc, 1);
-      g.fillRect(1, 1, 6, 6);
-      g.fillStyle(0x88ddff, 1);
-      g.fillCircle(4, 4, 2);
-      g.generateTexture('beacon_turret', 8, 8);
-      g.destroy();
+      if (scene.textures.exists('ludo_beacon_turret')) {
+        scene.textures.addImage(
+          'beacon_turret',
+          scene.textures.get('ludo_beacon_turret').source[0].image,
+        );
+      } else {
+        const g = scene.add.graphics();
+        g.fillStyle(0x44aacc, 1);
+        g.fillRect(1, 1, 6, 6);
+        g.fillStyle(0x88ddff, 1);
+        g.fillCircle(4, 4, 2);
+        g.generateTexture('beacon_turret', 8, 8);
+        g.destroy();
+      }
     }
   }
 
@@ -248,11 +258,20 @@ export class BeaconManager {
       if (dx * dx + dy * dy < BEACON.MIN_SPACING * BEACON.MIN_SPACING) return;
     }
 
-    // Create beacon object — scale Ludo art (768px) to SPRITE_SIZE display
-    const beaconSprite = this.scene.add.image(px, py, 'beacon_base').setDepth(7);
-    const beaconTexW = beaconSprite.texture.source[0]?.width || BEACON.SPRITE_SIZE;
-    if (beaconTexW > BEACON.SPRITE_SIZE) {
+    // Create beacon sprite — use animated spritesheet when available
+    const useAnim = this.scene._beaconUseAnim && this.scene.anims.exists('anim_beacon');
+    const bSpriteKey = useAnim ? 'ludo_beacon_anim' : 'beacon_base';
+    const beaconSprite = useAnim
+      ? this.scene.add.sprite(px, py, bSpriteKey, 0).setDepth(7)
+      : this.scene.add.image(px, py, bSpriteKey).setDepth(7);
+    if (useAnim) {
       beaconSprite.setDisplaySize(BEACON.SPRITE_SIZE, BEACON.SPRITE_SIZE);
+      beaconSprite.play('anim_beacon');
+    } else {
+      const beaconTexW = beaconSprite.texture.source[0]?.width || BEACON.SPRITE_SIZE;
+      if (beaconTexW > BEACON.SPRITE_SIZE) {
+        beaconSprite.setDisplaySize(BEACON.SPRITE_SIZE, BEACON.SPRITE_SIZE);
+      }
     }
 
     const beacon = {

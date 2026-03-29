@@ -12,6 +12,34 @@ const SHRINE = {
   GLOW_RADIUS: 50,          // pulsing glow circle radius
   ICON_DEPTH: 12,           // above background, below gameplay objects
   GFX_DEPTH: 5,             // ground-level glow layer
+  SPRITE_SIZE: 48,          // display size for Ludo shrine sprites (768px source -> 48px)
+  ANIM_SPRITE_SIZE: 48,     // display size for animated shrine sprites
+};
+
+// ── Shrine type -> animation key mapping (animated spritesheets) ────────────
+// shrine_damage has no animation — uses static sprite only
+const SHRINE_ANIM_KEYS = {
+  HEAL: 'anim_shrine_heal',
+  SPEED: 'anim_shrine_speed',
+  MYSTERY: 'anim_shrine_mystery',
+  CURSED: 'anim_shrine_cursed',
+};
+
+// ── Shrine type -> Ludo static sprite key mapping ───────────────────────────
+const SHRINE_LUDO_KEYS = {
+  HEAL: 'ludo_shrine_heal',
+  DAMAGE: 'ludo_shrine_damage',
+  SPEED: 'ludo_shrine_speed',
+  MYSTERY: 'ludo_shrine_mystery',
+  CURSED: 'ludo_shrine_cursed',
+};
+
+// ── Shrine type -> animated spritesheet key mapping ─────────────────────────
+const SHRINE_ANIM_SHEET_KEYS = {
+  HEAL: 'ludo_shrine_heal_anim',
+  SPEED: 'ludo_shrine_speed_anim',
+  MYSTERY: 'ludo_shrine_mystery_anim',
+  CURSED: 'ludo_shrine_cursed_anim',
 };
 
 // ── Shrine type definitions ─────────────────────────────────────────────────
@@ -111,7 +139,7 @@ const SHRINE_TYPE_KEYS = Object.keys(SHRINE_TYPES);
  * HEAL, DAMAGE, SPEED, MYSTERY, CURSED.
  *
  * Activation: player walks within 80px, shrine activates instantly (one-time use).
- * Visual: procedural Graphics circle with colored glow + floating icon letter.
+ * Visual: animated Ludo sprites per type (or static sprite fallback).
  * Shown on minimap as colored dots (only in explored fog cells).
  */
 export class ShrineManager {
@@ -120,7 +148,7 @@ export class ShrineManager {
     this.random = random;
     this.shrines = [];
 
-    // World-space graphics for glow effects
+    // World-space graphics for glow VFX overlays (pulsing aura around sprites)
     this.gfx = scene.add.graphics();
     this.gfx.setDepth(SHRINE.GFX_DEPTH);
     this.gfx.setScrollFactor(1);
@@ -173,13 +201,14 @@ export class ShrineManager {
         activated: false,
         pulsePhase: this.random() * Math.PI * 2,
         _iconText: null,
+        _sprite: null,     // Ludo animated/static sprite (primary visual)
         _random: this.random, // pass random ref for MYSTERY type
       };
 
       this.shrines.push(shrine);
 
-      // Create floating icon letter at shrine position
-      this._createIconText(shrine);
+      // Create animated/static sprite as the primary visual
+      this._createShrineVisual(shrine);
     }
 
     DebugLogger.instance?.log('GAME', 'SHRINES_PLACED', {
@@ -189,7 +218,71 @@ export class ShrineManager {
   }
 
   /**
-   * Create the floating icon letter text for a shrine.
+   * Create the Ludo animated sprite for a shrine. Falls back to static sprite,
+   * then to floating icon text if no Ludo art is available.
+   *
+   * Priority: animated spritesheet > static Ludo image > icon text fallback.
+   */
+  _createShrineVisual(shrine) {
+    const scene = this.scene;
+    const animKey = SHRINE_ANIM_KEYS[shrine.type];
+    const sheetKey = SHRINE_ANIM_SHEET_KEYS[shrine.type];
+    const staticKey = SHRINE_LUDO_KEYS[shrine.type];
+
+    // Try animated spritesheet first (shrine_damage has none)
+    if (animKey && sheetKey && scene.textures.exists(sheetKey)) {
+      const sprite = scene.add.sprite(shrine.x, shrine.y, sheetKey, 0)
+        .setDepth(SHRINE.ICON_DEPTH)
+        .setDisplaySize(SHRINE.ANIM_SPRITE_SIZE, SHRINE.ANIM_SPRITE_SIZE)
+        .setScrollFactor(1);
+
+      if (scene.anims.exists(animKey)) {
+        sprite.play(animKey);
+      }
+
+      // Gentle float animation to match the old icon text behavior
+      scene.tweens.add({
+        targets: sprite,
+        y: shrine.y - 4,
+        duration: 1500,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+        delay: shrine.pulsePhase * 200,
+      });
+
+      shrine._sprite = sprite;
+      return;
+    }
+
+    // Fallback: static Ludo image (e.g. shrine_damage has no animation)
+    if (staticKey && scene.textures.exists(staticKey)) {
+      const sprite = scene.add.image(shrine.x, shrine.y, staticKey)
+        .setDepth(SHRINE.ICON_DEPTH)
+        .setDisplaySize(SHRINE.SPRITE_SIZE, SHRINE.SPRITE_SIZE)
+        .setScrollFactor(1);
+
+      // Gentle float animation
+      scene.tweens.add({
+        targets: sprite,
+        y: shrine.y - 4,
+        duration: 1500,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+        delay: shrine.pulsePhase * 200,
+      });
+
+      shrine._sprite = sprite;
+      return;
+    }
+
+    // Final fallback: procedural icon text
+    this._createIconText(shrine);
+  }
+
+  /**
+   * Create the floating icon letter text for a shrine (fallback only).
    * Shows the shrine type letter (H/D/S/?/!) in the type's color.
    */
   _createIconText(shrine) {
@@ -272,7 +365,16 @@ export class ShrineManager {
       depth: 20,
     });
 
-    // Grey out the icon text
+    // Grey out the sprite on activation — stop animation, tint grey, reduce alpha
+    if (shrine._sprite?.scene) {
+      if (shrine._sprite.anims) {
+        shrine._sprite.stop();
+      }
+      shrine._sprite.setTint(0x666666);
+      shrine._sprite.setAlpha(0.4);
+    }
+
+    // Grey out the icon text (fallback visuals)
     if (shrine._iconText?.scene) {
       shrine._iconText.setColor('#666666');
       shrine._iconText.setAlpha(0.5);
@@ -303,30 +405,40 @@ export class ShrineManager {
     }
   }
 
+  /**
+   * Draw VFX glow overlay for a shrine.
+   * When a Ludo sprite exists, only draw a subtle aura glow around it.
+   * When no sprite exists, draw the full procedural circle (legacy fallback).
+   */
   _drawShrine(shrine, time) {
     const { x, y, typeDef, activated, pulsePhase } = shrine;
 
     if (activated) {
-      // Dormant: small grey dot
-      this.gfx.fillStyle(0x444444, 0.3);
-      this.gfx.fillCircle(x, y, 15);
+      // Dormant: small grey dot (only visible if no sprite)
+      if (!shrine._sprite?.scene) {
+        this.gfx.fillStyle(0x444444, 0.3);
+        this.gfx.fillCircle(x, y, 15);
+      }
       return;
     }
 
-    // Pulsing glow effect
+    // Pulsing glow effect — subtle aura around the sprite
     const pulse = 0.5 + 0.5 * Math.sin(time * 0.004 + pulsePhase);
 
     // Outer glow ring — visible from distance
     this.gfx.fillStyle(typeDef.color, 0.06 + 0.04 * pulse);
     this.gfx.fillCircle(x, y, SHRINE.GLOW_RADIUS + 20 * pulse);
 
-    // Inner solid circle
-    this.gfx.fillStyle(typeDef.color, 0.25 + 0.1 * pulse);
-    this.gfx.fillCircle(x, y, 20);
+    // If no sprite exists, draw the full procedural fallback
+    if (!shrine._sprite?.scene) {
+      // Inner solid circle
+      this.gfx.fillStyle(typeDef.color, 0.25 + 0.1 * pulse);
+      this.gfx.fillCircle(x, y, 20);
 
-    // Center bright core
-    this.gfx.fillStyle(0xffffff, 0.4 + 0.2 * pulse);
-    this.gfx.fillCircle(x, y, 6);
+      // Center bright core
+      this.gfx.fillStyle(0xffffff, 0.4 + 0.2 * pulse);
+      this.gfx.fillCircle(x, y, 6);
+    }
   }
 
   // ── Public API for MinimapManager ──────────────────────────────────────
@@ -344,6 +456,11 @@ export class ShrineManager {
         shrine._iconText.destroy();
       }
       shrine._iconText = null;
+
+      if (shrine._sprite?.scene) {
+        shrine._sprite.destroy();
+      }
+      shrine._sprite = null;
     }
 
     if (this.gfx) {

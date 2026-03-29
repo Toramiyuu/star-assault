@@ -153,15 +153,29 @@ export class GravityWellManager {
       });
     }
 
-    // Place Ludo planet sprites at each well center (alternating planet_1/planet_2)
-    const hasLudoPlanet = this.scene.textures.exists('ludo_gravity_planet_1');
-    if (hasLudoPlanet) {
+    // Place animated Ludo planet sprites at each well center.
+    // Priority: animated spritesheet > static image fallback
+    const hasAnimPlanet = this.scene.textures.exists('ludo_gravity_planet_anim');
+    const hasStaticPlanet = this.scene.textures.exists('ludo_gravity_planet_1');
+    if (hasAnimPlanet) {
+      for (let i = 0; i < this.wells.length; i++) {
+        const well = this.wells[i];
+        const sprite = this.scene.add.sprite(well.x, well.y, 'ludo_gravity_planet_anim', 0)
+          .setDepth(GRAVITY_WELL.DEPTH - 1) // below distortion rings
+          .setDisplaySize(96, 96);           // spritesheet frame -> 96px display
+        if (this.scene.anims.exists('anim_gravity_planet')) {
+          sprite.play('anim_gravity_planet');
+        }
+        this._planetSprites.push(sprite);
+      }
+    } else if (hasStaticPlanet) {
+      // Fallback: alternating static planet_1/planet_2 images
       for (let i = 0; i < this.wells.length; i++) {
         const well = this.wells[i];
         const key = (i % 2 === 0) ? 'ludo_gravity_planet_1' : 'ludo_gravity_planet_2';
         const sprite = this.scene.add.image(well.x, well.y, key)
-          .setDepth(GRAVITY_WELL.DEPTH - 1) // below distortion rings
-          .setDisplaySize(96, 96);           // 768px -> 96px display size
+          .setDepth(GRAVITY_WELL.DEPTH - 1)
+          .setDisplaySize(96, 96);
         this._planetSprites.push(sprite);
       }
     }
