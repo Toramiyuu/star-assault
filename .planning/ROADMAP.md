@@ -323,7 +323,10 @@ Plans:
   3. Exiting a slingshot launches the player at 2x normal speed in the tangent direction, with speed decaying back to normal over 2 seconds — the momentum feels powerful and earned
   4. Flying within 80px (collision radius) deals damage to the player — the mechanic has clear risk/reward that rewards skillful approach angles
   5. Each successful slingshot is logged to DebugLogger with entry speed, exit speed, damage dealt during, and duration
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 32-01-PLAN.md -- GravityWellManager + placement + visuals + detection zones + minimap (GRAV-01, GRAV-02, GRAV-05, PERF-01, PERF-03)
+- [ ] 32-02-PLAN.md -- Slingshot mechanic: invuln + 3x damage + particle trail + 2x exit boost + FPS verification (GRAV-03, GRAV-04, PERF-01, PERF-02, PERF-03)
 
 ### Phase 33: Ship Debris Crafting
 **Goal**: Every enemy kill has a chance to drop a typed debris fragment; collecting enough fragments of the same type auto-assembles a temporary drone companion that orbits the player and fires the defeated enemy's weapon
@@ -441,7 +444,7 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 29. Minimap + Boss Arena | v2.1 | 2/2 | Complete | 2026-03-28 |
 | 30. Final Polish + Performance | v2.1 | 3/3 | Complete | 2026-03-28 |
 | 31. Environmental Hazards | 2/2 | Complete    | 2026-03-29 | - |
-| 32. Gravitational Slingshot | v3.0 | 0/? | Not started | - |
+| 32. Gravitational Slingshot | v3.0 | 0/2 | Planned | - |
 | 33. Ship Debris Crafting | v3.0 | 0/? | Not started | - |
 | 34. Shield Surfing | v3.0 | 0/? | Not started | - |
 | 35. Distress Signal / Escorts | v3.0 | 0/? | Not started | - |
