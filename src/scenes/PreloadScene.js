@@ -91,6 +91,13 @@ export class PreloadScene extends Scene {
     this.load.image('ludo_time_dome', 'assets/ludo/time_dome.webp');
     // Ambient
     this.load.image('ludo_nebula', 'assets/ludo/nebula_cloud.webp');
+    // Parallax backgrounds (tileable layers + large placed nebulae)
+    this.load.image('ludo_bg_far', 'assets/ludo/bg_far_starfield.webp');
+    this.load.image('ludo_bg_mid', 'assets/ludo/bg_mid_nebula.webp');
+    this.load.image('ludo_bg_near', 'assets/ludo/bg_near_dust.webp');
+    this.load.image('ludo_bg_nebula_1', 'assets/ludo/bg_nebula_large_1.webp');
+    this.load.image('ludo_bg_nebula_2', 'assets/ludo/bg_nebula_large_2.webp');
+    this.load.image('ludo_bg_nebula_3', 'assets/ludo/bg_nebula_large_3.webp');
 
     // Ludo animated spritesheets (4x4 grids = 16 frames each)
     // Frame dimensions derived from actual image sizes (image_px / 4 = frame_px)
@@ -532,6 +539,12 @@ export class PreloadScene extends Scene {
     this.load.image('gui_inv_hex',     GUI_BASE + 'Shop/Table_01.png');         // 421x171 hex slot
     this.load.image('gui_portrait_frame', GUI_BASE + 'Ship_Shop/Table_01.png'); // portrait border for dialogue
     this.load.image('gui_dialogue_window', GUI_BASE + 'Accept/Window.png');     // 940x780 dialogue box bg
+    // Craftpix 2D planet scene layers (1080x1920 portrait — dramatic background features)
+    const BG2D_BASE = CP_BASE + 'Space-shooter-2d-game-backgrounds/PNG/';
+    for (let i = 1; i <= 4; i++) {
+      const id = String(i).padStart(2, '0');
+      this.load.image(`cp_bg_planets_${i}`, BG2D_BASE + `Space_BG_${id}/Layers/Planets.png`);
+    }
     // === END CRAFTPIX BACKGROUND SYSTEM ===
 
     for (let i = 1; i <= 6; i++) {

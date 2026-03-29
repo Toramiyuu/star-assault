@@ -222,6 +222,8 @@ export class ShrineManager {
    * then to floating icon text if no Ludo art is available.
    *
    * Priority: animated spritesheet > static Ludo image > icon text fallback.
+   * Also places a craftpix crystal decorative base beneath the shrine sprite
+   * when available (heal=crystal_1, damage=crystal_2, speed=crystal_3).
    */
   _createShrineVisual(shrine) {
     const scene = this.scene;
@@ -252,6 +254,7 @@ export class ShrineManager {
       });
 
       shrine._sprite = sprite;
+      this._addCrystalBase(shrine);
       return;
     }
 
@@ -274,11 +277,33 @@ export class ShrineManager {
       });
 
       shrine._sprite = sprite;
+      this._addCrystalBase(shrine);
       return;
     }
 
     // Final fallback: procedural icon text
     this._createIconText(shrine);
+  }
+
+  /**
+   * Place a small craftpix crystal sprite beneath the shrine as a decorative
+   * base. Maps shrine type to crystal variant:
+   *   HEAL -> cp_crystal_1, DAMAGE -> cp_crystal_2, SPEED -> cp_crystal_3
+   *   MYSTERY/CURSED -> cp_crystal_1 (default)
+   */
+  _addCrystalBase(shrine) {
+    const crystalMap = { HEAL: 1, DAMAGE: 2, SPEED: 3, MYSTERY: 1, CURSED: 1 };
+    const crystalKey = `cp_crystal_${crystalMap[shrine.type] || 1}`;
+
+    if (!this.scene.textures.exists(crystalKey)) return;
+
+    const crystal = this.scene.add.image(shrine.x, shrine.y + 10, crystalKey)
+      .setDepth(SHRINE.ICON_DEPTH - 1) // one layer below the shrine sprite
+      .setAlpha(0.4)
+      .setScale(0.15)
+      .setScrollFactor(1);
+
+    shrine._crystalBase = crystal;
   }
 
   /**
@@ -374,6 +399,12 @@ export class ShrineManager {
       shrine._sprite.setAlpha(0.4);
     }
 
+    // Grey out the crystal base on activation
+    if (shrine._crystalBase?.scene) {
+      shrine._crystalBase.setTint(0x666666);
+      shrine._crystalBase.setAlpha(0.2);
+    }
+
     // Grey out the icon text (fallback visuals)
     if (shrine._iconText?.scene) {
       shrine._iconText.setColor('#666666');
@@ -462,6 +493,11 @@ export class ShrineManager {
         shrine._sprite.destroy();
       }
       shrine._sprite = null;
+
+      if (shrine._crystalBase?.scene) {
+        shrine._crystalBase.destroy();
+      }
+      shrine._crystalBase = null;
     }
 
     if (this.gfx) {

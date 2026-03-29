@@ -13,15 +13,29 @@ const PARALLAX = { FAR: 0.05, MID: 0.2, NEAR: 0.5 };
  */
 const DEPTHS = { FAR: -4, MID: -3, NEAR: -2 };
 
-/** Texture size — power-of-two for WebGL GL_REPEAT compatibility. */
+/** Procedural fallback texture size — power-of-two for WebGL GL_REPEAT. */
 const TEX_SIZE = 512;
 
 /**
- * ParallaxBackground — 3-layer procedural starfield that scrolls via
- * camera position. Replaces the old portrait-only ScrollingBackground.
+ * Large nebula placement config — scattered across the 19200x10800 world
+ * as dramatic background features between the far and mid tile layers.
+ */
+const NEBULA_PLACEMENT = {
+  COUNT: 7,           // 6-8 large nebulae across the world
+  SCALE_MIN: 3.0,     // minimum scale multiplier on 768px source
+  SCALE_MAX: 5.0,     // maximum scale → up to ~3840px display size
+  ALPHA_MIN: 0.3,
+  ALPHA_MAX: 0.5,
+  DEPTH: -3.5,        // between far (-4) and mid (-3) layers
+  SCROLL_FACTOR: 0.1, // slow parallax — they're distant
+};
+
+/**
+ * ParallaxBackground — 3-layer space background using Ludo-generated art
+ * (tileable starfield, nebula, and dust layers) with procedural fallback.
  *
- * Each layer uses a TileSprite pinned to the viewport (scrollFactor 0)
- * with tilePositionX/Y driven by camera.scrollX/Y * parallax multiplier.
+ * Additionally places large nebula images as world-space objects for
+ * dramatic visual depth, plus ambient debris, ships, and shooting stars.
  */
 export class ParallaxBackground {
   /**
@@ -30,30 +44,27 @@ export class ParallaxBackground {
   constructor(scene) {
     this._scene = scene;
 
-    // Generate procedural star textures onto canvas textures
-    this._generateTextures(scene);
+    // Detect whether Ludo background textures are available
+    this._useLudoBg = scene.textures.exists('ludo_bg_far');
+
+    // Generate procedural textures only if Ludo art is missing (fallback)
+    if (!this._useLudoBg) {
+      this._generateTextures(scene);
+    }
 
     // Create three viewport-sized TileSprites, pinned to camera
-    const cx = GAME.WIDTH / 2;
-    const cy = GAME.HEIGHT / 2;
+    this._createTileLayers(scene);
 
-    this._far = scene.add.tileSprite(cx, cy, GAME.WIDTH, GAME.HEIGHT, 'stars_far')
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(DEPTHS.FAR);
+    // Large nebula sprites scattered across the world
+    this._spawnNebulae(scene);
 
-    this._mid = scene.add.tileSprite(cx, cy, GAME.WIDTH, GAME.HEIGHT, 'stars_mid')
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(DEPTHS.MID);
+    // Craftpix 2D planet scenes — dramatic full-image background features
+    this._spawnPlanetScenes(scene);
 
-    this._near = scene.add.tileSprite(cx, cy, GAME.WIDTH, GAME.HEIGHT, 'stars_near')
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(DEPTHS.NEAR);
+    // Craftpix floating meteors — mid-layer decorative rocks
+    this._spawnFloatingMeteors(scene);
 
     // Ambient drifting sprites — non-interactive, purely visual atmosphere
-    this._spawnNebulae(scene);
     this._spawnDebris(scene);
 
     // Ambient world movement — neutral formation ships and shooting stars
@@ -63,11 +74,54 @@ export class ParallaxBackground {
     this._shootingStarTimer = 0;
   }
 
-  // ── Texture generation (private) ─────────────────────────────────────────
+  // ── Tile layer creation ──────────────────────────────────────────────────
+
+  /**
+   * Create the 3 TileSprite layers. Uses Ludo art if available, otherwise
+   * falls back to procedural canvas textures ('stars_far/mid/near').
+   *
+   * Mid layer is semi-transparent so the far starfield shows through.
+   * Near layer is low alpha so stars and nebulae layer nicely together.
+   */
+  _createTileLayers(scene) {
+    const cx = GAME.WIDTH / 2;
+    const cy = GAME.HEIGHT / 2;
+
+    // Texture keys — Ludo art or procedural fallback
+    const farKey = this._useLudoBg ? 'ludo_bg_far' : 'stars_far';
+    const midKey = this._useLudoBg ? 'ludo_bg_mid' : 'stars_mid';
+    const nearKey = this._useLudoBg ? 'ludo_bg_near' : 'stars_near';
+
+    this._far = scene.add.tileSprite(cx, cy, GAME.WIDTH, GAME.HEIGHT, farKey)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTHS.FAR);
+
+    this._mid = scene.add.tileSprite(cx, cy, GAME.WIDTH, GAME.HEIGHT, midKey)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTHS.MID);
+
+    this._near = scene.add.tileSprite(cx, cy, GAME.WIDTH, GAME.HEIGHT, nearKey)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTHS.NEAR);
+
+    // When using Ludo art, apply transparency so layers composite nicely:
+    // - Far layer: fully opaque (base starfield)
+    // - Mid layer: semi-transparent so far layer shows through
+    // - Near layer: low alpha so underlying nebulae and stars are visible
+    if (this._useLudoBg) {
+      this._mid.setAlpha(0.5);
+      this._near.setAlpha(0.35);
+    }
+  }
+
+  // ── Texture generation (procedural fallback) ─────────────────────────────
 
   /**
    * Generate three 512x512 procedural canvas textures: far, mid, near.
-   * Each is drawn with Canvas 2D API, then refreshed for WebGL upload.
+   * Only called when Ludo background art is not available.
    */
   _generateTextures(scene) {
     this._generateFarLayer(scene);
@@ -83,18 +137,16 @@ export class ParallaxBackground {
     const tex = scene.textures.createCanvas('stars_far', TEX_SIZE, TEX_SIZE);
     const ctx = tex.getContext();
 
-    // Dark background
     ctx.fillStyle = '#000011';
     ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
 
-    // 80-120 tiny dim stars
     const count = 80 + Math.floor(Math.random() * 41);
     for (let i = 0; i < count; i++) {
       const x = Math.random() * TEX_SIZE;
       const y = Math.random() * TEX_SIZE;
-      const radius = 0.5 + Math.random() * 1.0;          // 0.5–1.5px
-      const alpha = 0.3 + Math.random() * 0.2;            // 0.3–0.5
-      const brightness = 200 + Math.floor(Math.random() * 56); // 200–255
+      const radius = 0.5 + Math.random() * 1.0;
+      const alpha = 0.3 + Math.random() * 0.2;
+      const brightness = 200 + Math.floor(Math.random() * 56);
 
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -102,7 +154,6 @@ export class ParallaxBackground {
       ctx.fill();
     }
 
-    // CRITICAL: refresh uploads canvas pixels to WebGL — blank texture without this
     tex.refresh();
   }
 
@@ -113,22 +164,20 @@ export class ParallaxBackground {
     const tex = scene.textures.createCanvas('stars_mid', TEX_SIZE, TEX_SIZE);
     const ctx = tex.getContext();
 
-    // Same dark background (transparent edges would break tiling)
     ctx.fillStyle = '#000011';
     ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
 
-    // Color palette for mid-layer stars
     const colors = [
-      'rgba(150,180,255,0.6)',  // pale blue
-      'rgba(255,240,200,0.6)',  // warm white
-      'rgba(255,255,180,0.5)',  // pale yellow
+      'rgba(150,180,255,0.6)',
+      'rgba(255,240,200,0.6)',
+      'rgba(255,255,180,0.5)',
     ];
 
     const count = 40 + Math.floor(Math.random() * 21);
     for (let i = 0; i < count; i++) {
       const x = Math.random() * TEX_SIZE;
       const y = Math.random() * TEX_SIZE;
-      const radius = 1 + Math.random() * 2;               // 1–3px
+      const radius = 1 + Math.random() * 2;
       const color = colors[Math.floor(Math.random() * colors.length)];
 
       ctx.beginPath();
@@ -142,7 +191,6 @@ export class ParallaxBackground {
 
   /**
    * Near layer: 15-25 bright stars plus 2-3 faint nebula patches.
-   * Nebula uses radial gradients for a soft glow effect.
    */
   _generateNearLayer(scene) {
     const tex = scene.textures.createCanvas('stars_near', TEX_SIZE, TEX_SIZE);
@@ -151,13 +199,12 @@ export class ParallaxBackground {
     ctx.fillStyle = '#000011';
     ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
 
-    // 15-25 bright stars
     const starCount = 15 + Math.floor(Math.random() * 11);
     for (let i = 0; i < starCount; i++) {
       const x = Math.random() * TEX_SIZE;
       const y = Math.random() * TEX_SIZE;
-      const radius = 2 + Math.random() * 2;               // 2–4px
-      const alpha = 0.7 + Math.random() * 0.2;            // 0.7–0.9
+      const radius = 2 + Math.random() * 2;
+      const alpha = 0.7 + Math.random() * 0.2;
 
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -165,23 +212,22 @@ export class ParallaxBackground {
       ctx.fill();
     }
 
-    // 2-3 faint nebula patches using radial gradients
     const nebulaCount = 2 + Math.floor(Math.random() * 2);
     const nebulaColors = [
-      { r: 120, g: 80, b: 200 },   // purple
-      { r: 80, g: 120, b: 220 },   // blue
-      { r: 140, g: 60, b: 180 },   // deep purple
+      { r: 120, g: 80, b: 200 },
+      { r: 80, g: 120, b: 220 },
+      { r: 140, g: 60, b: 180 },
     ];
 
     for (let i = 0; i < nebulaCount; i++) {
       const nx = Math.random() * TEX_SIZE;
       const ny = Math.random() * TEX_SIZE;
-      const nRadius = 40 + Math.random() * 20;            // 40–60px
+      const nRadius = 40 + Math.random() * 20;
       const { r, g, b } = nebulaColors[i % nebulaColors.length];
 
       const grad = ctx.createRadialGradient(nx, ny, 0, nx, ny, nRadius);
-      grad.addColorStop(0, `rgba(${r},${g},${b},0.07)`);  // center: very low alpha
-      grad.addColorStop(1, `rgba(${r},${g},${b},0)`);     // edge: fully transparent
+      grad.addColorStop(0, `rgba(${r},${g},${b},0.07)`);
+      grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
 
       ctx.beginPath();
       ctx.arc(nx, ny, nRadius, 0, Math.PI * 2);
@@ -195,28 +241,76 @@ export class ParallaxBackground {
   // ── Ambient sprite spawning (private) ─────────────────────────────────────
 
   /**
-   * Spawn 5 semi-transparent nebula sprites scattered across the world.
-   * Placed at the far parallax depth with additive blending for a luminous look.
-   * Each stores drift velocity and rotation speed as custom data.
+   * Spawn large nebula images scattered across the world as dramatic
+   * background features. Uses ludo_bg_nebula_1/2/3 if available, otherwise
+   * falls back to the smaller ludo_nebula or procedural nebula_ambient.
+   *
+   * Placed between far and mid tile layers with slow parallax and
+   * NORMAL blend mode (these are solid painted nebulae, not glow effects).
    */
   _spawnNebulae(scene) {
     /** @type {Phaser.GameObjects.Image[]} */
     this._nebulae = [];
 
-    // Use Ludo nebula art if available (768px), otherwise procedural (128px)
+    // Check for large Ludo nebula backgrounds
+    const largeNebulaKeys = ['ludo_bg_nebula_1', 'ludo_bg_nebula_2', 'ludo_bg_nebula_3']
+      .filter(key => scene.textures.exists(key));
+
+    if (largeNebulaKeys.length > 0) {
+      // Use large Ludo nebula art — scattered as world-space features
+      this._spawnLargeNebulae(scene, largeNebulaKeys);
+    } else {
+      // Fallback: use small nebula textures (ludo_nebula or procedural)
+      this._spawnFallbackNebulae(scene);
+    }
+  }
+
+  /**
+   * Place 6-8 large nebula images across the world. Randomly picks from
+   * the 3 variants, applies random rotation for variety, and uses NORMAL
+   * blend mode since these are solid painted nebulae.
+   */
+  _spawnLargeNebulae(scene, nebulaKeys) {
+    const { COUNT, SCALE_MIN, SCALE_MAX, ALPHA_MIN, ALPHA_MAX, DEPTH, SCROLL_FACTOR } = NEBULA_PLACEMENT;
+
+    for (let i = 0; i < COUNT; i++) {
+      const key = nebulaKeys[i % nebulaKeys.length];
+      const nx = Math.random() * WORLD.WIDTH;
+      const ny = Math.random() * WORLD.HEIGHT;
+      const scale = SCALE_MIN + Math.random() * (SCALE_MAX - SCALE_MIN);
+      const alpha = ALPHA_MIN + Math.random() * (ALPHA_MAX - ALPHA_MIN);
+
+      const nebula = scene.add.image(nx, ny, key)
+        .setDepth(DEPTH)
+        .setAlpha(alpha)
+        .setScale(scale)
+        .setScrollFactor(SCROLL_FACTOR)
+        .setBlendMode(Phaser.BlendModes.NORMAL)
+        .setRotation(Math.random() * Math.PI * 2); // random rotation for variety
+
+      // Slow drift velocity (px/sec) — cosmetic only
+      nebula.setData('driftX', (Math.random() - 0.5) * 2);
+      nebula.setData('driftY', (Math.random() - 0.5) * 1.5);
+      nebula.setData('rotSpeed', (Math.random() - 0.5) * 0.0003);
+      this._nebulae.push(nebula);
+    }
+  }
+
+  /**
+   * Fallback nebula spawning — uses ludo_nebula (768px cloud) or
+   * procedural nebula_ambient (128px) when large nebula art is unavailable.
+   */
+  _spawnFallbackNebulae(scene) {
     const nebulaKey = scene.textures.exists('ludo_nebula') ? 'ludo_nebula' : 'nebula_ambient';
-    // Adjust base scale: ludo_nebula is ~768px, nebula_ambient is 128px.
-    // Target display range is 512–1152px, so for 768px source use smaller scale.
     const isLudoNebula = (nebulaKey === 'ludo_nebula');
 
-    const NEBULA_COUNT = 15;  // increased for denser atmosphere between encounters
+    const NEBULA_COUNT = 15;
     for (let i = 0; i < NEBULA_COUNT; i++) {
       const nx = Math.random() * WORLD.WIDTH;
       const ny = Math.random() * WORLD.HEIGHT;
       const baseScale = isLudoNebula
-        ? (0.7 + Math.random() * 0.8)   // 768px * 0.7–1.5 = 538–1152px display
-        : (4 + Math.random() * 5);       // 128px * 4–9 = 512–1152px display
-      // Alternate between additive (glowing) and normal (solid color cloud) blend
+        ? (0.7 + Math.random() * 0.8)
+        : (4 + Math.random() * 5);
       const useAdditive = i % 3 === 0;
       const nebula = scene.add.image(nx, ny, nebulaKey)
         .setDepth(DEPTHS.FAR + 0.5)
@@ -226,36 +320,126 @@ export class ParallaxBackground {
         .setBlendMode(useAdditive ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
         .setTint(useAdditive ? 0xffffff : [0x4422aa, 0x224488, 0x882244, 0x226644][i % 4]);
 
-      // Slow drift velocity (px/sec) — cosmetic only
-      nebula.setData('driftX', (Math.random() - 0.5) * 4);   // -2 to +2
-      nebula.setData('driftY', (Math.random() - 0.5) * 3);   // -1.5 to +1.5
-      nebula.setData('rotSpeed', (Math.random() - 0.5) * 0.0005); // very slow spin
+      nebula.setData('driftX', (Math.random() - 0.5) * 4);
+      nebula.setData('driftY', (Math.random() - 0.5) * 3);
+      nebula.setData('rotSpeed', (Math.random() - 0.5) * 0.0005);
       this._nebulae.push(nebula);
     }
   }
 
+  // ── Craftpix planet scenes (background decoration) ────────────────────────
+
   /**
-   * Spawn 12 small debris pieces scattered across the world at mid parallax depth.
+   * Place 3-4 of the craftpix 2D planet scene images (1080x1920) across the
+   * world as dramatic background features. These are full-scene illustrations
+   * with multiple planets, placed at low alpha between far and large nebulae.
+   */
+  _spawnPlanetScenes(scene) {
+    /** @type {Phaser.GameObjects.Image[]} */
+    this._planetScenes = [];
+
+    // Gather available planet scene keys (cp_bg_planets_1 through cp_bg_planets_4)
+    const planetKeys = [];
+    for (let i = 1; i <= 4; i++) {
+      const key = `cp_bg_planets_${i}`;
+      if (scene.textures.exists(key)) planetKeys.push(key);
+    }
+    if (planetKeys.length === 0) return;
+
+    const PLANET_COUNT = 3 + Math.floor(Math.random() * 2); // 3-4 scenes
+    const DEPTH = -3.8;         // between far (-4) and large nebulae (-3.5)
+    const SCROLL_FACTOR = 0.08; // very slow parallax — they're distant
+    const ALPHA_MIN = 0.25;
+    const ALPHA_MAX = 0.4;
+    const SCALE_MIN = 1.0;
+    const SCALE_MAX = 1.5;
+
+    for (let i = 0; i < PLANET_COUNT; i++) {
+      const key = planetKeys[i % planetKeys.length];
+      const px = Math.random() * WORLD.WIDTH;
+      const py = Math.random() * WORLD.HEIGHT;
+      const scale = SCALE_MIN + Math.random() * (SCALE_MAX - SCALE_MIN);
+      const alpha = ALPHA_MIN + Math.random() * (ALPHA_MAX - ALPHA_MIN);
+
+      const planet = scene.add.image(px, py, key)
+        .setDepth(DEPTH)
+        .setAlpha(alpha)
+        .setScale(scale)
+        .setScrollFactor(SCROLL_FACTOR)
+        .setBlendMode(Phaser.BlendModes.NORMAL);
+
+      this._planetScenes.push(planet);
+    }
+  }
+
+  // ── Craftpix floating meteors (mid-layer decoration) ─────────────────────
+
+  /**
+   * Place 15-20 craftpix meteor sprites floating in the world at mid-depth.
+   * Random variants from cp_meteor_1 through cp_meteor_10, with slow
+   * rotation drift updated each frame.
+   */
+  _spawnFloatingMeteors(scene) {
+    /** @type {Phaser.GameObjects.Image[]} */
+    this._floatingMeteors = [];
+
+    // Gather available meteor keys
+    const meteorKeys = [];
+    for (let i = 1; i <= 10; i++) {
+      const key = `cp_meteor_${i}`;
+      if (scene.textures.exists(key)) meteorKeys.push(key);
+    }
+    if (meteorKeys.length === 0) return;
+
+    const METEOR_COUNT = 15 + Math.floor(Math.random() * 6); // 15-20
+    const DEPTH = -2.5;         // between mid (-3) and near (-2)
+    const SCROLL_FACTOR = 0.3;  // mid-speed parallax
+    const ALPHA_MIN = 0.3;
+    const ALPHA_MAX = 0.5;
+    const SCALE_MIN = 0.15;
+    const SCALE_MAX = 0.4;
+
+    for (let i = 0; i < METEOR_COUNT; i++) {
+      const key = meteorKeys[Math.floor(Math.random() * meteorKeys.length)];
+      const mx = Math.random() * WORLD.WIDTH;
+      const my = Math.random() * WORLD.HEIGHT;
+      const scale = SCALE_MIN + Math.random() * (SCALE_MAX - SCALE_MIN);
+      const alpha = ALPHA_MIN + Math.random() * (ALPHA_MAX - ALPHA_MIN);
+
+      const meteor = scene.add.image(mx, my, key)
+        .setDepth(DEPTH)
+        .setAlpha(alpha)
+        .setScale(scale)
+        .setScrollFactor(SCROLL_FACTOR)
+        .setRotation(Math.random() * Math.PI * 2);
+
+      // Slow rotation drift (radians per frame update)
+      meteor.setData('rotSpeed', (Math.random() - 0.5) * 0.001);
+      this._floatingMeteors.push(meteor);
+    }
+  }
+
+  /**
+   * Spawn 35 small debris pieces scattered across the world at mid parallax depth.
    * Slightly faster drift than nebulae to reinforce depth layering.
    */
   _spawnDebris(scene) {
     /** @type {Phaser.GameObjects.Image[]} */
     this._debris = [];
 
-    const DEBRIS_COUNT = 35;   // increased to fill space between encounters
+    const DEBRIS_COUNT = 35;
     for (let i = 0; i < DEBRIS_COUNT; i++) {
       const dx = Math.random() * WORLD.WIDTH;
       const dy = Math.random() * WORLD.HEIGHT;
       const piece = scene.add.image(dx, dy, 'debris_ambient')
         .setDepth(DEPTHS.MID + 0.5)
-        .setAlpha(0.25 + Math.random() * 0.2)    // 0.25–0.45 alpha — more visible
-        .setScale(1.5 + Math.random() * 2.0)     // bigger pieces
+        .setAlpha(0.25 + Math.random() * 0.2)
+        .setScale(1.5 + Math.random() * 2.0)
         .setRotation(Math.random() * Math.PI * 2)
-        .setScrollFactor(PARALLAX.MID);           // Move at mid parallax rate
+        .setScrollFactor(PARALLAX.MID);
 
-      // Slightly faster drift than nebulae (px/sec)
-      piece.setData('driftX', (Math.random() - 0.5) * 8);    // -4 to +4
-      piece.setData('driftY', (Math.random() - 0.5) * 6);    // -3 to +3
+      piece.setData('driftX', (Math.random() - 0.5) * 8);
+      piece.setData('driftY', (Math.random() - 0.5) * 6);
       piece.setData('rotSpeed', (Math.random() - 0.5) * 0.002);
       this._debris.push(piece);
     }
@@ -273,29 +457,25 @@ export class ParallaxBackground {
     /** @type {Phaser.GameObjects.Image[]} */
     this._ambientShips = [];
 
-    // Use CraftPix enemy sprites for neutral ships
     const shipKeys = ['cp_ufo_ship_01', 'cp_ufo_ship_02'];
-    const SHIP_COUNT = 3 + Math.floor(Math.random() * 3); // 3-5 ships
+    const SHIP_COUNT = 3 + Math.floor(Math.random() * 3);
 
     for (let i = 0; i < SHIP_COUNT; i++) {
       const key = shipKeys[Math.floor(Math.random() * shipKeys.length)];
-      // Only use if the texture is loaded
       if (!scene.textures.exists(key)) continue;
 
       const sx = Math.random() * WORLD.WIDTH;
       const sy = Math.random() * WORLD.HEIGHT;
-
-      // Random direction angle for straight-line flight
       const angle = Math.random() * Math.PI * 2;
-      const speed = 15 + Math.random() * 25; // 15-40 px/s — very slow, ambient
+      const speed = 15 + Math.random() * 25;
 
       const ship = scene.add.image(sx, sy, key)
-        .setDepth(DEPTHS.MID + 0.8)   // slightly above mid debris
-        .setAlpha(0.15)                // ghostly/distant
-        .setScale(0.04 + Math.random() * 0.02) // small, background scale
+        .setDepth(DEPTHS.MID + 0.8)
+        .setAlpha(0.15)
+        .setScale(0.04 + Math.random() * 0.02)
         .setScrollFactor(PARALLAX.MID)
-        .setTint(0x4488ff)             // blue neutral tint
-        .setRotation(angle + Math.PI / 2); // face movement direction
+        .setTint(0x4488ff)
+        .setRotation(angle + Math.PI / 2);
 
       ship.setData('driftAngle', angle);
       ship.setData('driftSpeed', speed);
@@ -330,7 +510,6 @@ export class ParallaxBackground {
       neb.x += neb.getData('driftX') * dt;
       neb.y += neb.getData('driftY') * dt;
       neb.rotation += neb.getData('rotSpeed');
-      // Wrap around world bounds to prevent drift-away
       if (neb.x < -200) neb.x = WORLD.WIDTH + 200;
       if (neb.x > WORLD.WIDTH + 200) neb.x = -200;
       if (neb.y < -200) neb.y = WORLD.HEIGHT + 200;
@@ -348,6 +527,13 @@ export class ParallaxBackground {
       if (deb.y > WORLD.HEIGHT + 100) deb.y = -100;
     }
 
+    // Floating meteors: slow rotation drift (no positional movement)
+    if (this._floatingMeteors) {
+      for (const met of this._floatingMeteors) {
+        met.rotation += met.getData('rotSpeed');
+      }
+    }
+
     // Ambient ships: straight-line flight with world-edge wrapping
     if (this._ambientShips) {
       for (const ship of this._ambientShips) {
@@ -356,7 +542,6 @@ export class ParallaxBackground {
         ship.x += Math.cos(angle) * speed * dt;
         ship.y += Math.sin(angle) * speed * dt;
 
-        // Wrap around world bounds when exiting
         if (ship.x < -200) ship.x = WORLD.WIDTH + 200;
         if (ship.x > WORLD.WIDTH + 200) ship.x = -200;
         if (ship.y < -200) ship.y = WORLD.HEIGHT + 200;
@@ -375,29 +560,24 @@ export class ParallaxBackground {
    * at 2000px/s at a random angle. Lasts 0.5s then fades. "Living sky" feel.
    */
   _updateShootingStars(dt) {
-    // Accumulate time for next spawn
-    this._shootingStarTimer += dt * 1000; // convert to ms
+    this._shootingStarTimer += dt * 1000;
 
     if (this._shootingStarTimer >= this._nextShootingStarTime) {
       this._shootingStarTimer = 0;
-      this._nextShootingStarTime = 10000 + Math.random() * 10000; // 10-20s
+      this._nextShootingStarTime = 10000 + Math.random() * 10000;
       this._spawnShootingStar();
     }
 
-    // Update active shooting stars
     for (let i = this._shootingStars.length - 1; i >= 0; i--) {
       const star = this._shootingStars[i];
       star.age += dt;
 
-      // Move at high speed
       star.gfx.x += star.vx * dt;
       star.gfx.y += star.vy * dt;
 
-      // Fade out over 0.5s lifetime
       const alpha = Math.max(0, 1 - star.age / 0.5);
       star.gfx.setAlpha(alpha * 0.8);
 
-      // Remove when expired
       if (star.age >= 0.5) {
         star.gfx.destroy();
         this._shootingStars.splice(i, 1);
@@ -413,28 +593,22 @@ export class ParallaxBackground {
     const cam = this._scene.cameras.main;
     const wv = cam.worldView;
 
-    // Spawn near the current viewport for visibility
     const sx = wv.x + Math.random() * wv.width;
-    const sy = wv.y + Math.random() * wv.height * 0.5; // upper half of screen
+    const sy = wv.y + Math.random() * wv.height * 0.5;
 
-    // Random angle (mostly diagonal, like a real meteor)
-    const angle = (Math.PI / 6) + Math.random() * (Math.PI / 3); // 30-90 degrees
-    const speed = 2000; // 2000 px/s
+    const angle = (Math.PI / 6) + Math.random() * (Math.PI / 3);
+    const speed = 2000;
 
-    // Create a bright streak using Graphics
     const gfx = this._scene.add.graphics();
     gfx.setDepth(DEPTHS.NEAR + 0.5);
-    gfx.setScrollFactor(1); // world-space
+    gfx.setScrollFactor(1);
 
-    // Draw a bright line with glow
-    const len = 40 + Math.random() * 30; // 40-70px trail length
+    const len = 40 + Math.random() * 30;
     const dx = -Math.cos(angle) * len;
     const dy = -Math.sin(angle) * len;
 
-    // Bright core
     gfx.lineStyle(2, 0xffffff, 1.0);
     gfx.lineBetween(0, 0, dx, dy);
-    // Outer glow
     gfx.lineStyle(4, 0xaaccff, 0.4);
     gfx.lineBetween(0, 0, dx * 0.7, dy * 0.7);
 
@@ -450,7 +624,7 @@ export class ParallaxBackground {
 
   // ── Compatibility stubs ──────────────────────────────────────────────────
   // WaveManager calls this.scene.bg?.setTheme?.(areaKey) at lines 198/322.
-  // ParallaxBackground uses procedural textures — no theme swapping needed.
+  // ParallaxBackground uses art textures — no theme swapping needed.
 
   /** @param {number|string} _areaKey — ignored, kept for WaveManager compat */
   setTheme(_areaKey) { /* no-op */ }
@@ -461,19 +635,23 @@ export class ParallaxBackground {
   // ── Cleanup ──────────────────────────────────────────────────────────────
 
   /**
-   * Destroy all TileSprites and remove procedural textures from
-   * the texture manager to prevent leaks on scene restart.
+   * Destroy all TileSprites, ambient sprites, and remove procedural
+   * textures from the texture manager to prevent leaks on scene restart.
    */
   destroy() {
     if (this._far) { this._far.destroy(); this._far = null; }
     if (this._mid) { this._mid.destroy(); this._mid = null; }
     if (this._near) { this._near.destroy(); this._near = null; }
 
-    // Destroy ambient nebula, debris, and ship sprites
+    // Destroy ambient nebula, planet scenes, floating meteors, debris, and ship sprites
     this._nebulae?.forEach(n => n.destroy());
+    this._planetScenes?.forEach(p => p.destroy());
+    this._floatingMeteors?.forEach(m => m.destroy());
     this._debris?.forEach(d => d.destroy());
     this._ambientShips?.forEach(s => s.destroy());
     this._nebulae = [];
+    this._planetScenes = [];
+    this._floatingMeteors = [];
     this._debris = [];
     this._ambientShips = [];
 
@@ -485,7 +663,7 @@ export class ParallaxBackground {
       this._shootingStars = [];
     }
 
-    // Clean up generated canvas textures so they don't persist across restarts
+    // Clean up generated canvas textures (only exist in fallback mode)
     const texMgr = this._scene?.textures;
     if (texMgr) {
       if (texMgr.exists('stars_far'))  texMgr.remove('stars_far');

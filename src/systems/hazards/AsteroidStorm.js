@@ -147,15 +147,25 @@ export class AsteroidStorm {
     const vx = Math.cos(aimAngle) * speed;
     const vy = Math.sin(aimAngle) * speed;
 
-    // Pick random asteroid texture variant (0-3)
-    const variant = Math.floor(this.random() * 4);
-    const textureKey = `hazard_asteroid_${variant}`;
+    // Pick texture: prefer craftpix meteors (10 variants) over procedural fallback
+    const useCraftpix = scene.textures.exists('cp_meteor_1');
+    const textureKey = useCraftpix
+      ? `cp_meteor_${1 + Math.floor(this.random() * 10)}`
+      : `hazard_asteroid_${Math.floor(this.random() * 4)}`;
 
-    // Create physics sprite
+    // Create physics sprite — craftpix meteors are large PNGs, scale to ~40-60px display
     const asteroid = scene.physics.add.sprite(x, y, textureKey)
       .setDepth(12)
-      .setScale(0.8 + this.random() * 0.7) // 0.8 - 1.5 scale variety
       .setAngularVelocity(50 + this.random() * 150); // 50-200 deg/s spin
+
+    if (useCraftpix) {
+      // Scale craftpix meteor to 40-60px display size based on source dimensions
+      const targetSize = 40 + this.random() * 20;
+      const maxDim = Math.max(asteroid.width, asteroid.height);
+      asteroid.setScale(targetSize / maxDim);
+    } else {
+      asteroid.setScale(0.8 + this.random() * 0.7); // 0.8-1.5 for procedural
+    }
 
     asteroid.setVelocity(vx, vy);
     asteroid.body.setAllowGravity(false);
