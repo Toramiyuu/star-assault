@@ -93,23 +93,24 @@ export class PreloadScene extends Scene {
     this.load.image('ludo_nebula', 'assets/ludo/nebula_cloud.webp');
 
     // Ludo animated spritesheets (4x4 grids = 16 frames each)
-    this.load.spritesheet('ludo_totem_ready_anim', 'assets/ludo/totem_ready_spritesheet.webp', { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('ludo_totem_activating_anim', 'assets/ludo/totem_activating_spritesheet.webp', { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('ludo_warp_portal_anim', 'assets/ludo/warp_portal_spritesheet.webp', { frameWidth: 128, frameHeight: 128 });
-    this.load.spritesheet('ludo_black_hole_anim', 'assets/ludo/black_hole_spritesheet.webp', { frameWidth: 128, frameHeight: 128 });
+    // Frame dimensions derived from actual image sizes (image_px / 4 = frame_px)
+    this.load.spritesheet('ludo_totem_ready_anim', 'assets/ludo/totem_ready_spritesheet.webp', { frameWidth: 128, frameHeight: 128 });       // 512/4=128
+    this.load.spritesheet('ludo_totem_activating_anim', 'assets/ludo/totem_activating_spritesheet.webp', { frameWidth: 128, frameHeight: 128 }); // 512/4=128
+    this.load.spritesheet('ludo_warp_portal_anim', 'assets/ludo/warp_portal_spritesheet.webp', { frameWidth: 256, frameHeight: 256 });       // 1024/4=256
+    this.load.spritesheet('ludo_black_hole_anim', 'assets/ludo/black_hole_spritesheet.webp', { frameWidth: 256, frameHeight: 256 });         // 1024/4=256
     // Shrine animated spritesheets (4x4 grids = 16 frames each)
-    this.load.spritesheet('ludo_shrine_heal_anim', 'assets/ludo/shrine_heal_anim.webp', { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('ludo_shrine_speed_anim', 'assets/ludo/shrine_speed_anim.webp', { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('ludo_shrine_mystery_anim', 'assets/ludo/shrine_mystery_anim.webp', { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('ludo_shrine_cursed_anim', 'assets/ludo/shrine_cursed_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_shrine_heal_anim', 'assets/ludo/shrine_heal_anim.webp', { frameWidth: 128, frameHeight: 128 });              // 512/4=128
+    this.load.spritesheet('ludo_shrine_speed_anim', 'assets/ludo/shrine_speed_anim.webp', { frameWidth: 128, frameHeight: 128 });            // 512/4=128
+    this.load.spritesheet('ludo_shrine_mystery_anim', 'assets/ludo/shrine_mystery_anim.webp', { frameWidth: 128, frameHeight: 128 });        // 512/4=128
+    this.load.spritesheet('ludo_shrine_cursed_anim', 'assets/ludo/shrine_cursed_anim.webp', { frameWidth: 128, frameHeight: 128 });          // 512/4=128
     // World object animated spritesheets (4x4 grids = 16 frames each)
-    this.load.spritesheet('ludo_gravity_planet_anim', 'assets/ludo/gravity_planet_anim.webp', { frameWidth: 96, frameHeight: 96 });
-    this.load.spritesheet('ludo_drone_anim', 'assets/ludo/drone_anim.webp', { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('ludo_beacon_anim', 'assets/ludo/beacon_anim.webp', { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('ludo_blackbox_anim', 'assets/ludo/blackbox_anim.webp', { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('ludo_scan_station_anim', 'assets/ludo/scan_station_anim.webp', { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('ludo_npc_ship_anim', 'assets/ludo/npc_ship_anim.webp', { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('ludo_companion_anim', 'assets/ludo/companion_anim.webp', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('ludo_gravity_planet_anim', 'assets/ludo/gravity_planet_anim.webp', { frameWidth: 192, frameHeight: 192 });        // 768/4=192
+    this.load.spritesheet('ludo_drone_anim', 'assets/ludo/drone_anim.webp', { frameWidth: 128, frameHeight: 128 });                          // 512/4=128
+    this.load.spritesheet('ludo_beacon_anim', 'assets/ludo/beacon_anim.webp', { frameWidth: 128, frameHeight: 128 });                        // 512/4=128
+    this.load.spritesheet('ludo_blackbox_anim', 'assets/ludo/blackbox_anim.webp', { frameWidth: 128, frameHeight: 128 });                    // 512/4=128
+    this.load.spritesheet('ludo_scan_station_anim', 'assets/ludo/scan_station_anim.webp', { frameWidth: 128, frameHeight: 128 });            // 512/4=128
+    this.load.spritesheet('ludo_npc_ship_anim', 'assets/ludo/npc_ship_anim.webp', { frameWidth: 128, frameHeight: 128 });                    // 512/4=128
+    this.load.spritesheet('ludo_companion_anim', 'assets/ludo/companion_anim.webp', { frameWidth: 128, frameHeight: 128 });                  // 512/4=128
     // Additional static Ludo assets (non-spritesheet)
     this.load.image('ludo_minimap_frame', 'assets/ludo/minimap_frame.webp');
 

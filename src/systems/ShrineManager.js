@@ -406,15 +406,15 @@ export class ShrineManager {
   }
 
   /**
-   * Draw VFX glow overlay for a shrine.
-   * When a Ludo sprite exists, only draw a subtle aura glow around it.
-   * When no sprite exists, draw the full procedural circle (legacy fallback).
+   * Draw VFX overlay for a shrine.
+   * When a Ludo sprite exists: thin stroke ring only (no fill).
+   * When no sprite exists: full procedural fallback (legacy only).
    */
   _drawShrine(shrine, time) {
     const { x, y, typeDef, activated, pulsePhase } = shrine;
 
     if (activated) {
-      // Dormant: small grey dot (only visible if no sprite)
+      // Dormant: small grey dot only if no sprite (legacy fallback)
       if (!shrine._sprite?.scene) {
         this.gfx.fillStyle(0x444444, 0.3);
         this.gfx.fillCircle(x, y, 15);
@@ -422,20 +422,21 @@ export class ShrineManager {
       return;
     }
 
-    // Pulsing glow effect — subtle aura around the sprite
     const pulse = 0.5 + 0.5 * Math.sin(time * 0.004 + pulsePhase);
 
-    // Outer glow ring — visible from distance
-    this.gfx.fillStyle(typeDef.color, 0.06 + 0.04 * pulse);
-    this.gfx.fillCircle(x, y, SHRINE.GLOW_RADIUS + 20 * pulse);
+    if (shrine._sprite?.scene) {
+      // Sprite exists: thin stroke glow ring only — no filled circles on top of sprite
+      const ringAlpha = 0.12 + 0.08 * pulse;
+      this.gfx.lineStyle(1.5, typeDef.color, ringAlpha);
+      this.gfx.strokeCircle(x, y, SHRINE.GLOW_RADIUS + 20 * pulse);
+    } else {
+      // No sprite — full procedural fallback (legacy)
+      this.gfx.fillStyle(typeDef.color, 0.06 + 0.04 * pulse);
+      this.gfx.fillCircle(x, y, SHRINE.GLOW_RADIUS + 20 * pulse);
 
-    // If no sprite exists, draw the full procedural fallback
-    if (!shrine._sprite?.scene) {
-      // Inner solid circle
       this.gfx.fillStyle(typeDef.color, 0.25 + 0.1 * pulse);
       this.gfx.fillCircle(x, y, 20);
 
-      // Center bright core
       this.gfx.fillStyle(0xffffff, 0.4 + 0.2 * pulse);
       this.gfx.fillCircle(x, y, 6);
     }

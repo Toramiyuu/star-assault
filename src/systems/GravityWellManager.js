@@ -276,42 +276,40 @@ export class GravityWellManager {
   }
 
   /**
-   * Draw central pulsing glow for each well using layered filled circles
-   * with decreasing alpha for a radial gradient appearance.
+   * Update planet sprite tint during active slingshot — the Ludo sprite
+   * IS the planet visual, no Graphics glow needed.
    *
-   * During active slingshot, the active well glows brighter (0x66aaff).
+   * During active slingshot, the active well's sprite pulses brighter.
    *
    * @param {number} time — Phaser scene time (ms)
    */
   _drawGlow(time) {
+    // No more Graphics fillCircle — the Ludo planet sprite IS the visual.
+    // Only update planet sprite tint to indicate slingshot state.
     this._glowGfx.clear();
 
     const isSlingshotting = this._slingshotState === 'SLINGSHOTTING';
 
-    for (const well of this.wells) {
-      const { x, y, pulsePhase } = well;
-      const pulse = 0.5 + 0.5 * Math.sin(time * GRAVITY_WELL.RING_SPEED * 1.5 + pulsePhase);
+    for (let i = 0; i < this.wells.length; i++) {
+      const sprite = this._planetSprites[i];
+      if (!sprite?.active) continue;
 
-      // Active slingshot well gets intensified glow
+      const well = this.wells[i];
       const isActiveWell = isSlingshotting && well === this._slingshotWell;
-      const glowColor = isActiveWell ? 0x66aaff : GRAVITY_WELL.GLOW_COLOR;
-      const alphaMult = isActiveWell ? 1.8 : 1.0;
 
-      // Outer glow layer — large and soft
-      this._glowGfx.fillStyle(glowColor, Math.min(1, (0.06 + 0.03 * pulse) * alphaMult));
-      this._glowGfx.fillCircle(x, y, GRAVITY_WELL.GLOW_RADIUS * 2);
-
-      // Mid glow layer
-      this._glowGfx.fillStyle(glowColor, Math.min(1, (0.12 + 0.06 * pulse) * alphaMult));
-      this._glowGfx.fillCircle(x, y, GRAVITY_WELL.GLOW_RADIUS);
-
-      // Core — bright center
-      this._glowGfx.fillStyle(glowColor, Math.min(1, (0.35 + 0.15 * pulse) * alphaMult));
-      this._glowGfx.fillCircle(x, y, GRAVITY_WELL.GLOW_RADIUS * 0.4);
-
-      // Hot center dot — white-ish
-      this._glowGfx.fillStyle(isActiveWell ? 0xccddff : 0xaaccff, 0.6 + 0.2 * pulse);
-      this._glowGfx.fillCircle(x, y, 8);
+      if (isActiveWell) {
+        // Pulse the sprite brighter during slingshot (blue-white tint)
+        const pulse = 0.5 + 0.5 * Math.sin(time * 0.005);
+        sprite.setTint(Phaser.Display.Color.GetColor(
+          Math.round(100 + 155 * pulse),
+          Math.round(170 + 85 * pulse),
+          255,
+        ));
+        sprite.setScale(1.1); // slight enlargement during slingshot
+      } else {
+        sprite.clearTint();
+        sprite.setScale(1.0);
+      }
     }
   }
 

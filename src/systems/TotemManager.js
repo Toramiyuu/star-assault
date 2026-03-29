@@ -689,23 +689,12 @@ export class TotemManager {
       totem._sprite.setScale(TOTEM.SPRITE_SCALE);
     }
 
-    // ── Long-range beacon glow — visible from 800px+ to guide exploration ──
+    // ── Radius indicator ring (READY and ACTIVATING only) ──
+    // Sprite handles the totem visual; Graphics draws ONLY the thin activation range ring
     const pulse = 0.5 + 0.5 * Math.sin(time * 0.003 + pulsePhase);
     const color = state === TotemState.ACTIVATING ? TOTEM.ACTIVATING_COLOR : TOTEM.READY_COLOR;
-    const beaconRadius = 400 + 100 * pulse; // large pulsing glow circle
-    this.gfx.fillStyle(color, 0.04 + 0.02 * pulse);
-    this.gfx.fillCircle(x, y, beaconRadius);
 
-    // ── Radius circle (READY and ACTIVATING only) ──
-
-    // Semi-transparent ground-plane area indicating activation range
-    const circleAlpha = state === TotemState.ACTIVATING
-      ? TOTEM.RADIUS_CIRCLE_ALPHA * (0.8 + 0.2 * pulse)
-      : TOTEM.RADIUS_CIRCLE_ALPHA;
-    this.gfx.fillStyle(color, circleAlpha);
-    this.gfx.fillCircle(x, y, TOTEM.ACTIVATION_RANGE);
-
-    // Stroke ring at the edge — defines boundary clearly
+    // Thin stroke ring at the edge — defines activation boundary clearly
     const strokeAlpha = state === TotemState.ACTIVATING
       ? TOTEM.RADIUS_CIRCLE_STROKE_ALPHA * (0.8 + 0.2 * pulse)
       : TOTEM.RADIUS_CIRCLE_STROKE_ALPHA;

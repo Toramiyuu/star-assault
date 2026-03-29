@@ -282,11 +282,33 @@ export class WaveManager {
   // ── Feature 2: Treasure Chest spawning ──────────────────────────────────
 
   /**
+   * Ensure the procedural chest texture exists (created once, reused for all chests).
+   * Golden box with lid stripe and gem center — rendered to a reusable texture.
+   */
+  _ensureChestTexture() {
+    if (this.scene.textures.exists('_treasure_chest')) return;
+
+    const gfx = this.scene.make.graphics({ add: false });
+    // Golden box body
+    gfx.fillStyle(0xffcc00, 0.9);
+    gfx.fillRoundedRect(0, 0, 30, 20, 4);
+    // Darker lid line
+    gfx.fillStyle(0xcc9900, 1);
+    gfx.fillRect(0, 0, 30, 4);
+    // Bright center gem
+    gfx.fillStyle(0xffffff, 0.9);
+    gfx.fillCircle(15, 10, 3);
+    gfx.generateTexture('_treasure_chest', 30, 20);
+    gfx.destroy();
+  }
+
+  /**
    * Spawn 1-3 treasure chests within the camera viewport on wave clear.
-   * Each chest has a golden glow, light pillar, and 30s lifetime.
+   * Each chest uses a reusable Image texture, plus a light pillar VFX beam and sparkle particles.
    */
   _spawnTreasureChests() {
     if (!this._chests) this._chests = [];
+    this._ensureChestTexture();
 
     const cam = this.scene.cameras.main;
     const wv = cam.worldView;
@@ -301,22 +323,12 @@ export class WaveManager {
       const x = Phaser.Math.Clamp(cx, 50, WORLD.WIDTH - 50);
       const y = Phaser.Math.Clamp(cy, 50, WORLD.HEIGHT - 50);
 
-      // Golden rectangle visual (procedural)
-      const chest = this.scene.add.graphics();
-      chest.setDepth(14);
-      chest.setScrollFactor(1);
-      // Golden box body
-      chest.fillStyle(0xffcc00, 0.9);
-      chest.fillRoundedRect(-15, -10, 30, 20, 4);
-      // Darker lid line
-      chest.fillStyle(0xcc9900, 1);
-      chest.fillRect(-15, -10, 30, 4);
-      // Bright center gem
-      chest.fillStyle(0xffffff, 0.9);
-      chest.fillCircle(0, 0, 3);
-      chest.setPosition(x, y);
+      // Chest Image — reusable texture instead of per-chest Graphics
+      const chestImg = this.scene.add.image(x, y, '_treasure_chest');
+      chestImg.setDepth(14);
+      chestImg.setScrollFactor(1);
 
-      // Light pillar — tall gold beam visible from far away
+      // Light pillar — tall gold beam visible from far away (VFX beam, Graphics is appropriate)
       const pillar = this.scene.add.graphics();
       pillar.setDepth(13);
       pillar.setScrollFactor(1);
@@ -342,7 +354,7 @@ export class WaveManager {
 
       const chestObj = {
         x, y,
-        gfx: chest,
+        gfx: chestImg,  // Image instead of Graphics — same interface for destroy/setAlpha
         pillar,
         sparkle,
         collected: false,
