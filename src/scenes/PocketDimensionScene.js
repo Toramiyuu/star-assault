@@ -177,6 +177,11 @@ export class PocketDimensionScene extends Scene {
     this._bulletGfx = this.add.graphics().setDepth(50);
     this._enemyGfx = this.add.graphics().setDepth(15);
 
+    // SFX: warp enter sound on pocket dimension arrival
+    if (this.sound?.get('warp_enter')) {
+      this.sound.play('warp_enter', { volume: 0.5 });
+    }
+
     DebugLogger.instance?.log('GAME',
       `[WarpRift] Entered pocket dimension (returnPos: ${Math.round(this._returnX)},${Math.round(this._returnY)}, miniboss: ${this._hasMiniboss})`);
   }
@@ -796,6 +801,11 @@ export class PocketDimensionScene extends Scene {
   _exitToPocketResult(survived, rewards = {}) {
     if (this._exiting) return;
     this._exiting = true;
+
+    // SFX: warp exit sound when leaving pocket dimension
+    if (this.sound?.get('warp_exit')) {
+      this.sound.play('warp_exit', { volume: 0.5 });
+    }
 
     if (survived) {
       const returnData = {

@@ -149,6 +149,11 @@ export class EMPPulse {
     // Count enemies alive at EMP start for logging
     this._enemiesAliveDuring = scene.enemies?.getChildren().filter(e => e.active).length || 0;
 
+    // SFX: EMP pulse activation sound
+    if (scene.sound?.get('emp_pulse')) {
+      scene.sound.play('emp_pulse', { volume: 0.5 });
+    }
+
     // ── Disable weapons ──
     scene.weaponsDisabled = true;
     scene._empEnemyDisabled = true;

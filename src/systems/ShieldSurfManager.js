@@ -143,6 +143,11 @@ export class ShieldSurfManager {
     this._ramTotalDamage = 0;
     this._ramSlowTimer = 0;
 
+    // SFX: shield charge on slingshot-triggered ram
+    if (this.scene.sound?.get('shield_charge')) {
+      this.scene.sound.play('shield_charge', { volume: 0.4 });
+    }
+
     DebugLogger.instance?.log('GAME', 'SLINGSHOT_RAM_COMBO', {
       slingshotExitSpeed: Math.round(exitSpeed),
       shieldLevel: this.level,
@@ -257,6 +262,11 @@ export class ShieldSurfManager {
         this._ramStartSpeed = this._frameSpeed;
         this._ramTotalDamage = 0;
         this._ramSlowTimer = 0;
+
+        // SFX: shield charge on ram mode activation
+        if (this.scene.sound?.get('shield_charge')) {
+          this.scene.sound.play('shield_charge', { volume: 0.4 });
+        }
 
         DebugLogger.instance?.log('GAME', 'RAM_ACTIVATED', {
           speed: Math.round(this._frameSpeed),
@@ -395,6 +405,11 @@ export class ShieldSurfManager {
     // Track chain
     this.ramChainCount++;
     this._ramTotalDamage += ramDamage;
+
+    // SFX: shield ram hit
+    if (scene.sound?.get('shield_ram_hit')) {
+      scene.sound.play('shield_ram_hit', { volume: 0.3 });
+    }
 
     // White flash on hit (80ms)
     enemy.setTintFill(0xffffff);

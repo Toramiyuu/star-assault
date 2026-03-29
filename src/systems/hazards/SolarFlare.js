@@ -64,6 +64,11 @@ export class SolarFlare {
 
     // Start the warning phase immediately
     this._createWarning();
+
+    // SFX: play warning sound during WARNING phase
+    if (scene.sound?.get('solar_flare_warning')) {
+      scene.sound.play('solar_flare_warning', { volume: 0.4 });
+    }
   }
 
   // ── WARNING PHASE — 5s countdown with visual indicators ────────────────────
@@ -208,6 +213,11 @@ export class SolarFlare {
       .setDepth(15)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0.85);
+
+    // SFX: active sweep sound
+    if (scene.sound?.get('solar_flare_sweep')) {
+      scene.sound.play('solar_flare_sweep', { volume: 0.5 });
+    }
 
     // Bloom flash at sweep start
     scene.cameraFX?.triggerBloom();

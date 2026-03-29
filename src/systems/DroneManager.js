@@ -166,6 +166,11 @@ export class DroneManager {
     // Recalculate all drone orbit angles to be evenly spaced
     this._redistributeOrbits();
 
+    // SFX: drone assembly sound
+    if (scene.sound?.get('drone_assemble')) {
+      scene.sound.play('drone_assemble', { volume: 0.4 });
+    }
+
     // -- Construction animation sequence --
 
     // a. Camera flash (blue, 100ms)

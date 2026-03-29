@@ -77,6 +77,9 @@ export class GravityWellManager {
     /** @type {Phaser.GameObjects.Image[]} */
     this._planetSprites = [];
 
+    // Track whether gravity pull SFX is currently looping
+    this._gravityPullPlaying = false;
+
     // Clean up on scene shutdown
     scene.events.on('shutdown', () => this.destroy());
   }
@@ -466,6 +469,24 @@ export class GravityWellManager {
       }
     }
 
+    // ── Gravity pull SFX: loop while player is within any well's detection radius ──
+    const inAnyWell = this.wells.some(well => {
+      const wdx = well.x - player.x;
+      const wdy = well.y - player.y;
+      return Math.sqrt(wdx * wdx + wdy * wdy) <= GRAVITY_WELL.DETECTION_RADIUS;
+    });
+
+    if (inAnyWell && !this._gravityPullPlaying) {
+      if (this.scene.sound?.get('gravity_pull')) {
+        this.scene.sound.play('gravity_pull', { volume: 0.3, loop: true });
+        this._gravityPullPlaying = true;
+      }
+    } else if (!inAnyWell && this._gravityPullPlaying) {
+      const pullSfx = this.scene.sound?.get('gravity_pull');
+      if (pullSfx) pullSfx.stop();
+      this._gravityPullPlaying = false;
+    }
+
     // ── Slingshot state machine transitions ──────────────────────────────────
     this._updateSlingshotState(time, delta, inSweetSpot, sweetSpotWell, sweetSpotDist,
       playerSpeedMag, baseSpeed);
@@ -612,6 +633,11 @@ export class GravityWellManager {
       wellY: Math.round(well.y),
     });
 
+    // SFX: whoosh on slingshot exit
+    if (this.scene.sound?.get('slingshot_whoosh')) {
+      this.scene.sound.play('slingshot_whoosh', { volume: 0.5 });
+    }
+
     // Shield Surf synergy: slingshot exit auto-triggers ram mode (SHIELD-04)
     if (scene.shieldSurfManager?.isRamReady()) {
       scene.shieldSurfManager.triggerRamFromSlingshot(exitSpeedMag);
@@ -755,6 +781,13 @@ export class GravityWellManager {
    * Destroy all graphics objects, particles, and state.
    */
   destroy() {
+    // Stop looping gravity pull SFX
+    if (this._gravityPullPlaying) {
+      const pullSfx = this.scene?.sound?.get('gravity_pull');
+      if (pullSfx) pullSfx.stop();
+      this._gravityPullPlaying = false;
+    }
+
     if (this._ringGfx) {
       this._ringGfx.destroy();
       this._ringGfx = null;

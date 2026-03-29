@@ -325,6 +325,11 @@ export class BlackboxManager {
       const dy = py - bb.y;
 
       if (dx * dx + dy * dy < r2) {
+        // SFX: blackbox pickup sound
+        if (this.scene.sound?.get('blackbox_pickup')) {
+          this.scene.sound.play('blackbox_pickup', { volume: 0.4 });
+        }
+
         // Pick up this blackbox
         bb.gfx?.destroy();
         bb.sprite?.destroy();
@@ -406,6 +411,11 @@ export class BlackboxManager {
     if (this._decodeTimer >= BLACKBOX.DECODE_TIME) {
       const count = this.scene.blackboxesCarried;
       const stationIdx = nearStation;
+
+      // SFX: blackbox decode complete sound
+      if (this.scene.sound?.get('blackbox_decode')) {
+        this.scene.sound.play('blackbox_decode', { volume: 0.5 });
+      }
 
       DebugLogger.instance?.log('BBOX',
         `[Blackbox] Decoded ${count} blackbox(es) at station ${stationIdx} | pos: (${Math.round(st.x)}, ${Math.round(st.y)})`);

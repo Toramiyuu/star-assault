@@ -249,6 +249,11 @@ export class DebrisManager {
     // Mark as collected to prevent double-collection
     fragment.setData('collected', true);
 
+    // SFX: debris collect sound
+    if (scene.sound?.get('debris_collect')) {
+      scene.sound.play('debris_collect', { volume: 0.2 });
+    }
+
     // Fly-to-player tween: 150ms with scale shrink
     scene.tweens.add({
       targets: fragment,

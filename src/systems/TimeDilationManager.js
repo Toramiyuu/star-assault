@@ -80,6 +80,11 @@ export class TimeDilationManager {
     // Increment session-wide activation counter
     this._activationCount++;
 
+    // SFX: time slow field activation sound
+    if (this.scene.sound?.get('time_slow')) {
+      this.scene.sound.play('time_slow', { volume: 0.4 });
+    }
+
     // Activation celebration: particle burst at field center
     this.scene.particles?.burst(x, y, {
       texture: 'particle_soft',
@@ -437,6 +442,11 @@ export class TimeDilationManager {
     const field = this._activeField;
 
     // ── Bubble pop VFX sequence ──────────────────────────────────────────
+
+    // SFX: time dilation bubble pop on expiry
+    if (scene.sound?.get('time_bubble_pop')) {
+      scene.sound.play('time_bubble_pop', { volume: 0.6 });
+    }
 
     // Hitstop: 80ms freeze for dramatic punch
     scene.cameraFX?.hitStop(80);

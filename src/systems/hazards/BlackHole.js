@@ -164,6 +164,11 @@ export class BlackHole {
       ease: 'Sine.easeOut',
     });
 
+    // SFX: ambient black hole loop for duration of active phase
+    if (scene.sound?.get('black_hole_ambient')) {
+      scene.sound.play('black_hole_ambient', { volume: 0.3, loop: true });
+    }
+
     // Accretion disk — Graphics ring rotating each frame
     this._diskGfx = scene.add.graphics()
       .setPosition(this._centerX, this._centerY)
@@ -437,6 +442,10 @@ export class BlackHole {
       });
     }
 
+    // Stop black hole ambient SFX loop
+    const bhAmbient = scene.sound?.get('black_hole_ambient');
+    if (bhAmbient) bhAmbient.stop();
+
     // White flash + camera shake for shockwave feel
     scene.cameras.main.flash(200, 255, 255, 255, true);
     scene.cameraFX?.shake(300, 0.02);
@@ -516,6 +525,10 @@ export class BlackHole {
    */
   destroy() {
     this._destroyWarningVisuals();
+
+    // Stop ambient SFX loop on early cleanup
+    const bhAmbient = this.scene?.sound?.get('black_hole_ambient');
+    if (bhAmbient) bhAmbient.stop();
 
     if (this._bhSprite) { this._bhSprite.destroy(); this._bhSprite = null; }
     if (this._diskGfx) { this._diskGfx.destroy(); this._diskGfx = null; }

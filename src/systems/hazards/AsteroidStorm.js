@@ -245,6 +245,11 @@ export class AsteroidStorm {
     const x = asteroid.x;
     const y = asteroid.y;
 
+    // SFX: asteroid impact sound on destruction
+    if (scene.sound?.get('asteroid_impact')) {
+      scene.sound.play('asteroid_impact', { volume: 0.3 });
+    }
+
     // Visual feedback: particle burst (brown/grey rock fragments)
     if (scene.particles) {
       scene.particles.burst(x, y, {

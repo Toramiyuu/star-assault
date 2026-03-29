@@ -242,6 +242,11 @@ export class BeaconManager {
     this._availableCount--;
     this._totalPlaced++;
 
+    // SFX: beacon placement sound
+    if (this.scene.sound?.get('beacon_place')) {
+      this.scene.sound.play('beacon_place', { volume: 0.4 });
+    }
+
     // Camera flash (cyan, brief) to confirm placement
     this.scene.cameraFX?.flash(0x00ccff, 200, 0.15);
 
@@ -304,9 +309,13 @@ export class BeaconManager {
       newKeys.add(key);
     }
 
-    // Log newly formed territories
+    // Log newly formed territories + SFX
     for (const key of newKeys) {
       if (!this._prevTerritoryKeys.has(key)) {
+        // SFX: territory formation sound
+        if (this.scene.sound?.get('beacon_territory')) {
+          this.scene.sound.play('beacon_territory', { volume: 0.5 });
+        }
         DebugLogger.instance?.log('GAME',
           `BEACON_TERRITORY_FORMED | beacons=${key} total=${newTerritories.length}`);
       }
@@ -650,6 +659,11 @@ export class BeaconManager {
     if (beacon.sprite?.active) {
       beacon.sprite.destroy();
       beacon.sprite = null;
+    }
+
+    // SFX: beacon destroyed sound
+    if (this.scene.sound?.get('beacon_destroyed')) {
+      this.scene.sound.play('beacon_destroyed', { volume: 0.5 });
     }
 
     // Camera shake (small)

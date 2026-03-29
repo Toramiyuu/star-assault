@@ -287,6 +287,11 @@ export class WarpRiftManager {
     this._rifts.push(rift);
     this._lastSpawnTime = time;
 
+    // SFX: warp rift opening sound
+    if (this.scene.sound?.get('warp_open')) {
+      this.scene.sound.play('warp_open', { volume: 0.4 });
+    }
+
     // Compute next spawn interval
     this._nextInterval = RIFT_INTERVAL[0] +
       this.random() * (RIFT_INTERVAL[1] - RIFT_INTERVAL[0]);

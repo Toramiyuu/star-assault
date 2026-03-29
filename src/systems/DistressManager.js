@@ -366,6 +366,11 @@ export class DistressManager {
       },
     });
 
+    // SFX: looping distress signal beacon sound
+    if (scene.sound?.get('distress_signal')) {
+      scene.sound.play('distress_signal', { volume: 0.3, loop: true });
+    }
+
     // Log to DebugLogger
     const actualDist = Math.round(Math.hypot(x - player.x, y - player.y));
     DebugLogger.instance?.log('GAME',
@@ -418,6 +423,13 @@ export class DistressManager {
   _resolveEvent() {
     const evt = this._activeEvent;
     if (!evt) return;
+
+    // Stop distress signal SFX loop and play rescue sound
+    const distressSfx = this.scene.sound?.get('distress_signal');
+    if (distressSfx) distressSfx.stop();
+    if (this.scene.sound?.get('npc_rescued')) {
+      this.scene.sound.play('npc_rescued', { volume: 0.5 });
+    }
 
     // Reset spawn multiplier
     this._resetSpawnMultiplier();
@@ -494,6 +506,10 @@ export class DistressManager {
    */
   _failEvent(reason) {
     const evt = this._activeEvent;
+
+    // Stop distress signal SFX loop on failure
+    const distressSfx = this.scene.sound?.get('distress_signal');
+    if (distressSfx) distressSfx.stop();
 
     // Reset spawn multiplier if we were in protection phase
     this._resetSpawnMultiplier();
@@ -812,6 +828,10 @@ export class DistressManager {
    * Clean up all resources on scene shutdown.
    */
   destroy() {
+    // Stop distress signal SFX loop on cleanup
+    const distressSfx = this.scene?.sound?.get('distress_signal');
+    if (distressSfx) distressSfx.stop();
+
     // Reset spawn multiplier
     this._resetSpawnMultiplier();
 

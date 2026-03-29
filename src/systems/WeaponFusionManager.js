@@ -74,6 +74,10 @@ export class WeaponFusionManager {
     }
 
     if (candidates.length >= 2 && this._fusionCount < this._maxFusions) {
+      // SFX: fusion available prompt sound
+      if (this.scene.sound?.get('fusion_ready')) {
+        this.scene.sound.play('fusion_ready', { volume: 0.5 });
+      }
       this._showFusionPrompt(candidates);
     }
   }
@@ -367,6 +371,11 @@ export class WeaponFusionManager {
       dpsRatio,
       timestamp: Date.now(),
     });
+
+    // SFX: fusion merge sound
+    if (this.scene.sound?.get('fusion_merge')) {
+      this.scene.sound.play('fusion_merge', { volume: 0.6 });
+    }
 
     // Close prompt
     this._closePrompt();
