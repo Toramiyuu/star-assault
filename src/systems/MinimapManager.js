@@ -60,16 +60,17 @@ export class MinimapManager {
     this._explored75 = false;
     this._explored100 = false;
 
-    // Sci-fi frame overlay on top of the minimap (Ludo-generated)
+    // Sci-fi frame overlay — positioned to EXACTLY overlay the minimap border
+    // with slight decorative overhang so the frame extends beyond the minimap rect.
     this._frameOverlay = null;
     if (scene.textures.exists('ludo_minimap_frame')) {
-      // Frame extends slightly beyond minimap bounds for decorative edge overhang
-      const frameOverhang = 8; // px beyond minimap edges
+      const frameOverhang = 8; // px beyond minimap edges on each side
       this._frameOverlay = scene.add.image(
-        this._mapX + MINIMAP.WIDTH / 2,
-        this._mapY + MINIMAP.HEIGHT / 2,
+        this._mapX + MINIMAP.WIDTH / 2,   // center X of minimap rect
+        this._mapY + MINIMAP.HEIGHT / 2,  // center Y of minimap rect
         'ludo_minimap_frame',
       )
+        .setOrigin(0.5)  // explicit center origin — frame aligns to minimap center
         .setDisplaySize(MINIMAP.WIDTH + frameOverhang * 2, MINIMAP.HEIGHT + frameOverhang * 2)
         .setDepth(MINIMAP.DEPTH + 1) // render ON TOP of minimap graphics
         .setScrollFactor(0);
