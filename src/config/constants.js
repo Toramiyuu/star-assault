@@ -279,6 +279,32 @@ export const DISTRESS = {
   COMPANION_MAX: 3,             // max companions at once (shared with Plan 02)
 };
 
+// Beacon network / territory control — Phase 36 System 8 (phase-c-prompt.md)
+// Players place beacons to create safe zones; 3 beacons form territory (Plan 02)
+export const BEACON = {
+  UNLOCK_LEVEL: 5,            // beacon placement unlocks at level 5
+  EARN_INTERVAL: 3,           // earn 1 beacon every 3 levels
+  MAX_BEACONS: 9,             // maximum 9 beacons per run
+  ZONE_RADIUS: 200,           // individual beacon effect radius (px)
+  SPAWN_REDUCTION: 0.30,      // 30% spawn rate reduction in zone
+  DAMAGE_BOOST: 0.15,         // 15% weapon damage increase in zone
+  BEACON_HP: 500,             // beacon health (used by Plan 02)
+  TERRITORY_DISTANCE: 3000,   // max distance for territory connection (Plan 02)
+  TERRITORY_XP_RATE: 1,       // XP per second in territory (Plan 02)
+  TERRITORY_HP_REGEN: 0.333,  // HP per second in territory (1 HP / 3s, Plan 02)
+  TURRET_FIRE_RATE: 1500,     // turret fire interval ms (Plan 02)
+  TURRET_DAMAGE: 25,          // turret bullet damage (Plan 02)
+  TURRET_RANGE: 300,          // turret targeting range px (Plan 02)
+  REPAIR_DURATION: 5000,      // 5s to repair beacon (Plan 02)
+  REPAIR_RADIUS: 100,         // must stand within 100px to repair (Plan 02)
+  ENEMY_TARGET_WAVE: 10,      // enemies target beacons from wave 10+ (Plan 02)
+  ENEMY_TARGET_CHANCE: 0.20,  // 20% of enemies target nearest beacon (Plan 02)
+  SPRITE_SIZE: 24,            // procedural beacon sprite size
+  PULSE_SPEED: 0.003,         // radius pulse animation speed
+  LIGHT_BEAM_HEIGHT: 60,      // upward light beam height
+  MIN_SPACING: 150,           // minimum distance between beacons (anti-stack)
+};
+
 // Shield surfing / ramming — Phase 34 System 5 (phase-c-prompt.md)
 // Turns the ship's shield into an offensive weapon with a 5-level upgrade path.
 // L1 passive block, L2 contact damage, L3 size+knockback, L4+ ram (Plan 02).
