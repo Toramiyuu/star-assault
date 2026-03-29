@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 38 of 40 (Blackbox Bounty) -- COMPLETE
-Plan: 2 of 2
-Status: Phase 38 complete — full Blackbox Bounty system with reward pool, stacking, selection UI, all 4 reward types
-Last activity: 2026-03-29 — Phase 38 Plan 02 executed (2 tasks, 3 files, 11min)
+Phase: 39 of 40 (Weapon Fusion)
+Plan: 1 of 2
+Status: Plan 01 complete — WeaponFusionManager, FusedWeapon class, fusion algorithm, UI prompt, dev tools
+Last activity: 2026-03-29 — Phase 39 Plan 01 executed (2 tasks, 6 files, 8min)
 
-Progress: [██████████] 100%
+Progress: [█████████░] 90%
 
 ## Performance Metrics
 
@@ -65,6 +65,7 @@ Progress: [██████████] 100%
 | Phase 37 P02 | 9min | 2 tasks | 5 files |
 | Phase 38 P01 | 7min | 2 tasks | 11 files |
 | Phase 38 P02 | 11min | 2 tasks | 3 files |
+| Phase 39 P01 | 8min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -135,6 +136,10 @@ Recent decisions affecting current work:
 - [Phase 38]: Weapon skip reward follows exact _applyRiftWeaponUpgrade pattern: lowest-level weapon +N levels, all max = 500 bonus XP
 - [Phase 38]: DroneManager.spawnRewardDrone() public API with spawnTime offset trick for 120s extended lifespan
 - [Phase 38]: Reward UI uses Container + overlay pattern with keyboard shortcuts (1-7) for quick selection
+- [Phase 39]: FUSED_ prefix convention for fused weapon ID routing through UpgradeManager and WeaponManager
+- [Phase 39]: Synthetic upgrade injection into UpgradeManager._fusedUpgrades[] for dynamic card pool extension
+- [Phase 39]: F key for weapon fusion dev tools (force max level, Shift+F for status dump)
+- [Phase 39]: Pattern blending: omni+directional=spiral, same category=intensified, auto-targeting/bounce/chain preserved
 
 ### Pending Todos
 
@@ -149,5 +154,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 38-02-PLAN.md (Reward pool, stacking multiplier, selection UI, all 4 reward types, DroneManager API)
+Stopped at: Completed 39-01-PLAN.md (WeaponFusionManager, FusedWeapon, fusion algorithm, UI prompt, dev tools, metrics integration)
 Resume file: None

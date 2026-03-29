@@ -228,11 +228,11 @@ Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
 
 ### Weapon Fusion (System 4)
 
-- [ ] **FUSION-01**: When 2+ weapons at max level, "FUSION AVAILABLE" prompt appears
-- [ ] **FUSION-02**: Fusion algorithm: blended projectile type, averaged damage *1.3, faster fire rate, combined count + pattern
-- [ ] **FUSION-03**: Fused weapon replaces both parents, can level 3 more times, procedural name generation
-- [ ] **FUSION-04**: Max 2 fusions per run, dual-colour glow trail, logged to game-metrics.json
-- [ ] **FUSION-05**: Some fusions weak, some OP — emergent unpredictability is the design intent
+- [x] **FUSION-01**: When 2+ weapons at max level, "FUSION AVAILABLE" prompt appears
+- [x] **FUSION-02**: Fusion algorithm: blended projectile type, averaged damage *1.3, faster fire rate, combined count + pattern
+- [x] **FUSION-03**: Fused weapon replaces both parents, can level 3 more times, procedural name generation
+- [x] **FUSION-04**: Max 2 fusions per run, dual-colour glow trail, logged to game-metrics.json
+- [x] **FUSION-05**: Some fusions weak, some OP — emergent unpredictability is the design intent
 
 ### Time Dilation (System 10)
 
@@ -419,11 +419,11 @@ Deferred beyond v3.0:
 | BBOX-03 | Phase 38 | Complete |
 | BBOX-04 | Phase 38 | Complete |
 | BBOX-05 | Phase 38 | Complete |
-| FUSION-01 | Phase 39 | Pending |
-| FUSION-02 | Phase 39 | Pending |
-| FUSION-03 | Phase 39 | Pending |
-| FUSION-04 | Phase 39 | Pending |
-| FUSION-05 | Phase 39 | Pending |
+| FUSION-01 | Phase 39 | Complete |
+| FUSION-02 | Phase 39 | Complete |
+| FUSION-03 | Phase 39 | Complete |
+| FUSION-04 | Phase 39 | Complete |
+| FUSION-05 | Phase 39 | Complete |
 | TDIL-01 | Phase 40 | Pending |
 | TDIL-02 | Phase 40 | Pending |
 | TDIL-03 | Phase 40 | Pending |
