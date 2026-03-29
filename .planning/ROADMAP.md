@@ -448,7 +448,7 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 30. Final Polish + Performance | v2.1 | 3/3 | Complete | 2026-03-28 |
 | 31. Environmental Hazards | v3.0 | 2/2 | Complete | 2026-03-29 |
 | 32. Gravitational Slingshot | v3.0 | 2/2 | Complete | 2026-03-29 |
-| 33. Ship Debris Crafting | 2/2 | Complete   | 2026-03-29 | - |
+| 33. Ship Debris Crafting | 2/2 | Complete    | 2026-03-29 | - |
 | 34. Shield Surfing | v3.0 | 0/? | Not started | - |
 | 35. Distress Signal / Escorts | v3.0 | 0/? | Not started | - |
 | 36. Beacon Network | v3.0 | 0/? | Not started | - |
