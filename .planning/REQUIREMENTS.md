@@ -204,11 +204,11 @@ Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
 
 ### Beacon Network (System 8)
 
-- [ ] **BEACON-01**: Beacon placement unlocks at level 5, 1 beacon every 3 levels, max 9 per run
-- [ ] **BEACON-02**: Individual beacon: 200px radius, -30% enemy spawn rate, +15% weapon damage
+- [x] **BEACON-01**: Beacon placement unlocks at level 5, 1 beacon every 3 levels, max 9 per run
+- [x] **BEACON-02**: Individual beacon: 200px radius, -30% enemy spawn rate, +15% weapon damage
 - [ ] **BEACON-03**: Territory: 3 beacons within 3000px form triangle with passive XP gen + auto-turrets + HP regen
 - [ ] **BEACON-04**: Beacon health 500HP, enemies target beacons from wave 10+, player can repair (5s)
-- [ ] **BEACON-05**: Visual: energy beam connections, territory tint, turret sprites, attack warning
+- [x] **BEACON-05**: Visual: energy beam connections, territory tint, turret sprites, attack warning
 
 ### Warp Rift Zones (System 3)
 
@@ -404,11 +404,11 @@ Deferred beyond v3.0:
 | DIST-03 | Phase 35 | Complete |
 | DIST-04 | Phase 35 | Complete |
 | DIST-05 | Phase 35 | Complete |
-| BEACON-01 | Phase 36 | Pending |
-| BEACON-02 | Phase 36 | Pending |
+| BEACON-01 | Phase 36 | Complete |
+| BEACON-02 | Phase 36 | Complete |
 | BEACON-03 | Phase 36 | Pending |
 | BEACON-04 | Phase 36 | Pending |
-| BEACON-05 | Phase 36 | Pending |
+| BEACON-05 | Phase 36 | Complete |
 | WARP-01 | Phase 37 | Pending |
 | WARP-02 | Phase 37 | Pending |
 | WARP-03 | Phase 37 | Pending |

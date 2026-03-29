@@ -8,7 +8,7 @@ progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 2
-  completed_plans: 5
+  completed_plans: 6
 ---
 
 # Project State
@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 35 of 40 (Distress Signal / Escorts)
-Plan: 2 of 2
-Status: Phase 35 complete — CompanionManager with formation following, auto-fire, health
-Last activity: 2026-03-29 — Phase 35 Plan 02 executed (2 tasks, 5 files, 6min)
+Phase: 36 of 40 (Beacon Network)
+Plan: 1 of 2
+Status: Plan 01 complete — BeaconManager with level-gated placement, zone effects, visuals
+Last activity: 2026-03-29 — Phase 36 Plan 01 executed (2 tasks, 7 files, 6min)
 
-Progress: [██████████] 100%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -59,6 +59,7 @@ Progress: [██████████] 100%
 | Phase 34 P02 | 7min | 2 tasks | 4 files |
 | Phase 35 P01 | 6min | 2 tasks | 5 files |
 | Phase 35 P02 | 6min | 2 tasks | 5 files |
+| Phase 36 P01 | 6min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -106,6 +107,9 @@ Recent decisions affecting current work:
 - [Phase 35]: Companion bullet damage 20 (vs drone 15) — bigger investment = bigger reward
 - [Phase 35]: C key for companion dev tool (plan said G but it conflicts with gravity well teleport)
 - [Phase 35]: Per-enemy damage cooldown via Map keyed by spawnTime for unique identification
+- [Phase 36]: V key for beacon placement (B taken by skip-to-boss dev tool)
+- [Phase 36]: Beacon zone effects via scene-level properties (beaconDamageBoost, beaconSpawnReduction) — same pattern as slingshotDamageMultiplier
+- [Phase 36]: Probabilistic spawn skip in WaveManager.spawnEnemy for beacon zone spawn reduction
 
 ### Pending Todos
 
@@ -120,5 +124,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 35-02-PLAN.md (CompanionManager — formation following, auto-fire, health, recruitment animation, minimap)
+Stopped at: Completed 36-01-PLAN.md (BeaconManager — level-gated placement, zone effects, procedural visuals, minimap, dev tools)
 Resume file: None

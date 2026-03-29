@@ -383,7 +383,7 @@ Plans:
   3. When 3 beacons are within 3000px of each other, they auto-connect with visible energy beam lines forming a territory — inside the triangle, the player gains passive XP (1/second), auto-turrets fire from beacon points, and HP regenerates (1 HP/3 seconds)
   4. From wave 10 onward, 20% of enemies specifically target the nearest beacon (500 HP each) — the player must choose between defending beacons and farming enemies, and can repair damaged beacons by standing near them for 5 seconds
   5. Beacon placement, territory formation, and beacon destruction events are all logged to DebugLogger
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 Plans:
 - [ ] 36-01-PLAN.md — BeaconManager foundation: level-gated placement, zone effects, procedural visuals, minimap (BEACON-01, BEACON-02, BEACON-05, PERF-01)
 - [ ] 36-02-PLAN.md — Territory system: triangle detection, energy beams, auto-turrets, XP/HP regen, beacon health, enemy targeting, repair (BEACON-03, BEACON-04, BEACON-05, PERF-01, PERF-02, PERF-03)
@@ -460,7 +460,7 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 33. Ship Debris Crafting | 2/2 | Complete    | 2026-03-29 | - |
 | 34. Shield Surfing | 2/2 | Complete    | 2026-03-29 | - |
 | 35. Distress Signal / Escorts | 2/2 | Complete    | 2026-03-29 | - |
-| 36. Beacon Network | v3.0 | 0/2 | Planning complete | - |
+| 36. Beacon Network | 1/2 | In Progress|  | - |
 | 37. Warp Rift Zones | v3.0 | 0/? | Not started | - |
 | 38. Blackbox Bounty | v3.0 | 0/? | Not started | - |
 | 39. Weapon Fusion | v3.0 | 0/? | Not started | - |
