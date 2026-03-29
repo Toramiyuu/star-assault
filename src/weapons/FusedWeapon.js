@@ -54,10 +54,77 @@ export class FusedWeapon extends WeaponSubsystem {
     this.glowColorB = fusionStats.glowColorB;
     this.pattern = fusionStats.pattern;
     this.primaryWeaponId = fusionStats.primaryWeaponId;
+
+    // Dual-trail tracking — active fused bullets with dual-colour trail emitters
+    this._activeBullets = [];
+
+    // PERF warning for high projectile count
+    if (fusionStats.projectileCount > 15) {
+      DebugLogger.instance?.log('PERF',
+        `[WeaponFusion] High projectile count (${fusionStats.projectileCount}) — monitor FPS`);
+    }
   }
 
   getBaseInterval() {
     return this._intervals[(this.level - 1)] ?? this._intervals[0];
+  }
+
+  // ── Update loop: sync dual trails before fire ───────────────────────────────
+
+  update(time, delta) {
+    this._updateDualTrails();
+    super.update(time, delta);
+  }
+
+  /**
+   * Sync dual-trail emitter positions with active bullets.
+   * Cleans up trails when bullets deactivate.
+   */
+  _updateDualTrails() {
+    for (let i = this._activeBullets.length - 1; i >= 0; i--) {
+      const entry = this._activeBullets[i];
+      const b = entry.bullet;
+
+      if (!b?.active) {
+        // Bullet deactivated — stop and clean up both trail emitters
+        this._cleanupDualTrail(entry);
+        this._activeBullets.splice(i, 1);
+        continue;
+      }
+
+      // Sync trail positions with small left/right offset
+      const vx = b.body?.velocity?.x ?? 0;
+      const vy = b.body?.velocity?.y ?? 0;
+      const speed = Math.sqrt(vx * vx + vy * vy) || 1;
+      // Perpendicular offset direction (5px left/right of bullet path)
+      const perpX = (-vy / speed) * 5;
+      const perpY = (vx / speed) * 5;
+
+      if (entry.trailA?.scene) {
+        entry.trailA.setPosition(b.x + perpX, b.y + perpY);
+      }
+      if (entry.trailB?.scene) {
+        entry.trailB.setPosition(b.x - perpX, b.y - perpY);
+      }
+    }
+  }
+
+  /**
+   * Stop emitting and schedule destruction for both trail emitters on a bullet.
+   */
+  _cleanupDualTrail(entry) {
+    const scene = this.scene;
+    const pm = scene.particles;
+    [entry.trailA, entry.trailB].forEach(trail => {
+      if (!trail?.scene) return;
+      trail.stop();
+      scene.time.delayedCall(200, () => {
+        if (trail.scene) {
+          trail.destroy();
+          pm?._untrack(trail);
+        }
+      });
+    });
   }
 
   /**
@@ -65,6 +132,8 @@ export class FusedWeapon extends WeaponSubsystem {
    * Each pattern spreads bullets differently based on parent weapon categories.
    */
   fire(time) {
+    // Emergency cap: if 40+ active fused bullets, skip spawning to prevent FPS drops
+    if (this._activeBullets.length >= 40) return;
     const player = this.scene.player;
     if (!player?.active) return;
 
@@ -209,17 +278,20 @@ export class FusedWeapon extends WeaponSubsystem {
   // ── Bullet spawning with dual-colour and special effects ───────────────────
 
   /**
-   * Spawn a fused bullet with alternating dual-colour glow and special effect tags.
+   * Spawn a fused bullet with alternating dual-colour preFX glow,
+   * dual-colour trail emitters (both parent colours), and special effect tags.
    */
   _spawnFusedBullet(x, y, vx, vy, damage, bulletIndex) {
-    // Alternate between parent glow colours for dual-colour trail effect
+    // Alternate preFX glow between parent colours (even=A, odd=B)
     const glowColor = this.getDualGlowColor(bulletIndex);
 
+    // noTrail=true — we manage dual trails ourselves instead of the default single trail
     const bullet = this.spawnBullet(x, y, vx, vy, {
       damage,
       glowColor,
       scale: 0.1,
       pierce: this.specialEffect === 'pierce' ? 3 : 0,
+      noTrail: true,
     });
 
     if (!bullet) return null;
@@ -251,7 +323,51 @@ export class FusedWeapon extends WeaponSubsystem {
         break;
     }
 
+    // Create dual-colour trail emitters (both parent weapon colours)
+    this._attachDualTrail(bullet, bulletIndex);
+
     return bullet;
+  }
+
+  /**
+   * Attach two trail emitters to a fused bullet — one per parent weapon colour.
+   * Trail A (glowColorA) offsets slightly left; Trail B (glowColorB) offsets right.
+   * Reduces frequency when 10+ active bullets to prevent particle budget overrun.
+   */
+  _attachDualTrail(bullet, bulletIndex) {
+    const pm = this.scene.particles;
+    if (!pm) return;
+
+    // Adaptive frequency: reduce when many active fused bullets
+    const freq = this._activeBullets.length >= 10 ? 60 : 40;
+
+    const trailA = pm.continuous(bullet.x, bullet.y, {
+      texture: 'particle_circle',
+      tint: this.glowColorA,
+      frequency: freq,
+      maxParticles: 6,
+      lifespan: 120,
+      speed: { min: 3, max: 8 },
+      scale: { start: 0.04, end: 0 },
+      alpha: { start: 0.5, end: 0 },
+    });
+
+    const trailB = pm.continuous(bullet.x, bullet.y, {
+      texture: 'particle_circle',
+      tint: this.glowColorB,
+      frequency: freq,
+      maxParticles: 6,
+      lifespan: 120,
+      speed: { min: 3, max: 8 },
+      scale: { start: 0.04, end: 0 },
+      alpha: { start: 0.5, end: 0 },
+    });
+
+    if (trailA) trailA.setDepth(13);
+    if (trailB) trailB.setDepth(13);
+
+    // Track for sync + cleanup
+    this._activeBullets.push({ bullet, trailA, trailB });
   }
 
   // ── Dual-colour glow helper ────────────────────────────────────────────────
@@ -271,5 +387,15 @@ export class FusedWeapon extends WeaponSubsystem {
       `[FusedWeapon] ${this.fusionName} leveled to L${level} ` +
       `(dmg=${this._damages[level - 1]}, interval=${this._intervals[level - 1]}, ` +
       `count=${this._counts[level - 1]})`);
+  }
+
+  // ── Cleanup ───────────────────────────────────────────────────────────────
+
+  onDestroy() {
+    // Clean up all dual trail emitters
+    for (const entry of this._activeBullets) {
+      this._cleanupDualTrail(entry);
+    }
+    this._activeBullets.length = 0;
   }
 }

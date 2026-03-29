@@ -337,26 +337,34 @@ export class WeaponFusionManager {
     // Increment fusion count
     this._fusionCount++;
 
-    // Log to DebugLogger
+    // Calculate strength assessment (DPS comparison with parents)
+    const { strengthAssessment, dpsRatio } = this._assessFusionStrength(
+      fusionStats, weaponA, weaponB,
+    );
+
+    // Log to DebugLogger with DPS ratio
     DebugLogger.instance?.log('FUSION',
-      `[WeaponFusion] Fused ${configA.name} + ${configB.name} = ${fusedName}, ` +
+      `[WeaponFusion] Fusion #${this._fusionCount} "${fusedName}" assessed as ${strengthAssessment} ` +
+      `(DPS ratio: ${dpsRatio.toFixed(2)}x) — ` +
       `dmg=${fusionStats.damagePerHit}, rate=${fusionStats.fireRate}, ` +
       `count=${fusionStats.projectileCount}`);
 
-    // Store in fusion log for metrics
+    // Store in fusion log for metrics (includes strength assessment for game-metrics.json)
     this._fusionLog.push({
       fusionNumber: this._fusionCount,
-      parentIdA: weaponIdA,
-      parentIdB: weaponIdB,
-      parentNameA: configA.name,
-      parentNameB: configB.name,
+      parentA: { id: weaponIdA, name: configA.name },
+      parentB: { id: weaponIdB, name: configB.name },
       fusedName,
       fusedId,
-      damage: fusionStats.damagePerHit,
-      fireRate: fusionStats.fireRate,
-      count: fusionStats.projectileCount,
-      pattern: fusionStats.pattern,
-      specialEffect: fusionStats.specialEffect,
+      fusedStats: {
+        damage: fusionStats.damagePerHit,
+        fireRate: fusionStats.fireRate,
+        projectileCount: fusionStats.projectileCount,
+        pattern: fusionStats.pattern,
+        specialEffect: fusionStats.specialEffect,
+      },
+      strengthAssessment,
+      dpsRatio,
       timestamp: Date.now(),
     });
 
@@ -458,6 +466,46 @@ export class WeaponFusionManager {
 
     // Default fallback
     return 'omnidirectional';
+  }
+
+  // ── Strength assessment (FUSION-05: emergent unpredictability) ──────────────
+
+  /**
+   * Assess fusion strength by comparing fused DPS to average parent DPS.
+   * Does NOT clamp or modify stats — informational only.
+   *
+   * ratio < 1.0 = 'weak', 1.0-1.5 = 'average', 1.5-2.5 = 'strong', > 2.5 = 'overpowered'
+   */
+  _assessFusionStrength(fusionStats, weaponA, weaponB) {
+    // Fused weapon DPS = damage * projectileCount / (fireRate in seconds)
+    const fusedDPS = (fusionStats.damagePerHit * fusionStats.projectileCount) /
+      (fusionStats.fireRate / 1000);
+
+    // Read parent weapon stats at their max level
+    const maxIdxA = weaponA ? Math.max(0, weaponA.level - 1) : 3;
+    const maxIdxB = weaponB ? Math.max(0, weaponB.level - 1) : 3;
+    const dmgA = weaponA?._damages?.[maxIdxA] ?? 30;
+    const dmgB = weaponB?._damages?.[maxIdxB] ?? 30;
+    const intervalA = weaponA?._intervals?.[maxIdxA] ?? 1000;
+    const intervalB = weaponB?._intervals?.[maxIdxB] ?? 1000;
+    const countA = weaponA?._counts?.[maxIdxA] ?? 1;
+    const countB = weaponB?._counts?.[maxIdxB] ?? 1;
+
+    // Average parent DPS
+    const dpsA = (dmgA * countA) / (intervalA / 1000);
+    const dpsB = (dmgB * countB) / (intervalB / 1000);
+    const avgParentDPS = (dpsA + dpsB) / 2;
+
+    // DPS ratio — how the fusion compares to the average of its parents
+    const dpsRatio = avgParentDPS > 0 ? fusedDPS / avgParentDPS : 1.0;
+
+    let strengthAssessment;
+    if (dpsRatio < 1.0) strengthAssessment = 'weak';
+    else if (dpsRatio <= 1.5) strengthAssessment = 'average';
+    else if (dpsRatio <= 2.5) strengthAssessment = 'strong';
+    else strengthAssessment = 'overpowered';
+
+    return { strengthAssessment, dpsRatio };
   }
 
   // ── Procedural name generation ─────────────────────────────────────────────
@@ -626,12 +674,21 @@ export class WeaponFusionManager {
    * Returns current fusion status for dev tools.
    */
   getStatus() {
+    // Build active fused weapon summaries (name + level)
+    const activeFused = [...this._fusedWeapons.entries()].map(([id, fw]) => ({
+      id,
+      name: fw.fusionName,
+      level: fw.level,
+    }));
+
     return {
       fusionCount: this._fusionCount,
       maxFusions: this._maxFusions,
       promptActive: this._promptActive,
       fusedWeapons: [...this._fusedWeapons.keys()],
-      fusionLog: this._fusionLog.map(f => `${f.parentNameA}+${f.parentNameB}=${f.fusedName}`),
+      activeFusedWeapons: activeFused,
+      fusionLog: this._fusionLog.map(f =>
+        `${f.parentA.name}+${f.parentB.name}=${f.fusedName} (${f.strengthAssessment})`),
     };
   }
 

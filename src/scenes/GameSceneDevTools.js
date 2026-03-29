@@ -310,14 +310,22 @@ export function handleDevKey(scene, name, event) {
   // ── Phase 39: Weapon fusion dev tools (F key) ────────────────────────────
   if (name === "F" && scene.devMode && !scene.isGameOver) {
     if (event?.shiftKey) {
-      // Shift+F: dump fusion status to console
+      // Shift+F: dump fusion status to console with active weapon details and log
       const wfm = scene.weaponFusionManager;
       if (wfm) {
         const status = wfm.getStatus();
         console.log('[Fusion Status]', status);
+        // Active fused weapons summary: names + levels
+        const activeStr = status.activeFusedWeapons.length
+          ? status.activeFusedWeapons.map(w => `${w.name} L${w.level}`).join(', ')
+          : 'none';
+        const logStr = status.fusionLog.length
+          ? status.fusionLog.join(' | ')
+          : 'no fusions yet';
         scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
-          `FUSION: ${status.fusionCount}/${status.maxFusions} | fused: ${status.fusedWeapons.join(', ') || 'none'}`,
+          `FUSION: ${status.fusionCount}/${status.maxFusions} | ${activeStr}`,
           "#FFD700");
+        console.log(`[Fusion Log] ${logStr}`);
       }
     } else {
       // F: force 2 random owned weapons to max level for testing fusion
