@@ -456,7 +456,7 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 32. Gravitational Slingshot | v3.0 | 2/2 | Complete | 2026-03-29 |
 | 33. Ship Debris Crafting | 2/2 | Complete    | 2026-03-29 | - |
 | 34. Shield Surfing | 2/2 | Complete    | 2026-03-29 | - |
-| 35. Distress Signal / Escorts | 2/2 | Complete   | 2026-03-29 | - |
+| 35. Distress Signal / Escorts | 2/2 | Complete    | 2026-03-29 | - |
 | 36. Beacon Network | v3.0 | 0/? | Not started | - |
 | 37. Warp Rift Zones | v3.0 | 0/? | Not started | - |
 | 38. Blackbox Bounty | v3.0 | 0/? | Not started | - |
