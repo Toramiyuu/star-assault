@@ -342,6 +342,11 @@ class DebugLogger {
         const fusionLog = scene.weaponFusionManager.getFusionLog();
         if (fusionLog.length > 0) metrics.fusions = fusionLog;
       }
+      // Phase 40: include time dilation session stats in metrics
+      if (scene?.timeDilationManager) {
+        const tdStats = scene.timeDilationManager.getSessionStats();
+        if (tdStats.activations > 0) metrics.timeDilation = tdStats;
+      }
     } catch (_) {
       // RunStatLogger integration is optional — silently ignore failures
     }
