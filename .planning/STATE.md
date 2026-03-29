@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 39 of 40 (Weapon Fusion)
-Plan: 1 of 2
-Status: Plan 01 complete — WeaponFusionManager, FusedWeapon class, fusion algorithm, UI prompt, dev tools
-Last activity: 2026-03-29 — Phase 39 Plan 01 executed (2 tasks, 6 files, 8min)
+Plan: 2 of 2 (COMPLETE)
+Status: Phase 39 complete — dual-colour trails, strength assessment, metrics logging, performance caps
+Last activity: 2026-03-29 — Phase 39 Plan 02 executed (2 tasks, 4 files, 12min)
 
-Progress: [█████████░] 90%
+Progress: [█████████░] 95%
 
 ## Performance Metrics
 
@@ -66,6 +66,7 @@ Progress: [█████████░] 90%
 | Phase 38 P01 | 7min | 2 tasks | 11 files |
 | Phase 38 P02 | 11min | 2 tasks | 3 files |
 | Phase 39 P01 | 8min | 2 tasks | 6 files |
+| Phase 39 P02 | 12min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -140,6 +141,9 @@ Recent decisions affecting current work:
 - [Phase 39]: Synthetic upgrade injection into UpgradeManager._fusedUpgrades[] for dynamic card pool extension
 - [Phase 39]: F key for weapon fusion dev tools (force max level, Shift+F for status dump)
 - [Phase 39]: Pattern blending: omni+directional=spiral, same category=intensified, auto-targeting/bounce/chain preserved
+- [Phase 39]: noTrail=true on spawnBullet for fused weapons; FusedWeapon manages dual-colour trails independently
+- [Phase 39]: DPS ratio thresholds: <1.0 weak, 1.0-1.5 average, 1.5-2.5 strong, >2.5 overpowered (informational only)
+- [Phase 39]: Emergency 40-bullet cap and adaptive trail frequency (60ms at 10+ bullets) for particle budget safety
 
 ### Pending Todos
 
@@ -154,5 +158,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 39-01-PLAN.md (WeaponFusionManager, FusedWeapon, fusion algorithm, UI prompt, dev tools, metrics integration)
+Stopped at: Completed 39-02-PLAN.md (dual-colour trails, strength assessment, metrics logging, performance caps)
 Resume file: None
