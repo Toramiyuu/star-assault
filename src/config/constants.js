@@ -164,6 +164,43 @@ export const MINIMAP = {
     LOOT_DOT_RADIUS: 1.5,     // tiny dots to avoid clutter
 };
 
+// Gravitational slingshot wells — Phase 32 System 1 (phase-c-prompt.md)
+// Permanent world landmarks that curve player trajectory via gravity pull
+export const GRAVITY_WELL = {
+  COUNT_MIN: 8,
+  COUNT_MAX: 12,
+  MIN_SPACING: 2000,           // minimum distance between wells
+  MIN_TOTEM_SPACING: 1200,     // minimum distance from any totem
+  MARGIN: 800,                 // distance from world edges
+  PLACEMENT_ATTEMPTS: 50,      // rejection sampling limit per well
+
+  // Detection radii (GRAV-02)
+  DETECTION_RADIUS: 400,       // gravity starts pulling
+  SWEET_SPOT_MIN: 150,         // inner edge of slingshot zone
+  SWEET_SPOT_MAX: 250,         // outer edge of slingshot zone
+  COLLISION_RADIUS: 80,        // too close = damage
+
+  // Physics
+  PULL_STRENGTH: 120,          // base gravitational pull (px/s added per frame)
+  PULL_STRENGTH_MAX: 250,      // max pull near collision zone
+  COLLISION_DAMAGE: 2,         // damage dealt on collision (same as asteroid hit)
+
+  // Visuals
+  RING_COUNT: 3,               // number of concentric distortion rings
+  RING_MAX_RADIUS: 350,        // outermost ring radius
+  RING_MIN_RADIUS: 100,        // innermost ring radius
+  RING_SPEED: 0.0008,          // ring pulse speed (radians/ms)
+  GLOW_RADIUS: 60,             // central glow radius
+  GLOW_COLOR: 0x4488ff,        // blue-ish glow
+  RING_COLOR: 0x2266cc,        // ring tint
+  PARTICLE_COUNT: 6,           // ambient particles being pulled inward per well
+  PARTICLE_SPEED: 40,          // px/s inward pull speed for ambient particles
+
+  // Sprite
+  SPRITE_SCALE: 1.2,
+  DEPTH: 5,                    // below player (10+), above background
+};
+
 // Environmental hazards — Phase 31 System 7 (phase-c-prompt.md)
 // Damage values, durations, and entity caps for all hazard types
 export const HAZARDS = {
