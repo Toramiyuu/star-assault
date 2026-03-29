@@ -7,8 +7,8 @@ last_updated: "2026-03-28"
 progress:
   total_phases: 10
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 2
+  completed_plans: 1
 ---
 
 # Project State
@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 31 of 40 (Environmental Hazards) — not started
-Plan: —
-Status: Roadmap created, ready to plan Phase 31
-Last activity: 2026-03-28 — v3.0 roadmap created with 10 phases (31-40)
+Phase: 31 of 40 (Environmental Hazards) — in progress
+Plan: 1 of 2
+Status: Plan 31-01 complete (HazardManager + SolarFlare + AsteroidStorm)
+Last activity: 2026-03-29 — Phase 31 Plan 01 executed (3 tasks, 5 files, 7min)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] 5%
 
 ## Performance Metrics
 
@@ -61,6 +61,9 @@ Recent decisions affecting current work:
 - Ludo MCP for asset generation requires explicit user trigger ("call Ludo now")
 - Entity budgets: 200 debris, 15 asteroids, 100 time-dilated enemies, 500 total
 - Systems designed to interact: slingshot+shield ram, debris+warp rift, flare+beacon territory, time dilation+blackbox
+- HazardManager spawn checks throttled to 500ms intervals with 60% spawn chance to prevent deterministic patterns
+- Solar flare uses AABB overlap for wall sweep damage; asteroids use distance-based circle collision
+- Debris stubs stored on scene.asteroidDebris array for Phase 33 crafting integration
 
 ### Pending Todos
 
@@ -74,6 +77,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-28
-Stopped at: v3.0 roadmap created — 10 phases mapped to 53 requirements
+Last session: 2026-03-29
+Stopped at: Completed 31-01-PLAN.md (HazardManager + SolarFlare + AsteroidStorm)
 Resume file: None

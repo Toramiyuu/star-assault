@@ -163,12 +163,12 @@ Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
 
 ### Environmental Hazards (System 7)
 
-- [ ] **HAZ-01**: Solar flare wall sweeps across map with 5s warning, massive damage to all, directional indicator
-- [ ] **HAZ-02**: Asteroid storm: 8-15 asteroids over 10s, damage player + enemies, leave debris for crafting
+- [x] **HAZ-01**: Solar flare wall sweeps across map with 5s warning, massive damage to all, directional indicator
+- [x] **HAZ-02**: Asteroid storm: 8-15 asteroids over 10s, damage player + enemies, leave debris for crafting
 - [ ] **HAZ-03**: EMP pulse disables all weapons (player + enemy) for 3s with visual static overlay
 - [ ] **HAZ-04**: Black hole (15+ min): 2000px gravity pull, instant death at center, 12s duration
-- [ ] **HAZ-05**: Pacing: storms from min 3, flares from min 5, EMP from min 7, black holes from min 15
-- [ ] **HAZ-06**: Max 2 hazards active simultaneously, hazard events logged to DebugLogger
+- [x] **HAZ-05**: Pacing: storms from min 3, flares from min 5, EMP from min 7, black holes from min 15
+- [x] **HAZ-06**: Max 2 hazards active simultaneously, hazard events logged to DebugLogger
 
 ### Gravitational Slingshot (System 1)
 
@@ -244,9 +244,9 @@ Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
 
 ### Performance & Integration
 
-- [ ] **PERF-01**: All 10 systems log events to DebugLogger (slingshots, drones, rifts, fusions, etc.)
+- [x] **PERF-01**: All 10 systems log events to DebugLogger (slingshots, drones, rifts, fusions, etc.)
 - [ ] **PERF-02**: FPS stays above 50 after each system added (verified via game-metrics.json)
-- [ ] **PERF-03**: Entity budgets enforced: 200 debris, 15 asteroids, 100 time-dilated enemies, 500 total entities
+- [x] **PERF-03**: Entity budgets enforced: 200 debris, 15 asteroids, 100 time-dilated enemies, 500 total entities
 
 ## Future Requirements
 
@@ -378,12 +378,12 @@ Deferred beyond v3.0:
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| HAZ-01 | Phase 31 | Pending |
-| HAZ-02 | Phase 31 | Pending |
+| HAZ-01 | Phase 31 | Complete |
+| HAZ-02 | Phase 31 | Complete |
 | HAZ-03 | Phase 31 | Pending |
 | HAZ-04 | Phase 31 | Pending |
-| HAZ-05 | Phase 31 | Pending |
-| HAZ-06 | Phase 31 | Pending |
+| HAZ-05 | Phase 31 | Complete |
+| HAZ-06 | Phase 31 | Complete |
 | GRAV-01 | Phase 32 | Pending |
 | GRAV-02 | Phase 32 | Pending |
 | GRAV-03 | Phase 32 | Pending |
@@ -429,9 +429,9 @@ Deferred beyond v3.0:
 | TDIL-03 | Phase 40 | Pending |
 | TDIL-04 | Phase 40 | Pending |
 | TDIL-05 | Phase 40 | Pending |
-| PERF-01 | Phase 31-40 (cross-cutting) | Pending |
+| PERF-01 | Phase 31-40 (cross-cutting) | Complete |
 | PERF-02 | Phase 31-40 (cross-cutting) | Pending |
-| PERF-03 | Phase 31-40 (cross-cutting) | Pending |
+| PERF-03 | Phase 31-40 (cross-cutting) | Complete |
 
 **Coverage:**
 - v2.0 requirements: 45 total -- 45 mapped, 0 unmapped (Complete)
