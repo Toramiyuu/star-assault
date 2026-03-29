@@ -8,7 +8,7 @@ progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 2
-  completed_plans: 6
+  completed_plans: 7
 ---
 
 # Project State
@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 36 of 40 (Beacon Network)
-Plan: 1 of 2
-Status: Plan 01 complete — BeaconManager with level-gated placement, zone effects, visuals
-Last activity: 2026-03-29 — Phase 36 Plan 01 executed (2 tasks, 7 files, 6min)
+Plan: 2 of 2 (PHASE COMPLETE)
+Status: Phase 36 complete — Beacon Network with territories, turrets, enemy targeting, repair
+Last activity: 2026-03-29 — Phase 36 Plan 02 executed (2 tasks, 5 files, 8min)
 
-Progress: [█████░░░░░] 50%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -60,6 +60,7 @@ Progress: [█████░░░░░] 50%
 | Phase 35 P01 | 6min | 2 tasks | 5 files |
 | Phase 35 P02 | 6min | 2 tasks | 5 files |
 | Phase 36 P01 | 6min | 2 tasks | 7 files |
+| Phase 36 P02 | 8min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -110,6 +111,10 @@ Recent decisions affecting current work:
 - [Phase 36]: V key for beacon placement (B taken by skip-to-boss dev tool)
 - [Phase 36]: Beacon zone effects via scene-level properties (beaconDamageBoost, beaconSpawnReduction) — same pattern as slingshotDamageMultiplier
 - [Phase 36]: Probabilistic spawn skip in WaveManager.spawnEnemy for beacon zone spawn reduction
+- [Phase 36]: Manual turret bullet array (cap 15) for zero physics body overhead in territory auto-turrets
+- [Phase 36]: Territory detection throttled to 500ms intervals (O(n^3) combinatorial check, not per-frame)
+- [Phase 36]: Extracted _updateEnemyExhaustAndFiring helper for DRY beacon-targeting + normal pathing
+- [Phase 36]: Ctrl+B repurposed to force-damage nearest beacon (fallback: force-earn when no beacons)
 
 ### Pending Todos
 
@@ -124,5 +129,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 36-01-PLAN.md (BeaconManager — level-gated placement, zone effects, procedural visuals, minimap, dev tools)
+Stopped at: Completed 36-02-PLAN.md (Territory system, auto-turrets, beacon health, enemy targeting, player repair)
 Resume file: None
