@@ -142,22 +142,22 @@ export const MINIMAP = {
     WIDTH: 240,            // px -- enlarged for visibility
     HEIGHT: 135,           // px -- 16:9 to match WORLD aspect ratio
     MARGIN: 16,            // px from bottom-right corner
-    BG_COLOR: 0x0a0a1a,
-    BG_ALPHA: 0.6,         // more opaque for readability
-    BORDER_COLOR: 0x4488aa,
-    BORDER_ALPHA: 0.8,
-    PLAYER_RADIUS: 4,
+    BG_COLOR: 0x112244,
+    BG_ALPHA: 0.4,         // lighter background — map is visible
+    BORDER_COLOR: 0x66ccee,
+    BORDER_ALPHA: 0.9,     // bright border so you can find the minimap
+    PLAYER_RADIUS: 5,      // bigger player dot
     PLAYER_COLOR: 0x44ff44,
-    TOTEM_RADIUS: 3,
-    BOSS_RADIUS: 4.5,
+    TOTEM_RADIUS: 4,       // bigger totem dots
+    BOSS_RADIUS: 5,
     BOSS_COLOR: 0xff4444,
     BOSS_PULSE_SPEED: 0.005,
-    DEPTH: 95,             // above game objects (0-22), below HUD text (100+)
+    DEPTH: 95,
 
-    // Fog of war — Phase 29 MAP-10/MAP-11/MAP-12
-    FOG_CELL_SIZE: 400,        // world px per grid cell (48 cols x 27 rows = 1296 cells)
-    FOG_COLOR: 0x000000,       // black fog overlay
-    FOG_ALPHA: 0.85,           // nearly opaque for unexplored areas
+    // Fog of war — Phase 29
+    FOG_CELL_SIZE: 400,
+    FOG_COLOR: 0x0a0a1a,      // dark blue instead of pure black
+    FOG_ALPHA: 0.6,            // reduced from 0.85 — less oppressive
     DISCOVERY_RANGE: 500,      // world px — reveal radius around player
     LOOT_XP_COLOR: 0x44ffcc,   // cyan-green for XP orbs on minimap
     LOOT_DROP_COLOR: 0xffaa00, // amber for ground drops on minimap

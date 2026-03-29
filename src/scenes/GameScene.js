@@ -653,6 +653,14 @@ export class GameScene extends Scene {
   updateShieldRecharge(delta) {
     // No shield regen if shield is full or max shield is 0
     if (this.playerShield <= 0) return;
+
+    // Shield glow tracks shield percentage — fades when broken, returns as it recharges
+    if (this._playerGlowFx) {
+      const shieldRatio = Math.max(0, this.playerShieldCurrent / this.playerShield);
+      this._playerGlowFx.outerStrength = 2 * shieldRatio;  // 0 when empty, 2 when full
+      this._playerGlowFx.color = shieldRatio > 0.5 ? 0x4488ff : 0x224488; // dim blue when low
+    }
+
     if (this.playerShieldCurrent >= this.playerShield) {
       this.shieldRecharging = false;
       return;

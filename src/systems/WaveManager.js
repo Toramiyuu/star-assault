@@ -378,8 +378,10 @@ export class WaveManager {
       this._currentSpawnInterval = Math.max(400, this._currentSpawnInterval * CRESCENDO_SPAWN_MULTIPLIER);
     }
 
-    // Wave ends at 75s
-    if (this.waveElapsed >= 75000) {
+    // Wave ends when elapsed exceeds configured duration
+    const config = WAVE_CONFIGS[this.currentWave - 1];
+    const waveDuration = config?.duration || 75000;
+    if (waveDuration > 0 && this.waveElapsed >= waveDuration) {
       this._enterClear();
     }
   }

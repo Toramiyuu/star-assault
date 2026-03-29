@@ -118,13 +118,16 @@ export class XPManager {
       orb.age += delta;
 
       // Camera-relative cleanup — remove orbs that drift beyond visible viewport
-      const wv = this.scene.cameras.main.worldView;
-      const orbPad = 300; // generous padding — orbs drift slowly
-      if (orb.x < wv.x - orbPad || orb.x > wv.x + wv.width + orbPad ||
-          orb.y < wv.y - orbPad || orb.y > wv.y + wv.height + orbPad) {
-        if (orb.sprite?.scene) orb.sprite.destroy();
-        this.orbs.splice(i, 1);
-        continue;
+      // NEVER clean up magnetized orbs — they're being pulled to the player from anywhere
+      if (!orb.magnetized) {
+        const wv = this.scene.cameras.main.worldView;
+        const orbPad = 300;
+        if (orb.x < wv.x - orbPad || orb.x > wv.x + wv.width + orbPad ||
+            orb.y < wv.y - orbPad || orb.y > wv.y + wv.height + orbPad) {
+          if (orb.sprite?.scene) orb.sprite.destroy();
+          this.orbs.splice(i, 1);
+          continue;
+        }
       }
 
       const dx = px - orb.x;
