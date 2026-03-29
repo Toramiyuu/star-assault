@@ -263,12 +263,17 @@ export class GameScene extends Scene {
       this.sandboxPanel = new SandboxPanel(this);
     }
 
-    this.showCountdown(() => {
-      this.gameStarted = true;
-      this.audio.resume();
-      this.audio.startMusic();
-      this.waveManager.startNextWave();
-    });
+    // Phase 37: Handle return from warp rift pocket dimension
+    if (data?.returnFromRift) {
+      this._handleRiftReturn(data);
+    } else {
+      this.showCountdown(() => {
+        this.gameStarted = true;
+        this.audio.resume();
+        this.audio.startMusic();
+        this.waveManager.startNextWave();
+      });
+    }
   }
 
   showCountdown(onComplete) {
@@ -1087,6 +1092,83 @@ export class GameScene extends Scene {
     this.sandboxPanel?.onReset?.();
   }
   _cleanupAndReturn() { if(this.sandboxPanel){this.sandboxPanel.destroy();this.sandboxPanel=null;} SceneTransitionManager.dissolveToScene(this, 'Menu'); }
+
+  // ── Phase 37: Rift return state restoration ──────────────────────────────
+
+  /**
+   * Handle returning from the pocket dimension.
+   * Restores run state (score, kills, elapsed time), positions the player
+   * at the rift entry point, and grants 10s invulnerability with blink effect.
+   *
+   * @param {Object} data -- transition data from PocketDimensionScene
+   */
+  _handleRiftReturn(data) {
+    // Restore preserved run state — prevents the run from restarting
+    this.runElapsed = data.runElapsed || 0;
+    this.score = data.score || 0;
+    this.totalKills = data.totalKills || 0;
+    this.credits = data.credits || 0;
+    this.hp = data.playerHP || this.hp;
+    if (data.playerMaxHP) this.playerMaxHP = data.playerMaxHP;
+    if (data.playerShield !== undefined) this.playerShieldCurrent = data.playerShield;
+    if (data.playerMaxShield !== undefined) this.playerShield = data.playerMaxShield;
+
+    // Position player at rift return point
+    if (this.player?.active) {
+      this.player.setPosition(data.returnX || WORLD.CENTER_X, data.returnY || WORLD.CENTER_Y);
+    }
+
+    // Skip countdown — go directly to active gameplay
+    this.gameStarted = true;
+    this.audio?.resume?.();
+    this.audio?.startMusic?.();
+    this.waveManager?.startNextWave();
+
+    // Apply rewards from pocket dimension (Plan 02 will pass detailed rewards)
+    if (data.survived && data.rewards) {
+      const rewards = data.rewards;
+      if (rewards.xp && this.xpManager) {
+        this.xpManager.addXP(rewards.xp);
+      }
+    }
+
+    // 10-second invulnerability with blink effect
+    this.isInvulnerable = true;
+    let blinkOn = true;
+    const blinkTimer = this.time.addEvent({
+      delay: 200,
+      repeat: 50, // 10s / 200ms = 50 blinks
+      callback: () => {
+        if (!this.player?.active) return;
+        blinkOn = !blinkOn;
+        this.player.setTint(blinkOn ? 0xcc88ff : 0xffffff);
+      },
+    });
+    this.player?.setTint(0xcc88ff);
+
+    this.time.delayedCall(10000, () => {
+      blinkTimer.remove(false);
+      this.isInvulnerable = false;
+      if (this.player?.active) {
+        this.player.setAlpha(1);
+        this.player.setTint(0xdddddd); // restore default silver tint
+      }
+    });
+
+    // Show "RIFT SURVIVED!" floating text in purple
+    if (data.survived) {
+      this.showFloatingText(
+        this.player?.x || WORLD.CENTER_X,
+        (this.player?.y || WORLD.CENTER_Y) - 100,
+        'RIFT SURVIVED!',
+        '#cc88ff',
+      );
+      this.scene.events?.emit('riftReturnSurvival');
+
+      DebugLogger.instance?.log('GAME',
+        '[WarpRift] Player returned from pocket dimension (survived)');
+    }
+  }
 
   updateAimAngle() {
     if (!this.player?.active) return;
