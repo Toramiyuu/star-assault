@@ -519,6 +519,71 @@ export class DroneManager {
     );
   }
 
+  // -- Reward drone spawn (Phase 38 Plan 02) -----------------------------------
+
+  /**
+   * Spawn a reward drone from blackbox decode with extended lifespan.
+   * Public API for BlackboxManager to call directly.
+   * Uses the same assembly path but with 'blackbox_reward' type and doubled lifespan.
+   *
+   * @param {number} [lifespanMs=120000] -- drone lifespan in ms (default 120s = 2x normal)
+   */
+  spawnRewardDrone(lifespanMs = 120000) {
+    const scene = this.scene;
+    const player = scene.player;
+    if (!player?.active) return;
+
+    // Enforce drone cap
+    if (this.drones.length >= DEBRIS.DRONE_MAX) {
+      DebugLogger.instance?.log('GAME',
+        `REWARD_DRONE_CAP: active=${this.drones.length}`);
+      return;
+    }
+
+    const tint = 0x44ffcc;
+    const sprite = scene.add.image(player.x, player.y, 'drone_sprite')
+      .setTint(tint)
+      .setDepth(25)
+      .setScale(0)
+      .setBlendMode(Phaser.BlendModes.ADD);
+
+    // Offset spawnTime into the future so age < DRONE_DURATION for the extended lifespan.
+    // Normal lifespan = DEBRIS.DRONE_DURATION. Extended by shifting spawn time forward.
+    const extension = lifespanMs - DEBRIS.DRONE_DURATION;
+    const adjustedSpawn = scene.time.now + Math.max(0, extension);
+
+    const drone = {
+      sprite,
+      type: 'blackbox_reward',
+      orbitAngle: 0,
+      orbitSpeed: 1.5,
+      spawnTime: adjustedSpawn,
+      lastFireTime: 0,
+      fireInterval: Phaser.Math.Between(
+        DEBRIS.DRONE_FIRE_INTERVAL_MIN,
+        DEBRIS.DRONE_FIRE_INTERVAL_MAX,
+      ),
+      bulletCount: 0,
+    };
+
+    this.drones.push(drone);
+    this._redistributeOrbits();
+
+    // Pop-in animation
+    scene.tweens.add({
+      targets: sprite,
+      scaleX: 1.0,
+      scaleY: 1.0,
+      duration: 400,
+      ease: 'Bounce.easeOut',
+    });
+
+    scene.cameraFX?.flash(80, 68, 200, 255);
+
+    DebugLogger.instance?.log('GAME',
+      `REWARD_DRONE_SPAWNED: active=${this.drones.length} lifespan=${lifespanMs}ms`);
+  }
+
   // -- Query API --------------------------------------------------------------
 
   /** @returns {number} Current count of active drones */

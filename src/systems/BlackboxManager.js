@@ -15,6 +15,36 @@
 
 import { BLACKBOX, WORLD, GAME } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
+import { killEnemy } from '../utils/CombatUtils.js';
+
+// ── Reward pool for blackbox decode ────────────────────────────────────────
+// 12 rewards across 3 rarity tiers. Legendaries only available when decoding 3 stacked.
+const REWARD_POOL = [
+  // Weapon upgrades (common)
+  { id: 'weapon_skip', type: 'weapon', rarity: 'common', name: 'Weapon Boost', desc: 'Skip 1 weapon level', color: 0x44ff44 },
+  { id: 'weapon_skip_2', type: 'weapon', rarity: 'rare', name: 'Weapon Surge', desc: 'Skip 2 weapon levels', color: 0x88ff44 },
+  // Stat boosts (common/rare)
+  { id: 'damage_boost', type: 'stat', rarity: 'common', name: 'Damage +20%', desc: '+20% weapon damage', color: 0xff4444, stat: 'damage', value: 0.20 },
+  { id: 'speed_boost', type: 'stat', rarity: 'common', name: 'Speed +15%', desc: '+15% movement speed', color: 0x44ccff, stat: 'speed', value: 0.15 },
+  { id: 'health_boost', type: 'stat', rarity: 'common', name: 'Max HP +25%', desc: '+25% maximum health', color: 0x44ff88, stat: 'health', value: 0.25 },
+  { id: 'fire_rate', type: 'stat', rarity: 'rare', name: 'Fire Rate +20%', desc: '+20% fire rate', color: 0xffaa44, stat: 'fireRate', value: 0.20 },
+  // Abilities (rare)
+  { id: 'magnet_range', type: 'ability', rarity: 'rare', name: 'Magnetic Pull', desc: 'Double XP magnet range', color: 0xff44ff },
+  { id: 'area_nuke', type: 'ability', rarity: 'rare', name: 'Area Nuke', desc: 'Screen-clear bomb (one use)', color: 0xff8844 },
+  // Drone (rare)
+  { id: 'bonus_drone', type: 'drone', rarity: 'rare', name: 'Bonus Drone', desc: 'Spawn a combat drone', color: 0x44ffcc },
+  // Legendary (only available at 3 stacked)
+  { id: 'legendary_damage', type: 'stat', rarity: 'legendary', name: 'LEGENDARY: Overcharge', desc: '+50% damage permanently', color: 0xffdd00, stat: 'damage', value: 0.50 },
+  { id: 'legendary_invuln', type: 'ability', rarity: 'legendary', name: 'LEGENDARY: Phase Shift', desc: '5s invulnerability on demand', color: 0xffdd00 },
+  { id: 'legendary_triple_drone', type: 'drone', rarity: 'legendary', name: 'LEGENDARY: Drone Swarm', desc: 'Spawn 3 combat drones', color: 0xffdd00 },
+];
+
+// Reward card UI layout constants
+const CARD_W = 160;
+const CARD_H = 120;
+const CARD_GAP = 12;
+const UI_OVERLAY_DEPTH = 950;
+const UI_CARD_DEPTH = 960;
 
 // ── Scan station quadrant positions ────────────────────────────────────────
 // Distribute 4 stations evenly across map quadrants (25%/75% of WORLD dims).
@@ -61,6 +91,12 @@ export class BlackboxManager {
     this._hudGfx = scene.add.graphics()
       .setScrollFactor(0)
       .setDepth(BLACKBOX.UI_DEPTH);
+
+    /** @type {Phaser.GameObjects.Container|null} Active reward selection UI container */
+    this._rewardUI = null;
+
+    /** @type {Function|null} Keyboard handler for reward selection (1-7 keys) */
+    this._rewardKeyHandler = null;
 
     // Place scan stations at fixed quadrant positions
     this._createScanStations();
@@ -575,6 +611,511 @@ export class BlackboxManager {
     }
   }
 
+  // ── Reward system ─────────────────────────────────────────────────────────
+
+  /**
+   * Generate an array of unique reward options based on stacked blackbox count.
+   *   count=1 → 3 common/rare (no legendaries)
+   *   count=2 → 5 common/rare (no legendaries)
+   *   count=3 → 6 common/rare + 1 guaranteed legendary = 7 total
+   *
+   * @param {number} count -- number of blackboxes decoded (1-3)
+   * @returns {Array<Object>} reward option objects from REWARD_POOL
+   */
+  _generateRewardOptions(count) {
+    const numOptions = count === 1 ? 3 : count === 2 ? 5 : 7;
+
+    // Separate pool by rarity
+    const nonLegendary = REWARD_POOL.filter(r => r.rarity !== 'legendary');
+    const legendaries = REWARD_POOL.filter(r => r.rarity === 'legendary');
+
+    const chosen = [];
+    const usedIds = new Set();
+
+    // For 3-stack: first pick 6 non-legendary, then 1 guaranteed legendary
+    const normalCount = count === 3 ? 6 : numOptions;
+
+    // Pick unique non-legendary rewards
+    const shuffled = [...nonLegendary].sort(() => Math.random() - 0.5);
+    for (let i = 0; i < shuffled.length && chosen.length < normalCount; i++) {
+      if (!usedIds.has(shuffled[i].id)) {
+        chosen.push(shuffled[i]);
+        usedIds.add(shuffled[i].id);
+      }
+    }
+
+    // Add guaranteed legendary for 3-stack
+    if (count === 3 && legendaries.length > 0) {
+      const legendaryPick = legendaries[Math.floor(Math.random() * legendaries.length)];
+      chosen.push(legendaryPick);
+    }
+
+    return chosen;
+  }
+
+  /**
+   * Display reward selection UI overlay with clickable/keyboard-selectable cards.
+   * Pauses game physics and time while UI is open.
+   *
+   * @param {Array<Object>} options -- reward objects from _generateRewardOptions
+   * @param {number} count -- number of blackboxes decoded (for logging)
+   */
+  _showRewardUI(options, count) {
+    const scene = this.scene;
+    if (!scene?.add) return;
+
+    // Pause game while selecting reward
+    scene.physics.pause();
+    scene.time.paused = true;
+
+    // Container for easy cleanup of all UI elements
+    const container = scene.add.container(0, 0).setDepth(UI_CARD_DEPTH).setScrollFactor(0);
+
+    // Semi-transparent overlay darkening the screen
+    const overlay = scene.add.graphics().setScrollFactor(0).setDepth(UI_OVERLAY_DEPTH);
+    overlay.fillStyle(0x000000, 0.7);
+    overlay.fillRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
+
+    // Title text: "BLACKBOX DECODED"
+    const title = scene.add.text(GAME.WIDTH / 2, 60, 'BLACKBOX DECODED', {
+      fontSize: '38px',
+      fontFamily: 'monospace',
+      color: '#FFD700',
+      fontStyle: 'bold',
+      stroke: '#000000',
+      strokeThickness: 4,
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(UI_CARD_DEPTH);
+
+    // Subtitle: "Choose your reward"
+    const subtitle = scene.add.text(GAME.WIDTH / 2, 105, 'Choose your reward', {
+      fontSize: '20px',
+      fontFamily: 'monospace',
+      color: '#ffffff',
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(UI_CARD_DEPTH);
+
+    container.add([title, subtitle]);
+
+    // Layout cards in rows: 3 => 1 row of 3, 5 => row of 3 + row of 2, 7 => row of 4 + row of 3
+    const rows = this._layoutCardRows(options);
+    const startY = 150;
+    const rowHeight = CARD_H + CARD_GAP;
+
+    let cardIndex = 0;
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      const totalWidth = row.length * CARD_W + (row.length - 1) * CARD_GAP;
+      const startX = (GAME.WIDTH - totalWidth) / 2;
+
+      for (let c = 0; c < row.length; c++) {
+        const reward = row[c];
+        const cx = startX + c * (CARD_W + CARD_GAP) + CARD_W / 2;
+        const cy = startY + r * rowHeight + CARD_H / 2;
+        const idx = cardIndex; // capture for closure
+
+        this._createRewardCard(container, reward, cx, cy, idx, () => {
+          this._selectReward(reward, count);
+        });
+        cardIndex++;
+      }
+    }
+
+    // Store for cleanup
+    this._rewardUI = container;
+    this._rewardOverlay = overlay;
+
+    // Keyboard shortcuts: 1-7 select corresponding option
+    this._rewardKeyHandler = (event) => {
+      const num = parseInt(event.key, 10);
+      if (num >= 1 && num <= options.length) {
+        this._selectReward(options[num - 1], count);
+      }
+    };
+    scene.input.keyboard.on('keydown', this._rewardKeyHandler);
+  }
+
+  /**
+   * Distribute options into rows for card layout.
+   * 3 options → [3], 5 → [3, 2], 7 → [4, 3]
+   *
+   * @param {Array<Object>} options
+   * @returns {Array<Array<Object>>}
+   */
+  _layoutCardRows(options) {
+    const n = options.length;
+    if (n <= 3) return [options];
+    if (n <= 5) return [options.slice(0, 3), options.slice(3)];
+    return [options.slice(0, 4), options.slice(4)]; // 7 = 4+3
+  }
+
+  /**
+   * Create a single reward card in the UI container.
+   * Rounded rectangle with colored border, name, description, rarity label.
+   * Legendary cards get a pulsing gold border.
+   *
+   * @param {Phaser.GameObjects.Container} container
+   * @param {Object} reward -- reward pool entry
+   * @param {number} cx -- center x (screen-space)
+   * @param {number} cy -- center y (screen-space)
+   * @param {number} index -- card number (0-based) for keyboard label
+   * @param {Function} onSelect -- callback when card is chosen
+   */
+  _createRewardCard(container, reward, cx, cy, index, onSelect) {
+    const scene = this.scene;
+    const isLegendary = reward.rarity === 'legendary';
+    const borderColor = isLegendary ? 0xffdd00 : reward.color;
+
+    // Card background (rounded rect via graphics)
+    const cardGfx = scene.add.graphics().setScrollFactor(0).setDepth(UI_CARD_DEPTH);
+    const left = cx - CARD_W / 2;
+    const top = cy - CARD_H / 2;
+
+    // Dark background fill
+    cardGfx.fillStyle(0x111122, 0.95);
+    cardGfx.fillRoundedRect(left, top, CARD_W, CARD_H, 8);
+
+    // Colored border (thicker for legendary)
+    cardGfx.lineStyle(isLegendary ? 3 : 2, borderColor, 1);
+    cardGfx.strokeRoundedRect(left, top, CARD_W, CARD_H, 8);
+
+    container.add(cardGfx);
+
+    // Rarity label (top of card)
+    const rarityLabel = reward.rarity.toUpperCase();
+    const rarityColor = isLegendary ? '#FFD700'
+      : reward.rarity === 'rare' ? '#44aaff'
+        : '#88ff88';
+    const rarityText = scene.add.text(cx, top + 14, rarityLabel, {
+      fontSize: '10px',
+      fontFamily: 'monospace',
+      color: rarityColor,
+      fontStyle: 'bold',
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(UI_CARD_DEPTH);
+    container.add(rarityText);
+
+    // Reward name (center, bold)
+    const nameText = scene.add.text(cx, cy - 10, reward.name, {
+      fontSize: '13px',
+      fontFamily: 'monospace',
+      color: '#ffffff',
+      fontStyle: 'bold',
+      wordWrap: { width: CARD_W - 16 },
+      align: 'center',
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(UI_CARD_DEPTH);
+    container.add(nameText);
+
+    // Description (below name, smaller)
+    const descText = scene.add.text(cx, cy + 18, reward.desc, {
+      fontSize: '10px',
+      fontFamily: 'monospace',
+      color: '#aaaaaa',
+      wordWrap: { width: CARD_W - 16 },
+      align: 'center',
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(UI_CARD_DEPTH);
+    container.add(descText);
+
+    // Keyboard shortcut hint (bottom of card)
+    const keyHint = scene.add.text(cx, top + CARD_H - 12, `[${index + 1}]`, {
+      fontSize: '10px',
+      fontFamily: 'monospace',
+      color: '#666666',
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(UI_CARD_DEPTH);
+    container.add(keyHint);
+
+    // Legendary pulsing glow effect
+    if (isLegendary) {
+      scene.tweens.add({
+        targets: cardGfx,
+        alpha: { from: 1, to: 0.6 },
+        duration: 600,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+
+    // Invisible interactive hit area for click/tap selection
+    const hitZone = scene.add.zone(cx, cy, CARD_W, CARD_H)
+      .setScrollFactor(0)
+      .setDepth(UI_CARD_DEPTH + 1)
+      .setInteractive({ useHandCursor: true });
+
+    hitZone.on('pointerdown', onSelect);
+
+    // Hover effect: brighten border on hover
+    hitZone.on('pointerover', () => {
+      cardGfx.clear();
+      cardGfx.fillStyle(0x222244, 0.95);
+      cardGfx.fillRoundedRect(left, top, CARD_W, CARD_H, 8);
+      cardGfx.lineStyle(isLegendary ? 4 : 3, borderColor, 1);
+      cardGfx.strokeRoundedRect(left, top, CARD_W, CARD_H, 8);
+    });
+    hitZone.on('pointerout', () => {
+      cardGfx.clear();
+      cardGfx.fillStyle(0x111122, 0.95);
+      cardGfx.fillRoundedRect(left, top, CARD_W, CARD_H, 8);
+      cardGfx.lineStyle(isLegendary ? 3 : 2, borderColor, 1);
+      cardGfx.strokeRoundedRect(left, top, CARD_W, CARD_H, 8);
+    });
+
+    container.add(hitZone);
+  }
+
+  /**
+   * Handle reward selection: apply reward, close UI, resume game.
+   *
+   * @param {Object} reward -- chosen reward from REWARD_POOL
+   * @param {number} count -- number of blackboxes decoded (for logging)
+   */
+  _selectReward(reward, count) {
+    // Prevent double-selection
+    if (!this._rewardUI) return;
+
+    // Apply the reward effects
+    this._applyReward(reward, count);
+
+    // Close the UI and resume game
+    this._closeRewardUI();
+  }
+
+  /**
+   * Apply the chosen reward to the player/game state.
+   * Routes by reward type: weapon, stat, ability, drone.
+   *
+   * @param {Object} reward -- chosen reward from REWARD_POOL
+   * @param {number} count -- number of blackboxes decoded (for logging)
+   */
+  _applyReward(reward, count) {
+    const scene = this.scene;
+
+    switch (reward.type) {
+      case 'weapon':
+        this._applyWeaponReward(reward);
+        break;
+
+      case 'stat':
+        this._applyStatReward(reward);
+        break;
+
+      case 'ability':
+        this._applyAbilityReward(reward);
+        break;
+
+      case 'drone':
+        this._applyDroneReward(reward);
+        break;
+    }
+
+    // Visual feedback: camera flash (gold, 200ms)
+    scene.cameraFX?.flash(200, 255, 215, 0);
+
+    // Hitstop 60ms for satisfying selection feel
+    scene.cameraFX?.hitStop(60);
+
+    // Floating text near player
+    const px = scene.player?.x ?? WORLD.CENTER_X;
+    const py = scene.player?.y ?? WORLD.CENTER_Y;
+    scene.showFloatingText?.(px, py - 60, `+${reward.name}!`, '#FFD700');
+
+    // Log the selection
+    DebugLogger.instance?.log('BBOX',
+      `BBOX reward selected: ${reward.name} (rarity: ${reward.rarity}, count: ${count})`);
+  }
+
+  /**
+   * Weapon skip reward — find lowest-level owned weapon and bump it by N levels.
+   * Same pattern as _applyRiftWeaponUpgrade() in GameScene.js.
+   * All max → grant 500 bonus XP per skip level.
+   *
+   * @param {Object} reward
+   */
+  _applyWeaponReward(reward) {
+    const scene = this.scene;
+    const um = scene.upgradeManager;
+    if (!um) return;
+
+    const skipLevels = reward.id === 'weapon_skip_2' ? 2 : 1;
+
+    for (let s = 0; s < skipLevels; s++) {
+      // Find the lowest-level owned weapon that can still be upgraded
+      let lowestId = null;
+      let lowestLevel = Infinity;
+
+      for (const [id, level] of um.weaponSlots.entries()) {
+        const maxLv = scene.shipEvolution?.getWeaponMaxLevel() ?? 5;
+        if (level < maxLv && level < lowestLevel) {
+          lowestLevel = level;
+          lowestId = id;
+        }
+      }
+
+      if (lowestId) {
+        const newLevel = lowestLevel + 1;
+        um.weaponSlots.set(lowestId, newLevel);
+        um.ownedUpgrades.set(lowestId, newLevel);
+        scene.weaponManager?.addWeapon?.(lowestId, newLevel);
+        scene.events.emit('weaponLevelUp', lowestId, newLevel);
+
+        DebugLogger.instance?.log('BBOX',
+          `[Blackbox] Weapon skip applied: ${lowestId} L${lowestLevel} -> L${newLevel}`);
+      } else {
+        // All weapons max — grant 500 bonus XP
+        if (scene.xpManager) {
+          scene.xpManager.addXP(500);
+          scene.showFloatingText?.(
+            scene.player?.x ?? WORLD.CENTER_X,
+            (scene.player?.y ?? WORLD.CENTER_Y) - 30,
+            '+500 BONUS XP', '#88ff88');
+          DebugLogger.instance?.log('BBOX',
+            '[Blackbox] All weapons max — granted 500 bonus XP');
+        }
+      }
+    }
+  }
+
+  /**
+   * Stat boost reward — apply permanent multiplier via scene-level bonus properties.
+   * These are read by weapon/player systems each frame.
+   *
+   * @param {Object} reward
+   */
+  _applyStatReward(reward) {
+    const scene = this.scene;
+
+    switch (reward.stat) {
+      case 'damage':
+        scene.blackboxDamageBonus = (scene.blackboxDamageBonus || 0) + reward.value;
+        scene.playerStats?.addPercent?.('playerDamage', reward.value);
+        break;
+
+      case 'speed':
+        scene.blackboxSpeedBonus = (scene.blackboxSpeedBonus || 0) + reward.value;
+        scene.playerStats?.addPercent?.('playerSpeed', reward.value);
+        break;
+
+      case 'health': {
+        scene.blackboxHealthBonus = (scene.blackboxHealthBonus || 0) + reward.value;
+        // Increase max HP by percentage and heal to new max
+        const hpGain = Math.round((scene.playerMaxHP || 100) * reward.value);
+        scene.playerStats?.addFlat?.('playerMaxHP', hpGain);
+        scene.hp = Math.min((scene.hp || 1) + hpGain, scene.playerMaxHP);
+        break;
+      }
+
+      case 'fireRate':
+        scene.blackboxFireRateBonus = (scene.blackboxFireRateBonus || 0) + reward.value;
+        scene.playerStats?.addPercent?.('playerFireRate', reward.value);
+        break;
+    }
+  }
+
+  /**
+   * Ability reward — magnet range doubling, area nuke, or legendary invuln.
+   *
+   * @param {Object} reward
+   */
+  _applyAbilityReward(reward) {
+    const scene = this.scene;
+
+    switch (reward.id) {
+      case 'magnet_range':
+        // Double the XP magnet radius via playerStats percent modifier
+        scene.playerStats?.addPercent?.('playerMagnet', 1.0); // +100% = double
+        DebugLogger.instance?.log('BBOX', '[Blackbox] Magnet range doubled');
+        break;
+
+      case 'area_nuke': {
+        // Instant screen-clear: kill all on-screen enemies
+        const cam = scene.cameras?.main;
+        const enemies = scene.enemies?.getChildren?.() || [];
+        let nukeKills = 0;
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (!e.active) continue;
+
+          // Only nuke enemies visible in camera viewport
+          if (cam) {
+            const inView = (
+              e.x >= cam.worldView.x &&
+              e.x <= cam.worldView.x + cam.worldView.width &&
+              e.y >= cam.worldView.y &&
+              e.y <= cam.worldView.y + cam.worldView.height
+            );
+            if (!inView) continue;
+          }
+
+          killEnemy(scene, e);
+          nukeKills++;
+        }
+
+        // Dramatic flash for the nuke
+        scene.cameraFX?.flash(300, 255, 136, 68);
+        DebugLogger.instance?.log('BBOX',
+          `[Blackbox] Area nuke: ${nukeKills} enemies killed`);
+        break;
+      }
+
+      case 'legendary_invuln':
+        // Store a one-time invulnerability activation on the scene
+        // Player can trigger it anytime (auto-activates on next damage taken)
+        scene.blackboxPhaseShiftReady = true;
+        scene.blackboxPhaseShiftDuration = 5000; // 5 seconds
+        DebugLogger.instance?.log('BBOX',
+          '[Blackbox] Phase Shift ready — 5s invulnerability stored');
+        break;
+    }
+  }
+
+  /**
+   * Drone reward — spawn combat drone(s) with extended 120s lifespan.
+   * Delegates to DroneManager.spawnRewardDrone() public API.
+   *
+   * @param {Object} reward
+   */
+  _applyDroneReward(reward) {
+    const scene = this.scene;
+    const dm = scene.droneManager;
+    if (!dm) return;
+
+    const droneCount = reward.id === 'legendary_triple_drone' ? 3 : 1;
+
+    for (let i = 0; i < droneCount; i++) {
+      dm.spawnRewardDrone(120000); // 120s = double normal 60s
+    }
+
+    DebugLogger.instance?.log('BBOX',
+      `[Blackbox] Reward drones spawned: ${droneCount} (120s lifespan)`);
+  }
+
+  /**
+   * Close the reward selection UI, destroy all elements, resume game.
+   */
+  _closeRewardUI() {
+    const scene = this.scene;
+
+    // Remove keyboard listener
+    if (this._rewardKeyHandler) {
+      scene.input.keyboard.off('keydown', this._rewardKeyHandler);
+      this._rewardKeyHandler = null;
+    }
+
+    // Destroy container (takes all children with it)
+    if (this._rewardUI) {
+      this._rewardUI.destroy(true);
+      this._rewardUI = null;
+    }
+
+    // Destroy overlay separately (not in container to keep depth ordering simple)
+    if (this._rewardOverlay) {
+      this._rewardOverlay.destroy();
+      this._rewardOverlay = null;
+    }
+
+    // Resume game
+    scene.physics.resume();
+    scene.time.paused = false;
+  }
+
   // ── Public API ────────────────────────────────────────────────────────────
 
   /**
@@ -633,9 +1174,12 @@ export class BlackboxManager {
   // ── Cleanup ───────────────────────────────────────────────────────────────
 
   /**
-   * Destroy all Graphics objects, text, and reset state.
+   * Destroy all Graphics objects, text, reward UI, and reset state.
    */
   destroy() {
+    // Close reward UI if open
+    this._closeRewardUI();
+
     // World blackboxes
     for (let i = 0; i < this._worldBlackboxes.length; i++) {
       this._worldBlackboxes[i].gfx?.destroy();

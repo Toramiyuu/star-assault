@@ -227,10 +227,12 @@ export class GameScene extends Scene {
     this.blackboxSpeedPenalty = 0;
     this.blackboxAggroMult = 1.0;
 
-    // Phase 38: Listen for decode events — Plan 02 adds reward UI
+    // Phase 38 P02: Decode event triggers reward selection UI with stacking multiplier
     this.events.on('blackboxDecoded', (data) => {
       DebugLogger.instance?.log('BBOX',
         `[Blackbox] Decoded event received: ${data.count} box(es) at station ${data.stationIndex}`);
+      const options = this.blackboxManager._generateRewardOptions(data.count);
+      this.blackboxManager._showRewardUI(options, data.count);
     });
 
     // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
