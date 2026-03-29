@@ -310,7 +310,7 @@ export function handleDevKey(scene, name, event) {
   // ── Phase 40: Time dilation dev tools (T key) ────────────────────────────
   if (name === "T" && scene.devMode && !scene.isGameOver) {
     if (event?.shiftKey) {
-      // Shift+T: dump time dilation status to console
+      // Shift+T: dump time dilation status to console (includes session stats)
       const tdm = scene.timeDilationManager;
       if (tdm) {
         const active = tdm.isActive();
@@ -319,13 +319,15 @@ export function handleDevKey(scene, name, event) {
         const xp = tdm._totalXPInField;
         const field = tdm._activeField;
         const remaining = field ? Math.max(0, field.duration - (scene.time.now - field.startTime)) : 0;
+        const sessionStats = tdm.getSessionStats();
         console.log('[TimeDilation Status]', {
           active, affected, kills, xp,
           position: field ? `(${Math.round(field.x)},${Math.round(field.y)})` : 'none',
           remaining: `${Math.round(remaining / 1000)}s`,
+          session: sessionStats,
         });
         scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
-          `TDIL: ${active ? 'ACTIVE' : 'inactive'} | ${affected} enemies | ${kills} kills | ${Math.round(remaining / 1000)}s left`,
+          `TDIL: ${active ? 'ACTIVE' : 'inactive'} | ${affected} enemies | ${kills} kills | ${Math.round(remaining / 1000)}s left | sess:${sessionStats.activations}`,
           "#6644ff");
       }
     } else {
