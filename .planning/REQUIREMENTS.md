@@ -174,8 +174,8 @@ Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
 
 - [x] **GRAV-01**: 8-12 gravity wells placed across world map as permanent features
 - [x] **GRAV-02**: Detection radius 400px, slingshot sweet spot 150-250px, collision 80px
-- [ ] **GRAV-03**: Active slingshot: invulnerability, 3x weapon damage, intensified particle trail
-- [ ] **GRAV-04**: Slingshot exit: 2x speed in tangent direction, decays over 2s
+- [x] **GRAV-03**: Active slingshot: invulnerability, 3x weapon damage, intensified particle trail
+- [x] **GRAV-04**: Slingshot exit: 2x speed in tangent direction, decays over 2s
 - [x] **GRAV-05**: Visual: distortion rings, pulsing glow, particles pulled inward
 
 ### Ship Debris Crafting (System 2)
@@ -386,8 +386,8 @@ Deferred beyond v3.0:
 | HAZ-06 | Phase 31 | Complete |
 | GRAV-01 | Phase 32 | Complete |
 | GRAV-02 | Phase 32 | Complete |
-| GRAV-03 | Phase 32 | Pending |
-| GRAV-04 | Phase 32 | Pending |
+| GRAV-03 | Phase 32 | Complete |
+| GRAV-04 | Phase 32 | Complete |
 | GRAV-05 | Phase 32 | Complete |
 | DEBRIS-01 | Phase 33 | Pending |
 | DEBRIS-02 | Phase 33 | Pending |

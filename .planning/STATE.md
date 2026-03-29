@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 32 of 40 (Gravitational Slingshot)
-Plan: 1 of 2
-Status: Plan 32-01 complete — GravityWellManager with 8-12 wells, distortion rings, gravitational pull physics
-Last activity: 2026-03-29 — Phase 32 Plan 01 executed (2 tasks, 5 files, 5min)
+Plan: 2 of 2
+Status: Phase 32 complete — full gravitational slingshot system (wells + slingshot mechanic)
+Last activity: 2026-03-29 — Phase 32 Plan 02 executed (3 tasks, 5 files, 7min)
 
-Progress: [██░░░░░░░░] 15%
+Progress: [███░░░░░░░] 20%
 
 ## Performance Metrics
 
@@ -52,6 +52,7 @@ Progress: [██░░░░░░░░] 15%
 
 *Updated after each plan completion*
 | Phase 32 P01 | 5min | 2 tasks | 5 files |
+| Phase 32 P02 | 7min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -72,6 +73,9 @@ Recent decisions affecting current work:
 - Dev tools H key cycles hazards; Shift+H dumps status — available for all future phases
 - [Phase 32]: Perpendicular force gravity with 30% radial component for natural orbital curves around wells
 - [Phase 32]: Graphics API for all gravity well visuals (rings, glow, particles) — no sprite assets needed
+- [Phase 32]: Slingshot damage multiplier applied at collision pipeline level (scene.slingshotDamageMultiplier) for zero-coupling
+- [Phase 32]: Exit velocity uses tangent direction from cross product for natural orbital-exit trajectories
+- [Phase 32]: ParticleManager.emitSlingshotTrail() API centralizes slingshot particles with budget awareness
 
 ### Pending Todos
 
@@ -86,5 +90,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 32-01-PLAN.md (GravityWellManager + distortion rings + pull physics)
+Stopped at: Completed 32-02-PLAN.md (slingshot state machine + invuln + 3x damage + trail + exit boost)
 Resume file: None
