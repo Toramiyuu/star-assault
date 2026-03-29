@@ -475,8 +475,9 @@ export class GravityWellManager {
 
         player.body.velocity.x += forceX;
         player.body.velocity.y += forceY;
-        // Cap velocity to prevent runaway acceleration
-        const maxVel = 600;
+        // Cap velocity to prevent runaway acceleration — reduced from 600 to 400
+        // to stop gravity pull from pushing player to world corners
+        const maxVel = 400;
         const velMag = Math.hypot(player.body.velocity.x, player.body.velocity.y);
         if (velMag > maxVel) {
           player.body.velocity.x = (player.body.velocity.x / velMag) * maxVel;
@@ -718,6 +719,11 @@ export class GravityWellManager {
       this._exitBoostRemaining = 0;
       this._exitVelocity.x = 0;
       this._exitVelocity.y = 0;
+      // KILL all residual velocity — prevents gravity from pushing player to corners
+      if (player.body) {
+        player.body.velocity.x = 0;
+        player.body.velocity.y = 0;
+      }
     }
   }
 
