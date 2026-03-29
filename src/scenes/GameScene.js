@@ -211,6 +211,7 @@ export class GameScene extends Scene {
     this.beaconManager = new BeaconManager(this, this.random);
     this.beaconDamageBoost = 0;    // read by collision pipeline for +15% damage in beacon zone
     this.beaconSpawnReduction = 0; // read by WaveManager for -30% spawn in beacon zone
+    this.inTerritory = false;      // true when player is inside a beacon territory triangle
 
     // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
     // Created after totemManager so it can read totems array for dot positions
@@ -978,6 +979,7 @@ export class GameScene extends Scene {
     }
     this.beaconDamageBoost = 0;
     this.beaconSpawnReduction = 0;
+    this.inTerritory = false;
     // Phase 32: clean up gravity wells on scene shutdown
     if (this.gravityWellManager) {
       this.gravityWellManager.destroy();

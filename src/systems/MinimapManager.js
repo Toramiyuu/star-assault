@@ -281,12 +281,35 @@ export class MinimapManager {
     }
   }
 
-  /** Phase 36: Cyan dots for placed beacons — respects fog of war, grey for destroyed. */
+  /** Phase 36: Cyan dots for placed beacons + territory beam lines — respects fog of war. */
   _drawBeacons() {
     // Access raw _beacons array (includes destroyed) for destroyed-beacon grey dots
     const beacons = this.scene.beaconManager?._beacons;
     if (!beacons || beacons.length === 0) return;
 
+    // Draw territory connections first (behind beacon dots)
+    const territories = this.scene.beaconManager?.getTerritories?.() || [];
+    for (let t = 0; t < territories.length; t++) {
+      const [b1, b2, b3] = territories[t].beacons;
+      const p1 = this._worldToMinimap(b1.x, b1.y);
+      const p2 = this._worldToMinimap(b2.x, b2.y);
+      const p3 = this._worldToMinimap(b3.x, b3.y);
+
+      // Filled triangle with very low alpha for territory visualization
+      this.gfx.fillStyle(0x00ccff, 0.1);
+      this.gfx.fillTriangle(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+
+      // Energy beam lines connecting territory beacons
+      this.gfx.lineStyle(1, 0x00ccff, 0.5);
+      this.gfx.beginPath();
+      this.gfx.moveTo(p1.x, p1.y);
+      this.gfx.lineTo(p2.x, p2.y);
+      this.gfx.lineTo(p3.x, p3.y);
+      this.gfx.closePath();
+      this.gfx.strokePath();
+    }
+
+    // Draw beacon dots
     for (let i = 0; i < beacons.length; i++) {
       const b = beacons[i];
 
