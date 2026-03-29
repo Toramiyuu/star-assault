@@ -65,6 +65,7 @@ export class MinimapManager {
     this._drawGravityWells();
     this._drawDrones();
     this._drawDistress(time);
+    this._drawCompanions();
     this._drawBoss(time);
     this._drawPlayer(); // drawn last so it renders on top of overlapping dots
   }
@@ -296,6 +297,22 @@ export class MinimapManager {
     const pulse = 0.5 + 0.5 * Math.sin(time * 0.005);
     this.gfx.fillStyle(0xffcc00, 0.5 + 0.5 * pulse);
     this.gfx.fillCircle(pos.x, pos.y, 4); // larger than loot dots, smaller than boss
+  }
+
+  /** Phase 35 Plan 02: Companion ship markers — colored circles matching weapon type tint. */
+  _drawCompanions() {
+    const companions = this.scene.companionManager?.companions;
+    if (!companions) return;
+
+    for (let i = 0; i < companions.length; i++) {
+      const c = companions[i];
+      if (!c.sprite?.active) continue;
+
+      const pos = this._worldToMinimap(c.sprite.x, c.sprite.y);
+      // Use companion tint color for minimap dot
+      this.gfx.fillStyle(c.tint || 0xcccccc, 0.85);
+      this.gfx.fillCircle(pos.x, pos.y, 3);
+    }
   }
 
   /** Pulsing red dot for the boss when active — always visible (critical threat). */

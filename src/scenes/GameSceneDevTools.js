@@ -140,12 +140,20 @@ export function handleDevKey(scene, name, event) {
         // Phase 35: include distress status in Shift+D dump
         const distMgr = scene.distressManager;
         const distStatus = distMgr?.getStatus();
+        // Phase 35 Plan 02: include companion info in debug dump
+        const compMgr = scene.companionManager;
+        const compCount = compMgr?.getCompanionCount() ?? 0;
+        const compInfo = compMgr?.companions.map(c => {
+          return `${c.weaponType}(HP:${c.hp}/${c.maxHP})`;
+        }).join(', ') || 'none';
         console.log('[Debris Status]', { count, inventory: inv, drones: droneCount, droneInfo });
         if (distStatus) console.log('[Distress Status]', distStatus);
+        if (compCount > 0) console.log('[Companion Status]', { count: compCount, companions: compInfo });
         const invStr = Object.entries(inv).map(([k, v]) => `${k}:${v}`).join(' ') || 'empty';
         const distStr = distStatus ? ` | DIST: ${distStatus.state} #${distStatus.eventCount}` : '';
+        const compStr = compCount > 0 ? ` | COMP: ${compCount}` : '';
         scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
-          `DEBRIS: ${count} | inv: ${invStr} | DRONES: ${droneCount}${distStr}`, "#44ffcc");
+          `DEBRIS: ${count} | inv: ${invStr} | DRONES: ${droneCount}${distStr}${compStr}`, "#44ffcc");
       }
     } else {
       // D: spawn 5 debris fragments of random types around the player
@@ -175,6 +183,22 @@ export function handleDevKey(scene, name, event) {
       drm._devCycleIndex = idx + 1;
       scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
         `FORCE DRONE: ${type} (${drm.getDroneCount()}/${3})`, "#ff88ff");
+    }
+  }
+  // ── Phase 35 Plan 02: Companion dev tools ──────────────────────────────────
+  if (name === "C" && scene.devMode && !scene.isGameOver) {
+    // C: force-add a companion with random weapon type
+    const cm = scene.companionManager;
+    if (cm && scene.player?.active) {
+      const types = ['pulse', 'spread', 'laser', 'seeker', 'plasma'];
+      const weaponType = types[Math.floor(Math.random() * types.length)];
+      cm.addCompanion({
+        weaponType,
+        x: scene.player.x + 100,
+        y: scene.player.y + 100,
+      });
+      scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+        `FORCE COMPANION: ${weaponType} (${cm.getCompanionCount()}/${3})`, "#44ccff");
     }
   }
   // ── Phase 35: Distress signal dev tools ────────────────────────────────────

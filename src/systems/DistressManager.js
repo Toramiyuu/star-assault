@@ -407,24 +407,42 @@ export class DistressManager {
       this._warningText = null;
     }
 
-    // Flash NPC green to indicate repair complete
+    // Repair-complete animation: white flash on NPC + "REPAIRS COMPLETE!" text
     if (evt.npcSprite?.active) {
-      evt.npcSprite.setTint(0x00ff88);
+      // Brief white flash
+      evt.npcSprite.setTint(0xffffff);
+      this.scene.time.delayedCall(200, () => {
+        if (evt.npcSprite?.active) evt.npcSprite.setTint(0x00ff88);
+      });
+
+      // "REPAIRS COMPLETE!" floating text in green
+      const repairTxt = this.scene.add.text(evt.x, evt.y - 40, 'REPAIRS COMPLETE!', {
+        fontSize: '18px',
+        fontFamily: 'Arial Black, Arial',
+        color: '#00ff88',
+        fontStyle: 'bold',
+        stroke: '#000000',
+        strokeThickness: 4,
+      }).setOrigin(0.5).setDepth(60);
+
       this.scene.tweens.add({
-        targets: evt.npcSprite,
-        alpha: 0.5,
-        duration: 500,
-        yoyo: true,
-        repeat: 2,
+        targets: repairTxt,
+        y: repairTxt.y - 50,
+        alpha: 0,
+        duration: 1200,
+        ease: 'Power2',
+        onComplete: () => repairTxt.destroy(),
       });
     }
 
-    // Emit rescue complete event for Plan 02 companion system
-    this.scene.events.emit('distressRescueComplete', {
-      weaponType: evt.weaponType,
-      x: evt.x,
-      y: evt.y,
-      npcSprite: evt.npcSprite,
+    // Short delay (500ms) before emitting rescue event so animation plays first
+    this.scene.time.delayedCall(500, () => {
+      this.scene.events.emit('distressRescueComplete', {
+        weaponType: evt.weaponType,
+        x: evt.x,
+        y: evt.y,
+        npcSprite: evt.npcSprite,
+      });
     });
 
     // Log success
