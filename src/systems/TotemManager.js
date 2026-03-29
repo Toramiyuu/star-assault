@@ -556,9 +556,14 @@ export class TotemManager {
       totem._sprite.setScale(TOTEM.SPRITE_SCALE);
     }
 
-    // ── Radius circle (READY and ACTIVATING only) ──
+    // ── Long-range beacon glow — visible from 800px+ to guide exploration ──
     const pulse = 0.5 + 0.5 * Math.sin(time * 0.003 + pulsePhase);
     const color = state === TotemState.ACTIVATING ? TOTEM.ACTIVATING_COLOR : TOTEM.READY_COLOR;
+    const beaconRadius = 400 + 100 * pulse; // large pulsing glow circle
+    this.gfx.fillStyle(color, 0.04 + 0.02 * pulse);
+    this.gfx.fillCircle(x, y, beaconRadius);
+
+    // ── Radius circle (READY and ACTIVATING only) ──
 
     // Semi-transparent ground-plane area indicating activation range
     const circleAlpha = state === TotemState.ACTIVATING

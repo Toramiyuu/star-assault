@@ -197,16 +197,16 @@ export class ParallaxBackground {
     /** @type {Phaser.GameObjects.Image[]} */
     this._nebulae = [];
 
-    const NEBULA_COUNT = 5;
+    const NEBULA_COUNT = 10;  // more nebulae for denser atmosphere
     for (let i = 0; i < NEBULA_COUNT; i++) {
       const nx = Math.random() * WORLD.WIDTH;
       const ny = Math.random() * WORLD.HEIGHT;
       const nebula = scene.add.image(nx, ny, 'nebula_ambient')
-        .setDepth(DEPTHS.FAR + 0.5)              // Between far stars and mid stars
-        .setAlpha(0.1 + Math.random() * 0.1)     // 0.1–0.2 alpha per spec
-        .setScale(3 + Math.random() * 4)          // Large, soft (384–896px displayed)
-        .setScrollFactor(PARALLAX.FAR)            // Move at far parallax rate
-        .setBlendMode(Phaser.BlendModes.ADD);     // Additive for luminous glow
+        .setDepth(DEPTHS.FAR + 0.5)
+        .setAlpha(0.2 + Math.random() * 0.15)    // 0.2–0.35 alpha — more visible
+        .setScale(4 + Math.random() * 5)          // larger clouds (512–1152px)
+        .setScrollFactor(PARALLAX.MID)            // mid parallax so they move noticeably
+        .setBlendMode(Phaser.BlendModes.ADD);
 
       // Slow drift velocity (px/sec) — cosmetic only
       nebula.setData('driftX', (Math.random() - 0.5) * 4);   // -2 to +2
@@ -224,14 +224,14 @@ export class ParallaxBackground {
     /** @type {Phaser.GameObjects.Image[]} */
     this._debris = [];
 
-    const DEBRIS_COUNT = 12;
+    const DEBRIS_COUNT = 20;   // more debris for visual richness
     for (let i = 0; i < DEBRIS_COUNT; i++) {
       const dx = Math.random() * WORLD.WIDTH;
       const dy = Math.random() * WORLD.HEIGHT;
       const piece = scene.add.image(dx, dy, 'debris_ambient')
-        .setDepth(DEPTHS.MID + 0.5)              // Between mid and near star layers
-        .setAlpha(0.15 + Math.random() * 0.15)   // 0.15–0.3 alpha
-        .setScale(0.8 + Math.random() * 1.2)     // Varied small sizes
+        .setDepth(DEPTHS.MID + 0.5)
+        .setAlpha(0.25 + Math.random() * 0.2)    // 0.25–0.45 alpha — more visible
+        .setScale(1.5 + Math.random() * 2.0)     // bigger pieces
         .setRotation(Math.random() * Math.PI * 2)
         .setScrollFactor(PARALLAX.MID);           // Move at mid parallax rate
 
