@@ -4,7 +4,8 @@
 
 - ✅ **v1.0 UX Overhaul** - Phases 1-13 (shipped 2026-03-28)
 - ✅ **v2.0 Phaser 3 Migration & Architecture Overhaul** - Phases 14-22 (shipped 2026-03-28)
-- 🚧 **v2.1 Visual Polish & Game Feel** - Phases 23-30 (in progress)
+- ✅ **v2.1 Visual Polish & Game Feel** - Phases 23-30 (shipped 2026-03-28)
+- 🚧 **v3.0 Phase C: Innovative Gameplay Systems** - Phases 31-40 (in progress)
 
 ---
 
@@ -143,22 +144,10 @@ Phase 13: Survivor.io Weapon Overhaul — 9/9 plans complete
 
 ---
 
-## v2.1 Visual Polish & Game Feel
+<details>
+<summary>✅ v2.1 Visual Polish & Game Feel (Phases 23-30) - SHIPPED 2026-03-28</summary>
 
 **Milestone Goal:** Transform the game from "functionally correct" to "feels amazing to play" — every kill, hit, death, and interaction has satisfying visual and tactile feedback matching Survivor.io / Vampire Survivors quality.
-
-### Phase Overview
-
-- [x] **Phase 23: Additive Blending + Glow Foundation** - Additive blend mode on energy objects, preFX glow on player/bullets/pickups, weapon-distinct bullet colors (completed 2026-03-28)
-- [x] **Phase 24: Shaders + Camera Effects** - Rexrainbow shaders (shockwave, outline, drop shadow, dissolve), camera vignette, bloom on big kills (completed 2026-03-28)
-- [x] **Phase 25: Particle System** - Death explosions, hit sparks, thrust trail, XP collection, bullet trails, totem ambient, boss warning rings, performance budget, particle textures (completed 2026-03-28)
-- [x] **Phase 26: Game Feel** - Screen shake, camera flash, hitstop/freeze frames, damage numbers, enemy knockback, boss camera integration (completed 2026-03-28)
-- [x] **Phase 27: UI Polish + Ambient Atmosphere** - Kill combo counter, XP bar animation, health bar ghost, screen-edge indicators, ambient space nebula/debris (completed 2026-03-28)
-- [x] **Phase 28: Totem UX Overhaul** - Activation radius circle, progress bar, gradual decay, Ludo totem art, activation celebration (completed 2026-03-28)
-- [x] **Phase 29: Minimap Overhaul + Boss Arena** - Fog of war, undiscovered totem markers, loot indicators, boss containment ring with boundary damage (completed 2026-03-28)
-- [x] **Phase 30: Final Polish + Performance** - Weapon power-up feedback, death animation with slow-mo, scene dissolve transitions, Craftpix enemy variety, 55+ FPS verification (completed 2026-03-28)
-
-## Phase Details
 
 ### Phase 23: Additive Blending + Glow Foundation
 **Goal**: All energy/luminous objects in the game (projectiles, particles, pickups, explosions) use additive blending, and the player, bullets, and XP gems have visible preFX glow effects that make them pop against the dark space background
@@ -280,26 +269,181 @@ Plans:
   5. game-metrics.json shows 55+ average FPS with 100+ enemies on screen — performance is verified by data, not assumption
 **Plans:** 3/3 plans complete
 Plans:
-- [ ] 30-01-PLAN.md — Weapon power-up feedback + cinematic death animation (POLISH-01, POLISH-02)
-- [ ] 30-02-PLAN.md — Scene dissolve transitions + Craftpix enemy variety (POLISH-03, ART-03)
-- [ ] 30-03-PLAN.md — Performance audit and optimization (POLISH-04)
+- [x] 30-01-PLAN.md — Weapon power-up feedback + cinematic death animation (POLISH-01, POLISH-02)
+- [x] 30-02-PLAN.md — Scene dissolve transitions + Craftpix enemy variety (POLISH-03, ART-03)
+- [x] 30-03-PLAN.md — Performance audit and optimization (POLISH-04)
+
+</details>
+
+---
+
+## v3.0 Phase C: Innovative Gameplay Systems
+
+**Milestone Goal:** Add 10 innovative gameplay systems that differentiate Star Assault from standard VS clones by leveraging the space setting. Each system introduces a new mechanic that interacts with existing systems and with other Phase C systems, creating emergent gameplay depth. Source of truth: `phase-c-prompt.md`.
+
+**Cross-cutting:** PERF-01 (diagnostic logging), PERF-02 (50+ FPS), PERF-03 (entity budgets) apply to every phase. Each phase must log new system events to DebugLogger, verify FPS stays above 50 after implementation, and enforce relevant entity caps.
+
+### Phase Overview
+
+- [ ] **Phase 31: Environmental Hazards** - Solar flares, asteroid storms, EMP pulses, and black holes make space itself a threat to player and enemies alike
+- [ ] **Phase 32: Gravitational Slingshot** - Permanent gravity wells across the map let players curve around asteroids for speed boosts, invulnerability, and damage multipliers
+- [ ] **Phase 33: Ship Debris Crafting** - Enemy kills drop typed debris fragments that auto-assemble into orbiting drone companions
+- [ ] **Phase 34: Shield Surfing** - Shield weapon upgrade path turns movement into offense with a ram-through-enemies playstyle
+- [ ] **Phase 35: Distress Signal / Escorts** - Timed rescue events add permanent NPC companion ships to the player fleet
+- [ ] **Phase 36: Beacon Network** - Player-placed beacons create safe zones and connected territories with passive benefits
+- [ ] **Phase 37: Warp Rift Zones** - Portals teleport the player into pocket dimension arenas with elite enemies and premium rewards
+- [ ] **Phase 38: Blackbox Bounty** - Boss/elite drops create a risk/reward delivery system with powerful scan station rewards
+- [ ] **Phase 39: Weapon Fusion** - Max-level weapon pairs merge into procedurally generated hybrid weapons with blended properties
+- [ ] **Phase 40: Time Dilation** - Totem subtype creates a localized slow-motion bubble that attracts a massive horde
+
+## Phase Details
+
+### Phase 31: Environmental Hazards
+**Goal**: The space environment itself is an active threat — solar flares sweep the map, asteroids rain down, EMP pulses disable weapons, and black holes pull everything inward — affecting both player and enemies equally and forcing constant repositioning
+**Depends on**: Phase 30 (v2.1 complete)
+**Requirements**: HAZ-01, HAZ-02, HAZ-03, HAZ-04, HAZ-05, HAZ-06, PERF-01, PERF-02, PERF-03
+**Success Criteria** (what must be TRUE):
+  1. A solar flare wall sweeps across the entire map with a 5-second directional warning — the player can see it coming and reposition, while enemies caught in its path are visibly destroyed
+  2. Asteroid storms spawn 8-15 asteroids over 10 seconds that damage both player and enemies on contact, and destroyed asteroids leave debris fragments on the ground (feeding into the debris crafting system)
+  3. An EMP pulse disables all weapons (player and enemy) for 3 seconds with a visible blue static overlay — the player must rely on movement alone during the blackout
+  4. A black hole (appearing only after minute 15) pulls all entities within 2000px toward its center for 12 seconds — contact with the center is instant death for anything
+  5. Hazard pacing follows the timeline: asteroid storms from minute 3, solar flares from minute 5, EMP from minute 7, black holes from minute 15 — never more than 2 hazards active simultaneously
+**Plans**: TBD
+
+### Phase 32: Gravitational Slingshot
+**Goal**: Permanent gravity well objects scattered across the world map give players a high-skill traversal mechanic — fly close for a speed-boosted, invulnerable slingshot around the object, or fly too close and take collision damage
+**Depends on**: Phase 31
+**Requirements**: GRAV-01, GRAV-02, GRAV-03, GRAV-04, GRAV-05, PERF-01, PERF-02, PERF-03
+**Success Criteria** (what must be TRUE):
+  1. 8-12 gravity well objects are visible across the world map as permanent features with animated distortion rings and particles being pulled inward — they look like dangerous, attractive celestial objects
+  2. Flying within 400px of a gravity well visibly curves the player's trajectory; the 150-250px sweet spot triggers invulnerability and a 3x damage multiplier with an intensified orange/yellow particle trail
+  3. Exiting a slingshot launches the player at 2x normal speed in the tangent direction, with speed decaying back to normal over 2 seconds — the momentum feels powerful and earned
+  4. Flying within 80px (collision radius) deals damage to the player — the mechanic has clear risk/reward that rewards skillful approach angles
+  5. Each successful slingshot is logged to DebugLogger with entry speed, exit speed, damage dealt during, and duration
+**Plans**: TBD
+
+### Phase 33: Ship Debris Crafting
+**Goal**: Every enemy kill has a chance to drop a typed debris fragment; collecting enough fragments of the same type auto-assembles a temporary drone companion that orbits the player and fires the defeated enemy's weapon
+**Depends on**: Phase 31
+**Requirements**: DEBRIS-01, DEBRIS-02, DEBRIS-03, DEBRIS-04, DEBRIS-05, PERF-01, PERF-02, PERF-03
+**Success Criteria** (what must be TRUE):
+  1. Roughly 30% of enemy deaths spawn a small debris fragment at the death position matching the killed enemy's type — the player sees debris accumulating as they fight
+  2. Debris fragments persist in world space for 60 seconds, have a 100px magnet radius for auto-collection, and the player's inventory tracks count per type — the player can see progress toward a drone
+  3. Collecting 15 fragments of the same type triggers a visible construction animation (pieces fly together) and spawns an orbiting drone companion that fires the corresponding enemy weapon every 1-2 seconds
+  4. Maximum 3 active drones orbit the player at 150px radius (evenly spaced), each lasting 60 seconds with a visible countdown — the player manages drone uptime as a resource
+  5. Maximum 200 debris fragments exist in the world at once (oldest despawn first), enforced and logged to DebugLogger — no performance degradation from debris accumulation
+**Plans**: TBD
+
+### Phase 34: Shield Surfing
+**Goal**: The shield weapon gains a 5-level offensive upgrade path that turns high-speed movement into a devastating ram attack — the player can chain through groups of enemies, creating an entirely different playstyle where movement IS the weapon
+**Depends on**: Phase 32
+**Requirements**: SHIELD-01, SHIELD-02, SHIELD-03, SHIELD-04, SHIELD-05, PERF-01, PERF-02, PERF-03
+**Success Criteria** (what must be TRUE):
+  1. The shield weapon has 5 distinct upgrade levels visible in gameplay: block (L1), contact damage (L2), increased size + knockback (L3), ram-through at speed (L4), and AoE shockwave on ram impact (L5)
+  2. Moving above 80% max speed with shield level 4+ activates ram mode — the shield glows bright, energy builds in front of the ship, and contacting enemies deals 3x damage while the player chains through without stopping (up to 20 enemies per charge)
+  3. After ramming through 20 enemies, a 3-second cooldown activates before ram mode can trigger again — the player must manage charge timing
+  4. Exiting a gravitational slingshot at 2x speed automatically triggers ram mode if the shield is level 4+ — the two systems combine for devastating slingshot-ram combos
+  5. Each ram chain is logged to DebugLogger with enemies hit, total damage, and speed at impact
+**Plans**: TBD
+
+### Phase 35: Distress Signal / Escorts
+**Goal**: NPC ships periodically send distress signals; the player can fly to the location, protect the damaged ship during repairs, and gain a permanent companion that follows and fights alongside them
+**Depends on**: Phase 33
+**Requirements**: DIST-01, DIST-02, DIST-03, DIST-04, DIST-05, PERF-01, PERF-02, PERF-03
+**Success Criteria** (what must be TRUE):
+  1. A "DISTRESS SIGNAL DETECTED" alert appears with a screen-edge indicator and minimap blip pointing to an NPC ship 2000-4000px from the player — the player has 45 seconds to reach it before the NPC is destroyed
+  2. Arriving at the NPC triggers a 30-second protection phase: enemy spawn rate triples in the area, the NPC has a visible health bar, and the repair timer pauses if the player leaves the 500px protection radius
+  3. Successfully protecting the NPC through 30 seconds of repair causes it to join the player fleet as a companion — it follows at 200px offset, auto-fires a random companion weapon at nearby enemies, and has its own health bar
+  4. Maximum 3 companions active at once, each persisting until destroyed by boss AoE or accumulated damage — the player builds a fleet over the course of a run
+  5. Distress events follow the pacing: first at ~90 seconds, every 3-4 minutes after, maximum 5-6 per run — each event is logged to DebugLogger (responded/ignored, success/fail, companion weapon type)
+**Plans**: TBD
+
+### Phase 36: Beacon Network
+**Goal**: Players place beacons at strategic locations to create safe zones; connecting 3 beacons forms a territory with passive XP generation, auto-turrets, and health regeneration — but enemies target beacons in later waves, forcing the player to defend their network
+**Depends on**: Phase 35
+**Requirements**: BEACON-01, BEACON-02, BEACON-03, BEACON-04, BEACON-05, PERF-01, PERF-02, PERF-03
+**Success Criteria** (what must be TRUE):
+  1. Beacon placement unlocks at player level 5, with 1 beacon earned every 3 levels (max 9 per run) — the player places beacons at their current position via a dedicated input
+  2. Each beacon creates a visible 200px pulsing radius where enemy spawn rate drops 30% and player weapon damage increases 15% — the player can feel the difference fighting inside vs outside a beacon zone
+  3. When 3 beacons are within 3000px of each other, they auto-connect with visible energy beam lines forming a territory — inside the triangle, the player gains passive XP (1/second), auto-turrets fire from beacon points, and HP regenerates (1 HP/3 seconds)
+  4. From wave 10 onward, 20% of enemies specifically target the nearest beacon (500 HP each) — the player must choose between defending beacons and farming enemies, and can repair damaged beacons by standing near them for 5 seconds
+  5. Beacon placement, territory formation, and beacon destruction events are all logged to DebugLogger
+**Plans**: TBD
+
+### Phase 37: Warp Rift Zones
+**Goal**: Unstable warp rifts tear open on the map; flying into one teleports the player to a small pocket dimension arena packed with elite enemies — survive 15 seconds for massive XP and guaranteed weapon upgrades, or die and lose a life
+**Depends on**: Phase 31
+**Requirements**: WARP-01, WARP-02, WARP-03, WARP-04, WARP-05, PERF-01, PERF-02, PERF-03
+**Success Criteria** (what must be TRUE):
+  1. Warp rifts spawn at random world positions every 2-3 minutes with a dramatic swirling purple/blue portal visual, a minimap blip, and a screen-edge indicator — the rift stays open for 30 seconds before shrinking and closing
+  2. Entering a rift triggers a dissolve transition to a 1920x1080 pocket dimension arena with a unique nebula background and a prominent 15-second survival timer — elite enemies (2x HP, 1.5x speed) spawn in rapid waves
+  3. Surviving the 15 seconds awards 5x value XP gems and a guaranteed weapon upgrade — the player returns to the normal map at the same position with rewards kept
+  4. Dying inside the rift costs a life and returns the player to the normal map with no rewards — plus 10 seconds of invulnerability on return (enemies may have swarmed the entry point)
+  5. After minute 15, pocket dimensions contain a mini-boss — each rift entry is logged to DebugLogger (survival/death, time survived, enemies killed, rewards)
+**Plans**: TBD
+
+### Phase 38: Blackbox Bounty
+**Goal**: Bosses and rare elites drop glowing blackbox data cores; carrying them to scan stations unlocks powerful rewards — but while carrying, the player is marked with doubled aggro, increased spawns, and reduced speed, creating a tense delivery run
+**Depends on**: Phase 37
+**Requirements**: BBOX-01, BBOX-02, BBOX-03, BBOX-04, BBOX-05, PERF-01, PERF-02, PERF-03
+**Success Criteria** (what must be TRUE):
+  1. Every boss kill drops a blackbox (100%) and rare elite enemies have a 10% drop chance — the blackbox appears as a glowing cube at the death position that the player picks up by flying over it
+  2. While carrying blackboxes, the player's ship has a bright glowing indicator, enemy aggro radius doubles, spawn rate increases by 50% per box, and ship speed decreases by 10% per box — carrying 3 boxes simultaneously is visibly dangerous
+  3. 3-4 scan stations are placed at fixed map positions (shown as blue dots on the minimap from the start) — flying to one triggers a 3-second decode timer per blackbox
+  4. Decoding a blackbox presents a choice of powerful rewards (permanent weapon skip, stat boost, unique ability, or bonus drone); stacking multiple boxes multiplies reward options (2 boxes = 5 options, 3 boxes = 7 options + guaranteed legendary)
+  5. Blackboxes drop at the player's death position with 30 seconds to recollect — all pickups, deliveries, rewards chosen, and deaths while carrying are logged to DebugLogger
+**Plans**: TBD
+
+### Phase 39: Weapon Fusion
+**Goal**: When two weapons reach max level, the player can fuse them into a procedurally generated hybrid weapon with blended properties — creating unpredictable, emergent combinations unique to every run
+**Depends on**: Phase 38
+**Requirements**: FUSION-01, FUSION-02, FUSION-03, FUSION-04, FUSION-05, PERF-01, PERF-02, PERF-03
+**Success Criteria** (what must be TRUE):
+  1. When 2+ weapons are at max level, a "FUSION AVAILABLE" prompt appears with a merge animation showing both weapon icons — the player can confirm or skip the fusion
+  2. The fusion algorithm blends both weapons: projectile type from the faster weapon, averaged damage with 1.3x bonus, combined projectile count and pattern, randomly selected or combined special effect, and blended glow colors — the result is visibly different from either parent
+  3. The fused weapon replaces both parents, can be leveled 3 more times, and has a procedurally generated name (combining both parent weapon names) with a dual-colour glow trail
+  4. Maximum 2 fusions per run — the player must choose which weapon pairs to combine strategically
+  5. Every fusion is logged to game-metrics.json with parent weapons, resulting stats, fusion name, and whether it was strong or weak — balancing data accumulates over multiple runs
+**Plans**: TBD
+
+### Phase 40: Time Dilation
+**Goal**: A special totem subtype creates a localized time bubble where everything moves at half speed except the player — attracting a massive enemy horde from across the map that converges during the bubble, creating an "oh shit" moment when it expires
+**Depends on**: Phase 36
+**Requirements**: TDIL-01, TDIL-02, TDIL-03, TDIL-04, TDIL-05, PERF-01, PERF-02, PERF-03
+**Success Criteria** (what must be TRUE):
+  1. 2-3 totems on the map are visually distinct Time Dilation variants that use the existing totem activation mechanic (approach, survive increased spawns for 8-10 seconds) — the player recognizes them as a different totem type
+  2. Once activated, a 600px radius shimmering dome appears for 20 seconds — inside, enemies move/fire at 50% speed while the player moves and fires at full speed, and XP earned from kills inside is worth 2x
+  3. The field attracts enemies from 3000px radius toward the bubble — by second 15-18, the player can see a massive horde converging on the dome boundary
+  4. Three seconds before expiry, the bubble flickers with a warning; when it pops (shockwave effect), all slowed enemies instantly return to full speed and the player gets a 2-second speed boost to escape — the transition from safety to danger is dramatic and memorable
+  5. Enemy bullets visibly decelerate when crossing the dome boundary from outside — the visual contrast between slow-inside and normal-outside is immediately readable
+**Plans**: TBD
 
 ---
 
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 23 → 24 → 25 → 26 → 27 → 28 → 29 → 30
+Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 -> 39 -> 40
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 1-13. v1.0 UX Overhaul | v1.0 | see details | Complete | 2026-03-28 |
 | 14-22. v2.0 Migration | v2.0 | 19/19 | Complete | 2026-03-28 |
-| 23. Additive Blending + Glow Foundation | 3/3 | Complete    | 2026-03-28 | - |
-| 24. Shaders + Camera Effects | 3/3 | Complete    | 2026-03-28 | - |
-| 25. Particle System | 3/3 | Complete    | 2026-03-28 | - |
-| 26. Game Feel | 2/2 | Complete    | 2026-03-28 | - |
-| 27. UI Polish + Ambient Atmosphere | 3/3 | Complete    | 2026-03-28 | - |
-| 28. Totem UX Overhaul | 2/2 | Complete    | 2026-03-28 | - |
-| 29. Minimap Overhaul + Boss Arena | 2/2 | Complete    | 2026-03-28 | - |
-| 30. Final Polish + Performance | 3/3 | Complete    | 2026-03-28 | - |
+| 23. Additive Blending + Glow | v2.1 | 3/3 | Complete | 2026-03-28 |
+| 24. Shaders + Camera Effects | v2.1 | 3/3 | Complete | 2026-03-28 |
+| 25. Particle System | v2.1 | 3/3 | Complete | 2026-03-28 |
+| 26. Game Feel | v2.1 | 2/2 | Complete | 2026-03-28 |
+| 27. UI Polish + Ambient | v2.1 | 3/3 | Complete | 2026-03-28 |
+| 28. Totem UX Overhaul | v2.1 | 2/2 | Complete | 2026-03-28 |
+| 29. Minimap + Boss Arena | v2.1 | 2/2 | Complete | 2026-03-28 |
+| 30. Final Polish + Performance | v2.1 | 3/3 | Complete | 2026-03-28 |
+| 31. Environmental Hazards | v3.0 | 0/? | Not started | - |
+| 32. Gravitational Slingshot | v3.0 | 0/? | Not started | - |
+| 33. Ship Debris Crafting | v3.0 | 0/? | Not started | - |
+| 34. Shield Surfing | v3.0 | 0/? | Not started | - |
+| 35. Distress Signal / Escorts | v3.0 | 0/? | Not started | - |
+| 36. Beacon Network | v3.0 | 0/? | Not started | - |
+| 37. Warp Rift Zones | v3.0 | 0/? | Not started | - |
+| 38. Blackbox Bounty | v3.0 | 0/? | Not started | - |
+| 39. Weapon Fusion | v3.0 | 0/? | Not started | - |
+| 40. Time Dilation | v3.0 | 0/? | Not started | - |

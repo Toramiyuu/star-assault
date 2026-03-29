@@ -319,7 +319,7 @@ Deferred beyond v3.0:
 | BOSS-04 | Phase 22 | Complete |
 | BOSS-05 | Phase 22 | Complete |
 
-### v2.1 (Pending)
+### v2.1 (Complete)
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
@@ -374,11 +374,71 @@ Deferred beyond v3.0:
 | POLISH-04 | Phase 30 | Complete |
 | ART-03 | Phase 30 | Complete |
 
+### v3.0 (Pending)
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| HAZ-01 | Phase 31 | Pending |
+| HAZ-02 | Phase 31 | Pending |
+| HAZ-03 | Phase 31 | Pending |
+| HAZ-04 | Phase 31 | Pending |
+| HAZ-05 | Phase 31 | Pending |
+| HAZ-06 | Phase 31 | Pending |
+| GRAV-01 | Phase 32 | Pending |
+| GRAV-02 | Phase 32 | Pending |
+| GRAV-03 | Phase 32 | Pending |
+| GRAV-04 | Phase 32 | Pending |
+| GRAV-05 | Phase 32 | Pending |
+| DEBRIS-01 | Phase 33 | Pending |
+| DEBRIS-02 | Phase 33 | Pending |
+| DEBRIS-03 | Phase 33 | Pending |
+| DEBRIS-04 | Phase 33 | Pending |
+| DEBRIS-05 | Phase 33 | Pending |
+| SHIELD-01 | Phase 34 | Pending |
+| SHIELD-02 | Phase 34 | Pending |
+| SHIELD-03 | Phase 34 | Pending |
+| SHIELD-04 | Phase 34 | Pending |
+| SHIELD-05 | Phase 34 | Pending |
+| DIST-01 | Phase 35 | Pending |
+| DIST-02 | Phase 35 | Pending |
+| DIST-03 | Phase 35 | Pending |
+| DIST-04 | Phase 35 | Pending |
+| DIST-05 | Phase 35 | Pending |
+| BEACON-01 | Phase 36 | Pending |
+| BEACON-02 | Phase 36 | Pending |
+| BEACON-03 | Phase 36 | Pending |
+| BEACON-04 | Phase 36 | Pending |
+| BEACON-05 | Phase 36 | Pending |
+| WARP-01 | Phase 37 | Pending |
+| WARP-02 | Phase 37 | Pending |
+| WARP-03 | Phase 37 | Pending |
+| WARP-04 | Phase 37 | Pending |
+| WARP-05 | Phase 37 | Pending |
+| BBOX-01 | Phase 38 | Pending |
+| BBOX-02 | Phase 38 | Pending |
+| BBOX-03 | Phase 38 | Pending |
+| BBOX-04 | Phase 38 | Pending |
+| BBOX-05 | Phase 38 | Pending |
+| FUSION-01 | Phase 39 | Pending |
+| FUSION-02 | Phase 39 | Pending |
+| FUSION-03 | Phase 39 | Pending |
+| FUSION-04 | Phase 39 | Pending |
+| FUSION-05 | Phase 39 | Pending |
+| TDIL-01 | Phase 40 | Pending |
+| TDIL-02 | Phase 40 | Pending |
+| TDIL-03 | Phase 40 | Pending |
+| TDIL-04 | Phase 40 | Pending |
+| TDIL-05 | Phase 40 | Pending |
+| PERF-01 | Phase 31-40 (cross-cutting) | Pending |
+| PERF-02 | Phase 31-40 (cross-cutting) | Pending |
+| PERF-03 | Phase 31-40 (cross-cutting) | Pending |
+
 **Coverage:**
-- v2.0 requirements: 45 total — 45 mapped, 0 unmapped (Complete)
-- v2.1 requirements: 50 total — 50 mapped, 0 unmapped (Pending)
-- Overall: 95 requirements, 95 mapped
+- v2.0 requirements: 45 total -- 45 mapped, 0 unmapped (Complete)
+- v2.1 requirements: 50 total -- 50 mapped, 0 unmapped (Complete)
+- v3.0 requirements: 53 total -- 53 mapped, 0 unmapped (Pending)
+- Overall: 148 requirements, 148 mapped
 
 ---
 *Requirements defined: 2026-03-28*
-*Last updated: 2026-03-28 — v2.1 traceability populated after roadmap creation*
+*Last updated: 2026-03-28 -- v3.0 traceability populated after roadmap creation*
