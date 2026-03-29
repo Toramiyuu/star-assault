@@ -14,8 +14,8 @@
 import { DEBRIS } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
 
-// ── Enemy type -> tint color mapping ─────────────────────────────────────────
-const ENEMY_TYPE_TINTS = {
+// ── Enemy type -> tint color mapping (exported for DroneManager) ─────────────
+export const ENEMY_TYPE_TINTS = {
   grunt: 0xaaaaaa,            // grey metal
   zigzagger: 0x44ff44,        // green
   diver: 0xff4444,            // red
