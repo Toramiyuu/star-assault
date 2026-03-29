@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 39 of 40 (Weapon Fusion)
-Plan: 2 of 2 (COMPLETE)
-Status: Phase 39 complete — dual-colour trails, strength assessment, metrics logging, performance caps
-Last activity: 2026-03-29 — Phase 39 Plan 02 executed (2 tasks, 4 files, 12min)
+Phase: 40 of 40 (Time Dilation)
+Plan: 1 of 2
+Status: Phase 40 Plan 01 complete — time dilation field core, enemy modifiers, totem subtype, bullet deceleration
+Last activity: 2026-03-29 — Phase 40 Plan 01 executed (2 tasks, 9 files, 10min)
 
-Progress: [█████████░] 95%
+Progress: [█████████░] 97%
 
 ## Performance Metrics
 
@@ -67,6 +67,7 @@ Progress: [█████████░] 95%
 | Phase 38 P02 | 11min | 2 tasks | 3 files |
 | Phase 39 P01 | 8min | 2 tasks | 6 files |
 | Phase 39 P02 | 12min | 2 tasks | 4 files |
+| Phase 40 P01 | 10min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -144,6 +145,10 @@ Recent decisions affecting current work:
 - [Phase 39]: noTrail=true on spawnBullet for fused weapons; FusedWeapon manages dual-colour trails independently
 - [Phase 39]: DPS ratio thresholds: <1.0 weak, 1.0-1.5 average, 1.5-2.5 strong, >2.5 overpowered (informational only)
 - [Phase 39]: Emergency 40-bullet cap and adaptive trail frequency (60ms at 10+ bullets) for particle budget safety
+- [Phase 40]: Per-enemy timeDilationFactor data key multiplied alongside slowFactor in all WaveManager velocity calculations
+- [Phase 40]: Bullet deceleration encapsulated in TimeDilationManager._updateEnemyBullets (zero overhead when no field active)
+- [Phase 40]: Totem subtype via _isTimeDilation flag with Fisher-Yates shuffle on seeded random for deterministic designation
+- [Phase 40]: T key for time dilation dev tools (activate field, Shift+T for status dump)
 
 ### Pending Todos
 
@@ -158,5 +163,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 39-02-PLAN.md (dual-colour trails, strength assessment, metrics logging, performance caps)
+Stopped at: Completed 40-01-PLAN.md (time dilation field core, enemy modifiers, totem subtype, bullet deceleration)
 Resume file: None

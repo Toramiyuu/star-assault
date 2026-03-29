@@ -236,9 +236,9 @@ Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
 
 ### Time Dilation (System 10)
 
-- [ ] **TDIL-01**: Time Dilation is a totem subtype (2-3 per map), uses existing totem activation mechanic
-- [ ] **TDIL-02**: Active: 600px radius field, 20s duration, enemies 50% speed/fire, player unchanged, 2x XP inside
-- [ ] **TDIL-03**: Field attracts enemies from 3000px radius (temporal anomaly lure)
+- [x] **TDIL-01**: Time Dilation is a totem subtype (2-3 per map), uses existing totem activation mechanic
+- [x] **TDIL-02**: Active: 600px radius field, 20s duration, enemies 50% speed/fire, player unchanged, 2x XP inside
+- [x] **TDIL-03**: Field attracts enemies from 3000px radius (temporal anomaly lure)
 - [ ] **TDIL-04**: Expiry: 3s flicker warning, bubble pops with shockwave, 2s player speed boost to escape
 - [ ] **TDIL-05**: Visual: shimmering dome boundary, blue/purple tint inside, bullets visibly slow at boundary
 
@@ -424,9 +424,9 @@ Deferred beyond v3.0:
 | FUSION-03 | Phase 39 | Complete |
 | FUSION-04 | Phase 39 | Complete |
 | FUSION-05 | Phase 39 | Complete |
-| TDIL-01 | Phase 40 | Pending |
-| TDIL-02 | Phase 40 | Pending |
-| TDIL-03 | Phase 40 | Pending |
+| TDIL-01 | Phase 40 | Complete |
+| TDIL-02 | Phase 40 | Complete |
+| TDIL-03 | Phase 40 | Complete |
 | TDIL-04 | Phase 40 | Pending |
 | TDIL-05 | Phase 40 | Pending |
 | PERF-01 | Phase 31-40 (cross-cutting) | Complete |
