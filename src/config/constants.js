@@ -139,29 +139,34 @@ export const BOSS_ARENA = {
 // Minimap HUD overlay — Phase 21 MAP-01 through MAP-05
 // 16:9 aspect ratio (160x90) matches WORLD (19200x10800) — no distortion
 export const MINIMAP = {
-    WIDTH: 240,            // px -- enlarged for visibility
-    HEIGHT: 135,           // px -- 16:9 to match WORLD aspect ratio
-    MARGIN: 16,            // px from bottom-right corner
-    BG_COLOR: 0x112244,
-    BG_ALPHA: 0.4,         // lighter background — map is visible
-    BORDER_COLOR: 0x66ccee,
-    BORDER_ALPHA: 0.9,     // bright border so you can find the minimap
-    PLAYER_RADIUS: 5,      // bigger player dot
-    PLAYER_COLOR: 0x44ff44,
-    TOTEM_RADIUS: 4,       // bigger totem dots
-    BOSS_RADIUS: 5,
+    WIDTH: 280,            // large enough to be useful
+    HEIGHT: 158,           // 16:9 ratio
+    MARGIN: 12,            // snug to corner
+    BG_COLOR: 0x0c1a2e,    // deep navy — explored areas are this color (visible against space)
+    BG_ALPHA: 0.85,        // opaque enough to read clearly
+    EXPLORED_COLOR: 0x1a3050, // slightly brighter than BG for revealed cells
+    EXPLORED_ALPHA: 0.9,
+    BORDER_COLOR: 0x44ddff,
+    BORDER_ALPHA: 1.0,     // full brightness border — unmissable
+    BORDER_WIDTH: 2,       // thicker border
+    PLAYER_RADIUS: 6,      // big bright player dot
+    PLAYER_COLOR: 0x00ff66, // vivid green
+    PLAYER_GLOW_RADIUS: 10, // outer glow around player dot
+    PLAYER_GLOW_ALPHA: 0.3,
+    TOTEM_RADIUS: 5,
+    BOSS_RADIUS: 6,
     BOSS_COLOR: 0xff4444,
     BOSS_PULSE_SPEED: 0.005,
     DEPTH: 95,
 
-    // Fog of war — Phase 29
+    // Fog of war
     FOG_CELL_SIZE: 400,
-    FOG_COLOR: 0x0a0a1a,      // dark blue instead of pure black
-    FOG_ALPHA: 0.6,            // reduced from 0.85 — less oppressive
-    DISCOVERY_RANGE: 500,      // world px — reveal radius around player
-    LOOT_XP_COLOR: 0x44ffcc,   // cyan-green for XP orbs on minimap
-    LOOT_DROP_COLOR: 0xffaa00, // amber for ground drops on minimap
-    LOOT_DOT_RADIUS: 1.5,     // tiny dots to avoid clutter
+    FOG_COLOR: 0x000000,       // pure black fog
+    FOG_ALPHA: 0.92,           // nearly opaque — unexplored is DARK, explored pops
+    DISCOVERY_RANGE: 600,      // wider reveal radius
+    LOOT_XP_COLOR: 0x44ffcc,
+    LOOT_DROP_COLOR: 0xffaa00,
+    LOOT_DOT_RADIUS: 2,
 };
 
 // Gravitational slingshot wells — Phase 32 System 1 (phase-c-prompt.md)

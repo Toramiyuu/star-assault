@@ -96,42 +96,43 @@ export class MinimapManager {
     }
   }
 
-  /** Semi-transparent dark rectangle as minimap background. */
+  /** Draw minimap base: fog-covered background with explored cells revealed. */
   _drawBackground() {
-    this.gfx.fillStyle(MINIMAP.BG_COLOR, MINIMAP.BG_ALPHA);
-    this.gfx.fillRect(this._mapX, this._mapY, MINIMAP.WIDTH, MINIMAP.HEIGHT);
-  }
-
-  /** Draw fog overlay on unexplored cells — dark rectangles over unrevealed areas. */
-  _drawFog() {
+    // Full background — dark fog color (everything starts as unexplored)
     this.gfx.fillStyle(MINIMAP.FOG_COLOR, MINIMAP.FOG_ALPHA);
+    this.gfx.fillRect(this._mapX, this._mapY, MINIMAP.WIDTH, MINIMAP.HEIGHT);
+
+    // Draw explored cells as brighter navy — contrast against the black fog
     const cw = this._fogCellW;
     const ch = this._fogCellH;
-
+    this.gfx.fillStyle(MINIMAP.EXPLORED_COLOR || 0x1a3050, MINIMAP.EXPLORED_ALPHA || 0.9);
     for (let r = 0; r < this._fogRows; r++) {
       for (let c = 0; c < this._fogCols; c++) {
-        if (this._exploredGrid[r * this._fogCols + c] === 0) {
-          this.gfx.fillRect(
-            this._mapX + c * cw,
-            this._mapY + r * ch,
-            cw, ch,
-          );
+        if (this._exploredGrid[r * this._fogCols + c] === 1) {
+          this.gfx.fillRect(this._mapX + c * cw, this._mapY + r * ch, cw, ch);
         }
       }
     }
   }
 
-  /** Thin border representing world edges. */
+  // Fog is now handled IN _drawBackground — explored cells are bright, rest is dark fog
+  _drawFog() { /* no-op — fog is the background itself */ }
+
+  /** Bright border — makes the minimap unmissable. */
   _drawWorldBounds() {
-    this.gfx.lineStyle(1, MINIMAP.BORDER_COLOR, MINIMAP.BORDER_ALPHA);
+    this.gfx.lineStyle(MINIMAP.BORDER_WIDTH || 2, MINIMAP.BORDER_COLOR, MINIMAP.BORDER_ALPHA);
     this.gfx.strokeRect(this._mapX, this._mapY, MINIMAP.WIDTH, MINIMAP.HEIGHT);
   }
 
-  /** Green dot at player's mapped position. */
+  /** Bright green dot with glow at player's mapped position. */
   _drawPlayer() {
     const player = this.scene.player;
     if (!player?.active) return;
     const pos = this._worldToMinimap(player.x, player.y);
+    // Outer glow ring
+    this.gfx.fillStyle(MINIMAP.PLAYER_COLOR, MINIMAP.PLAYER_GLOW_ALPHA || 0.3);
+    this.gfx.fillCircle(pos.x, pos.y, MINIMAP.PLAYER_GLOW_RADIUS || 10);
+    // Core dot
     this.gfx.fillStyle(MINIMAP.PLAYER_COLOR, 1);
     this.gfx.fillCircle(pos.x, pos.y, MINIMAP.PLAYER_RADIUS);
   }
