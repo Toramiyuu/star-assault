@@ -447,8 +447,9 @@ export class GravityWellManager {
       }
 
       // ── Gravitational pull (within 400px, outside collision) ──
-      // Strength interpolates between PULL_STRENGTH and PULL_STRENGTH_MAX
-      // based on how close the player is (closer = stronger)
+      // SKIP gravity pull during slingshot exit — player is boosting away
+      if (this._slingshotState === 'EXITING') continue;
+
       const pullT = 1 - (dist - GRAVITY_WELL.COLLISION_RADIUS) /
         (GRAVITY_WELL.DETECTION_RADIUS - GRAVITY_WELL.COLLISION_RADIUS);
       const strength = GRAVITY_WELL.PULL_STRENGTH +
@@ -476,6 +477,13 @@ export class GravityWellManager {
 
         player.body.velocity.x += forceX;
         player.body.velocity.y += forceY;
+        // Cap velocity to prevent runaway acceleration
+        const maxVel = 600;
+        const velMag = Math.hypot(player.body.velocity.x, player.body.velocity.y);
+        if (velMag > maxVel) {
+          player.body.velocity.x = (player.body.velocity.x / velMag) * maxVel;
+          player.body.velocity.y = (player.body.velocity.y / velMag) * maxVel;
+        }
       } else if (player.body) {
         // Player barely moving — pull straight toward center to get them started
         player.body.velocity.x += toWellX * strength * dt;

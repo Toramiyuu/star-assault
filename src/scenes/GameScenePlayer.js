@@ -689,13 +689,12 @@ export function playerDeath(scene) {
   // Stage 5 & 6: Slow-mo + fade — delayed to let hitStop finish at normal speed.
   // HitStop is 120ms; wait 150ms to ensure it completes before altering timeScale.
   scene.time.delayedCall(150, () => {
-    // Enter slow-motion: 0.3x game speed for dramatic effect
-    scene.time.timeScale = 0.3;
-    // Phaser 3 physics timescale is inverse — 1/0.3 makes physics match game time
-    scene.physics.world.timeScale = 1 / 0.3;
+    // Enter slow-motion: 0.5x game speed (not too slow — user felt 0.3x was stuck)
+    scene.time.timeScale = 0.5;
+    scene.physics.world.timeScale = 1 / 0.5;
 
-    // After 1 game-second (respects timeScale → ~3.3 real seconds), restore and fade
-    scene.time.delayedCall(1000, () => {
+    // After 600ms game-time (~1.2s real), restore and fade
+    scene.time.delayedCall(600, () => {
       // Restore normal time
       scene.time.timeScale = 1;
       scene.physics.world.timeScale = 1;

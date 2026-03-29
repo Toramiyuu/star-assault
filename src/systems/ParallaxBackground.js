@@ -216,12 +216,15 @@ export class ParallaxBackground {
       const baseScale = isLudoNebula
         ? (0.7 + Math.random() * 0.8)   // 768px * 0.7–1.5 = 538–1152px display
         : (4 + Math.random() * 5);       // 128px * 4–9 = 512–1152px display
+      // Alternate between additive (glowing) and normal (solid color cloud) blend
+      const useAdditive = i % 3 === 0;
       const nebula = scene.add.image(nx, ny, nebulaKey)
         .setDepth(DEPTHS.FAR + 0.5)
-        .setAlpha(0.2 + Math.random() * 0.15)    // 0.2–0.35 alpha — more visible
+        .setAlpha(useAdditive ? 0.35 + Math.random() * 0.2 : 0.15 + Math.random() * 0.1)
         .setScale(baseScale)
-        .setScrollFactor(PARALLAX.MID)            // mid parallax so they move noticeably
-        .setBlendMode(Phaser.BlendModes.ADD);
+        .setScrollFactor(PARALLAX.MID)
+        .setBlendMode(useAdditive ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
+        .setTint(useAdditive ? 0xffffff : [0x4422aa, 0x224488, 0x882244, 0x226644][i % 4]);
 
       // Slow drift velocity (px/sec) — cosmetic only
       nebula.setData('driftX', (Math.random() - 0.5) * 4);   // -2 to +2

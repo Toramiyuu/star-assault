@@ -775,15 +775,23 @@ export class GameScene extends Scene {
 
     // Shield glow tracks shield percentage — fades when broken, returns as it recharges
     // Skip during damage flash tween to avoid fighting with it
-    if (this._playerGlowFx && !this._damageFlashActive) {
+    // Shield glow: COMPLETELY REMOVE when shield is empty, re-add when it recharges
+    if (!this._damageFlashActive && this.player?.preFX) {
       const shieldRatio = Math.max(0, this.playerShieldCurrent / this.playerShield);
-      this._playerGlowFx.outerStrength = 3 * shieldRatio;  // 0 when empty, 3 when full (visible glow)
       if (shieldRatio <= 0) {
-        this._playerGlowFx.color = 0x112233; // nearly invisible when shield broken
-      } else if (shieldRatio < 0.5) {
-        this._playerGlowFx.color = 0x224488; // dim blue when low
+        // Shield broken — remove the glow effect entirely (no blue line at all)
+        if (this._playerGlowFx) {
+          this.player.preFX.remove(this._playerGlowFx);
+          this._playerGlowFx = null;
+        }
       } else {
-        this._playerGlowFx.color = 0x4488ff; // full blue when healthy
+        // Shield has charge — ensure glow exists and reflects current state
+        if (!this._playerGlowFx) {
+          this._playerGlowFx = this.player.preFX.addGlow(0x4488ff, 3 * shieldRatio, 0, false, 0.1, 12);
+        } else {
+          this._playerGlowFx.outerStrength = 3 * shieldRatio;
+          this._playerGlowFx.color = shieldRatio < 0.5 ? 0x224488 : 0x4488ff;
+        }
       }
     }
 
