@@ -257,6 +257,28 @@ export const HAZARDS = {
   },
 };
 
+// Distress signal / escort events — Phase 35 System 6 (phase-c-prompt.md)
+// NPC ships send distress signals; player protects during repair for companion reward
+export const DISTRESS = {
+  FIRST_EVENT_TIME: 90000,      // ~90s first distress signal
+  INTERVAL_MIN: 180000,         // 3 min minimum between events
+  INTERVAL_MAX: 240000,         // 4 min maximum between events
+  MAX_EVENTS_PER_RUN: 6,        // max 5-6 events total
+  NPC_DISTANCE_MIN: 2000,       // min spawn distance from player
+  NPC_DISTANCE_MAX: 4000,       // max spawn distance from player
+  ARRIVAL_WINDOW: 45000,        // 45s to reach NPC
+  PROTECTION_DURATION: 30000,   // 30s protection phase
+  PROTECTION_RADIUS: 500,       // px — must stay within
+  ARRIVAL_RADIUS: 300,          // px — triggers protection phase
+  NPC_MAX_HP: 200,              // NPC ship health
+  SPAWN_MULTIPLIER: 3.0,        // 3x enemy spawn during protection
+  HEALTH_BAR_WIDTH: 50,         // px
+  HEALTH_BAR_HEIGHT: 5,         // px
+  HEALTH_BAR_OFFSET_Y: -35,     // above NPC sprite
+  NPC_SPRITE_SIZE: 32,          // procedural NPC ship size
+  COMPANION_MAX: 3,             // max companions at once (shared with Plan 02)
+};
+
 // Shield surfing / ramming — Phase 34 System 5 (phase-c-prompt.md)
 // Turns the ship's shield into an offensive weapon with a 5-level upgrade path.
 // L1 passive block, L2 contact damage, L3 size+knockback, L4+ ram (Plan 02).
