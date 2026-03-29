@@ -1108,7 +1108,7 @@ export class GameScene extends Scene {
     this.score = data.score || 0;
     this.totalKills = data.totalKills || 0;
     this.credits = data.credits || 0;
-    this.hp = data.playerHP || this.hp;
+    this.hp = Math.min(data.playerHP || this.hp, this.playerMaxHP);
     if (data.playerMaxHP) this.playerMaxHP = data.playerMaxHP;
     if (data.playerShield !== undefined) this.playerShieldCurrent = data.playerShield;
     if (data.playerMaxShield !== undefined) this.playerShield = data.playerMaxShield;
@@ -1118,21 +1118,46 @@ export class GameScene extends Scene {
       this.player.setPosition(data.returnX || WORLD.CENTER_X, data.returnY || WORLD.CENTER_Y);
     }
 
+    // Restore wave state so WaveManager resumes where it left off (not wave 1)
+    if (data.currentWave != null && this.waveManager) {
+      this.waveManager.currentWave = data.currentWave;
+    }
+
     // Skip countdown — go directly to active gameplay
     this.gameStarted = true;
     this.audio?.resume?.();
     this.audio?.startMusic?.();
     this.waveManager?.startNextWave();
 
-    // Apply rewards from pocket dimension (Plan 02 will pass detailed rewards)
+    // ── Apply rewards from pocket dimension (Plan 02 — full reward system) ─
     if (data.survived && data.rewards) {
       const rewards = data.rewards;
-      if (rewards.xp && this.xpManager) {
-        this.xpManager.addXP(rewards.xp);
+
+      // XP reward: spawn 8-10 premium XP gems in a circle around the player
+      // Each gem is worth (kills * 5x multiplier) / gem count for satisfying magnet-in
+      if (rewards.xpReward && this.xpManager) {
+        const gemCount = 8 + Math.floor(Math.random() * 3); // 8-10 gems
+        const perGem = Math.max(1, Math.round(rewards.xpReward / gemCount));
+        const px = this.player?.x || WORLD.CENTER_X;
+        const py = this.player?.y || WORLD.CENTER_Y;
+        for (let i = 0; i < gemCount; i++) {
+          const angle = (i / gemCount) * Math.PI * 2;
+          const ox = px + Math.cos(angle) * 200;
+          const oy = py + Math.sin(angle) * 200;
+          this.xpManager.spawnOrb(ox, oy, perGem);
+        }
       }
+
+      // Weapon upgrade: find the lowest-level owned weapon and bump it by 1
+      if (rewards.weaponUpgrade) {
+        this._applyRiftWeaponUpgrade();
+      }
+
+      DebugLogger.instance?.log('GAME',
+        `[WarpRift] Return from rift: ${rewards.enemiesKilled} kills, XP:${rewards.xpReward}, weapon upgrade: ${rewards.weaponUpgrade}`);
     }
 
-    // 10-second invulnerability with blink effect
+    // ── 10-second invulnerability with purple blink effect ─────────────────
     this.isInvulnerable = true;
     let blinkOn = true;
     const blinkTimer = this.time.addEvent({
@@ -1153,20 +1178,76 @@ export class GameScene extends Scene {
         this.player.setAlpha(1);
         this.player.setTint(0xdddddd); // restore default silver tint
       }
+      DebugLogger.instance?.log('GAME', '[WarpRift] Return invulnerability expired');
     });
 
-    // Show "RIFT SURVIVED!" floating text in purple
+    // ── Visual feedback text ──────────────────────────────────────────────
     if (data.survived) {
-      this.showFloatingText(
-        this.player?.x || WORLD.CENTER_X,
-        (this.player?.y || WORLD.CENTER_Y) - 100,
-        'RIFT SURVIVED!',
-        '#cc88ff',
-      );
+      const px = this.player?.x || WORLD.CENTER_X;
+      const py = this.player?.y || WORLD.CENTER_Y;
+
+      this.showFloatingText(px, py - 100, 'RIFT SURVIVED!', '#cc88ff');
+
+      // Stagger weapon upgrade text slightly below
+      if (data.rewards?.weaponUpgrade) {
+        this.time.delayedCall(400, () => {
+          this.showFloatingText(px, py - 60, 'WEAPON UPGRADED!', '#ffcc00');
+        });
+      }
+
+      // Camera flash (purple tinted)
+      this.cameras.main.flash(200, 170, 100, 255);
+
       this.scene.events?.emit('riftReturnSurvival');
 
       DebugLogger.instance?.log('GAME',
         '[WarpRift] Player returned from pocket dimension (survived)');
+    }
+  }
+
+  /**
+   * Apply a weapon upgrade reward from the pocket dimension.
+   * Finds the lowest-level owned weapon and bumps it by 1 level.
+   * If all weapons are max level, grants 500 bonus XP instead.
+   */
+  _applyRiftWeaponUpgrade() {
+    const um = this.upgradeManager;
+    if (!um) return;
+
+    // Find the lowest-level owned weapon
+    let lowestId = null;
+    let lowestLevel = Infinity;
+
+    for (const [id, level] of um.weaponSlots.entries()) {
+      const maxLv = this.shipEvolution?.getWeaponMaxLevel() ?? 5;
+      if (level < maxLv && level < lowestLevel) {
+        lowestLevel = level;
+        lowestId = id;
+      }
+    }
+
+    if (lowestId) {
+      // Apply the upgrade via the same path as normal level-ups
+      const newLevel = lowestLevel + 1;
+      um.weaponSlots.set(lowestId, newLevel);
+      um.ownedUpgrades.set(lowestId, newLevel);
+      this.weaponManager?.addWeapon?.(lowestId, newLevel);
+
+      DebugLogger.instance?.log('GAME',
+        `[WarpRift] Weapon upgrade applied: ${lowestId} L${lowestLevel} -> L${newLevel}`);
+    } else {
+      // All weapons at max level — grant bonus XP instead
+      if (this.xpManager) {
+        this.xpManager.addXP(500);
+        this.showFloatingText(
+          this.player?.x || WORLD.CENTER_X,
+          (this.player?.y || WORLD.CENTER_Y) - 30,
+          '+500 BONUS XP',
+          '#88ff88',
+        );
+        DebugLogger.instance?.log('GAME',
+          '[WarpRift] All weapons max level — granted 500 bonus XP instead');
+      }
     }
   }
 

@@ -58,6 +58,7 @@ export class PocketDimensionScene extends Scene {
     this._seed = data?.seed ?? 'starassault-default';
     this._starterWeaponId = data?.starterWeaponId;
     this._devMode = data?.devMode ?? false;
+    this._currentWave = data?.currentWave ?? 1; // preserve wave for GameScene resume
 
     // ── Combat state ──────────────────────────────────────────────────────
     this._survivalTimer = POCKET_DIMENSION.SURVIVAL_TIME;
@@ -815,6 +816,7 @@ export class PocketDimensionScene extends Scene {
         seed: this._seed,
         starterWeaponId: this._starterWeaponId,
         dev: this._devMode,
+        currentWave: this._currentWave, // preserve wave number for WaveManager resume
       };
 
       DebugLogger.instance?.log('GAME',

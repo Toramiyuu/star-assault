@@ -419,6 +419,8 @@ export class WarpRiftManager {
       seed: scene.random._seed || 'starassault-default',
       starterWeaponId: scene.weaponManager?._starterWeaponId,
       devMode: scene.devMode,
+      // Phase 37 Plan 02: preserve wave state so WaveManager resumes correctly
+      currentWave: scene.waveManager?.currentWave ?? 1,
     };
 
     // Dissolve transition to pocket dimension

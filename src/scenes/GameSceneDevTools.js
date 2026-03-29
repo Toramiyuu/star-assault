@@ -1,4 +1,5 @@
 import { GAME } from "../config/constants.js";
+import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
 
 function _cancelCountdown(scene) {
   if (scene._countdownTimer) {
@@ -261,7 +262,32 @@ export function handleDevKey(scene, name, event) {
   }
   // ── Phase 37: Warp rift dev tools (R key — W conflicts with WASD movement) ─
   if (name === "R" && scene.devMode && !scene.isGameOver) {
-    if (event?.shiftKey) {
+    if (event?.ctrlKey) {
+      // Ctrl+R: force-enter a pocket dimension directly (skip needing a rift)
+      // Sets runElapsed to 1000000 to test mini-boss variant
+      const player = scene.player;
+      if (player?.active) {
+        const transitionData = {
+          returnX: player.x,
+          returnY: player.y,
+          runElapsed: 1000000, // >15min to trigger mini-boss
+          score: scene.score,
+          totalKills: scene.totalKills,
+          credits: scene.credits || 0,
+          playerHP: scene.hp,
+          playerMaxHP: scene.playerMaxHP,
+          playerShield: scene.playerShieldCurrent,
+          playerMaxShield: scene.playerShield,
+          seed: scene.random?._seed || 'starassault-default',
+          starterWeaponId: scene.weaponManager?._starterWeaponId,
+          devMode: scene.devMode,
+          currentWave: scene.waveManager?.currentWave ?? 1,
+        };
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          'FORCE POCKET DIMENSION (mini-boss)', "#8844ff");
+        SceneTransitionManager.dissolveToScene(scene, 'PocketDimension', transitionData);
+      }
+    } else if (event?.shiftKey) {
       // Shift+R: dump warp rift status to console
       const wrm = scene.warpRiftManager;
       if (wrm) {
