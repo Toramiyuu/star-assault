@@ -63,6 +63,7 @@ export class MinimapManager {
     this._drawLoot();
     this._drawTotems();
     this._drawGravityWells();
+    this._drawDrones();
     this._drawBoss(time);
     this._drawPlayer(); // drawn last so it renders on top of overlapping dots
   }
@@ -256,6 +257,24 @@ export class MinimapManager {
 
       const pos = this._worldToMinimap(w.x, w.y);
       this.gfx.fillCircle(pos.x, pos.y, 3);
+    }
+  }
+
+  /** Phase 33 Plan 02: Drone companion markers — colored circles matching drone type. */
+  _drawDrones() {
+    const droneManager = this.scene.droneManager;
+    if (!droneManager) return;
+
+    const drones = droneManager.getActiveDrones();
+    for (let i = 0; i < drones.length; i++) {
+      const d = drones[i];
+      if (!d.sprite?.active) continue;
+
+      const pos = this._worldToMinimap(d.sprite.x, d.sprite.y);
+      // Use the drone's tint color for the minimap dot (read from sprite)
+      const tint = d.sprite.tintTopLeft || 0xcccccc;
+      this.gfx.fillStyle(tint, 0.9);
+      this.gfx.fillCircle(pos.x, pos.y, 3); // slightly larger than debris (2px)
     }
   }
 

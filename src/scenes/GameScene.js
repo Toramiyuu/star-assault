@@ -49,6 +49,7 @@ import { BossArenaManager } from "../systems/BossArenaManager.js";
 import { HazardManager } from "../systems/HazardManager.js";
 import { GravityWellManager } from "../systems/GravityWellManager.js";
 import { DebrisManager } from "../systems/DebrisManager.js";
+import { DroneManager } from "../systems/DroneManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -185,6 +186,10 @@ export class GameScene extends Scene {
     // Created after gravityWellManager; DebrisManager handles debris lifecycle
     DebrisManager.createTextures(this);
     this.debrisManager = new DebrisManager(this);
+
+    // Phase 33 Plan 02: Drone companion system — assembly, orbit, firing, expiry
+    DroneManager.createTextures(this);
+    this.droneManager = new DroneManager(this);
 
     // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
     // Created after totemManager so it can read totems array for dot positions
@@ -918,6 +923,11 @@ export class GameScene extends Scene {
       this.debrisManager.destroy();
       this.debrisManager = null;
     }
+    // Phase 33 Plan 02: clean up drone manager on scene shutdown
+    if (this.droneManager) {
+      this.droneManager.destroy();
+      this.droneManager = null;
+    }
     // Phase 32: clean up gravity wells on scene shutdown
     if (this.gravityWellManager) {
       this.gravityWellManager.destroy();
@@ -1100,6 +1110,9 @@ export class GameScene extends Scene {
 
     // Phase 33: update debris fragments (rotation, lifetime, magnet collection)
     this.debrisManager?.update(time, delta);
+
+    // Phase 33 Plan 02: update drone companions (orbit, firing, bullet movement)
+    this.droneManager?.update(time, delta);
 
     this.enemies.getChildren().forEach((e) => {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);

@@ -126,15 +126,21 @@ export function handleDevKey(scene, name, event) {
   // ── Phase 33: Debris dev tools ───────────────────────────────────────────────
   if (name === "D" && scene.devMode && !scene.isGameOver) {
     if (event?.shiftKey) {
-      // Shift+D: dump debris status to console
+      // Shift+D: dump debris + drone status to console
       const dm = scene.debrisManager;
+      const drm = scene.droneManager;
       if (dm) {
         const inv = dm.getInventory();
         const count = dm.getDebrisCount();
-        console.log('[Debris Status]', { count, inventory: inv });
+        const droneCount = drm?.getDroneCount() ?? 0;
+        const droneInfo = drm?.getActiveDrones().map(d => {
+          const remaining = Math.max(0, 60000 - (scene.time.now - d.spawnTime));
+          return `${d.type}(${Math.round(remaining / 1000)}s)`;
+        }).join(', ') || 'none';
+        console.log('[Debris Status]', { count, inventory: inv, drones: droneCount, droneInfo });
         const invStr = Object.entries(inv).map(([k, v]) => `${k}:${v}`).join(' ') || 'empty';
         scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
-          `DEBRIS: ${count} world | inv: ${invStr}`, "#44ffcc");
+          `DEBRIS: ${count} | inv: ${invStr} | DRONES: ${droneCount}`, "#44ffcc");
       }
     } else {
       // D: spawn 5 debris fragments of random types around the player
@@ -150,6 +156,20 @@ export function handleDevKey(scene, name, event) {
         }
         scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2, "SPAWN 5 DEBRIS", "#44ffcc");
       }
+    }
+  }
+  // ── Phase 33 Plan 02: Drone dev tools ─────────────────────────────────────────
+  if (name === "J" && scene.devMode && !scene.isGameOver) {
+    // J: force-assemble a drone (cycles through enemy types)
+    const drm = scene.droneManager;
+    if (drm) {
+      const types = ['grunt', 'zigzagger', 'diver', 'formation_leader', 'bomber', 'asteroid'];
+      const idx = (drm._devCycleIndex || 0) % types.length;
+      const type = types[idx];
+      drm.assembleDrone(type);
+      drm._devCycleIndex = idx + 1;
+      scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+        `FORCE DRONE: ${type} (${drm.getDroneCount()}/${3})`, "#ff88ff");
     }
   }
   if (name === "F9") {
