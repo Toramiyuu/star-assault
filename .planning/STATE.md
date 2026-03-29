@@ -8,7 +8,7 @@ progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 2
-  completed_plans: 7
+  completed_plans: 8
 ---
 
 # Project State
@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 36 of 40 (Beacon Network)
-Plan: 2 of 2 (PHASE COMPLETE)
-Status: Phase 36 complete — Beacon Network with territories, turrets, enemy targeting, repair
-Last activity: 2026-03-29 — Phase 36 Plan 02 executed (2 tasks, 5 files, 8min)
+Phase: 37 of 40 (Warp Rift Zones)
+Plan: 1 of 2
+Status: Plan 01 complete — WarpRiftManager + PocketDimensionScene skeleton
+Last activity: 2026-03-29 — Phase 37 Plan 01 executed (2 tasks, 6 files, 7min)
 
-Progress: [██████████] 100%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -61,6 +61,7 @@ Progress: [██████████] 100%
 | Phase 35 P02 | 6min | 2 tasks | 5 files |
 | Phase 36 P01 | 6min | 2 tasks | 7 files |
 | Phase 36 P02 | 8min | 2 tasks | 5 files |
+| Phase 37 P01 | 7min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -115,6 +116,10 @@ Recent decisions affecting current work:
 - [Phase 36]: Territory detection throttled to 500ms intervals (O(n^3) combinatorial check, not per-frame)
 - [Phase 36]: Extracted _updateEnemyExhaustAndFiring helper for DRY beacon-targeting + normal pathing
 - [Phase 36]: Ctrl+B repurposed to force-damage nearest beacon (fallback: force-earn when no beacons)
+- [Phase 37]: R key for warp rift dev tools (W conflicts with WASD movement); R=spawn, Shift+R=status
+- [Phase 37]: WarpRiftManager owns its own edge indicator Graphics (same self-contained pattern as DistressManager)
+- [Phase 37]: Scene data round-trip preservation: GameScene -> PocketDimensionScene -> GameScene restores runElapsed, score, kills, position
+- [Phase 37]: Death in pocket dimension routes directly to ResultsScene (no lives system)
 
 ### Pending Todos
 
@@ -129,5 +134,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 36-02-PLAN.md (Territory system, auto-turrets, beacon health, enemy targeting, player repair)
+Stopped at: Completed 37-01-PLAN.md (WarpRiftManager, PocketDimensionScene skeleton, dissolve transitions)
 Resume file: None
