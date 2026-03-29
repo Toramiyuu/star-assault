@@ -210,6 +210,24 @@ export const GRAVITY_WELL = {
   },
 };
 
+// Ship debris crafting — Phase 33 System 2 (phase-c-prompt.md)
+// Debris fragments from enemy kills and asteroid storms feed into drone assembly
+export const DEBRIS = {
+  SPAWN_CHANCE: 0.30,           // 30% chance per enemy kill
+  MAGNET_RADIUS: 100,           // px — auto-collection distance
+  PERSIST_TIME: 60000,          // ms — 60s before fade + despawn
+  WORLD_CAP: 200,               // max fragments in world simultaneously
+  DRONE_THRESHOLD: 15,          // same-type fragments to build a drone
+  DRONE_MAX: 3,                 // max active drones
+  DRONE_DURATION: 60000,        // ms — drone lifespan
+  DRONE_ORBIT_RADIUS: 150,      // px — orbit distance from player
+  DRONE_FIRE_INTERVAL_MIN: 1000,// ms — fastest fire rate
+  DRONE_FIRE_INTERVAL_MAX: 2000,// ms — slowest fire rate
+  FADE_DURATION: 1000,          // ms — fade-out animation before despawn
+  SPRITE_SIZE: 12,              // px — debris fragment visual size
+  ROTATION_SPEED: 0.5,          // radians/sec — gentle tumble rotation
+};
+
 // Environmental hazards — Phase 31 System 7 (phase-c-prompt.md)
 // Damage values, durations, and entity caps for all hazard types
 export const HAZARDS = {
