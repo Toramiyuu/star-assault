@@ -52,10 +52,18 @@ export class MinimapManager {
     // Pre-compute minimap cell dimensions for fog rendering
     this._fogCellW = MINIMAP.WIDTH / FOG_COLS;
     this._fogCellH = MINIMAP.HEIGHT / FOG_ROWS;
+
+    // Exploration rewards — percentage-based milestones (Feature 7)
+    this._totalCells = FOG_COLS * FOG_ROWS;
+    this._explored25 = false;
+    this._explored50 = false;
+    this._explored75 = false;
+    this._explored100 = false;
   }
 
   update(time, _delta) {
     this._revealAroundPlayer();
+    this._checkExplorationRewards();
     this.gfx.clear();
     this._drawBackground();
     this._drawWorldBounds();
@@ -70,6 +78,8 @@ export class MinimapManager {
     this._drawDistress(time);
     this._drawCompanions();
     this._drawWarpRifts(time);
+    this._drawShrines();
+    this._drawChests();
     this._drawBoss(time);
     this._drawPlayer(); // drawn last so it renders on top of overlapping dots
   }
@@ -93,6 +103,61 @@ export class MinimapManager {
       for (let c = minCol; c <= maxCol; c++) {
         this._exploredGrid[r * this._fogCols + c] = 1;
       }
+    }
+  }
+
+  // ── Feature 7: Exploration Rewards ────────────────────────────────────
+
+  /**
+   * Track explored percentage and grant permanent buffs at milestones.
+   * Throttled: only recalculates every ~60 frames (approx 1s) to avoid
+   * counting every frame for a large grid.
+   */
+  _checkExplorationRewards() {
+    this._exploreCheckCounter = (this._exploreCheckCounter || 0) + 1;
+    if (this._exploreCheckCounter < 60) return;
+    this._exploreCheckCounter = 0;
+
+    // Count explored cells
+    let explored = 0;
+    for (let i = 0; i < this._exploredGrid.length; i++) {
+      if (this._exploredGrid[i] === 1) explored++;
+    }
+
+    const pct = explored / this._totalCells;
+    const px = this.scene.player?.x ?? 0;
+    const py = this.scene.player?.y ?? 0;
+
+    if (pct >= 0.25 && !this._explored25) {
+      this._explored25 = true;
+      this.scene.playerStats?.addPercent('playerDamage', 0.05);
+      this.scene.showFloatingText?.(px, py - 100, '25% EXPLORED - +5% Damage!', '#44ccff');
+      window.debugLog?.log('GAME', 'EXPLORATION_REWARD', { pct: 25, buff: '+5% Damage' });
+    }
+
+    if (pct >= 0.50 && !this._explored50) {
+      this._explored50 = true;
+      // +10% XP gain via a multiplier flag on the scene (read by XPManager.addXP)
+      this.scene._explorationXPBonus = (this.scene._explorationXPBonus || 0) + 0.10;
+      this.scene.showFloatingText?.(px, py - 100, '50% EXPLORED - +10% XP Gain!', '#44ffcc');
+      window.debugLog?.log('GAME', 'EXPLORATION_REWARD', { pct: 50, buff: '+10% XP' });
+    }
+
+    if (pct >= 0.75 && !this._explored75) {
+      this._explored75 = true;
+      this.scene.playerStats?.addPercent('playerSpeed', 0.15);
+      this.scene.showFloatingText?.(px, py - 100, '75% EXPLORED - +15% Speed!', '#ffdd44');
+      window.debugLog?.log('GAME', 'EXPLORATION_REWARD', { pct: 75, buff: '+15% Speed' });
+    }
+
+    if (pct >= 1.0 && !this._explored100) {
+      this._explored100 = true;
+      // CARTOGRAPHER! +20% to damage, speed, and fire rate
+      this.scene.playerStats?.addPercent('playerDamage', 0.20);
+      this.scene.playerStats?.addPercent('playerSpeed', 0.20);
+      this.scene.playerStats?.addPercent('playerFireRate', 0.20);
+      this.scene.showFloatingText?.(px, py - 100, 'CARTOGRAPHER! +20% ALL STATS!', '#ff8800');
+      window.debugLog?.log('GAME', 'EXPLORATION_REWARD', { pct: 100, buff: '+20% ALL' });
     }
   }
 
@@ -421,6 +486,56 @@ export class MinimapManager {
       const pulse = 0.5 + 0.5 * Math.sin(time * 0.006);
       this.gfx.fillStyle(0x8844ff, 0.5 + 0.5 * pulse);
       this.gfx.fillCircle(pos.x, pos.y, 4);
+    }
+  }
+
+  /** Shrine dots — colored by type, only in explored fog cells. Activated shrines are small grey dots. */
+  _drawShrines() {
+    const shrines = this.scene.shrineManager?.shrines;
+    if (!shrines) return;
+
+    for (let i = 0; i < shrines.length; i++) {
+      const s = shrines[i];
+
+      // Respect fog of war: only draw if shrine cell is explored
+      const col = Math.floor(s.x / MINIMAP.FOG_CELL_SIZE);
+      const row = Math.floor(s.y / MINIMAP.FOG_CELL_SIZE);
+      if (col < 0 || col >= this._fogCols || row < 0 || row >= this._fogRows) continue;
+      if (this._exploredGrid[row * this._fogCols + col] === 0) continue;
+
+      const pos = this._worldToMinimap(s.x, s.y);
+      const color = this.scene.shrineManager.getShrineColor(s);
+
+      if (s.activated) {
+        // Activated shrine: small grey dot
+        this.gfx.fillStyle(color, 0.5);
+        this.gfx.fillCircle(pos.x, pos.y, 2);
+      } else {
+        // Active shrine: colored dot matching shrine type
+        this.gfx.fillStyle(color, 0.9);
+        this.gfx.fillCircle(pos.x, pos.y, 4);
+      }
+    }
+  }
+
+  /** Gold dots for treasure chests — only in explored fog cells. */
+  _drawChests() {
+    const chests = this.scene.waveManager?._chests;
+    if (!chests) return;
+
+    this.gfx.fillStyle(0xffcc00, 0.9);
+    for (let i = 0; i < chests.length; i++) {
+      const ch = chests[i];
+      if (ch.collected) continue;
+
+      // Respect fog of war
+      const col = Math.floor(ch.x / MINIMAP.FOG_CELL_SIZE);
+      const row = Math.floor(ch.y / MINIMAP.FOG_CELL_SIZE);
+      if (col < 0 || col >= this._fogCols || row < 0 || row >= this._fogRows) continue;
+      if (this._exploredGrid[row * this._fogCols + col] === 0) continue;
+
+      const pos = this._worldToMinimap(ch.x, ch.y);
+      this.gfx.fillCircle(pos.x, pos.y, 3);
     }
   }
 
