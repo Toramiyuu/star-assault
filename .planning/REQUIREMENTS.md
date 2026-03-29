@@ -196,11 +196,11 @@ Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
 
 ### Distress Signal / Escorts (System 6)
 
-- [ ] **DIST-01**: Timed distress events: NPC ship 2000-4000px from player, 45s window to arrive
-- [ ] **DIST-02**: Protection phase: 30s repair timer, 3x enemy spawn in area, NPC has health bar
+- [x] **DIST-01**: Timed distress events: NPC ship 2000-4000px from player, 45s window to arrive
+- [x] **DIST-02**: Protection phase: 30s repair timer, 3x enemy spawn in area, NPC has health bar
 - [ ] **DIST-03**: Successful rescue: NPC joins as companion (auto-fires, follows at 200px offset)
 - [ ] **DIST-04**: Max 3 companions, each has own health, random weapon type, persist until destroyed
-- [ ] **DIST-05**: Pacing: first at ~90s, every 3-4min, max 5-6 per run
+- [x] **DIST-05**: Pacing: first at ~90s, every 3-4min, max 5-6 per run
 
 ### Beacon Network (System 8)
 
@@ -399,11 +399,11 @@ Deferred beyond v3.0:
 | SHIELD-03 | Phase 34 | Complete |
 | SHIELD-04 | Phase 34 | Complete |
 | SHIELD-05 | Phase 34 | Complete |
-| DIST-01 | Phase 35 | Pending |
-| DIST-02 | Phase 35 | Pending |
+| DIST-01 | Phase 35 | Complete |
+| DIST-02 | Phase 35 | Complete |
 | DIST-03 | Phase 35 | Pending |
 | DIST-04 | Phase 35 | Pending |
-| DIST-05 | Phase 35 | Pending |
+| DIST-05 | Phase 35 | Complete |
 | BEACON-01 | Phase 36 | Pending |
 | BEACON-02 | Phase 36 | Pending |
 | BEACON-03 | Phase 36 | Pending |

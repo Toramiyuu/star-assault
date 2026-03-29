@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 34 of 40 (Shield Surfing)
-Plan: 2 of 2 (COMPLETE)
-Status: Phase 34 complete — Shield surfing system fully implemented (L1-L5, ram mode, slingshot synergy, shockwave)
-Last activity: 2026-03-29 — Phase 34 Plan 02 executed (2 tasks, 4 files, 7min)
+Phase: 35 of 40 (Distress Signal / Escorts)
+Plan: 1 of 2
+Status: Phase 35 Plan 01 complete — DistressManager foundation with event lifecycle
+Last activity: 2026-03-29 — Phase 35 Plan 01 executed (2 tasks, 5 files, 6min)
 
-Progress: [████░░░░░░] 40%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -57,6 +57,7 @@ Progress: [████░░░░░░] 40%
 | Phase 33 P02 | 5min | 3 tasks | 5 files |
 | Phase 34 P01 | 5min | 2 tasks | 5 files |
 | Phase 34 P02 | 7min | 2 tasks | 4 files |
+| Phase 35 P01 | 6min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -96,6 +97,10 @@ Recent decisions affecting current work:
 - [Phase 34]: Per-frame shockwave cascade cap (_shockwaveThisFrame) prevents infinite L5 chain explosions
 - [Phase 34]: Ram collision override returns early from onEnemyHitPlayer (player invincible during ram)
 - [Phase 34]: Slingshot exit auto-triggers ram via GravityWellManager._triggerSlingshotExit() hook
+- [Phase 35]: Reuse _totemSpawnMultiplier for 3x spawn surge during distress protection (zero new coupling)
+- [Phase 35]: DistressManager owns its own Graphics objects for health bar and edge indicator (avoids modifying EdgeIndicatorManager)
+- [Phase 35]: NPC damage uses distance check loop vs all enemies (no physics bodies for perf)
+- [Phase 35]: 'distressRescueComplete' event emitted for Plan 02 companion integration
 
 ### Pending Todos
 
@@ -110,5 +115,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 34-02-PLAN.md (Ram mode, slingshot synergy, L5 shockwave, particle trails — Phase 34 complete)
+Stopped at: Completed 35-01-PLAN.md (DistressManager foundation — event lifecycle, NPC ship, health bar, minimap, dev tools)
 Resume file: None
