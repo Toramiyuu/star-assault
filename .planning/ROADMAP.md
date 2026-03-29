@@ -414,7 +414,7 @@ Plans:
   3. 3-4 scan stations are placed at fixed map positions (shown as blue dots on the minimap from the start) — flying to one triggers a 3-second decode timer per blackbox
   4. Decoding a blackbox presents a choice of powerful rewards (permanent weapon skip, stat boost, unique ability, or bonus drone); stacking multiple boxes multiplies reward options (2 boxes = 5 options, 3 boxes = 7 options + guaranteed legendary)
   5. Blackboxes drop at the player's death position with 30 seconds to recollect — all pickups, deliveries, rewards chosen, and deaths while carrying are logged to DebugLogger
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 Plans:
 - [ ] 38-01-PLAN.md — BlackboxManager foundation: drops from boss/elite, pickup, carrying penalties, scan stations, decode timer, death drop, minimap (BBOX-01, BBOX-02, BBOX-03, BBOX-05, PERF-01, PERF-03)
 - [ ] 38-02-PLAN.md — Reward system: stacking multiplier, selection UI, weapon skip/stat boost/ability/drone rewards, visual verification (BBOX-04, BBOX-05, PERF-01, PERF-02, PERF-03)
@@ -469,6 +469,6 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 35. Distress Signal / Escorts | 2/2 | Complete    | 2026-03-29 | - |
 | 36. Beacon Network | 2/2 | Complete    | 2026-03-29 | - |
 | 37. Warp Rift Zones | 2/2 | Complete    | 2026-03-29 | - |
-| 38. Blackbox Bounty | v3.0 | 0/2 | Planned | - |
+| 38. Blackbox Bounty | 1/2 | In Progress|  | - |
 | 39. Weapon Fusion | v3.0 | 0/? | Not started | - |
 | 40. Time Dilation | v3.0 | 0/? | Not started | - |

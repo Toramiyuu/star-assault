@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 37 of 40 (Warp Rift Zones)
-Plan: 2 of 2
-Status: Phase 37 complete — all warp rift zones functionality implemented
-Last activity: 2026-03-29 — Phase 37 Plan 02 executed (2 tasks, 5 files, 9min)
+Phase: 38 of 40 (Blackbox Bounty)
+Plan: 1 of 2
+Status: Plan 01 complete — BlackboxManager with full lifecycle, wiring into all systems
+Last activity: 2026-03-29 — Phase 38 Plan 01 executed (2 tasks, 11 files, 7min)
 
-Progress: [██████████] 100%
+Progress: [█████████░] 50%
 
 ## Performance Metrics
 
@@ -63,6 +63,7 @@ Progress: [██████████] 100%
 | Phase 36 P02 | 8min | 2 tasks | 5 files |
 | Phase 37 P01 | 7min | 2 tasks | 6 files |
 | Phase 37 P02 | 9min | 2 tasks | 5 files |
+| Phase 38 P01 | 7min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -125,6 +126,11 @@ Recent decisions affecting current work:
 - [Phase 37]: XP gems spawned in circle around player for satisfying magnet-in effect (not silent addXP)
 - [Phase 37]: Weapon upgrade targets lowest-level owned weapon; all max = 500 bonus XP fallback
 - [Phase 37]: currentWave preserved through rift round-trip (WarpRiftManager -> PocketDimensionScene -> GameScene)
+- [Phase 38]: Scene-level penalty properties (blackboxSpawnBonus/SpeedPenalty/AggroMult) for zero-coupling system interaction
+- [Phase 38]: Speed penalty applied multiplicatively at handleInput() level (not PlayerStats) for clean integration
+- [Phase 38]: Spawn rate bonus via WaveManager interval division (same pattern as totemSpawnMultiplier)
+- [Phase 38]: AAX boss blackbox in defeatBoss() where sprite is alive, not onAAXBossDefeated() where it's null
+- [Phase 38]: X key for blackbox dev tools; Shift+X for status dump
 
 ### Pending Todos
 
@@ -139,5 +145,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 37-02-PLAN.md (Pocket dimension combat, rewards, mini-boss, GameScene reward application)
+Stopped at: Completed 38-01-PLAN.md (BlackboxManager lifecycle, boss/elite drops, carry penalties, scan stations, decode, minimap)
 Resume file: None
