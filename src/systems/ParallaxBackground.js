@@ -22,10 +22,10 @@ const TEX_SIZE = 512;
  */
 const NEBULA_PLACEMENT = {
   COUNT: 7,           // 6-8 large nebulae across the world
-  SCALE_MIN: 3.0,     // minimum scale multiplier on 768px source
-  SCALE_MAX: 5.0,     // maximum scale → up to ~3840px display size
-  ALPHA_MIN: 0.3,
-  ALPHA_MAX: 0.5,
+  SCALE_MIN: 4.0,     // minimum scale — larger to overlap and hide edges
+  SCALE_MAX: 6.5,     // maximum scale → generous overlap between neighbors
+  ALPHA_MIN: 0.15,    // low alpha so ADDITIVE blend fades edges into black
+  ALPHA_MAX: 0.3,     // still visible but soft-edged
   DEPTH: -3.5,        // between far (-4) and mid (-3) layers
   SCROLL_FACTOR: 0.1, // slow parallax — they're distant
 };
@@ -107,13 +107,15 @@ export class ParallaxBackground {
       .setScrollFactor(0)
       .setDepth(DEPTHS.NEAR);
 
-    // When using Ludo art, apply transparency so layers composite nicely:
-    // - Far layer: fully opaque (base starfield)
-    // - Mid layer: semi-transparent so far layer shows through
-    // - Near layer: low alpha so underlying nebulae and stars are visible
+    // When using Ludo art, composite layers with blend modes + alpha:
+    // - Far layer: fully opaque NORMAL base starfield
+    // - Mid layer: ADDITIVE blend so it glows over the far layer (hides tile seams)
+    // - Near layer: ADDITIVE blend at low alpha — dust/detail layer blends softly
     if (this._useLudoBg) {
-      this._mid.setAlpha(0.5);
-      this._near.setAlpha(0.35);
+      this._mid.setBlendMode(Phaser.BlendModes.ADD);
+      this._mid.setAlpha(0.4);
+      this._near.setBlendMode(Phaser.BlendModes.ADD);
+      this._near.setAlpha(0.25);
     }
   }
 
@@ -285,7 +287,7 @@ export class ParallaxBackground {
         .setAlpha(alpha)
         .setScale(scale)
         .setScrollFactor(SCROLL_FACTOR)
-        .setBlendMode(Phaser.BlendModes.NORMAL)
+        .setBlendMode(Phaser.BlendModes.ADD) // ADDITIVE: edges fade into dark bg instead of hard boundaries
         .setRotation(Math.random() * Math.PI * 2); // random rotation for variety
 
       // Slow drift velocity (px/sec) — cosmetic only
