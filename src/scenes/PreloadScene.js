@@ -42,6 +42,13 @@ export class PreloadScene extends Scene {
       window.__PRELOAD_COMPLETE__ = true;
     });
 
+    // Ludo-generated totem + particle art (replaces procedural canvas textures)
+    this.load.image('ludo_totem_ready', 'assets/ludo/totem_ready.webp');
+    this.load.image('ludo_totem_activating', 'assets/ludo/totem_activating.webp');
+    this.load.image('ludo_totem_dormant', 'assets/ludo/totem_dormant.webp');
+    this.load.image('ludo_particle_explosion', 'assets/ludo/particle_explosion.webp');
+    this.load.image('ludo_particle_spark', 'assets/ludo/particle_spark.webp');
+
     this.load.image("player", "assets/ships/player.png");
     for (let i = 1; i <= 7; i++) {
       this.load.image(
@@ -1149,10 +1156,23 @@ export class PreloadScene extends Scene {
     }
   }
 
-  // TOTEM-13: Canvas-generated totem sprite textures — sci-fi obelisk/crystal design.
-  // Generates 3 variants: ready (teal glow), activating (orange energy), dormant (grey, no glow).
-  // Will be replaced with Ludo-generated art when user says "call Ludo now".
+  // TOTEM-13: Totem sprite textures — Ludo-generated art with canvas fallback.
   _generateTotemTextures() {
+    // Use Ludo-generated art if loaded, aliasing to the keys TotemManager expects
+    if (this.textures.exists('ludo_totem_ready')) {
+      // Alias Ludo textures to the keys used by TotemManager
+      if (!this.textures.exists('totem_sprite_ready'))
+        this.textures.addImage('totem_sprite_ready', this.textures.get('ludo_totem_ready').source[0].image);
+      if (!this.textures.exists('totem_sprite_activating') && this.textures.exists('ludo_totem_activating'))
+        this.textures.addImage('totem_sprite_activating', this.textures.get('ludo_totem_activating').source[0].image);
+      if (!this.textures.exists('totem_sprite_dormant') && this.textures.exists('ludo_totem_dormant'))
+        this.textures.addImage('totem_sprite_dormant', this.textures.get('ludo_totem_dormant').source[0].image);
+      console.log('[PreloadScene] Using Ludo-generated totem art');
+      return; // Skip canvas fallback
+    }
+
+    // Fallback: procedural canvas textures
+    console.log('[PreloadScene] Ludo totem art not loaded — using procedural fallback');
     const SIZE = 64;
 
     // ── Helper: draw the obelisk shape + optional energy effects ──
