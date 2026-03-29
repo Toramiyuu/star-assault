@@ -72,6 +72,7 @@ export class GameScene extends Scene {
     this.score = 0;
     this.credits = 0; // Scrapyard currency
     this.isInvulnerable = false;
+    this.slingshotDamageMultiplier = 1.0; // Phase 32: 3x during active slingshot
     this.isGameOver = false;
     this.godMode = false;
     this.gameStarted = false; // true after countdown reaches GO

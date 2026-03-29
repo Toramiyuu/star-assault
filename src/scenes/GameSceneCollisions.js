@@ -80,8 +80,9 @@ export function setupWeaponBulletCollisions(scene) {
 function onBulletHitEnemy(scene, bullet, enemy) {
   if (!bullet.active || !enemy.active) return;
 
-  // Read damage data from bullet
-  const damage = bullet.getData('damage') || scene.playerDamage || 10;
+  // Read damage data from bullet, amplified by slingshot multiplier (Phase 32)
+  const baseDamage = bullet.getData('damage') || scene.playerDamage || 10;
+  const damage = Math.round(baseDamage * (scene.slingshotDamageMultiplier || 1.0));
   const isCrit = bullet.getData('isCrit') || false;
   const pierce = bullet.getData('pierce') || 0;
   const pierceCount = bullet.getData('pierceCount') || 0;
@@ -103,6 +104,8 @@ function onBulletHitEnemy(scene, bullet, enemy) {
       CameraFXManager.SHAKE.BOSS_HIT.intensity,
     );
     bossRef.takeDamage(damage);
+    // Phase 32: Track slingshot damage for boss hits too
+    scene.gravityWellManager?.trackSlingshotDamage(damage);
     if (scene.floatingText) {
       scene.floatingText.spawnHit(enemy.x, enemy.y - 20, damage);
     }
@@ -200,6 +203,9 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   // Apply damage to HP
   let hp = enemy.getData("hp") - damage;
   enemy.setData("hp", hp);
+
+  // Phase 32: Track damage dealt during active slingshot for metrics logging
+  scene.gravityWellManager?.trackSlingshotDamage(damage);
 
   // Notify weapon listeners (DebtCollector stacks, EchoChamber, SignalScramble, etc.) that this enemy was hit
   const weaponId = bullet.getData('weaponId');

@@ -199,6 +199,15 @@ export const GRAVITY_WELL = {
   // Sprite
   SPRITE_SCALE: 1.2,
   DEPTH: 5,                    // below player (10+), above background
+
+  // Slingshot mechanic (GRAV-03, GRAV-04) — Plan 02
+  SLINGSHOT: {
+    SPEED_THRESHOLD_PCT: 0.5,    // 50% of base speed to activate slingshot
+    DAMAGE_MULTIPLIER: 3.0,      // 3x weapon damage during slingshot
+    EXIT_SPEED_MULTIPLIER: 2.0,  // 2x normal speed tangent launch
+    EXIT_BOOST_DURATION: 2000,   // ms — speed boost decay time
+    INVULN_GRACE_MS: 200,        // brief invulnerability after exiting sweet spot
+  },
 };
 
 // Environmental hazards — Phase 31 System 7 (phase-c-prompt.md)

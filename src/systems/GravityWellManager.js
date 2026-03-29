@@ -1,5 +1,5 @@
 /**
- * GravityWellManager.js — Permanent gravity well map features.
+ * GravityWellManager.js — Permanent gravity well map features with slingshot mechanic.
  *
  * Places 8-12 gravity wells across the 19200x10800 world map at fixed positions
  * determined by the seeded random function. Wells have animated distortion rings,
@@ -7,11 +7,14 @@
  *
  * Detection zones (GRAV-02):
  *   400px — gravitational pull begins (curves player trajectory)
- *   150-250px — slingshot sweet spot (Plan 02 builds on this)
+ *   150-250px — slingshot sweet spot (invulnerability + 3x damage + particle trail)
  *   80px — collision damage zone
  *
- * The gravitational pull applies a perpendicular force to the player's velocity,
- * curving their trajectory around the well rather than pulling straight in.
+ * Slingshot state machine (GRAV-03, GRAV-04):
+ *   IDLE -> APPROACHING (within 400px but outside sweet spot)
+ *        -> SLINGSHOTTING (sweet spot 150-250px with sufficient speed)
+ *        -> EXITING (left sweet spot, 2x tangent speed boost decaying over 2s)
+ *        -> IDLE
  *
  * Phase 32 — System 1 from phase-c-prompt.md.
  */
@@ -21,6 +24,9 @@ import { DebugLogger } from './DebugLogger.js';
 
 // ── Collision damage cooldown — prevents instant-death from rapid re-entry ────
 const COLLISION_COOLDOWN_MS = 500;
+
+// ── Slingshot constants from GRAVITY_WELL.SLINGSHOT ──
+const SLING = GRAVITY_WELL.SLINGSHOT;
 
 export class GravityWellManager {
   /**
@@ -44,11 +50,28 @@ export class GravityWellManager {
     this._glowGfx.setDepth(GRAVITY_WELL.DEPTH + 1);
     this._glowGfx.setScrollFactor(1);
 
+    // Slingshot visual effects Graphics — energy arc from well to player
+    this._slingshotGfx = scene.add.graphics();
+    this._slingshotGfx.setDepth(GRAVITY_WELL.DEPTH + 2);
+    this._slingshotGfx.setScrollFactor(1);
+
     // Ambient particle state per well (small dots pulled inward)
     this._particles = [];
 
     // Collision cooldown timer — prevents multiple damage ticks per contact
     this._collisionCooldown = 0;
+
+    // ── Slingshot state machine ──────────────────────────────────────────────
+    this._slingshotState = 'IDLE';    // IDLE | APPROACHING | SLINGSHOTTING | EXITING
+    this._slingshotWell = null;       // reference to the active well object
+    this._slingshotStartTime = 0;     // time when SLINGSHOTTING began
+    this._slingshotDamageDealt = 0;   // accumulated damage during slingshot
+    this._slingshotEntrySpeed = 0;    // player speed magnitude on entry
+    this._exitBoostRemaining = 0;     // ms remaining for exit speed boost
+    this._exitBoostTotal = 0;         // total ms of exit boost (for decay lerp)
+    this._exitVelocity = { x: 0, y: 0 }; // additive exit velocity
+    this._invulnGraceRemaining = 0;   // ms of post-exit invulnerability grace
+    this._lastTrailEmitTime = 0;      // throttle for slingshot trail particles
 
     // Clean up on scene shutdown
     scene.events.on('shutdown', () => this.destroy());
@@ -64,7 +87,7 @@ export class GravityWellManager {
   // ── Per-frame update ────────────────────────────────────────────────────────
 
   /**
-   * Update visuals, particles, and physics each frame.
+   * Update visuals, particles, physics, and slingshot state each frame.
    * @param {number} time — Phaser scene time (ms)
    * @param {number} delta — ms since last frame
    */
@@ -74,10 +97,21 @@ export class GravityWellManager {
       this._collisionCooldown -= delta;
     }
 
+    // Tick invulnerability grace period after slingshot exit
+    if (this._invulnGraceRemaining > 0) {
+      this._invulnGraceRemaining -= delta;
+      if (this._invulnGraceRemaining <= 0) {
+        this.scene.isInvulnerable = false;
+        this._invulnGraceRemaining = 0;
+      }
+    }
+
     this._drawRings(time);
     this._drawGlow(time);
     this._updateParticles(delta);
-    this._checkPlayerProximity(delta);
+    this._checkPlayerProximity(time, delta);
+    this._updateExitBoost(delta);
+    this._drawSlingshotEffects(time);
   }
 
   // ── Placement (seeded rejection sampling) ──────────────────────────────────
@@ -210,31 +244,64 @@ export class GravityWellManager {
   /**
    * Draw central pulsing glow for each well using layered filled circles
    * with decreasing alpha for a radial gradient appearance.
+   *
+   * During active slingshot, the active well glows brighter (0x66aaff).
+   *
    * @param {number} time — Phaser scene time (ms)
    */
   _drawGlow(time) {
     this._glowGfx.clear();
 
+    const isSlingshotting = this._slingshotState === 'SLINGSHOTTING';
+
     for (const well of this.wells) {
       const { x, y, pulsePhase } = well;
       const pulse = 0.5 + 0.5 * Math.sin(time * GRAVITY_WELL.RING_SPEED * 1.5 + pulsePhase);
 
+      // Active slingshot well gets intensified glow
+      const isActiveWell = isSlingshotting && well === this._slingshotWell;
+      const glowColor = isActiveWell ? 0x66aaff : GRAVITY_WELL.GLOW_COLOR;
+      const alphaMult = isActiveWell ? 1.8 : 1.0;
+
       // Outer glow layer — large and soft
-      this._glowGfx.fillStyle(GRAVITY_WELL.GLOW_COLOR, 0.06 + 0.03 * pulse);
+      this._glowGfx.fillStyle(glowColor, Math.min(1, (0.06 + 0.03 * pulse) * alphaMult));
       this._glowGfx.fillCircle(x, y, GRAVITY_WELL.GLOW_RADIUS * 2);
 
       // Mid glow layer
-      this._glowGfx.fillStyle(GRAVITY_WELL.GLOW_COLOR, 0.12 + 0.06 * pulse);
+      this._glowGfx.fillStyle(glowColor, Math.min(1, (0.12 + 0.06 * pulse) * alphaMult));
       this._glowGfx.fillCircle(x, y, GRAVITY_WELL.GLOW_RADIUS);
 
       // Core — bright center
-      this._glowGfx.fillStyle(GRAVITY_WELL.GLOW_COLOR, 0.35 + 0.15 * pulse);
+      this._glowGfx.fillStyle(glowColor, Math.min(1, (0.35 + 0.15 * pulse) * alphaMult));
       this._glowGfx.fillCircle(x, y, GRAVITY_WELL.GLOW_RADIUS * 0.4);
 
       // Hot center dot — white-ish
-      this._glowGfx.fillStyle(0xaaccff, 0.6 + 0.2 * pulse);
+      this._glowGfx.fillStyle(isActiveWell ? 0xccddff : 0xaaccff, 0.6 + 0.2 * pulse);
       this._glowGfx.fillCircle(x, y, 8);
     }
+  }
+
+  /**
+   * Draw slingshot visual effects — energy arc from active well to player
+   * during SLINGSHOTTING state.
+   * @param {number} time — Phaser scene time (ms)
+   */
+  _drawSlingshotEffects(time) {
+    this._slingshotGfx.clear();
+
+    if (this._slingshotState !== 'SLINGSHOTTING' || !this._slingshotWell) return;
+
+    const well = this._slingshotWell;
+    const player = this.scene.player;
+    if (!player?.active) return;
+
+    // Faint connecting energy arc from well center toward player
+    const pulse = 0.5 + 0.5 * Math.sin(time * 0.005);
+    this._slingshotGfx.lineStyle(2, 0x66aaff, 0.1 + 0.05 * pulse);
+    this._slingshotGfx.beginPath();
+    this._slingshotGfx.moveTo(well.x, well.y);
+    this._slingshotGfx.lineTo(player.x, player.y);
+    this._slingshotGfx.strokePath();
   }
 
   // ── Ambient particle animation ──────────────────────────────────────────────
@@ -281,22 +348,35 @@ export class GravityWellManager {
     }
   }
 
-  // ── Player proximity detection and gravity physics ──────────────────────────
+  // ── Player proximity detection, gravity physics, and slingshot logic ────────
 
   /**
-   * Check player distance to each well and apply gravitational pull or collision damage.
+   * Check player distance to each well and apply gravitational pull, collision
+   * damage, and slingshot state transitions.
    *
    * Pull physics: a perpendicular force that curves the player trajectory around
    * the well, rather than pulling straight toward center. The cross product of
    * the player-to-well vector and velocity vector determines curve direction.
    *
+   * @param {number} time — Phaser scene time (ms)
    * @param {number} delta — ms since last frame
    */
-  _checkPlayerProximity(delta) {
+  _checkPlayerProximity(time, delta) {
     const player = this.scene.player;
     if (!player?.active || this.scene.isGameOver) return;
 
     const dt = delta / 1000; // seconds
+
+    // Get player speed magnitude for slingshot threshold check
+    const vx = player.body?.velocity?.x || 0;
+    const vy = player.body?.velocity?.y || 0;
+    const playerSpeedMag = Math.sqrt(vx * vx + vy * vy);
+    const baseSpeed = this.scene.playerSpeed || 300;
+
+    // Track whether any well has the player in sweet spot this frame
+    let inSweetSpot = false;
+    let sweetSpotWell = null;
+    let sweetSpotDist = 0;
 
     for (const well of this.wells) {
       const dx = well.x - player.x;
@@ -308,6 +388,11 @@ export class GravityWellManager {
 
       // ── Collision zone (80px) — deal damage ──
       if (dist <= GRAVITY_WELL.COLLISION_RADIUS) {
+        // If slingshotting and player moved too close, cancel slingshot
+        if (this._slingshotState === 'SLINGSHOTTING' && well === this._slingshotWell) {
+          this._cancelSlingshot(time);
+        }
+
         if (this._collisionCooldown <= 0) {
           this.scene.damagePlayer(GRAVITY_WELL.COLLISION_DAMAGE, 'gravity_well');
           this._collisionCooldown = COLLISION_COOLDOWN_MS;
@@ -318,6 +403,13 @@ export class GravityWellManager {
             playerDist: Math.round(dist),
           });
         }
+      }
+
+      // ── Sweet spot check (150-250px) ──
+      if (dist >= GRAVITY_WELL.SWEET_SPOT_MIN && dist <= GRAVITY_WELL.SWEET_SPOT_MAX) {
+        inSweetSpot = true;
+        sweetSpotWell = well;
+        sweetSpotDist = dist;
       }
 
       // ── Gravitational pull (within 400px, outside collision) ──
@@ -332,19 +424,12 @@ export class GravityWellManager {
       const toWellX = dx / dist;
       const toWellY = dy / dist;
 
-      // Get player's current velocity
-      const vx = player.body?.velocity?.x || 0;
-      const vy = player.body?.velocity?.y || 0;
-      const speed = Math.sqrt(vx * vx + vy * vy);
-
-      if (speed > 10 && player.body) {
+      if (playerSpeedMag > 10 && player.body) {
         // Cross product (2D) determines clockwise vs counter-clockwise orbit
-        // cross = toWellX * vy - toWellY * vx
         const cross = toWellX * vy - toWellY * vx;
         const sign = cross >= 0 ? 1 : -1;
 
         // Perpendicular direction — rotated 90 degrees from toWell vector
-        // This curves the trajectory rather than pulling straight in
         const perpX = -toWellY * sign;
         const perpY = toWellX * sign;
 
@@ -363,6 +448,303 @@ export class GravityWellManager {
         player.body.velocity.y += toWellY * strength * dt;
       }
     }
+
+    // ── Slingshot state machine transitions ──────────────────────────────────
+    this._updateSlingshotState(time, delta, inSweetSpot, sweetSpotWell, sweetSpotDist,
+      playerSpeedMag, baseSpeed);
+  }
+
+  /**
+   * Slingshot state machine — handles transitions between IDLE, APPROACHING,
+   * SLINGSHOTTING, and EXITING states.
+   *
+   * @param {number} time — Phaser scene time (ms)
+   * @param {number} delta — ms since last frame
+   * @param {boolean} inSweetSpot — player is within 150-250px of some well
+   * @param {object|null} sweetSpotWell — the well the player is in sweet spot of
+   * @param {number} sweetSpotDist — distance to that well center
+   * @param {number} playerSpeedMag — player speed magnitude
+   * @param {number} baseSpeed — base player speed from scene
+   */
+  _updateSlingshotState(time, delta, inSweetSpot, sweetSpotWell, sweetSpotDist,
+    playerSpeedMag, baseSpeed) {
+    const scene = this.scene;
+    const player = scene.player;
+    if (!player?.active) return;
+
+    switch (this._slingshotState) {
+      case 'IDLE':
+      case 'APPROACHING': {
+        // Transition to SLINGSHOTTING when in sweet spot with sufficient speed
+        const speedThreshold = baseSpeed * SLING.SPEED_THRESHOLD_PCT;
+        if (inSweetSpot && playerSpeedMag >= speedThreshold) {
+          this._slingshotState = 'SLINGSHOTTING';
+          this._slingshotWell = sweetSpotWell;
+          this._slingshotStartTime = time;
+          this._slingshotDamageDealt = 0;
+          this._slingshotEntrySpeed = playerSpeedMag;
+
+          // Activate slingshot bonuses
+          scene.isInvulnerable = true;
+          scene.slingshotDamageMultiplier = SLING.DAMAGE_MULTIPLIER;
+        } else if (inSweetSpot) {
+          // In sweet spot but too slow — just approaching
+          this._slingshotState = 'APPROACHING';
+        }
+        break;
+      }
+
+      case 'SLINGSHOTTING': {
+        // Check if player has left sweet spot
+        if (!inSweetSpot || sweetSpotWell !== this._slingshotWell) {
+          const well = this._slingshotWell;
+          const dx = well.x - player.x;
+          const dy = well.y - player.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+
+          if (dist > GRAVITY_WELL.SWEET_SPOT_MAX) {
+            // Exited outward — trigger slingshot exit boost
+            this._triggerSlingshotExit(time, player, well);
+          } else if (dist < GRAVITY_WELL.SWEET_SPOT_MIN) {
+            // Moved too close — collision zone handles damage, cancel slingshot
+            this._cancelSlingshot(time);
+          }
+        } else {
+          // Still in sweet spot — camera shake builds gradually
+          scene.cameraFX?.shake(100, 0.002);
+
+          // Emit slingshot trail particles (throttled to every 30ms)
+          if (time - this._lastTrailEmitTime >= 30) {
+            this._lastTrailEmitTime = time;
+            this._emitSlingshotTrail(player, sweetSpotDist);
+          }
+        }
+        break;
+      }
+
+      case 'EXITING': {
+        // Exit boost is handled in _updateExitBoost()
+        // Transition back to IDLE handled there when boost expires
+        break;
+      }
+    }
+  }
+
+  /**
+   * Trigger slingshot exit: calculate tangent direction, apply 2x speed boost,
+   * and log metrics.
+   *
+   * @param {number} time — current time
+   * @param {Phaser.GameObjects.Image} player — the player sprite
+   * @param {{ x: number, y: number }} well — the gravity well being exited
+   */
+  _triggerSlingshotExit(time, player, well) {
+    const scene = this.scene;
+    const baseSpeed = scene.playerSpeed || 300;
+
+    // Calculate tangent direction: perpendicular to the well-to-player vector
+    // in the direction the player was orbiting
+    const dx = player.x - well.x;
+    const dy = player.y - well.y;
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+
+    // Normalized well-to-player direction
+    const dirX = dx / dist;
+    const dirY = dy / dist;
+
+    // Use player velocity to determine orbit direction (same cross product as gravity)
+    const vx = player.body?.velocity?.x || 0;
+    const vy = player.body?.velocity?.y || 0;
+    const cross = dirX * vy - dirY * vx;
+    const sign = cross >= 0 ? 1 : -1;
+
+    // Tangent direction: perpendicular to radial direction in orbit direction
+    const tangentX = -dirY * sign;
+    const tangentY = dirX * sign;
+
+    // Apply 2x speed boost in tangent direction
+    const exitSpeed = baseSpeed * SLING.EXIT_SPEED_MULTIPLIER;
+    this._exitVelocity.x = tangentX * exitSpeed;
+    this._exitVelocity.y = tangentY * exitSpeed;
+    this._exitBoostRemaining = SLING.EXIT_BOOST_DURATION;
+    this._exitBoostTotal = SLING.EXIT_BOOST_DURATION;
+
+    // Transition to EXITING state
+    this._slingshotState = 'EXITING';
+
+    // Brief invulnerability grace period after exit
+    this._invulnGraceRemaining = SLING.INVULN_GRACE_MS;
+    // scene.isInvulnerable remains true during grace, turned off in update()
+
+    // Reset damage multiplier
+    scene.slingshotDamageMultiplier = 1.0;
+
+    // Log slingshot completion to DebugLogger
+    const durationMs = time - this._slingshotStartTime;
+    const exitSpeedMag = Math.sqrt(
+      this._exitVelocity.x * this._exitVelocity.x +
+      this._exitVelocity.y * this._exitVelocity.y
+    );
+
+    DebugLogger.instance?.log('GAME', 'SLINGSHOT_COMPLETE', {
+      entrySpeed: Math.round(this._slingshotEntrySpeed),
+      exitSpeed: Math.round(exitSpeedMag),
+      damageDealt: Math.round(this._slingshotDamageDealt),
+      durationMs: Math.round(durationMs),
+      wellX: Math.round(well.x),
+      wellY: Math.round(well.y),
+    });
+
+    // Reset slingshot well reference
+    this._slingshotWell = null;
+  }
+
+  /**
+   * Cancel slingshot — player moved too close (collision zone).
+   * Removes invulnerability and damage multiplier without exit boost.
+   * @param {number} time — current time (unused, reserved for logging)
+   */
+  _cancelSlingshot(_time) {
+    this._slingshotState = 'IDLE';
+    this.scene.isInvulnerable = false;
+    this.scene.slingshotDamageMultiplier = 1.0;
+    this._slingshotWell = null;
+  }
+
+  /**
+   * Update exit velocity boost — decays linearly over EXIT_BOOST_DURATION.
+   * Applied additively to player position each frame.
+   * @param {number} delta — ms since last frame
+   */
+  _updateExitBoost(delta) {
+    if (this._slingshotState !== 'EXITING' || this._exitBoostRemaining <= 0) return;
+
+    const player = this.scene.player;
+    if (!player?.active) return;
+
+    const dt = delta / 1000;
+
+    // Linear decay factor: 1.0 at start, 0.0 at end of boost
+    const decayFactor = this._exitBoostRemaining / this._exitBoostTotal;
+
+    // Apply decayed exit velocity to player position (additive to normal movement)
+    player.x += this._exitVelocity.x * decayFactor * dt;
+    player.y += this._exitVelocity.y * decayFactor * dt;
+
+    // Clamp to world bounds
+    player.x = Math.max(40, Math.min(WORLD.WIDTH - 40, player.x));
+    player.y = Math.max(40, Math.min(WORLD.HEIGHT - 40, player.y));
+
+    this._exitBoostRemaining -= delta;
+
+    // Emit trail particles during exit (reduced rate: every 60ms)
+    const time = this.scene.time?.now || 0;
+    if (time - this._lastTrailEmitTime >= 60) {
+      this._lastTrailEmitTime = time;
+      // Exit trail: white-ish color shift
+      this._emitExitTrail(player, decayFactor);
+    }
+
+    if (this._exitBoostRemaining <= 0) {
+      this._slingshotState = 'IDLE';
+      this._exitBoostRemaining = 0;
+      this._exitVelocity.x = 0;
+      this._exitVelocity.y = 0;
+    }
+  }
+
+  // ── Slingshot particle trail ───────────────────────────────────────────────
+
+  /**
+   * Emit orange/yellow slingshot trail particles behind the player
+   * during active SLINGSHOTTING state.
+   *
+   * Intensifies closer to the center of the sweet spot (dist closer to 150px).
+   *
+   * @param {Phaser.GameObjects.Image} player — the player sprite
+   * @param {number} sweetSpotDist — distance to well center
+   */
+  _emitSlingshotTrail(player, sweetSpotDist) {
+    const pm = this.scene.particles;
+    if (!pm) return;
+
+    // Particle count scales with proximity to sweet-spot center
+    // Center of sweet spot is at (150+250)/2 = 200px
+    // Closer to 150px = more intense
+    const sweetCenter = (GRAVITY_WELL.SWEET_SPOT_MIN + GRAVITY_WELL.SWEET_SPOT_MAX) / 2;
+    const proximity = 1 - Math.abs(sweetSpotDist - sweetCenter) /
+      ((GRAVITY_WELL.SWEET_SPOT_MAX - GRAVITY_WELL.SWEET_SPOT_MIN) / 2);
+    const count = proximity > 0.5 ? 4 : 2;
+
+    // Trail behind player movement direction
+    const vx = player.body?.velocity?.x || 0;
+    const vy = player.body?.velocity?.y || 0;
+    const speed = Math.sqrt(vx * vx + vy * vy);
+    const moveAngle = speed > 10
+      ? Math.atan2(vy, vx) * (180 / Math.PI) + 180  // opposite to movement
+      : 90; // default downward
+
+    pm.burst(player.x, player.y, {
+      texture: 'particle_soft',
+      count,
+      lifespan: 400,
+      speed: { min: 60, max: 100 },
+      scale: { start: 0.4, end: 0 },
+      alpha: { start: 0.9, end: 0 },
+      tint: [0xffaa00, 0xffcc22, 0xffff44],
+      blendMode: 1, // ADD
+      angle: { min: moveAngle - 20, max: moveAngle + 20 },
+      depth: 9,
+    });
+  }
+
+  /**
+   * Emit exit trail particles — color shifts from orange to white as boost decays.
+   *
+   * @param {Phaser.GameObjects.Image} player — the player sprite
+   * @param {number} decayFactor — 1.0 = full boost, 0.0 = boost expired
+   */
+  _emitExitTrail(player, decayFactor) {
+    const pm = this.scene.particles;
+    if (!pm) return;
+
+    // Color shift: orange at full boost, white near end
+    const tints = decayFactor > 0.5
+      ? [0xffaa00, 0xffcc44]
+      : [0xffffff, 0xddddff];
+
+    const vx = this._exitVelocity.x;
+    const vy = this._exitVelocity.y;
+    const speed = Math.sqrt(vx * vx + vy * vy);
+    const moveAngle = speed > 10
+      ? Math.atan2(vy, vx) * (180 / Math.PI) + 180
+      : 90;
+
+    pm.burst(player.x, player.y, {
+      texture: 'particle_soft',
+      count: 2,
+      lifespan: 300,
+      speed: { min: 40, max: 80 },
+      scale: { start: 0.3, end: 0 },
+      alpha: { start: 0.7 * decayFactor, end: 0 },
+      tint: tints,
+      blendMode: 1, // ADD
+      angle: { min: moveAngle - 25, max: moveAngle + 25 },
+      depth: 9,
+    });
+  }
+
+  // ── Public API for damage tracking during slingshot ────────────────────────
+
+  /**
+   * Track damage dealt during an active slingshot for metrics logging.
+   * Called externally from damage pipeline.
+   * @param {number} amount — damage dealt
+   */
+  trackSlingshotDamage(amount) {
+    if (this._slingshotState === 'SLINGSHOTTING') {
+      this._slingshotDamageDealt += amount;
+    }
   }
 
   // ── Cleanup ────────────────────────────────────────────────────────────────
@@ -378,6 +760,10 @@ export class GravityWellManager {
     if (this._glowGfx) {
       this._glowGfx.destroy();
       this._glowGfx = null;
+    }
+    if (this._slingshotGfx) {
+      this._slingshotGfx.destroy();
+      this._slingshotGfx = null;
     }
     this._particles = [];
     this.wells = [];
