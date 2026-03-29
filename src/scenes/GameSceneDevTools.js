@@ -14,7 +14,7 @@ function _cancelCountdown(scene) {
   scene.audio?.startMusic?.();
 }
 
-export function handleDevKey(scene, name) {
+export function handleDevKey(scene, name, event) {
   if (name === "I") {
     scene.godMode = !scene.godMode;
     scene.showFloatingText(
@@ -57,6 +57,30 @@ export function handleDevKey(scene, name) {
       evo._evolving = true;
       evo._showEvolutionOverlay(nextLevel);
       scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2, `FORCE EVOLVE → LV${nextLevel}`, "#ffaa00");
+    }
+  }
+  // ── Phase 31: Hazard dev tools ──────────────────────────────────────────────
+  if (name === "H" && scene.devMode && !scene.isGameOver) {
+    if (event?.shiftKey) {
+      // Shift+H: dump hazard status to console
+      const hm = scene.hazardManager;
+      if (hm) {
+        const status = hm.getStatus();
+        console.log('[Hazard Status]', status);
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `HAZARDS: ${status.activeCount} active [${status.activeTypes.join(', ') || 'none'}]`, "#ff8800");
+      }
+    } else {
+      // H: cycle through hazard types and force-spawn the next one
+      const types = ['asteroid_storm', 'solar_flare', 'emp_pulse', 'black_hole'];
+      const hm = scene.hazardManager;
+      if (hm) {
+        const idx = (hm._devCycleIndex || 0) % types.length;
+        const type = types[idx];
+        hm.forceSpawn(type);
+        hm._devCycleIndex = idx + 1;
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2, `HAZARD: ${type}`, "#44ccff");
+      }
     }
   }
   if (name === "F9") {

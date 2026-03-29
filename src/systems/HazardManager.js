@@ -62,8 +62,17 @@ export class HazardManager {
       this._cooldowns[type] = PACING[type].minTime;
     }
 
+    /** @type {number} Dev tools cycle index for H key */
+    this._devCycleIndex = 0;
+
+    // Initialize cooldowns to minTime for each hazard type
+    // (moved from above for clarity — cooldowns are set in the for-loop above)
+
     // Generate placeholder textures once
     HazardManager.createTextures(scene);
+
+    // Cleanup on scene shutdown to prevent orphaned timers/sprites
+    scene.events.on('shutdown', () => this.destroy());
 
     DebugLogger.instance?.log('GAME', 'HazardManager initialized — pacing timeline active');
   }
@@ -220,6 +229,14 @@ export class HazardManager {
    * @param {number} runElapsed — current run time for logging
    */
   _spawnHazard(type, runElapsed) {
+    // Enforce concurrency cap
+    if (this._activeHazards.length >= MAX_CONCURRENT) {
+      DebugLogger.instance?.log('GAME',
+        `HAZARD_BLOCKED: ${type} — max concurrent reached (${this._activeHazards.length}/${MAX_CONCURRENT})`
+      );
+      return;
+    }
+
     let hazard;
 
     switch (type) {
@@ -279,6 +296,34 @@ export class HazardManager {
    */
   getActiveCount() {
     return this._activeHazards.length;
+  }
+
+  // ── Dev tools API ──────────────────────────────────────────────────────────
+
+  /**
+   * Force-spawn a hazard immediately, ignoring pacing/cooldown.
+   * Used by dev tools (H key) for rapid testing.
+   *
+   * @param {string} type — hazard type identifier
+   */
+  forceSpawn(type) {
+    const runElapsed = this.scene.runElapsed || 0;
+    this._spawnHazard(type, runElapsed);
+  }
+
+  /**
+   * Get current hazard system status for debug display.
+   * Used by dev tools (Shift+H key).
+   *
+   * @returns {{ activeCount: number, activeTypes: string[], cooldowns: Object, runElapsed: number }}
+   */
+  getStatus() {
+    return {
+      activeCount: this._activeHazards.length,
+      activeTypes: this._activeHazards.map(h => h.type),
+      cooldowns: { ...this._cooldowns },
+      runElapsed: this.scene.runElapsed || 0,
+    };
   }
 
   // ── Cleanup ────────────────────────────────────────────────────────────────

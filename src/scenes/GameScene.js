@@ -80,6 +80,9 @@ export class GameScene extends Scene {
     this.touchTarget = null;
     this.shieldActive = false;
     this._freezeEnemies = false;
+    // Phase 31: EMP weapon disable flags — reset on scene restart to prevent stale state
+    this.weaponsDisabled = false;
+    this._empEnemyDisabled = false;
     // Phase 13-03: directional weapons read this; default facing up
     this.facingAngle = -Math.PI / 2;
     this.runElapsed = 0;   // total run time in ms
@@ -378,7 +381,7 @@ export class GameScene extends Scene {
 
       if (!this._devKeyState[key]) {
         this._devKeyState[key] = true;
-        handleDevKey(this, key);
+        handleDevKey(this, key, e);
       }
     };
     this._onDevKeyUp = (e) => {
