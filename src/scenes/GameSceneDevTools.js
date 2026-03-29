@@ -83,6 +83,46 @@ export function handleDevKey(scene, name, event) {
       }
     }
   }
+  // ── Phase 32: Gravity well dev tools ─────────────────────────────────────────
+  if (name === "G" && scene.devMode && !scene.isGameOver) {
+    if (event?.shiftKey) {
+      // Shift+G: dump gravity well status to console
+      const gwm = scene.gravityWellManager;
+      if (gwm) {
+        const wells = gwm.wells;
+        console.log('[GravityWell Status]', {
+          count: wells.length,
+          positions: wells.map(w => `(${Math.round(w.x)},${Math.round(w.y)})`),
+        });
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `GRAVITY WELLS: ${wells.length} placed`, "#4488ff");
+      }
+    } else {
+      // G: teleport player to nearest gravity well (500px away for approach testing)
+      const gwm = scene.gravityWellManager;
+      const player = scene.player;
+      if (gwm && player?.active) {
+        // Find closest well to player
+        let closest = null;
+        let closestDist = Infinity;
+        for (const w of gwm.wells) {
+          const d = Math.hypot(w.x - player.x, w.y - player.y);
+          if (d < closestDist) {
+            closestDist = d;
+            closest = w;
+          }
+        }
+        if (closest) {
+          // Teleport 500px away from the well center (toward current player direction)
+          const angle = Math.atan2(player.y - closest.y, player.x - closest.x);
+          player.x = closest.x + Math.cos(angle) * 500;
+          player.y = closest.y + Math.sin(angle) * 500;
+          scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+            `TELEPORT -> WELL (${Math.round(closest.x)},${Math.round(closest.y)})`, "#4488ff");
+        }
+      }
+    }
+  }
   if (name === "F9") {
     // Dump full debug log to console (DIAG-07) — no import needed, reads window global
     const logger = window.debugLog;

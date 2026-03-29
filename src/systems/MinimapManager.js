@@ -1,4 +1,4 @@
-import { GAME, WORLD, MINIMAP } from '../config/constants.js';
+import { GAME, WORLD, MINIMAP, GRAVITY_WELL } from '../config/constants.js';
 import { TotemState } from './TotemManager.js';
 
 // Totem dot colors matching TotemManager's visual scheme
@@ -62,6 +62,7 @@ export class MinimapManager {
     this._drawFog();
     this._drawLoot();
     this._drawTotems();
+    this._drawGravityWells();
     this._drawBoss(time);
     this._drawPlayer(); // drawn last so it renders on top of overlapping dots
   }
@@ -236,6 +237,25 @@ export class MinimapManager {
         const pos = this._worldToMinimap(drop.x, drop.y);
         this.gfx.fillCircle(pos.x, pos.y, MINIMAP.LOOT_DOT_RADIUS);
       }
+    }
+  }
+
+  /** Phase 32: Gravity well markers — small cyan/blue dots for permanent world landmarks. */
+  _drawGravityWells() {
+    const wells = this.scene.gravityWellManager?.wells;
+    if (!wells) return;
+
+    this.gfx.fillStyle(GRAVITY_WELL.GLOW_COLOR, 0.8);
+    for (let i = 0; i < wells.length; i++) {
+      const w = wells[i];
+      // Only show if the cell is explored (respects fog of war)
+      const col = Math.floor(w.x / MINIMAP.FOG_CELL_SIZE);
+      const row = Math.floor(w.y / MINIMAP.FOG_CELL_SIZE);
+      if (col < 0 || col >= this._fogCols || row < 0 || row >= this._fogRows) continue;
+      if (this._exploredGrid[row * this._fogCols + col] === 0) continue;
+
+      const pos = this._worldToMinimap(w.x, w.y);
+      this.gfx.fillCircle(pos.x, pos.y, 3);
     }
   }
 

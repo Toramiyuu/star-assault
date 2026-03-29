@@ -47,6 +47,7 @@ import { EdgeIndicatorManager } from "../systems/EdgeIndicatorManager.js";
 import { ComboCounter } from "../systems/ComboCounter.js";
 import { BossArenaManager } from "../systems/BossArenaManager.js";
 import { HazardManager } from "../systems/HazardManager.js";
+import { GravityWellManager } from "../systems/GravityWellManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -172,6 +173,11 @@ export class GameScene extends Scene {
     this._totemXPMultiplier = 1.0; // XPManager reads this for totem XP surge reward
     this.totemManager = new TotemManager(this, this.random);
     this.totemManager.init();
+
+    // Phase 32: Gravity well system — permanent world landmarks with gravitational pull
+    // Created after totemManager.init() so wells can check totem positions for spacing
+    this.gravityWellManager = new GravityWellManager(this, this.random);
+    this.gravityWellManager.init();
 
     // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
     // Created after totemManager so it can read totems array for dot positions
@@ -900,6 +906,11 @@ export class GameScene extends Scene {
       this.hazardManager.destroy();
       this.hazardManager = null;
     }
+    // Phase 32: clean up gravity wells on scene shutdown
+    if (this.gravityWellManager) {
+      this.gravityWellManager.destroy();
+      this.gravityWellManager = null;
+    }
     // Phase 22: reset camera zoom on shutdown so it never leaks to other scenes
     this.cameras.main.setZoom(1.0);
     window.__pauseGame = null;
@@ -1071,6 +1082,9 @@ export class GameScene extends Scene {
 
     // Phase 31: update environmental hazards (asteroid storms, solar flares, etc.)
     this.hazardManager?.update(time, delta);
+
+    // Phase 32: update gravity wells (visuals, particles, player proximity physics)
+    this.gravityWellManager?.update(time, delta);
 
     this.enemies.getChildren().forEach((e) => {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);
