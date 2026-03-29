@@ -214,9 +214,9 @@ Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
 
 - [x] **WARP-01**: Random warp rifts spawn every 2-3min, active 30s, purple portal visual + minimap blip
 - [x] **WARP-02**: Pocket dimension: 1920x1080 single-screen arena, 15s survival, elite enemies (2x HP, 1.5x speed)
-- [ ] **WARP-03**: Rewards: 5x XP gems + guaranteed weapon upgrade on survival
+- [x] **WARP-03**: Rewards: 5x XP gems + guaranteed weapon upgrade on survival
 - [x] **WARP-04**: Death inside: lose a life, respawn normal map. 10s invulnerability on return
-- [ ] **WARP-05**: Late game (15+ min): pocket dimensions contain mini-boss
+- [x] **WARP-05**: Late game (15+ min): pocket dimensions contain mini-boss
 
 ### Blackbox Bounty (System 9)
 
@@ -411,9 +411,9 @@ Deferred beyond v3.0:
 | BEACON-05 | Phase 36 | Complete |
 | WARP-01 | Phase 37 | Complete |
 | WARP-02 | Phase 37 | Complete |
-| WARP-03 | Phase 37 | Pending |
+| WARP-03 | Phase 37 | Complete |
 | WARP-04 | Phase 37 | Complete |
-| WARP-05 | Phase 37 | Pending |
+| WARP-05 | Phase 37 | Complete |
 | BBOX-01 | Phase 38 | Pending |
 | BBOX-02 | Phase 38 | Pending |
 | BBOX-03 | Phase 38 | Pending |

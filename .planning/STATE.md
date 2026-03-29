@@ -8,7 +8,7 @@ progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 2
-  completed_plans: 8
+  completed_plans: 9
 ---
 
 # Project State
@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 37 of 40 (Warp Rift Zones)
-Plan: 1 of 2
-Status: Plan 01 complete — WarpRiftManager + PocketDimensionScene skeleton
-Last activity: 2026-03-29 — Phase 37 Plan 01 executed (2 tasks, 6 files, 7min)
+Plan: 2 of 2
+Status: Phase 37 complete — all warp rift zones functionality implemented
+Last activity: 2026-03-29 — Phase 37 Plan 02 executed (2 tasks, 5 files, 9min)
 
-Progress: [█████░░░░░] 50%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -62,6 +62,7 @@ Progress: [█████░░░░░] 50%
 | Phase 36 P01 | 6min | 2 tasks | 7 files |
 | Phase 36 P02 | 8min | 2 tasks | 5 files |
 | Phase 37 P01 | 7min | 2 tasks | 6 files |
+| Phase 37 P02 | 9min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -120,6 +121,10 @@ Recent decisions affecting current work:
 - [Phase 37]: WarpRiftManager owns its own edge indicator Graphics (same self-contained pattern as DistressManager)
 - [Phase 37]: Scene data round-trip preservation: GameScene -> PocketDimensionScene -> GameScene restores runElapsed, score, kills, position
 - [Phase 37]: Death in pocket dimension routes directly to ResultsScene (no lives system)
+- [Phase 37]: Ctrl+R for forced pocket dimension entry (W conflicts with WASD); runElapsed=1000000 tests mini-boss
+- [Phase 37]: XP gems spawned in circle around player for satisfying magnet-in effect (not silent addXP)
+- [Phase 37]: Weapon upgrade targets lowest-level owned weapon; all max = 500 bonus XP fallback
+- [Phase 37]: currentWave preserved through rift round-trip (WarpRiftManager -> PocketDimensionScene -> GameScene)
 
 ### Pending Todos
 
@@ -134,5 +139,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 37-01-PLAN.md (WarpRiftManager, PocketDimensionScene skeleton, dissolve transitions)
+Stopped at: Completed 37-02-PLAN.md (Pocket dimension combat, rewards, mini-boss, GameScene reward application)
 Resume file: None
