@@ -450,8 +450,9 @@ export class WaveManager {
 
     const aliveCount = this.getAliveCount();
 
-    // Density cap — never exceed 250 enemies alive simultaneously
-    const MAX_ENEMIES_ALIVE = 250;
+    // Density cap — hard limit to prevent FPS death spirals
+    // With time dilation + distress + totem surge all stacking, 150 is the safe limit
+    const MAX_ENEMIES_ALIVE = 150;
     if (aliveCount >= MAX_ENEMIES_ALIVE) return;
 
     // Intra-wave density ramp: lerp minAlive and spawnInterval over wave duration
@@ -478,11 +479,13 @@ export class WaveManager {
       return;
     }
 
-    // Regular spawn interval (ramped) — totem spawn surge divides interval
-    // Phase 38: blackbox carry bonus multiplies spawn rate (+50% per box carried)
+    // Regular spawn interval (ramped) — surge multipliers divide interval
+    // Multiple systems can boost spawns: totem activation, distress events, blackbox carry
+    // Cap combined multiplier at 4x to prevent spawn death spirals
     const totemMult = this._totemSpawnMultiplier || 1.0;
     const bbMult = 1.0 + (this.scene.blackboxSpawnBonus || 0);
-    if (this.spawnElapsed >= currentInterval / (totemMult * bbMult)) {
+    const combinedMult = Math.min(totemMult * bbMult, 4.0);
+    if (this.spawnElapsed >= currentInterval / combinedMult) {
       this.spawnElapsed = 0;
       this.spawnEnemy(config, time);
     }
