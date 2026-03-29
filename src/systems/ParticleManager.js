@@ -295,6 +295,75 @@ export class ParticleManager {
     });
   }
 
+  // ── Ram trail particles (Phase 34 — SHIELD-02) ──────────────────────────
+
+  /**
+   * Emit white-core-to-orange/red trail particles behind the player during
+   * active shield ram mode. Throttled by caller to every 30ms.
+   *
+   * 2-3 particles emitted opposite to player movement direction.
+   * Budget-aware: skips emission when particle cap is reached.
+   *
+   * @param {number} x — player world X
+   * @param {number} y — player world Y
+   * @param {number} angle — player facing angle in radians
+   * @returns {Phaser.GameObjects.Particles.ParticleEmitter|null}
+   */
+  emitRamTrail(x, y, angle) {
+    if (this._budgetState === 'capped') return null;
+
+    // Trail emits opposite to facing direction
+    const trailAngleDeg = (angle * 180 / Math.PI) + 180;
+
+    return this.burst(x, y, {
+      texture: 'particle_soft',
+      count: 3,
+      lifespan: 300,
+      speed: { min: 60, max: 120 },
+      scale: { start: 0.2, end: 0 },
+      alpha: { start: 0.9, end: 0 },
+      tint: [0xffffff, 0xffcc44, 0xff6622],
+      blendMode: Phaser.BlendModes.ADD,
+      angle: { min: trailAngleDeg - 15, max: trailAngleDeg + 15 },
+      depth: 9,
+    });
+  }
+
+  // ── Ram impact particles (Phase 34 — SHIELD-02) ────────────────────────
+
+  /**
+   * Emit directional impact burst at enemy death position during ram.
+   * 8-12 orange-yellow particles spray in the player's movement direction
+   * (not radial) for a directional debris look.
+   *
+   * Budget-aware: skips emission when nearing particle cap.
+   *
+   * @param {number} x — enemy world X (death position)
+   * @param {number} y — enemy world Y (death position)
+   * @returns {Phaser.GameObjects.Particles.ParticleEmitter|null}
+   */
+  emitRamImpact(x, y) {
+    // Skip if approaching cap (alert or capped state)
+    if (this._budgetState === 'capped' || this._budgetState === 'alert') return null;
+
+    // Get player facing angle for directional spray
+    const facing = this.scene.facingAngle ?? -Math.PI / 2;
+    const facingDeg = facing * 180 / Math.PI;
+
+    return this.burst(x, y, {
+      texture: 'particle_soft',
+      count: 10,
+      lifespan: 400,
+      speed: { min: 80, max: 180 },
+      scale: { start: 0.15, end: 0 },
+      alpha: { start: 1, end: 0 },
+      tint: [0xffaa00, 0xffcc44, 0xff8822],
+      blendMode: Phaser.BlendModes.ADD,
+      angle: { min: facingDeg - 30, max: facingDeg + 30 }, // directional, not radial
+      depth: 10,
+    });
+  }
+
   // ── Public API ─────────────────────────────────────────────────────────────
 
   /**
