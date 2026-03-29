@@ -368,7 +368,10 @@ Plans:
   3. Successfully protecting the NPC through 30 seconds of repair causes it to join the player fleet as a companion — it follows at 200px offset, auto-fires a random companion weapon at nearby enemies, and has its own health bar
   4. Maximum 3 companions active at once, each persisting until destroyed by boss AoE or accumulated damage — the player builds a fleet over the course of a run
   5. Distress events follow the pacing: first at ~90 seconds, every 3-4 minutes after, maximum 5-6 per run — each event is logged to DebugLogger (responded/ignored, success/fail, companion weapon type)
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 35-01-PLAN.md — DistressManager foundation: event scheduling, NPC ship spawn, 45s arrival window, 30s protection phase, NPC health bar, 3x spawn surge (DIST-01, DIST-02, DIST-05, PERF-01)
+- [ ] 35-02-PLAN.md — CompanionManager: formation following, auto-fire, per-companion health, max 3, FPS verification (DIST-03, DIST-04, PERF-01, PERF-02, PERF-03)
 
 ### Phase 36: Beacon Network
 **Goal**: Players place beacons at strategic locations to create safe zones; connecting 3 beacons forms a territory with passive XP generation, auto-turrets, and health regeneration — but enemies target beacons in later waves, forcing the player to defend their network
@@ -453,7 +456,7 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 32. Gravitational Slingshot | v3.0 | 2/2 | Complete | 2026-03-29 |
 | 33. Ship Debris Crafting | 2/2 | Complete    | 2026-03-29 | - |
 | 34. Shield Surfing | 2/2 | Complete    | 2026-03-29 | - |
-| 35. Distress Signal / Escorts | v3.0 | 0/? | Not started | - |
+| 35. Distress Signal / Escorts | v3.0 | 0/2 | Planned | - |
 | 36. Beacon Network | v3.0 | 0/? | Not started | - |
 | 37. Warp Rift Zones | v3.0 | 0/? | Not started | - |
 | 38. Blackbox Bounty | v3.0 | 0/? | Not started | - |
