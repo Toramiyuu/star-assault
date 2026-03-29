@@ -87,6 +87,7 @@ export class TimeDilationManager {
     // Core field logic
     this._updateEnemyModifiers(time, delta);
     this._attractEnemies(time, delta);
+    this._updateEnemyBullets(time, delta);
     this._drawDome(time, elapsed);
   }
 
@@ -152,6 +153,48 @@ export class TimeDilationManager {
     }
   }
 
+  // ── Internal: Enemy bullet deceleration ──────────────────────────────────
+
+  /**
+   * Decelerate enemy bullets crossing into the dome boundary.
+   * Bullets inside the field are slowed to 50% speed and tinted purple.
+   * Bullets exiting the field are restored to full speed.
+   * Player bullets are NOT affected (player fires at full speed inside dome).
+   * Zero overhead when no field active (caller guards with _activeField check).
+   */
+  _updateEnemyBullets(_time, _delta) {
+    const bullets = this.scene.enemyBullets?.getChildren();
+    if (!bullets) return;
+
+    const field = this._activeField;
+    const radius = field.radius;
+
+    for (let i = 0; i < bullets.length; i++) {
+      const bullet = bullets[i];
+      if (!bullet.active || !bullet.body) continue;
+
+      const dist = Math.hypot(bullet.x - field.x, bullet.y - field.y);
+
+      if (dist <= radius) {
+        // Inside field — apply 50% speed if not already slowed
+        if (!bullet.getData('_tdSlowed')) {
+          bullet.body.velocity.x *= TIME_DILATION.ENEMY_SPEED_FACTOR;
+          bullet.body.velocity.y *= TIME_DILATION.ENEMY_SPEED_FACTOR;
+          bullet.setData('_tdSlowed', true);
+          // Visual indicator: purple/blue tint on slowed bullets
+          bullet.setTint(TIME_DILATION.DOME_COLOR);
+        }
+      } else if (bullet.getData('_tdSlowed')) {
+        // Exited field — restore to full speed
+        const restoreFactor = 1.0 / TIME_DILATION.ENEMY_SPEED_FACTOR;
+        bullet.body.velocity.x *= restoreFactor;
+        bullet.body.velocity.y *= restoreFactor;
+        bullet.setData('_tdSlowed', false);
+        bullet.clearTint();
+      }
+    }
+  }
+
   // ── Internal: Enemy attraction ──────────────────────────────────────────
 
   /**
@@ -206,6 +249,26 @@ export class TimeDilationManager {
     }
   }
 
+  /**
+   * Restore all slowed enemy bullets to full speed and clear tint.
+   * Called on field expiry to ensure no orphaned slow bullets remain.
+   */
+  _restoreSlowedBullets() {
+    const bullets = this.scene.enemyBullets?.getChildren();
+    if (!bullets) return;
+
+    const restoreFactor = 1.0 / TIME_DILATION.ENEMY_SPEED_FACTOR;
+    for (let i = 0; i < bullets.length; i++) {
+      const bullet = bullets[i];
+      if (bullet.active && bullet.getData('_tdSlowed')) {
+        bullet.body.velocity.x *= restoreFactor;
+        bullet.body.velocity.y *= restoreFactor;
+        bullet.setData('_tdSlowed', false);
+        bullet.clearTint();
+      }
+    }
+  }
+
   // ── Internal: Field expiry ──────────────────────────────────────────────
 
   /**
@@ -221,6 +284,9 @@ export class TimeDilationManager {
         enemy.setData('timeDilationFactor', 1.0);
       }
     }
+
+    // Restore slowed enemy bullets to full speed
+    this._restoreSlowedBullets();
 
     // Reset scene-level XP multiplier
     scene._timeDilationXPMultiplier = 1.0;
@@ -249,8 +315,17 @@ export class TimeDilationManager {
   // ── Internal: Dome rendering ──────────────────────────────────────────
 
   /**
-   * Draw the time dilation dome — fill, stroke, shimmer, and warning flicker.
-   * @param {number} time  - current game time
+   * Draw the time dilation dome with layered shimmer rings, rotating perimeter
+   * energy dots, and warning flicker with radius instability.
+   *
+   * Visual layers (bottom to top):
+   * 1. Interior tint fill (very subtle)
+   * 2. Dome fill (subtle purple)
+   * 3. Concentric shimmer rings at 0.7x, 0.85x, 1.0x radius
+   * 4. Rotating perimeter dots (energy boundary effect)
+   * 5. Warning flicker (last 3 seconds)
+   *
+   * @param {number} time    - current game time
    * @param {number} elapsed - ms since field activation
    */
   _drawDome(time, elapsed) {
@@ -265,23 +340,44 @@ export class TimeDilationManager {
     let displayRadius = radius;
     let flickerAlpha = 1.0;
     if (remaining <= TIME_DILATION.WARNING_TIME_MS) {
-      // Intensifying flicker: faster as expiry approaches
       const urgency = 1.0 - (remaining / TIME_DILATION.WARNING_TIME_MS);
       const flickerSpeed = 0.01 + urgency * 0.02;
       flickerAlpha = Math.sin(time * flickerSpeed) > 0 ? 1 : 0.3;
-      // Dome radius instability — appears unstable
+      // Dome radius instability — appears unstable near expiry
       displayRadius = radius * (0.95 + 0.05 * Math.sin(time * 0.03));
     }
 
-    // Dome fill — very subtle interior tint
+    // Layer 1: Interior tint fill — very subtle
     gfx.fillStyle(TIME_DILATION.TINT_COLOR, TIME_DILATION.TINT_ALPHA * flickerAlpha);
     gfx.fillCircle(x, y, displayRadius);
 
-    // Dome main fill
+    // Layer 2: Dome main fill
     gfx.fillStyle(TIME_DILATION.DOME_COLOR, TIME_DILATION.DOME_ALPHA * flickerAlpha);
     gfx.fillCircle(x, y, displayRadius);
 
-    // Shimmer stroke — pulsing boundary
+    // Layer 3: Concentric shimmer rings — 3 rings with staggered pulsing
+    const ringRadii = [0.7, 0.85, 1.0];
+    for (let r = 0; r < ringRadii.length; r++) {
+      const ringRadius = displayRadius * ringRadii[r];
+      const ringAlpha = (0.3 + 0.25 * Math.sin(time * 0.003 + r * 2)) * flickerAlpha;
+      gfx.lineStyle(2, TIME_DILATION.DOME_STROKE_COLOR, ringAlpha);
+      gfx.strokeCircle(x, y, ringRadius);
+    }
+
+    // Layer 4: Rotating perimeter dots — energy boundary visual
+    const dotCount = 10;
+    const rotationOffset = time * 0.001; // slow rotation
+    for (let d = 0; d < dotCount; d++) {
+      const dotAngle = (Math.PI * 2 / dotCount) * d + rotationOffset;
+      const dotX = x + Math.cos(dotAngle) * displayRadius;
+      const dotY = y + Math.sin(dotAngle) * displayRadius;
+      // Each dot pulses independently for organic feel
+      const dotAlpha = (0.4 + 0.3 * Math.sin(time * 0.004 + d * 1.5)) * flickerAlpha;
+      gfx.fillStyle(0xaaaaff, dotAlpha);
+      gfx.fillCircle(dotX, dotY, 3);
+    }
+
+    // Layer 5: Main stroke — pulsing boundary (outermost, most visible)
     const shimmerAlpha = (0.6 + 0.3 * Math.sin(time * 0.005)) * flickerAlpha;
     gfx.lineStyle(TIME_DILATION.DOME_STROKE_WIDTH, TIME_DILATION.DOME_STROKE_COLOR, shimmerAlpha);
     gfx.strokeCircle(x, y, displayRadius);
@@ -301,6 +397,8 @@ export class TimeDilationManager {
           enemy.setData('timeDilationFactor', 1.0);
         }
       }
+      // Restore slowed bullets
+      this._restoreSlowedBullets();
       this.scene._timeDilationXPMultiplier = 1.0;
     }
 
