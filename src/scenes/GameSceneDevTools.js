@@ -307,6 +307,29 @@ export function handleDevKey(scene, name, event) {
       }
     }
   }
+  // ── Phase 38: Blackbox bounty dev tools (X key) ──────────────────────────
+  if (name === "X" && scene.devMode && !scene.isGameOver) {
+    if (event?.shiftKey) {
+      // Shift+X: dump blackbox status to console
+      const bbm = scene.blackboxManager;
+      if (bbm) {
+        const status = bbm.getStatus();
+        console.log('[Blackbox Status]', status);
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `BBOX: carry=${status.carried} world=${status.worldCount} death=${status.deathDropCount} | ${status.penalties.spawnBonus} spawn, ${status.penalties.speedPenalty} speed`,
+          "#44ccff");
+      }
+    } else {
+      // X: spawn blackbox at player position
+      const bbm = scene.blackboxManager;
+      const player = scene.player;
+      if (bbm && player?.active) {
+        bbm.spawnBlackbox(player.x, player.y);
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `BLACKBOX SPAWNED (${bbm._worldBlackboxes.length} in world)`, "#44ccff");
+      }
+    }
+  }
   if (name === "F9") {
     // Dump full debug log to console (DIAG-07) — no import needed, reads window global
     const logger = window.debugLog;

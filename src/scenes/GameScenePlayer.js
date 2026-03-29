@@ -363,7 +363,9 @@ export function handleInput(scene, delta) {
     scene.touchTarget = null;
     return;
   }
-  const speed = (scene.playerSpeed || 300) * delta / 1000;
+  // Phase 38: blackbox carrying speed penalty (-10% per box carried)
+  const bbPenalty = 1.0 - (scene.blackboxSpeedPenalty || 0);
+  const speed = (scene.playerSpeed || 300) * bbPenalty * delta / 1000;
 
   // Phase 16-03: Joystick-driven movement on mobile — analog proportional input
   // When joystick is active, it replaces tap-to-move entirely. Desktop input unchanged.
@@ -631,6 +633,9 @@ export function playerDeath(scene) {
 
   scene.audio?.playPlayerDeath?.();
   scene.voice?.fireChatter('player_killed');
+
+  // Phase 38: Drop carried blackboxes at death position with 30s recollect timer
+  scene.blackboxManager?.dropOnDeath(scene.player.x, scene.player.y);
 
   // ── Cleanup: hide player, disable physics, stop damage-state effects ───
   scene.player.setVisible(false);

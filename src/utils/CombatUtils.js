@@ -197,6 +197,11 @@ export function killEnemy(scene, enemy) {
   // Phase 33: Debris fragment spawn — 30% chance, matching enemy type
   scene.debrisManager?.trySpawnDebris(x, y, enemyType);
 
+  // Phase 38: Blackbox drop — 10% chance from elite kills (BBOX-01)
+  if (isElite) {
+    scene.blackboxManager?.tryDropBlackbox(x, y, true);
+  }
+
   // 13. Emit kill event for weapon listeners (Counterbattery L3, SympatheticDetonator, etc.)
   // Must fire BEFORE destroy() so listeners can still access enemy.getData() and position
   scene.events.emit('enemyKilled', enemy);

@@ -2171,6 +2171,9 @@ export class AreaBoss {
       );
     }
 
+    // Phase 38: Guaranteed blackbox drop from boss kill (BBOX-01)
+    this.scene.blackboxManager?.spawnBlackbox(this.sprite.x, this.sprite.y);
+
     // Phase 24: bloom flash + shockwave ring on boss death
     this.scene.cameraFX?.triggerBloom();
     this.scene.cameraFX?.triggerShockwave(this.sprite.x, this.sprite.y);

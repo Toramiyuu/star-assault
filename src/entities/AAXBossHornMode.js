@@ -215,6 +215,11 @@ export function defeatBoss(boss) {
   [boss.hudBg, boss.hudFill, boss.hudLabel].forEach((o) => o?.destroy());
   boss.hudBg = boss.hudFill = boss.hudLabel = null;
 
+  // Phase 38: Guaranteed blackbox drop from AAX boss kill (BBOX-01)
+  if (boss.sprite) {
+    boss.scene.blackboxManager?.spawnBlackbox(boss.sprite.x, boss.sprite.y);
+  }
+
   boss.scene.showFloatingText(
     boss.sprite.x,
     boss.sprite.y - 100,

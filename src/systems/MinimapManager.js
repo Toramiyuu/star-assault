@@ -1,4 +1,4 @@
-import { GAME, WORLD, MINIMAP, GRAVITY_WELL, BEACON } from '../config/constants.js';
+import { GAME, WORLD, MINIMAP, GRAVITY_WELL, BEACON, BLACKBOX } from '../config/constants.js';
 import { TotemState } from './TotemManager.js';
 
 // Totem dot colors matching TotemManager's visual scheme
@@ -65,6 +65,8 @@ export class MinimapManager {
     this._drawGravityWells();
     this._drawDrones();
     this._drawBeacons();
+    this._drawScanStations();
+    this._drawBlackboxes();
     this._drawDistress(time);
     this._drawCompanions();
     this._drawWarpRifts(time);
@@ -331,6 +333,37 @@ export class MinimapManager {
         this.gfx.fillStyle(0x00ccff, 0.9);
         this.gfx.fillCircle(pos.x, pos.y, 3);
       }
+    }
+  }
+
+  /** Phase 38: Blue dots for scan stations — ALWAYS visible (no fog check — player must see them from start). */
+  _drawScanStations() {
+    const stations = this.scene.blackboxManager?.getScanStations();
+    if (!stations || stations.length === 0) return;
+
+    this.gfx.fillStyle(BLACKBOX.STATION_MINIMAP_COLOR, 0.9);
+    for (let i = 0; i < stations.length; i++) {
+      const pos = this._worldToMinimap(stations[i].x, stations[i].y);
+      this.gfx.fillCircle(pos.x, pos.y, 3);
+    }
+  }
+
+  /** Phase 38: Cyan dots for world blackboxes + death drops — respects fog of war. */
+  _drawBlackboxes() {
+    const boxes = this.scene.blackboxManager?.getWorldBlackboxes();
+    if (!boxes || boxes.length === 0) return;
+
+    this.gfx.fillStyle(BLACKBOX.GLOW_COLOR, 0.85);
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      // Respect fog of war
+      const col = Math.floor(b.x / MINIMAP.FOG_CELL_SIZE);
+      const row = Math.floor(b.y / MINIMAP.FOG_CELL_SIZE);
+      if (col < 0 || col >= this._fogCols || row < 0 || row >= this._fogRows) continue;
+      if (this._exploredGrid[row * this._fogCols + col] === 0) continue;
+
+      const pos = this._worldToMinimap(b.x, b.y);
+      this.gfx.fillCircle(pos.x, pos.y, 2);
     }
   }
 

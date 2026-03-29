@@ -686,6 +686,8 @@ export class BossManager {
     scene.cameraFX?.flash(bf.duration, bf.r, bf.g, bf.b);
     scene.cameraFX?.hitStop(CameraFXManager.HITSTOP.BOSS_KILL);
     scene.audio.playBossExplosion();
+    // Phase 38: Guaranteed blackbox drop from boss kill (BBOX-01)
+    scene.blackboxManager?.spawnBlackbox(this.sprite.x, this.sprite.y);
     scene.showFloatingText(
       this.sprite.x,
       this.sprite.y - 80,

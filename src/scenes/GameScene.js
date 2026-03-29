@@ -55,6 +55,8 @@ import { DistressManager } from "../systems/DistressManager.js";
 import { CompanionManager } from "../systems/CompanionManager.js";
 import { BeaconManager } from "../systems/BeaconManager.js";
 import { WarpRiftManager } from "../systems/WarpRiftManager.js";
+import { BlackboxManager } from "../systems/BlackboxManager.js";
+import { DebugLogger } from "../systems/DebugLogger.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -217,6 +219,19 @@ export class GameScene extends Scene {
     // Phase 37: Warp rift system — portal spawning, entry, pocket dimension transition
     WarpRiftManager.createTextures(this);
     this.warpRiftManager = new WarpRiftManager(this, this.random);
+
+    // Phase 38: Blackbox bounty system — boss/elite drops, carry penalties, scan stations, decode
+    this.blackboxManager = new BlackboxManager(this);
+    this.blackboxesCarried = 0;
+    this.blackboxSpawnBonus = 0;
+    this.blackboxSpeedPenalty = 0;
+    this.blackboxAggroMult = 1.0;
+
+    // Phase 38: Listen for decode events — Plan 02 adds reward UI
+    this.events.on('blackboxDecoded', (data) => {
+      DebugLogger.instance?.log('BBOX',
+        `[Blackbox] Decoded event received: ${data.count} box(es) at station ${data.stationIndex}`);
+    });
 
     // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
     // Created after totemManager so it can read totems array for dot positions
@@ -992,6 +1007,15 @@ export class GameScene extends Scene {
       this.warpRiftManager.destroy();
       this.warpRiftManager = null;
     }
+    // Phase 38: clean up blackbox manager on scene shutdown
+    if (this.blackboxManager) {
+      this.blackboxManager.destroy();
+      this.blackboxManager = null;
+    }
+    this.blackboxesCarried = 0;
+    this.blackboxSpawnBonus = 0;
+    this.blackboxSpeedPenalty = 0;
+    this.blackboxAggroMult = 1.0;
     this.beaconDamageBoost = 0;
     this.beaconSpawnReduction = 0;
     this.inTerritory = false;
@@ -1353,6 +1377,9 @@ export class GameScene extends Scene {
 
     // Phase 37: warp rift portals — pacing, visuals, edge indicators
     this.warpRiftManager?.update(time, delta);
+
+    // Phase 38: blackbox bounty — pickup, carry penalties, decode, death drops
+    this.blackboxManager?.update(time, delta);
 
     // Phase 37: check if player has entered a warp rift — stop frame processing on entry
     if (this.warpRiftManager?.checkPlayerEntry(this.player.x, this.player.y)) return;

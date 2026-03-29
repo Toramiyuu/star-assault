@@ -479,8 +479,10 @@ export class WaveManager {
     }
 
     // Regular spawn interval (ramped) — totem spawn surge divides interval
+    // Phase 38: blackbox carry bonus multiplies spawn rate (+50% per box carried)
     const totemMult = this._totemSpawnMultiplier || 1.0;
-    if (this.spawnElapsed >= currentInterval / totemMult) {
+    const bbMult = 1.0 + (this.scene.blackboxSpawnBonus || 0);
+    if (this.spawnElapsed >= currentInterval / (totemMult * bbMult)) {
       this.spawnElapsed = 0;
       this.spawnEnemy(config, time);
     }
