@@ -27,29 +27,47 @@ export function handleDevKey(scene, name, event) {
   // B key: skip-to-boss (plain), Shift+B: beacon status dump, Ctrl+B: force-earn beacon
   if (name === "B" && !scene.isGameOver) {
     if (event?.shiftKey && scene.devMode) {
-      // Shift+B: dump beacon debug info to console
+      // Shift+B: dump beacon debug info to console (includes territory, turret, repair)
       const bm = scene.beaconManager;
       if (bm) {
         const beacons = bm.getBeacons();
         const inZone = bm.isPlayerInAnyZone();
+        const territories = bm.getTerritories();
+        const turretBullets = bm.getTurretBulletCount();
+        const inTerritory = bm.isPlayerInTerritory();
         console.log('[Beacon Status]', {
           totalPlaced: bm.getTotalPlaced(),
           available: bm.getAvailableCount(),
           max: 9,
           inZone,
-          beacons: beacons.map(b => `(${Math.round(b.x)},${Math.round(b.y)}) HP:${b.hp}/${b.maxHP}`),
-          territory: 'N/A (Plan 02)',
+          inTerritory,
+          territories: territories.length,
+          territoryBeacons: territories.map(t =>
+            t.beacons.map(b => `(${Math.round(b.x)},${Math.round(b.y)})`).join('-')),
+          turretBullets,
+          beacons: bm._beacons.map(b =>
+            `(${Math.round(b.x)},${Math.round(b.y)}) HP:${b.hp}/${b.maxHP}${b.isDestroyed ? ' DESTROYED' : ''}`),
         });
         scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
-          `BEACONS: ${bm.getTotalPlaced()} placed, ${bm.getAvailableCount()} avail, zone=${inZone}`, "#00ccff");
+          `BEACONS: ${bm.getTotalPlaced()} placed | T:${territories.length} terr | zone=${inZone} terr=${inTerritory} | bullets:${turretBullets}`,
+          "#00ccff");
       }
     } else if (event?.ctrlKey && scene.devMode) {
-      // Ctrl+B: force-earn a beacon for testing
+      // Ctrl+B: force-damage nearest beacon by 100 HP (for testing destruction/repair)
       const bm = scene.beaconManager;
-      if (bm) {
-        bm._availableCount++;
-        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
-          `FORCE BEACON EARNED (${bm.getAvailableCount()} avail)`, "#00ccff");
+      const player = scene.player;
+      if (bm && player?.active) {
+        const nearest = bm.getNearestBeacon(player.x, player.y);
+        if (nearest) {
+          bm.damageBeacon(nearest, 100);
+          scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+            `BEACON DAMAGED -100HP (now ${nearest.hp}/${nearest.maxHP})`, "#ff4444");
+        } else {
+          // Fallback: force-earn a beacon if no beacons placed yet
+          bm._availableCount++;
+          scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+            `FORCE BEACON EARNED (${bm.getAvailableCount()} avail)`, "#00ccff");
+        }
       }
     } else {
       skipToBoss(scene);

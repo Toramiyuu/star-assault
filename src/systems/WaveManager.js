@@ -1,4 +1,4 @@
-import { GAME, WORLD, SCORING } from "../config/constants.js";
+import { GAME, WORLD, SCORING, BEACON } from "../config/constants.js";
 import {
   WAVE_CONFIGS,
   ENEMY_TYPES,
@@ -708,6 +708,13 @@ export class WaveManager {
     enemy.setData('exhaustTimer', 0);
     enemy.setData('exhaustFrameCount', frameCount);
     enemy.setData('exhaustFaction', exhaustFaction);
+
+    // Phase 36 Plan 02: beacon targeting — from wave 10+, 20% of enemies target nearest beacon
+    if (this.currentWave >= BEACON.ENEMY_TARGET_WAVE &&
+        this.random() < BEACON.ENEMY_TARGET_CHANCE) {
+      enemy.setData('beaconTarget', true);
+      enemy.setData('lastBeaconHitTime', 0); // throttle damage to once per second
+    }
   }
 
   pickEnemyType(enemies) {
@@ -795,6 +802,49 @@ export class WaveManager {
 
     // SlowField/FrostVeil passive CC: read slowFactor before any velocity application
     const slowFactor = enemy.getData('slowFactor') ?? 1.0;
+
+    // Phase 36 Plan 02: beacon targeting — enemies with beaconTarget path toward nearest beacon
+    if (enemy.getData('beaconTarget')) {
+      const targetBeacon = this.scene.beaconManager?.getNearestBeacon(enemy.x, enemy.y);
+      if (targetBeacon) {
+        const bdx = targetBeacon.x - enemy.x;
+        const bdy = targetBeacon.y - enemy.y;
+        const bDist = Math.hypot(bdx, bdy);
+        const bAngle = Math.atan2(bdy, bdx);
+
+        if (!enemy.getData('_frozen')) {
+          // Path toward beacon
+          enemy.body.setVelocity(
+            Math.cos(bAngle) * speed * slowFactor,
+            Math.sin(bAngle) * speed * slowFactor,
+          );
+        }
+
+        // Within 50px: deal damage to beacon (throttled to once per second)
+        if (bDist < 50) {
+          const lastHit = enemy.getData('lastBeaconHitTime') || 0;
+          if (time - lastHit >= 1000) {
+            enemy.setData('lastBeaconHitTime', time);
+            // Base enemy damage: 1 HP per hit
+            this.scene.beaconManager?.damageBeacon(targetBeacon, 1);
+          }
+        }
+
+        // If target beacon is destroyed, clear targeting and resume normal pathing
+        if (targetBeacon.isDestroyed) {
+          enemy.setData('beaconTarget', false);
+        } else {
+          // Update rotation to face beacon, then skip to exhaust/firing section
+          enemy.setRotation(bAngle + Math.PI / 2);
+          // Jump to exhaust and firing (skip normal movement switch)
+          this._updateEnemyExhaustAndFiring(enemy, time, enemyType, elapsed);
+          return;
+        }
+      } else {
+        // No active beacons left — resume normal player targeting
+        enemy.setData('beaconTarget', false);
+      }
+    }
 
     // Frozen enemies: skip all movement — W32 FrostCross / W20 ArcDischarge stun
     if (enemy.getData('_frozen')) {
@@ -1004,6 +1054,15 @@ export class WaveManager {
     // Rotate sprite to face movement direction
     enemy.setRotation(angle + Math.PI / 2);
 
+    // Exhaust, firing, and safety cleanup (shared with beacon-targeting enemies)
+    this._updateEnemyExhaustAndFiring(enemy, time, enemyType, elapsed);
+  }
+
+  /**
+   * Update exhaust sprite, firing logic, and safety cleanup for an enemy.
+   * Extracted as a shared helper so beacon-targeting enemies can also call it.
+   */
+  _updateEnemyExhaustAndFiring(enemy, time, enemyType, _elapsed) {
     // Exhaust update — position at ship rear, cycle frames every 60ms
     const exh = enemy.getData('exhaustSprite');
     if (exh && exh.active) {
