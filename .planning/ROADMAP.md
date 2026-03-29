@@ -429,7 +429,10 @@ Plans:
   3. The fused weapon replaces both parents, can be leveled 3 more times, and has a procedurally generated name (combining both parent weapon names) with a dual-colour glow trail
   4. Maximum 2 fusions per run — the player must choose which weapon pairs to combine strategically
   5. Every fusion is logged to game-metrics.json with parent weapons, resulting stats, fusion name, and whether it was strong or weak — balancing data accumulates over multiple runs
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 39-01-PLAN.md — WeaponFusionManager foundation: max-level detection, fusion UI, algorithm, procedural naming, FusedWeapon class (FUSION-01, FUSION-02, FUSION-03, FUSION-04, FUSION-05, PERF-01)
+- [ ] 39-02-PLAN.md — Dual-colour glow trails, game-metrics.json logging, balance assessment, FPS verification (FUSION-04, FUSION-05, PERF-01, PERF-02, PERF-03)
 
 ### Phase 40: Time Dilation
 **Goal**: A special totem subtype creates a localized time bubble where everything moves at half speed except the player — attracting a massive enemy horde from across the map that converges during the bubble, creating an "oh shit" moment when it expires
@@ -470,5 +473,5 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 36. Beacon Network | 2/2 | Complete    | 2026-03-29 | - |
 | 37. Warp Rift Zones | 2/2 | Complete    | 2026-03-29 | - |
 | 38. Blackbox Bounty | 2/2 | Complete    | 2026-03-29 | - |
-| 39. Weapon Fusion | v3.0 | 0/? | Not started | - |
+| 39. Weapon Fusion | v3.0 | 0/2 | Planned | - |
 | 40. Time Dilation | v3.0 | 0/? | Not started | - |
