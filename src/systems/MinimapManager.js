@@ -1,4 +1,4 @@
-import { GAME, WORLD, MINIMAP, GRAVITY_WELL } from '../config/constants.js';
+import { GAME, WORLD, MINIMAP, GRAVITY_WELL, BEACON } from '../config/constants.js';
 import { TotemState } from './TotemManager.js';
 
 // Totem dot colors matching TotemManager's visual scheme
@@ -64,6 +64,7 @@ export class MinimapManager {
     this._drawTotems();
     this._drawGravityWells();
     this._drawDrones();
+    this._drawBeacons();
     this._drawDistress(time);
     this._drawCompanions();
     this._drawBoss(time);
@@ -277,6 +278,35 @@ export class MinimapManager {
       const tint = d.sprite.tintTopLeft || 0xcccccc;
       this.gfx.fillStyle(tint, 0.9);
       this.gfx.fillCircle(pos.x, pos.y, 3); // slightly larger than debris (2px)
+    }
+  }
+
+  /** Phase 36: Cyan dots for placed beacons — respects fog of war, grey for destroyed. */
+  _drawBeacons() {
+    // Access raw _beacons array (includes destroyed) for destroyed-beacon grey dots
+    const beacons = this.scene.beaconManager?._beacons;
+    if (!beacons || beacons.length === 0) return;
+
+    for (let i = 0; i < beacons.length; i++) {
+      const b = beacons[i];
+
+      // Respect fog of war: only draw if beacon cell is explored
+      const col = Math.floor(b.x / MINIMAP.FOG_CELL_SIZE);
+      const row = Math.floor(b.y / MINIMAP.FOG_CELL_SIZE);
+      if (col < 0 || col >= this._fogCols || row < 0 || row >= this._fogRows) continue;
+      if (this._exploredGrid[row * this._fogCols + col] === 0) continue;
+
+      const pos = this._worldToMinimap(b.x, b.y);
+
+      if (b.isDestroyed) {
+        // Destroyed beacon: dark grey, smaller dot
+        this.gfx.fillStyle(0x444444, 0.6);
+        this.gfx.fillCircle(pos.x, pos.y, 2);
+      } else {
+        // Active beacon: cyan dot
+        this.gfx.fillStyle(0x00ccff, 0.9);
+        this.gfx.fillCircle(pos.x, pos.y, 3);
+      }
     }
   }
 

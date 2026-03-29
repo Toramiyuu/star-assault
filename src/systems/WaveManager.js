@@ -568,6 +568,12 @@ export class WaveManager {
   }
 
   spawnEnemy(config, time) {
+    // Phase 36: beacon zone spawn reduction — probabilistic skip
+    // While player is in a beacon zone, 30% of spawn attempts are cancelled
+    if (this.scene.beaconSpawnReduction > 0 && this.scene.random() < this.scene.beaconSpawnReduction) {
+      return;
+    }
+
     const enemyTypeName = this.pickEnemyType(config.enemies);
     const typeDef = ENEMY_TYPES[enemyTypeName];
     if (!typeDef) return;

@@ -81,8 +81,11 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   if (!bullet.active || !enemy.active) return;
 
   // Read damage data from bullet, amplified by slingshot multiplier (Phase 32)
+  // and beacon zone damage boost (Phase 36)
   const baseDamage = bullet.getData('damage') || scene.playerDamage || 10;
-  const damage = Math.round(baseDamage * (scene.slingshotDamageMultiplier || 1.0));
+  let damage = Math.round(baseDamage * (scene.slingshotDamageMultiplier || 1.0));
+  // Phase 36: beacon zone +15% damage boost (zero coupling via scene property)
+  if (scene.beaconDamageBoost > 0) damage = Math.round(damage * (1 + scene.beaconDamageBoost));
   const isCrit = bullet.getData('isCrit') || false;
   const pierce = bullet.getData('pierce') || 0;
   const pierceCount = bullet.getData('pierceCount') || 0;

@@ -24,7 +24,37 @@ export function handleDevKey(scene, name, event) {
       scene.godMode ? "#00ff00" : "#ff4444",
     );
   }
-  if (name === "B" && !scene.isGameOver) skipToBoss(scene);
+  // B key: skip-to-boss (plain), Shift+B: beacon status dump, Ctrl+B: force-earn beacon
+  if (name === "B" && !scene.isGameOver) {
+    if (event?.shiftKey && scene.devMode) {
+      // Shift+B: dump beacon debug info to console
+      const bm = scene.beaconManager;
+      if (bm) {
+        const beacons = bm.getBeacons();
+        const inZone = bm.isPlayerInAnyZone();
+        console.log('[Beacon Status]', {
+          totalPlaced: bm.getTotalPlaced(),
+          available: bm.getAvailableCount(),
+          max: 9,
+          inZone,
+          beacons: beacons.map(b => `(${Math.round(b.x)},${Math.round(b.y)}) HP:${b.hp}/${b.maxHP}`),
+          territory: 'N/A (Plan 02)',
+        });
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `BEACONS: ${bm.getTotalPlaced()} placed, ${bm.getAvailableCount()} avail, zone=${inZone}`, "#00ccff");
+      }
+    } else if (event?.ctrlKey && scene.devMode) {
+      // Ctrl+B: force-earn a beacon for testing
+      const bm = scene.beaconManager;
+      if (bm) {
+        bm._availableCount++;
+        scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          `FORCE BEACON EARNED (${bm.getAvailableCount()} avail)`, "#00ccff");
+      }
+    } else {
+      skipToBoss(scene);
+    }
+  }
   if (name === "N" && !scene.isGameOver) skipToNextWave(scene);
   if (name === "K") killAllEnemies(scene);
   if (name === "L") {

@@ -53,6 +53,7 @@ import { DroneManager } from "../systems/DroneManager.js";
 import { ShieldSurfManager } from "../systems/ShieldSurfManager.js";
 import { DistressManager } from "../systems/DistressManager.js";
 import { CompanionManager } from "../systems/CompanionManager.js";
+import { BeaconManager } from "../systems/BeaconManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -204,6 +205,12 @@ export class GameScene extends Scene {
     // Phase 35 Plan 02: Companion system — rescued NPCs follow in formation
     CompanionManager.createTextures(this);
     this.companionManager = new CompanionManager(this);
+
+    // Phase 36: Beacon network — level-gated placement with zone effects
+    BeaconManager.createTextures(this);
+    this.beaconManager = new BeaconManager(this, this.random);
+    this.beaconDamageBoost = 0;    // read by collision pipeline for +15% damage in beacon zone
+    this.beaconSpawnReduction = 0; // read by WaveManager for -30% spawn in beacon zone
 
     // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
     // Created after totemManager so it can read totems array for dot positions
@@ -375,6 +382,13 @@ export class GameScene extends Scene {
       left: "A",
       right: "D",
     });
+    // Phase 36: V key for beacon placement (B taken by dev tools skip-to-boss)
+    this.input.keyboard.on('keydown-V', () => {
+      if (!this.isGameOver && this.gameStarted) {
+        this.beaconManager?.placeBeacon();
+      }
+    });
+
     // Use worldX/worldY so touch targets are in world space — Phase 15 (Pitfall 2 fix)
     // On mobile with joystick: disable tap-to-move (joystick handles all movement)
     // On desktop: keep tap-to-move as fallback for mouse-driven movement
@@ -957,6 +971,13 @@ export class GameScene extends Scene {
       this.companionManager.destroy();
       this.companionManager = null;
     }
+    // Phase 36: clean up beacon manager on scene shutdown
+    if (this.beaconManager) {
+      this.beaconManager.destroy();
+      this.beaconManager = null;
+    }
+    this.beaconDamageBoost = 0;
+    this.beaconSpawnReduction = 0;
     // Phase 32: clean up gravity wells on scene shutdown
     if (this.gravityWellManager) {
       this.gravityWellManager.destroy();
@@ -1151,6 +1172,9 @@ export class GameScene extends Scene {
 
     // Phase 35 Plan 02: companion formation following, auto-fire, health
     this.companionManager?.update(time, delta);
+
+    // Phase 36: beacon network — level milestones, zone effects, pulsing visuals
+    this.beaconManager?.update(time, delta);
 
     this.enemies.getChildren().forEach((e) => {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);
