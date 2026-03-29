@@ -188,7 +188,7 @@ Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
 
 ### Shield Surfing (System 5)
 
-- [ ] **SHIELD-01**: Shield weapon 5-level upgrade path (block → contact damage → size → ram → shockwave)
+- [x] **SHIELD-01**: Shield weapon 5-level upgrade path (block → contact damage → size → ram → shockwave)
 - [ ] **SHIELD-02**: Ram mode at 80% max speed: 3x damage, chains through up to 20 enemies
 - [ ] **SHIELD-03**: Ram visual: shield glows, energy builds, particle trail, shake on each ram kill
 - [ ] **SHIELD-04**: Synergy with slingshot: slingshot exit speed auto-triggers ram mode
@@ -394,7 +394,7 @@ Deferred beyond v3.0:
 | DEBRIS-03 | Phase 33 | Complete |
 | DEBRIS-04 | Phase 33 | Complete |
 | DEBRIS-05 | Phase 33 | Complete |
-| SHIELD-01 | Phase 34 | Pending |
+| SHIELD-01 | Phase 34 | Complete |
 | SHIELD-02 | Phase 34 | Pending |
 | SHIELD-03 | Phase 34 | Pending |
 | SHIELD-04 | Phase 34 | Pending |
