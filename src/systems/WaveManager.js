@@ -125,6 +125,9 @@ export class WaveManager {
 
       // BOSS_ENTRY, BOSS_ACTIVE, VICTORY, IDLE: no per-frame logic needed
     }
+
+    // Update treasure chests regardless of wave state (they persist across states)
+    this.updateChests(time, delta);
   }
 
   getAliveCount() {
@@ -245,6 +248,22 @@ export class WaveManager {
     // Wave complete SFX for all waves
     this.scene.audio?.playWaveCompleteSFX?.();
 
+    // Feature 6: XP Vacuum — magnetize ALL XP orbs in the world on wave clear
+    // "VS magnet moment" — all orbs rush to player at once
+    const orbs = this.scene.xpManager?.orbs;
+    if (orbs) {
+      for (let i = 0; i < orbs.length; i++) {
+        orbs[i].magnetized = true;
+      }
+    }
+    // Play vacuum sound (use existing magnet SFX if available)
+    if (this.scene.cache?.audio?.exists('magnet_activate')) {
+      this.scene.sound?.play('magnet_activate', { volume: 0.3 });
+    }
+
+    // Feature 2: Spawn treasure chests within camera viewport
+    this._spawnTreasureChests();
+
     // Survivor.io: seamless transition — no pause, no shop, no wave text
     // Boss defeated gets a brief celebration, regular waves flow instantly
     const isBoss = BOSS_WAVES.includes(this.currentWave);
@@ -258,6 +277,200 @@ export class WaveManager {
       return; // Don't advance to next wave — evolution overlay will resume
     }
     // CLEAR_PAUSE_MS = 0 → startNextWave fires immediately next frame
+  }
+
+  // ── Feature 2: Treasure Chest spawning ──────────────────────────────────
+
+  /**
+   * Spawn 1-3 treasure chests within the camera viewport on wave clear.
+   * Each chest has a golden glow, light pillar, and 30s lifetime.
+   */
+  _spawnTreasureChests() {
+    if (!this._chests) this._chests = [];
+
+    const cam = this.scene.cameras.main;
+    const wv = cam.worldView;
+    const count = 1 + Math.floor(this.random() * 3); // 1-3 chests
+
+    for (let i = 0; i < count; i++) {
+      // Random position within camera viewport (with padding)
+      const cx = wv.x + 100 + this.random() * (wv.width - 200);
+      const cy = wv.y + 100 + this.random() * (wv.height - 200);
+
+      // Clamp to world bounds
+      const x = Phaser.Math.Clamp(cx, 50, WORLD.WIDTH - 50);
+      const y = Phaser.Math.Clamp(cy, 50, WORLD.HEIGHT - 50);
+
+      // Golden rectangle visual (procedural)
+      const chest = this.scene.add.graphics();
+      chest.setDepth(14);
+      chest.setScrollFactor(1);
+      // Golden box body
+      chest.fillStyle(0xffcc00, 0.9);
+      chest.fillRoundedRect(-15, -10, 30, 20, 4);
+      // Darker lid line
+      chest.fillStyle(0xcc9900, 1);
+      chest.fillRect(-15, -10, 30, 4);
+      // Bright center gem
+      chest.fillStyle(0xffffff, 0.9);
+      chest.fillCircle(0, 0, 3);
+      chest.setPosition(x, y);
+
+      // Light pillar — tall gold beam visible from far away
+      const pillar = this.scene.add.graphics();
+      pillar.setDepth(13);
+      pillar.setScrollFactor(1);
+      pillar.lineStyle(3, 0xffcc00, 0.3);
+      pillar.lineBetween(x, y, x, y - 1000);
+      // Wider faint glow beam
+      pillar.lineStyle(8, 0xffaa00, 0.1);
+      pillar.lineBetween(x, y, x, y - 1000);
+
+      // Sparkle particle effect using ParticleManager
+      const sparkle = this.scene.particles?.continuous(x, y, {
+        texture: 'particle_soft',
+        lifespan: 800,
+        speed: { min: 10, max: 40 },
+        scale: { start: 0.3, end: 0 },
+        alpha: { start: 0.8, end: 0 },
+        tint: [0xffcc00, 0xffffff, 0xffdd44],
+        frequency: 150,
+        quantity: 1,
+        angle: { min: 0, max: 360 },
+      });
+      if (sparkle) sparkle.setDepth(15);
+
+      const chestObj = {
+        x, y,
+        gfx: chest,
+        pillar,
+        sparkle,
+        collected: false,
+        spawnTime: this.scene.time.now,
+        lifetime: 30000, // 30 seconds
+      };
+
+      this._chests.push(chestObj);
+    }
+
+    window.debugLog?.log('GAME', 'CHESTS_SPAWNED', { count });
+  }
+
+  /**
+   * Update treasure chests — check collection, fade expired ones.
+   * Called from the main update loop.
+   */
+  updateChests(time, _delta) {
+    if (!this._chests || this._chests.length === 0) return;
+
+    const player = this.scene.player;
+    if (!player?.active) return;
+
+    for (let i = this._chests.length - 1; i >= 0; i--) {
+      const ch = this._chests[i];
+      if (ch.collected) continue;
+
+      // Check collection (60px radius)
+      const dist = Math.hypot(player.x - ch.x, player.y - ch.y);
+      if (dist < 60) {
+        this._collectChest(ch);
+        continue;
+      }
+
+      // Check expiry (30s lifetime)
+      const age = time - ch.spawnTime;
+      if (age > ch.lifetime) {
+        this._destroyChest(ch);
+        this._chests.splice(i, 1);
+        continue;
+      }
+
+      // Fade out in last 5 seconds
+      if (age > ch.lifetime - 5000) {
+        const fadeAlpha = 1 - (age - (ch.lifetime - 5000)) / 5000;
+        ch.gfx?.setAlpha(fadeAlpha);
+        ch.pillar?.setAlpha(fadeAlpha);
+      }
+    }
+  }
+
+  /**
+   * Collect a chest — apply random reward and clean up visuals.
+   */
+  _collectChest(chest) {
+    chest.collected = true;
+
+    // Pick a random reward
+    const roll = this.random();
+    const px = this.scene.player?.x ?? chest.x;
+    const py = this.scene.player?.y ?? chest.y;
+
+    if (roll < 0.25) {
+      // +100 XP
+      this.scene.xpManager?.addXP(100);
+      this.scene.showFloatingText?.(px, py - 80, '+100 XP', '#44ffcc');
+    } else if (roll < 0.45) {
+      // Full HP heal
+      const maxHP = this.scene.playerMaxHP || 100;
+      this.scene.hp = maxHP;
+      this.scene.cameraFX?.updateHealthVignette(this.scene.hp, maxHP);
+      this.scene.showFloatingText?.(px, py - 80, 'FULL HEAL!', '#44ff66');
+    } else if (roll < 0.65) {
+      // Random weapon upgrade card
+      this.scene.upgradeManager?.triggerWeaponOnlySelection?.();
+      this.scene.showFloatingText?.(px, py - 80, 'WEAPON UPGRADE!', '#ff8800');
+    } else if (roll < 0.85) {
+      // 3x debris of random type
+      if (this.scene.debrisManager) {
+        for (let d = 0; d < 3; d++) {
+          const dx = chest.x + (this.random() - 0.5) * 40;
+          const dy = chest.y + (this.random() - 0.5) * 40;
+          this.scene.debrisManager.spawnDebris?.(dx, dy);
+        }
+      }
+      this.scene.showFloatingText?.(px, py - 80, '+3 DEBRIS!', '#cccccc');
+    } else {
+      // +1 beacon (if beacon system exists)
+      if (this.scene.beaconManager) {
+        this.scene.beaconManager._availableBeacons =
+          (this.scene.beaconManager._availableBeacons || 0) + 1;
+        this.scene.showFloatingText?.(px, py - 80, '+1 BEACON!', '#00ccff');
+      } else {
+        // Fallback: +50 XP
+        this.scene.xpManager?.addXP(50);
+        this.scene.showFloatingText?.(px, py - 80, '+50 XP', '#44ffcc');
+      }
+    }
+
+    // Collection VFX
+    this.scene.particles?.burst(chest.x, chest.y, {
+      texture: 'particle_soft',
+      count: 12,
+      lifespan: 500,
+      speed: { min: 50, max: 150 },
+      scale: { start: 0.4, end: 0 },
+      alpha: { start: 1, end: 0 },
+      tint: [0xffcc00, 0xffffff],
+      depth: 20,
+    });
+
+    this.scene.audio?.playWaveCompleteSFX?.();
+    this._destroyChest(chest);
+
+    window.debugLog?.log('GAME', 'CHEST_COLLECTED', { x: chest.x, y: chest.y });
+  }
+
+  /** Clean up chest visuals. */
+  _destroyChest(chest) {
+    if (chest.gfx?.scene) chest.gfx.destroy();
+    if (chest.pillar?.scene) chest.pillar.destroy();
+    if (chest.sparkle?.scene) {
+      chest.sparkle.destroy();
+      this.scene.particles?._untrack(chest.sparkle);
+    }
+    chest.gfx = null;
+    chest.pillar = null;
+    chest.sparkle = null;
   }
 
   _updateClearPause(delta) {
