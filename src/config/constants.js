@@ -163,3 +163,32 @@ export const MINIMAP = {
     LOOT_DROP_COLOR: 0xffaa00, // amber for ground drops on minimap
     LOOT_DOT_RADIUS: 1.5,     // tiny dots to avoid clutter
 };
+
+// Environmental hazards — Phase 31 System 7 (phase-c-prompt.md)
+// Damage values, durations, and entity caps for all hazard types
+export const HAZARDS = {
+  SOLAR_FLARE: {
+    PLAYER_DAMAGE_PCT: 0.70,   // 70% of player max HP
+    NORMAL_ENEMY_KILL: true,   // instant-kill normal enemies
+    BOSS_DAMAGE_PCT: 0.30,     // 30% of boss max HP
+    WARNING_DURATION: 5000,    // 5s countdown before sweep
+    SWEEP_DURATION: 4000,      // 4s to cross full map
+  },
+  ASTEROID: {
+    DAMAGE: 2,                 // per-hit damage to player
+    MAX_COUNT: 15,             // max simultaneous asteroids (entity budget)
+    STORM_DURATION: 10000,     // 10s storm phase
+    SPAWN_COUNT: [8, 15],      // random range of total asteroids per storm
+  },
+  EMP: {
+    DISABLE_DURATION: 3000,    // 3s weapon disable
+    WARNING_DURATION: 2000,    // 2s countdown
+  },
+  BLACK_HOLE: {
+    RADIUS: 2000,              // px pull range
+    DURATION: 12000,           // 12s active
+    WARNING_DURATION: 5000,    // 5s countdown
+    PULL_STRENGTH_BASE: 50,    // min pull force
+    PULL_STRENGTH_MAX: 300,    // max pull force at center
+  },
+};

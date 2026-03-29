@@ -46,6 +46,7 @@ import { ParticleManager } from "../systems/ParticleManager.js";
 import { EdgeIndicatorManager } from "../systems/EdgeIndicatorManager.js";
 import { ComboCounter } from "../systems/ComboCounter.js";
 import { BossArenaManager } from "../systems/BossArenaManager.js";
+import { HazardManager } from "../systems/HazardManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -133,6 +134,9 @@ export class GameScene extends Scene {
     this.boss = new BossManager(this, this.random);
     // Phase 29: boss containment arena (ARENA-01 through ARENA-05)
     this.bossArena = new BossArenaManager(this);
+
+    // Phase 31: Environmental hazard scheduler (asteroid storms, solar flares, etc.)
+    this.hazardManager = new HazardManager(this, this.random);
 
     // Phase 22: reset camera zoom on scene restart — prevents stale zoom state leaking
     this.cameras.main.setZoom(1.0);
@@ -888,6 +892,11 @@ export class GameScene extends Scene {
       this.bossArena.destroy();
       this.bossArena = null;
     }
+    // Phase 31: clean up environmental hazards on scene shutdown
+    if (this.hazardManager) {
+      this.hazardManager.destroy();
+      this.hazardManager = null;
+    }
     // Phase 22: reset camera zoom on shutdown so it never leaks to other scenes
     this.cameras.main.setZoom(1.0);
     window.__pauseGame = null;
@@ -1055,6 +1064,10 @@ export class GameScene extends Scene {
     this.boss.update(time, delta);
     // Phase 29: update boss containment arena visuals + boundary check
     if (this.bossArena) this.bossArena.update(time, delta);
+
+    // Phase 31: update environmental hazards (asteroid storms, solar flares, etc.)
+    this.hazardManager?.update(time, delta);
+
     this.enemies.getChildren().forEach((e) => {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);
     });
