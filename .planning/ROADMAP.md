@@ -295,7 +295,7 @@ Plans:
 - [x] **Phase 37: Warp Rift Zones** - Portals teleport the player into pocket dimension arenas with elite enemies and premium rewards (completed 2026-03-29)
 - [x] **Phase 38: Blackbox Bounty** - Boss/elite drops create a risk/reward delivery system with powerful scan station rewards (completed 2026-03-29)
 - [x] **Phase 39: Weapon Fusion** - Max-level weapon pairs merge into procedurally generated hybrid weapons with blended properties (completed 2026-03-29)
-- [ ] **Phase 40: Time Dilation** - Totem subtype creates a localized slow-motion bubble that attracts a massive horde
+- [x] **Phase 40: Time Dilation** - Totem subtype creates a localized slow-motion bubble that attracts a massive horde (completed 2026-03-29)
 
 ## Phase Details
 
@@ -444,7 +444,7 @@ Plans:
   3. The field attracts enemies from 3000px radius toward the bubble — by second 15-18, the player can see a massive horde converging on the dome boundary
   4. Three seconds before expiry, the bubble flickers with a warning; when it pops (shockwave effect), all slowed enemies instantly return to full speed and the player gets a 2-second speed boost to escape — the transition from safety to danger is dramatic and memorable
   5. Enemy bullets visibly decelerate when crossing the dome boundary from outside — the visual contrast between slow-inside and normal-outside is immediately readable
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 40-01-PLAN.md — TimeDilationManager foundation: totem subtype, field lifecycle, 50% enemy speed/fire, 3000px attraction, 2x XP, 100-enemy cap, bullet deceleration (TDIL-01, TDIL-02, TDIL-03, TDIL-05, PERF-01, PERF-03)
 - [ ] 40-02-PLAN.md — Expiry sequence polish: 3s flicker warning, bubble pop shockwave, particles, player speed boost, game-metrics.json, FPS verification (TDIL-04, TDIL-05, PERF-02)
@@ -477,4 +477,4 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 37. Warp Rift Zones | 2/2 | Complete    | 2026-03-29 | - |
 | 38. Blackbox Bounty | 2/2 | Complete    | 2026-03-29 | - |
 | 39. Weapon Fusion | 2/2 | Complete    | 2026-03-29 | - |
-| 40. Time Dilation | 1/2 | In Progress|  | - |
+| 40. Time Dilation | 2/2 | Complete   | 2026-03-29 | - |

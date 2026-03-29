@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: "Phase C: Innovative Gameplay Systems"
-status: in-progress
+status: complete
 last_updated: "2026-03-29"
 progress:
   total_phases: 10
-  completed_phases: 0
+  completed_phases: 10
   total_plans: 2
-  completed_plans: 9
+  completed_plans: 10
 ---
 
 # Project State
@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 ## Current Position
 
 Phase: 40 of 40 (Time Dilation)
-Plan: 1 of 2
-Status: Phase 40 Plan 01 complete — time dilation field core, enemy modifiers, totem subtype, bullet deceleration
-Last activity: 2026-03-29 — Phase 40 Plan 01 executed (2 tasks, 9 files, 10min)
+Plan: 2 of 2
+Status: Phase 40 Plan 02 complete — expiry polish, particles, game-metrics, FPS verification. v3.0 COMPLETE.
+Last activity: 2026-03-29 — Phase 40 Plan 02 executed (2 tasks, 3 files, 6min)
 
-Progress: [█████████░] 97%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -68,6 +68,7 @@ Progress: [█████████░] 97%
 | Phase 39 P01 | 8min | 2 tasks | 6 files |
 | Phase 39 P02 | 12min | 2 tasks | 4 files |
 | Phase 40 P01 | 10min | 2 tasks | 9 files |
+| Phase 40 P02 | 6min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -149,6 +150,10 @@ Recent decisions affecting current work:
 - [Phase 40]: Bullet deceleration encapsulated in TimeDilationManager._updateEnemyBullets (zero overhead when no field active)
 - [Phase 40]: Totem subtype via _isTimeDilation flag with Fisher-Yates shuffle on seeded random for deterministic designation
 - [Phase 40]: T key for time dilation dev tools (activate field, Shift+T for status dump)
+- [Phase 40]: Hitstop 80ms + shockwave + purple flash + 40-particle explosion + 20-ring particles for bubble pop VFX
+- [Phase 40]: Interior slow-drifting particles (2-3 per 500ms) for time-slow atmosphere, budget-aware
+- [Phase 40]: Session-wide stats via getSessionStats() accumulated on expiry for game-metrics.json integration
+- [Phase 40]: _lerpColor utility for dome stroke color transition from purple to red during warning
 
 ### Pending Todos
 
@@ -163,5 +168,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 40-01-PLAN.md (time dilation field core, enemy modifiers, totem subtype, bullet deceleration)
+Stopped at: Completed 40-02-PLAN.md (expiry polish, particles, game-metrics, FPS verification). v3.0 Phase C COMPLETE.
 Resume file: None
