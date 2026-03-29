@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 31 of 40 (Environmental Hazards) — complete
-Plan: 2 of 2
-Status: Phase 31 complete — all 4 hazard types operational (HazardManager + SolarFlare + AsteroidStorm + EMPPulse + BlackHole)
-Last activity: 2026-03-29 — Phase 31 Plan 02 executed (3 tasks, 6 files, 8min)
+Phase: 32 of 40 (Gravitational Slingshot)
+Plan: 1 of 2
+Status: Plan 32-01 complete — GravityWellManager with 8-12 wells, distortion rings, gravitational pull physics
+Last activity: 2026-03-29 — Phase 32 Plan 01 executed (2 tasks, 5 files, 5min)
 
-Progress: [██░░░░░░░░] 10%
+Progress: [██░░░░░░░░] 15%
 
 ## Performance Metrics
 
@@ -51,6 +51,7 @@ Progress: [██░░░░░░░░] 10%
 | 31 | 2/2 | 15min | 7.5min |
 
 *Updated after each plan completion*
+| Phase 32 P01 | 5min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -69,6 +70,8 @@ Recent decisions affecting current work:
 - Black hole gravity uses velocity addition with 600 px/s cap to prevent teleporting
 - Boss resists black hole: 30% pull, 10% maxHP/s at center, never instant-killed
 - Dev tools H key cycles hazards; Shift+H dumps status — available for all future phases
+- [Phase 32]: Perpendicular force gravity with 30% radial component for natural orbital curves around wells
+- [Phase 32]: Graphics API for all gravity well visuals (rings, glow, particles) — no sprite assets needed
 
 ### Pending Todos
 
@@ -83,5 +86,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 31-02-PLAN.md (EMPPulse + BlackHole + DevTools — Phase 31 complete)
+Stopped at: Completed 32-01-PLAN.md (GravityWellManager + distortion rings + pull physics)
 Resume file: None
