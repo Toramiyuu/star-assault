@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-28)
 
 ## Current Position
 
-Phase: 38 of 40 (Blackbox Bounty)
-Plan: 1 of 2
-Status: Plan 01 complete — BlackboxManager with full lifecycle, wiring into all systems
-Last activity: 2026-03-29 — Phase 38 Plan 01 executed (2 tasks, 11 files, 7min)
+Phase: 38 of 40 (Blackbox Bounty) -- COMPLETE
+Plan: 2 of 2
+Status: Phase 38 complete — full Blackbox Bounty system with reward pool, stacking, selection UI, all 4 reward types
+Last activity: 2026-03-29 — Phase 38 Plan 02 executed (2 tasks, 3 files, 11min)
 
-Progress: [█████████░] 50%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -64,6 +64,7 @@ Progress: [█████████░] 50%
 | Phase 37 P01 | 7min | 2 tasks | 6 files |
 | Phase 37 P02 | 9min | 2 tasks | 5 files |
 | Phase 38 P01 | 7min | 2 tasks | 11 files |
+| Phase 38 P02 | 11min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -131,6 +132,9 @@ Recent decisions affecting current work:
 - [Phase 38]: Spawn rate bonus via WaveManager interval division (same pattern as totemSpawnMultiplier)
 - [Phase 38]: AAX boss blackbox in defeatBoss() where sprite is alive, not onAAXBossDefeated() where it's null
 - [Phase 38]: X key for blackbox dev tools; Shift+X for status dump
+- [Phase 38]: Weapon skip reward follows exact _applyRiftWeaponUpgrade pattern: lowest-level weapon +N levels, all max = 500 bonus XP
+- [Phase 38]: DroneManager.spawnRewardDrone() public API with spawnTime offset trick for 120s extended lifespan
+- [Phase 38]: Reward UI uses Container + overlay pattern with keyboard shortcuts (1-7) for quick selection
 
 ### Pending Todos
 
@@ -145,5 +149,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-29
-Stopped at: Completed 38-01-PLAN.md (BlackboxManager lifecycle, boss/elite drops, carry penalties, scan stations, decode, minimap)
+Stopped at: Completed 38-02-PLAN.md (Reward pool, stacking multiplier, selection UI, all 4 reward types, DroneManager API)
 Resume file: None

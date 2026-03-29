@@ -223,7 +223,7 @@ Requirements for milestone v3.0 — Phase C: Innovative Gameplay Systems.
 - [x] **BBOX-01**: Blackbox drops from boss (100%) and rare elite (10%), glowing cube at death position
 - [x] **BBOX-02**: While carrying: doubled enemy aggro, +50% spawn rate per box, -10% speed per box, max 3
 - [x] **BBOX-03**: 3-4 scan stations on map (blue minimap dots), 3s decode timer per box
-- [ ] **BBOX-04**: Rewards: permanent weapon skip, stat boost, unique ability, or bonus drone. Stacking multiplies options
+- [x] **BBOX-04**: Rewards: permanent weapon skip, stat boost, unique ability, or bonus drone. Stacking multiplies options
 - [x] **BBOX-05**: Dropped on death, 30s to recollect, logged to DebugLogger
 
 ### Weapon Fusion (System 4)
@@ -417,7 +417,7 @@ Deferred beyond v3.0:
 | BBOX-01 | Phase 38 | Complete |
 | BBOX-02 | Phase 38 | Complete |
 | BBOX-03 | Phase 38 | Complete |
-| BBOX-04 | Phase 38 | Pending |
+| BBOX-04 | Phase 38 | Complete |
 | BBOX-05 | Phase 38 | Complete |
 | FUSION-01 | Phase 39 | Pending |
 | FUSION-02 | Phase 39 | Pending |
