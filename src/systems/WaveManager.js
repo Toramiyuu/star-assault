@@ -4,17 +4,16 @@ import {
   ENEMY_TYPES,
   WAVE_COUNT,
   BOSS_WAVES,
-  SWARM_TRIGGER_MS,
-  CRESCENDO_START_MS,
-  CRESCENDO_SPAWN_MULTIPLIER,
-  CLEAR_PAUSE_MS,
-  ANNOUNCE_DURATION_MS,
 } from "../config/waves.js";
 import {
   fireAimedBullet,
   fireFormationLeaderBurst,
   fireDiveSpread,
 } from "../entities/EnemyBehaviors.js";
+
+// Survivor.io: seamless transitions — no pause, no wave text
+const CLEAR_PAUSE_MS = 0;
+const ANNOUNCE_DURATION_MS = 0;
 
 // ── State machine states ──────────────────────────────────────────────────────
 export const WaveState = {
@@ -65,9 +64,11 @@ export class WaveManager {
 
     // Spawn state
     this._currentSpawnInterval = 4000;
-    this._inCrescendo = false;
-    this._swarmTriggered = false;
     this._clearingScreen = false;
+
+    // Kill-count pool — shuffled list of enemy types to spawn this wave
+    this._spawnPool = [];
+    this._spawnsRemaining = 0;
 
     // Totem spawn surge — TotemManager sets this to 3.0 during activation
     this._totemSpawnMultiplier = 1.0;
@@ -81,6 +82,14 @@ export class WaveManager {
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
+
+  /**
+   * Public alias called by ScrapyardPanel's close callback — starts the
+   * next wave only after the shop has been dismissed.
+   */
+  scheduleNextWave() {
+    this.startNextWave();
+  }
 
   startNextWave() {
     this.currentWave++;
@@ -113,10 +122,8 @@ export class WaveManager {
         break;
 
       case WaveState.ACTIVE:
-      case WaveState.ESCALATE:
         this._updateSpawning(time);
-        this._updateWaveTimer(delta);
-        // Survivor.io: no visible wave timer — continuous flow
+        this._checkKillCountCompletion();
         break;
 
       case WaveState.CLEAR:
@@ -178,11 +185,18 @@ export class WaveManager {
   }
 
   onEnemyRemoved() {
-    // In the state-machine model, wave advancement is time-based.
-    // Kept for compatibility with collision handlers.
+    // Kill-count check: if pool is empty and this was the last enemy, end wave.
+    if (this.state === WaveState.ACTIVE) {
+      this._checkKillCountCompletion();
+    }
   }
 
   onBossDefeated() {
+    // Award boss credit reward from config
+    const config = WAVE_CONFIGS[this.currentWave - 1];
+    if (config?.bossCredit) {
+      this.scene.credits = (this.scene.credits || 0) + config.bossCredit;
+    }
     this._enterClear();
   }
 
@@ -215,12 +229,32 @@ export class WaveManager {
     this.waveActive = true;
     this.waveElapsed = 0;
     this.spawnElapsed = 0;
-    this._inCrescendo = false;
-    this._swarmTriggered = false;
     this._clearingScreen = false;
 
     const config = WAVE_CONFIGS[this.currentWave - 1];
     this._currentSpawnInterval = config.spawnInterval;
+    this._buildSpawnPool(config);
+  }
+
+  /**
+   * Build a shuffled pool from exact enemy counts.
+   * Example: [{type:'grunt', count:40}] → array of 40 'grunt' strings, shuffled.
+   * Spawner pops from this pool; wave ends when pool is empty AND no enemies alive.
+   */
+  _buildSpawnPool(config) {
+    const pool = [];
+    for (const entry of config.enemies) {
+      for (let i = 0; i < entry.count; i++) {
+        pool.push(entry.type);
+      }
+    }
+    // Fisher-Yates shuffle using seeded random for reproducibility
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(this.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    this._spawnPool = pool;
+    this._spawnsRemaining = pool.length;
   }
 
   _enterClear() {
@@ -271,12 +305,8 @@ export class WaveManager {
       this._showClearText('BOSS DEFEATED!');
     }
 
-    // Ship evolution check — pause wave progression if evolution triggers
-    if (this.scene.shipEvolution?.checkEvolution(this.currentWave)) {
-      this._evolutionPending = true;
-      return; // Don't advance to next wave — evolution overlay will resume
-    }
-    // CLEAR_PAUSE_MS = 0 → startNextWave fires immediately next frame
+    // Kick off the callback chain: merchant (if eligible) → evolution (if triggered) → next wave
+    this._doPostWaveFlow();
   }
 
   // ── Feature 2: Treasure Chest spawning ──────────────────────────────────
@@ -513,18 +543,41 @@ export class WaveManager {
     chest.sparkle = null;
   }
 
-  _updateClearPause(delta) {
-    // Wait for evolution overlay to finish before advancing
-    if (this._evolutionPending) {
-      if (!this.scene.shipEvolution?._evolving) {
-        this._evolutionPending = false;
-        this.startNextWave();
-      }
-      return;
+  _updateClearPause(_delta) {
+    // No-op — post-wave flow is fully callback-driven from _doPostWaveFlow().
+    // State remains CLEAR until startNextWave() is called via the callback chain.
+  }
+
+  /**
+   * Callback-driven post-wave flow. Called once at the end of _enterClear().
+   * Order: merchant (if eligible) → evolution (if triggered) → next wave.
+   * At evolution waves the merchant opens first so the player can shop BEFORE
+   * the nanobot upgrade screen appears.
+   */
+  _doPostWaveFlow() {
+    const scene = this.scene;
+    const hasCredits = (scene.credits || 0) >= 20;
+    const scrapyard = scene.scrapyard;
+    const merchantAvailable = hasCredits && scrapyard && !scrapyard.active;
+
+    if (merchantAvailable) {
+      scrapyard.open(() => this._doEvolutionOrAdvance());
+    } else {
+      this._doEvolutionOrAdvance();
     }
-    // Survivor.io: seamless — advance immediately (CLEAR_PAUSE_MS = 0)
-    this.clearElapsed += delta;
-    if (this.clearElapsed >= CLEAR_PAUSE_MS) {
+  }
+
+  /**
+   * Second step of the post-wave callback chain.
+   * Triggers ship evolution (with a callback to advance) if this is an
+   * evolution wave; otherwise calls startNextWave() directly.
+   */
+  _doEvolutionOrAdvance() {
+    const triggered = this.scene.shipEvolution?.checkEvolution(
+      this.currentWave,
+      () => this.startNextWave(),
+    );
+    if (!triggered) {
       this.startNextWave();
     }
   }
@@ -613,134 +666,59 @@ export class WaveManager {
     this.scene.triggerVictory?.();
   }
 
-  // ── Wave timer / crescendo ─────────────────────────────────────────────────
+  // ── Wave timer (elapsed only — kill-count waves don't use time-based end) ──
 
   _updateWaveTimer(delta) {
+    // Kept for back-compat (e.g. HUD setWaveTimer callers). Kill-count waves end
+    // via _checkKillCountCompletion(), not elapsed time.
     this.waveElapsed += delta;
-
-    // Swarm burst: at 30s, rapid spawn burst from all sides
-    if (!this._swarmTriggered && this.waveElapsed >= SWARM_TRIGGER_MS && this.currentWave >= 2) {
-      this._swarmTriggered = true;
-      this._triggerSwarm();
-    }
-
-    // Crescendo: at 50s, halve spawn interval
-    if (!this._inCrescendo && this.waveElapsed >= CRESCENDO_START_MS) {
-      this._inCrescendo = true;
-      this.state = WaveState.ESCALATE;
-      this._currentSpawnInterval = Math.max(400, this._currentSpawnInterval * CRESCENDO_SPAWN_MULTIPLIER);
-    }
-
-    // Wave ends when elapsed exceeds configured duration
-    const config = WAVE_CONFIGS[this.currentWave - 1];
-    const waveDuration = config?.duration || 75000;
-    if (waveDuration > 0 && this.waveElapsed >= waveDuration) {
-      this._enterClear();
-    }
-  }
-
-  // ── Swarm burst ──────────────────────────────────────────────────────────
-
-  _triggerSwarm() {
-    const config = WAVE_CONFIGS[this.currentWave - 1];
-    if (!config) return;
-
-    // Swarm size scales with wave: 4 + wave * 1.5 (wave2=7, wave7=14, wave11=20)
-    // Reduced from 6+wave*2 after density bump made base spawns much heavier
-    const swarmCount = Math.min(Math.round(4 + this.currentWave * 1.5), 22);
-
-    // "SWARM INCOMING" announcement
-    const txt = this.scene.add.text(
-      GAME.WIDTH / 2, GAME.HEIGHT / 2 - 100,
-      'HORDE INCOMING!',
-      {
-        fontFamily: 'Arial Black, Arial',
-        fontSize: '60px',
-        color: '#FF4444',
-        fontStyle: 'bold',
-        stroke: '#000000',
-        strokeThickness: 6,
-      }
-    ).setOrigin(0.5).setDepth(200).setScrollFactor(0).setScale(0).setAlpha(1);
-
-    this.scene.tweens.add({
-      targets: txt,
-      scaleX: 1, scaleY: 1,
-      duration: 300,
-      ease: 'Back.easeOut',
-      onComplete: () => {
-        this.scene.tweens.add({
-          targets: txt,
-          alpha: 0,
-          delay: 1000,
-          duration: 300,
-          onComplete: () => txt.destroy(),
-        });
-      },
-    });
-
-    // Camera shake
-    this.scene.cameras.main.shake(300, 0.008);
-
-    // Rapid spawn burst — stagger over 1.5s
-    for (let i = 0; i < swarmCount; i++) {
-      this.scene.time.delayedCall(i * 50, () => {
-        if (this.scene.isGameOver || this.state === WaveState.CLEAR) return;
-        this.spawnEnemy(config, this.scene.time.now);
-      });
-    }
   }
 
   // ── Spawning ───────────────────────────────────────────────────────────────
 
   _updateSpawning(time) {
     if (this._clearingScreen) return;
+    if (this._spawnPool.length === 0) return; // pool exhausted — wait for kill-count check
 
     this.spawnElapsed += this._lastDelta;
 
     const config = WAVE_CONFIGS[this.currentWave - 1];
     if (!config) return;
 
-    const aliveCount = this.getAliveCount();
-
     // Density cap — hard limit to prevent FPS death spirals
-    // With time dilation + distress + totem surge all stacking, 150 is the safe limit
     const MAX_ENEMIES_ALIVE = 150;
-    if (aliveCount >= MAX_ENEMIES_ALIVE) return;
+    if (this.getAliveCount() >= MAX_ENEMIES_ALIVE) return;
 
-    // Intra-wave density ramp: lerp minAlive and spawnInterval over wave duration
-    // Survivor.io starts gentle and builds pressure within each wave
-    const duration = config.duration || 75000;
-    const t = Math.min(this.waveElapsed / duration, 1); // 0→1 over wave
-    const minStart = config.minAliveStart ?? config.minAlive;
-    const currentMinAlive = Math.round(minStart + (config.minAlive - minStart) * t);
-    const currentInterval = config.spawnInterval * (1.5 - 0.5 * t); // 1.5× at start → 1.0× at end
-
-    // During crescendo, ignore minAlive floor — spawn aggressively on interval
-    if (this._inCrescendo) {
-      if (this.spawnElapsed >= this._currentSpawnInterval) {
-        this.spawnElapsed = 0;
-        this.spawnEnemy(config, time);
-      }
-      return;
-    }
-
-    // Enforce minimum alive — spawn immediately if below current ramp target
-    if (aliveCount < currentMinAlive) {
-      this.spawnEnemy(config, time);
-      this.spawnElapsed = 0;
-      return;
-    }
-
-    // Regular spawn interval (ramped) — surge multipliers divide interval
-    // Multiple systems can boost spawns: totem activation, distress events, blackbox carry
-    // Cap combined multiplier at 4x to prevent spawn death spirals
+    // Spawn rate: totem/blackbox multipliers divide interval for surge effects
     const totemMult = this._totemSpawnMultiplier || 1.0;
     const bbMult = 1.0 + (this.scene.blackboxSpawnBonus || 0);
     const combinedMult = Math.min(totemMult * bbMult, 4.0);
-    if (this.spawnElapsed >= currentInterval / combinedMult) {
+    const effectiveInterval = this._currentSpawnInterval / combinedMult;
+
+    if (this.spawnElapsed >= effectiveInterval) {
       this.spawnElapsed = 0;
-      this.spawnEnemy(config, time);
+      this._spawnNextFromPool(config, time);
+    }
+  }
+
+  /**
+   * Pop the next enemy type from the shuffled pool and spawn it.
+   * Decrements _spawnsRemaining so the kill-count check can track progress.
+   */
+  _spawnNextFromPool(config, time) {
+    if (this._spawnPool.length === 0) return;
+    const enemyTypeName = this._spawnPool.pop();
+    this._spawnsRemaining = this._spawnPool.length;
+    this._spawnEnemyOfType(enemyTypeName, config, time);
+  }
+
+  /**
+   * Kill-count completion check — wave ends when pool is exhausted AND all
+   * spawned enemies have been killed (getAliveCount() === 0).
+   */
+  _checkKillCountCompletion() {
+    if (this._spawnsRemaining === 0 && this._spawnPool.length === 0 && this.getAliveCount() === 0) {
+      this._enterClear();
     }
   }
 
@@ -825,14 +803,25 @@ export class WaveManager {
     return null;
   }
 
-  spawnEnemy(config, time) {
-    // Phase 36: beacon zone spawn reduction — probabilistic skip
-    // While player is in a beacon zone, 30% of spawn attempts are cancelled
+  /**
+   * Pool-based spawn entry point — pops from shuffled enemy pool.
+   * Applies beacon reduction before spawning.
+   */
+  _spawnEnemyOfType(enemyTypeName, config, time) {
+    // Beacon zone spawn reduction — probabilistic skip
     if (this.scene.beaconSpawnReduction > 0 && this.scene.random() < this.scene.beaconSpawnReduction) {
+      // Skipped spawn: still consume the pool slot (enemy is "lost" to beacon suppression)
       return;
     }
+    this.spawnEnemy(config, time, enemyTypeName);
+  }
 
-    const enemyTypeName = this.pickEnemyType(config.enemies);
+  spawnEnemy(config, time, enemyTypeName) {
+    if (!enemyTypeName) {
+      // Legacy fallback for external callers (e.g. swarm burst, totem)
+      enemyTypeName = this._pickRandomEnemyType(config.enemies);
+    }
+
     const typeDef = ENEMY_TYPES[enemyTypeName];
     if (!typeDef) return;
 
@@ -862,6 +851,9 @@ export class WaveManager {
     if (isElite) {
       hpValue = Math.round(hpValue * 2.5);
       speed = Math.round(speed * 1.3);
+      // Cap elite speed — player must ALWAYS be able to outrun (90% of player speed max)
+      const playerMaxSpeed = this.scene.playerSpeed || 240;
+      speed = Math.min(speed, Math.round(playerMaxSpeed * 0.9));
       scale *= 1.4;
       enemy.setTint(0xffd700); // golden
       enemy.setData('isElite', true);
@@ -975,14 +967,26 @@ export class WaveManager {
     }
   }
 
-  pickEnemyType(enemies) {
-    const totalWeight = enemies.reduce((sum, e) => sum + e.weight, 0);
+  /**
+   * Random enemy type picker — used by swarm burst, totem surges, and other
+   * external callers that need a random type from the wave's enemy list.
+   * Supports both {type, count} (new) and {type, weight} (legacy) formats.
+   */
+  _pickRandomEnemyType(enemies) {
+    if (!enemies || enemies.length === 0) return 'grunt';
+    // Use count as weight if weight is absent
+    const totalWeight = enemies.reduce((sum, e) => sum + (e.weight ?? e.count ?? 1), 0);
     let roll = this.random() * totalWeight;
     for (const e of enemies) {
-      roll -= e.weight;
+      roll -= (e.weight ?? e.count ?? 1);
       if (roll <= 0) return e.type;
     }
     return enemies[enemies.length - 1].type;
+  }
+
+  /** @deprecated Use _pickRandomEnemyType — kept for backward compatibility */
+  pickEnemyType(enemies) {
+    return this._pickRandomEnemyType(enemies);
   }
 
   getEdgeSpawnPosition() {
