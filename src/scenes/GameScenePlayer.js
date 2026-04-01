@@ -76,9 +76,9 @@ export function createPlayer(scene) {
   // Aim direction indicator (green chevron)
   scene._aimGfx = scene.add.graphics().setDepth(11);
 
-  // Motion trail: spawn afterimage every 60ms when the player is moving
+  // Motion trail: spawn afterimage every 30ms for smooth ghosting effect
   scene._trailTimer = scene.time.addEvent({
-    delay: 60,
+    delay: 30,
     loop: true,
     callback: () => {
       if (!scene.player?.active || scene.isGameOver) return;
@@ -98,13 +98,13 @@ export function createPlayer(scene) {
         .setScale(scene.player.scale)
         .setRotation(scene.player.rotation)
         .setDepth(scene.player.depth - 1)
-        .setAlpha(0.5)
+        .setAlpha(0.35)
         .setTint(0x44aaff)
         .setBlendMode(Phaser.BlendModes.ADD);
       scene.tweens.add({
         targets: trail,
         alpha: 0,
-        duration: 200,
+        duration: 350,
         onComplete: () => { if (trail?.scene) trail.destroy(); },
       });
     },
@@ -154,8 +154,11 @@ export function updateExhaust(scene, delta) {
         scene.player.x - (dx / speed) * exhOffset,
         scene.player.y - (dy / speed) * exhOffset,
       );
-      scene._thrustEmitter.setFrequency(20);
-      scene._thrustEmitter.setQuantity(2);
+      // Only set frequency if NOT boosting (boost logic in handleInput overrides this)
+      if (!scene.spaceKey?.isDown || (scene.playerBoostHeat || 0) >= 100) {
+        scene._thrustEmitter.setFrequency(20);
+        scene._thrustEmitter.setQuantity(2);
+      }
     } else {
       // Idle: minimal particles, default behind ship (uses rotation-based offset)
       scene._thrustEmitter.setPosition(
@@ -163,8 +166,10 @@ export function updateExhaust(scene, delta) {
         scene.player.y + Math.cos(rot) * exhOffset,
       );
       scene._thrustEmitter.setAngle({ min: 80, max: 100 });
-      scene._thrustEmitter.setFrequency(100);
-      scene._thrustEmitter.setQuantity(1);
+      if (!scene.spaceKey?.isDown || (scene.playerBoostHeat || 0) >= 100) {
+        scene._thrustEmitter.setFrequency(100);
+        scene._thrustEmitter.setQuantity(1);
+      }
     }
   }
 }
@@ -222,6 +227,20 @@ export function updateAimIndicator(scene) {
   gfx.strokePath();
 }
 
+// ── Bar width scales with max stat — grows from BASE_BAR_W to MAX_BAR_W ──
+// Base values match PlayerStats DEFAULTS; cap matches PlayerStats CAPS.
+const BASE_BAR_W  = 80;
+const MAX_BAR_W   = 160;
+const BASE_HP     = 100;
+const BASE_SHIELD = 50;
+const STAT_CAP    = 500;
+
+function dynamicBarW(currentMax, baseMax) {
+  if (currentMax <= baseMax) return BASE_BAR_W;
+  const t = Math.min((currentMax - baseMax) / (STAT_CAP - baseMax), 1);
+  return Math.round(BASE_BAR_W + (MAX_BAR_W - BASE_BAR_W) * t);
+}
+
 export function updatePlayerBars(scene) {
   if (!scene._playerBarGfx || !scene.player?.active) return;
   const gfx = scene._playerBarGfx;
@@ -229,78 +248,74 @@ export function updatePlayerBars(scene) {
 
   const px = scene.player.x;
   const py = scene.player.y + 55 * (scene.player.scale / 0.1);
-  const barW = 80;
-  const barH = 6;
+  const barH  = 6;
   const radius = 3;
-  const gap = 3;
-  const x = px - barW / 2;
+  const gap   = 3;
 
   // Shield bar (blue) — only draw if player has shield
   const shieldMax = scene.playerShield || 0;
   if (shieldMax > 0) {
     const shieldCur = Math.max(0, Math.min(scene.playerShieldCurrent || 0, shieldMax));
-    const sRatio = shieldCur / shieldMax;
+    const sRatio  = shieldCur / shieldMax;
+    const sBarW   = dynamicBarW(shieldMax, BASE_SHIELD);
+    const sx      = px - sBarW / 2;
 
-    // Background
     gfx.fillStyle(0x000000, 0.6);
-    gfx.fillRoundedRect(x - 1, py - 1, barW + 2, barH + 2, radius);
-    // Fill
+    gfx.fillRoundedRect(sx - 1, py - 1, sBarW + 2, barH + 2, radius);
     gfx.fillStyle(0x4499ff, 0.9);
-    if (sRatio > 0.02) gfx.fillRoundedRect(x, py, barW * sRatio, barH, radius);
+    if (sRatio > 0.02) gfx.fillRoundedRect(sx, py, sBarW * sRatio, barH, radius);
   }
 
   // HP bar (green→yellow→red)
-  const hpMax = scene.playerMaxHP || 100;
-  const hpCur = Math.max(0, Math.min(scene.hp || 0, hpMax));
+  const hpMax  = scene.playerMaxHP || 100;
+  const hpCur  = Math.max(0, Math.min(scene.hp || 0, hpMax));
   const hRatio = hpMax > 0 ? hpCur / hpMax : 0;
-
-  const hpY = py + (shieldMax > 0 ? barH + gap : 0);
+  const hBarW  = dynamicBarW(hpMax, BASE_HP);
+  const hx     = px - hBarW / 2;
+  const hpY    = py + (shieldMax > 0 ? barH + gap : 0);
 
   // Background
   gfx.fillStyle(0x000000, 0.6);
-  gfx.fillRoundedRect(x - 1, hpY - 1, barW + 2, barH + 2, radius);
+  gfx.fillRoundedRect(hx - 1, hpY - 1, hBarW + 2, barH + 2, radius);
 
   // ── Ghost bar (UIPOL-03): red trail showing previous HP, fades over 500ms ──
-  // Initialize ghost tracking on first call
   if (scene._prevHpRatio === undefined) {
-    scene._prevHpRatio = hRatio;
+    scene._prevHpRatio  = hRatio;
     scene._ghostHpRatio = hRatio;
     scene._ghostFadeStart = 0;
   }
-  // Detect damage: current ratio dropped below previous frame's ratio
   if (hRatio < scene._prevHpRatio) {
-    scene._ghostHpRatio = scene._prevHpRatio;
+    scene._ghostHpRatio   = scene._prevHpRatio;
     scene._ghostFadeStart = scene.time.now;
   }
   scene._prevHpRatio = hRatio;
-  // Draw ghost bar BEFORE current HP fill so it appears behind
   if (scene._ghostFadeStart > 0 && scene._ghostHpRatio > hRatio) {
-    const elapsed = scene.time.now - scene._ghostFadeStart;
-    const fadeT = Math.min(elapsed / 500, 1);
+    const elapsed    = scene.time.now - scene._ghostFadeStart;
+    const fadeT      = Math.min(elapsed / 500, 1);
     const ghostAlpha = 0.7 * (1 - fadeT);
     gfx.fillStyle(0xff2222, ghostAlpha);
     if (scene._ghostHpRatio > 0.02) {
-      gfx.fillRoundedRect(x, hpY, barW * scene._ghostHpRatio, barH, radius);
+      gfx.fillRoundedRect(hx, hpY, hBarW * scene._ghostHpRatio, barH, radius);
     }
     if (fadeT >= 1) {
       scene._ghostFadeStart = 0;
-      scene._ghostHpRatio = hRatio;
+      scene._ghostHpRatio   = hRatio;
     }
   }
 
   // Fill — color based on ratio
   let hpColor;
-  if (hRatio > 0.5) hpColor = 0x44cc44;
-  else if (hRatio > 0.2) hpColor = 0xcccc44;
-  else hpColor = 0xff4444;
+  if (hRatio > 0.5)       hpColor = 0x44cc44;
+  else if (hRatio > 0.2)  hpColor = 0xcccc44;
+  else                    hpColor = 0xff4444;
   gfx.fillStyle(hpColor, 0.9);
-  if (hRatio > 0.02) gfx.fillRoundedRect(x, hpY, barW * hRatio, barH, radius);
+  if (hRatio > 0.02) gfx.fillRoundedRect(hx, hpY, hBarW * hRatio, barH, radius);
 
   // ── Low-HP pulse (UIPOL-03): red pulsing overlay below 25% HP ──
   if (hRatio < 0.25 && hRatio > 0) {
     const pulse = 0.5 + 0.5 * Math.sin(scene.time.now * 0.008);
     gfx.fillStyle(0xff0000, pulse * 0.4);
-    gfx.fillRoundedRect(x, hpY, barW * hRatio, barH, radius);
+    gfx.fillRoundedRect(hx, hpY, hBarW * hRatio, barH, radius);
   }
 }
 
@@ -403,61 +418,184 @@ export function handleInput(scene, delta) {
     }
   }
 
-  // Desktop keyboard input (WASD / arrows) — always available
-  let kbX = 0,
-    kbY = 0;
+  // --- Drift & Boost State ---
+  const isBoosting = scene.spaceKey.isDown && (scene.playerBoostHeat || 0) < 100 && !scene.playerOverheated;
+  const isDrifting = scene.shiftKey.isDown;
+
+  // --- Barrel Roll (Contextual) ---
+  if (isBoosting && Phaser.Input.Keyboard.JustDown(scene.shiftKey) && !scene._isRolling) {
+    scene._isRolling = true;
+    scene.isInvulnerable = true;
+    scene.audio?.playBarrelRoll?.();
+    // Roll Animation: 360 degree spin
+    scene.tweens.add({
+      targets: scene.player,
+      rotation: scene.player.rotation + Math.PI * 2,
+      duration: 500,
+      ease: 'Cubic.easeInOut',
+      onComplete: () => {
+        scene._isRolling = false;
+        scene.isInvulnerable = false;
+      }
+    });
+    // Ghost trail during roll
+    for (let i = 0; i < 5; i++) {
+      scene.time.delayedCall(i * 80, () => {
+        if (!scene.player?.active) return;
+        const ghost = scene.add.image(scene.player.x, scene.player.y, scene.player.texture.key)
+          .setScale(scene.player.scale).setRotation(scene.player.rotation).setAlpha(0.4).setDepth(9).setTint(0xffffff);
+        scene.tweens.add({ targets: ghost, alpha: 0, duration: 300, onComplete: () => ghost.destroy() });
+      });
+    }
+  }
+  
+  // Boost Heat Management
+  if (isBoosting) {
+    scene.playerBoostHeat = (scene.playerBoostHeat || 0) + 0.8;
+    if (scene.playerBoostHeat >= 100) {
+      scene.playerOverheated = true;
+      scene.cameraFX?.shake(200, 0.005);
+      scene.audio?.playOverheat?.();
+    }
+  } else {
+    scene.playerBoostHeat = Math.max(0, (scene.playerBoostHeat || 0) - 0.4);
+    if (scene.playerOverheated && scene.playerBoostHeat === 0) {
+      scene.playerOverheated = false;
+    }
+  }
+
+  // Speed Multipliers
+  let speedMult = 1.0;
+  if (isBoosting) speedMult *= 1.8;
+  if (isDrifting) speedMult *= 0.8; // Natural drag during drift
+  
+  const baseSpeed = (scene.playerSpeed || 300) * bbPenalty;
+  const moveSpeed = baseSpeed * speedMult * delta / 1000;
+
+  // --- Movement Vector Calculation ---
+  let kbX = 0, kbY = 0;
   if (scene.cursors.left.isDown || scene.wasd.left.isDown) kbX = -1;
   if (scene.cursors.right.isDown || scene.wasd.right.isDown) kbX = 1;
   if (scene.cursors.up.isDown || scene.wasd.up.isDown) kbY = -1;
   if (scene.cursors.down.isDown || scene.wasd.down.isDown) kbY = 1;
-  if (kbX || kbY) {
-    const len = Math.sqrt(kbX * kbX + kbY * kbY);
-    scene.player.x += (kbX / len) * speed;
-    scene.player.y += (kbY / len) * speed;
+
+  if (isDrifting) {
+    // DRIFT MODE: Momentum-based movement
+    if (!scene._driftVelocity) {
+      // Capture entry velocity
+      const lastVX = scene._lastMoveX || 0;
+      const lastVY = scene._lastMoveY || 0;
+      scene._driftVelocity = { x: lastVX * baseSpeed, y: lastVY * baseSpeed };
+    }
+
+    // Natural drag decay (2% per frame)
+    scene._driftVelocity.x *= 0.985;
+    scene._driftVelocity.y *= 0.985;
+
+    // "Counter-steer" force (allows curving the drift)
+    if (kbX || kbY) {
+      const steerPower = 15.0;
+      scene._driftVelocity.x += kbX * steerPower;
+      scene._driftVelocity.y += kbY * steerPower;
+    }
+
+    scene.player.x += scene._driftVelocity.x * delta / 1000;
+    scene.player.y += scene._driftVelocity.y * delta / 1000;
+  } else {
+    // NORMAL MODE: Snappy movement
+    if (scene._driftVelocity) {
+      window.debugLog?.log('MOVEMENT', 'DRIFT_SNAP_BACK', { duration: scene.time.now - (scene._driftStartTime || 0) });
+      // Snap-Burst: Releasing drift kicks you in current facing direction
+      const snapAngle = scene.player.rotation - Math.PI / 2;
+      scene.player.x += Math.cos(snapAngle) * 40;
+      scene.player.y += Math.sin(snapAngle) * 40;
+      scene.cameraFX?.shake(100, 0.003);
+      scene._driftVelocity = null;
+    }
+
+    if (kbX || kbY) {
+      const len = Math.sqrt(kbX * kbX + kbY * kbY);
+      scene.player.x += (kbX / len) * moveSpeed;
+      scene.player.y += (kbY / len) * moveSpeed;
+      scene._lastMoveX = kbX / len;
+      scene._lastMoveY = kbY / len;
+    }
   }
 
-  // Clamp to world bounds, not viewport — Phase 15 (Pitfall 4 fix)
+  // --- Visual & Gameplay Effects ---
+  const px = scene.player.x;
+  const py = scene.player.y;
+
+  if (isBoosting) {
+    // Plasma Wake: minor damage to small enemies you fly past
+    const wakeRadius = 60 * (scene.player.scale / 0.1);
+    const enemies = scene.weaponManager?.getEnemiesInRadius(px, py, wakeRadius) || [];
+    enemies.forEach(e => {
+      if (e.active && !e.getData('isElite') && !e.getData('isBoss')) {
+        let hp = (e.getData('hp') || 0) - 0.5; // continuous small tick damage
+        e.setData('hp', hp);
+        if (hp <= 0) killEnemy(scene, e);
+        else e.setTint(0x44ffff);
+      }
+    });
+
+    // Particle intensity
+    if (scene._thrustEmitter?.scene) {
+      scene._thrustEmitter.particleTint = [0xffffff, 0x44ffff];
+      scene._thrustEmitter.setFrequency(10);
+    }
+  } else {
+    // Restore normal thrust visuals when not boosting
+    if (scene._thrustEmitter?.scene) {
+      scene._thrustEmitter.particleTint = [0x4488ff, 0x88ccff, 0xffffff];
+      scene._thrustEmitter.setFrequency(100);
+    }
+  }
+
+  // --- Draw Heat Meter ---
+  if ((scene.playerBoostHeat || 0) > 0) {
+    const gfx = scene._playerBarGfx;
+    const boostMax = scene.playerBoostMax || 100;
+
+    // Vertical bar on the right side of the player
+    const barH = scene.player.displayHeight * 0.8; // 80% of player height
+    const barW = 8;
+    const bx = px + scene.player.displayWidth / 2 + 15; // Position to the right
+    const by = py - barH / 2;
+    
+    // Background
+    gfx.fillStyle(0x000000, 0.6);
+    gfx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+    
+    // Fill
+    const heatColor = scene.playerOverheated ? 0xff4400 : 0x00ffff;
+    gfx.fillStyle(heatColor, 0.8);
+    const heatRatio = (scene.playerBoostHeat || 0) / boostMax;
+    const fillHeight = barH * (1 - heatRatio);
+    gfx.fillRect(bx, by + (barH - fillHeight), barW, fillHeight);
+  }
+
+  // Clamp to world bounds
   scene.player.x = clamp(scene.player.x, 40, WORLD.WIDTH - 40);
   scene.player.y = clamp(scene.player.y, 40, WORLD.HEIGHT - 40);
 
-  // Phase 13-03: update facingAngle for directional weapons (W10-W15, etc.)
-  // Priority: keyboard > joystick > tap-to-move > keep last-known
-  let moveX = 0, moveY = 0;
-  if (kbX !== 0 || kbY !== 0) {
-    moveX = kbX;
-    moveY = kbY;
-  } else if (joystickActive) {
-    moveX = joystickMoveX;
-    moveY = joystickMoveY;
-  } else if (scene.touchTarget) {
-    const tdx = scene.touchTarget.x - scene.player.x;
-    const tdy = scene.touchTarget.y - 60 - scene.player.y;
-    const tdist = Math.sqrt(tdx * tdx + tdy * tdy);
-    if (tdist > 5) { moveX = tdx / tdist; moveY = tdy / tdist; }
-  }
-  if (Math.abs(moveX) > 0.01 || Math.abs(moveY) > 0.01) {
-    scene.facingAngle = Math.atan2(moveY, moveX);
-  }
-  // When stationary: keep last facingAngle (initialised to -PI/2 = facing up)
+  // --- Rotation Logic ---
+  let moveX = kbX, moveY = kbY;
+  if (joystickActive) { moveX = joystickMoveX; moveY = joystickMoveY; }
 
-  // --- Ship rotation to face movement direction ---
-  // Don't rotate during countdown fly-in — ship should face up until player has control
-  if (!scene.gameStarted) return;
-
-  const ROTATION_SPEED = 8; // radians/sec interpolation — snappy but not instant
+  // Rotation Speed: Slower during drift to feel "heavy"
+  const ROTATION_SPEED = isDrifting ? 4 : 10; 
 
   if (Math.abs(moveX) > 0.01 || Math.abs(moveY) > 0.01) {
-    // Target angle: atan2 gives angle from right axis; ship sprite faces UP so offset by +PI/2
     const targetAngle = Math.atan2(moveY, moveX) + Math.PI / 2;
     const currentAngle = scene.player.rotation;
-
-    // Shortest angular distance (handles wrapping around ±PI)
     let angleDiff = targetAngle - currentAngle;
     while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
     while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
 
     const rotDelta = angleDiff * Math.min(1, ROTATION_SPEED * delta / 1000);
     scene.player.setRotation(currentAngle + rotDelta);
+    scene.facingAngle = Math.atan2(moveY, moveX);
   }
 }
 
