@@ -50,27 +50,8 @@ export class W01_PulseRing extends WeaponSubsystem {
         const startX = player.x;
         const startY = player.y;
         const maxDist = 400;
-        bullet.update = function() {
-          const dist = Math.hypot(this.x - startX, this.y - startY);
-          if (dist > maxDist) {
-            this.setActive(false).setVisible(false);
-            if (this.body) this.body.enable = false;
-          } else if (dist > maxDist * 0.7) {
-            // Fade out as it reaches range limit
-            this.setAlpha(1 - (dist - maxDist * 0.7) / (maxDist * 0.3));
-          }
-        };
-      }
 
-      // L4: tag bullet for splash damage on hit
-      if (bullet && this.level >= 4) {
-        bullet.setData('splash', true);
-        bullet.setData('splashRadius', 60);
-        bullet.setData('splashDamage', Math.round(dmg * 0.5));
-      }
-
-      // Animate through 36-frame spritesheet (6x6 grid, ~73ms/frame for 2.6s loop)
-      if (bullet) {
+        // Bullet will self-destruct after animation completes
         bullet.setTint(this.level >= 4 ? 0xffdd22 : 0xffaa44);
         let mf = 0;
         const mTimer = this.scene.time.addEvent({
@@ -79,8 +60,20 @@ export class W01_PulseRing extends WeaponSubsystem {
             if (!bullet.active) { mTimer.remove(); return; }
             mf = (mf + 1) % 36;
             bullet.setFrame(mf);
+            if (mf === 35) { // Last frame of animation
+              mTimer.remove();
+              bullet.setActive(false).setVisible(false); // Deactivate after animation
+              if (bullet.body) bullet.body.enable = false;
+            }
           },
         });
+      }
+
+      // L4: tag bullet for splash damage on hit
+      if (bullet && this.level >= 4) {
+        bullet.setData('splash', true);
+        bullet.setData('splashRadius', 60);
+        bullet.setData('splashDamage', Math.round(dmg * 0.5));
       }
     }
 

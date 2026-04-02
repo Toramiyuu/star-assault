@@ -50,7 +50,12 @@ export function createPlayer(scene) {
   scene.player.body.setMaxVelocity(400);
   scene.exhaustFrame = 0;
   scene.exhaustTimer = 0;
-  scene.exhaust = scene.add.image(WORLD.CENTER_X, WORLD.CENTER_Y + 245, 'cp_player_exh_0');
+  const initialExhOffset = 60 * (playerScale / 0.1); // Calculate initial offset
+  scene.exhaust = scene.add.image(
+    WORLD.CENTER_X - Math.sin(scene.player.rotation) * initialExhOffset,
+    WORLD.CENTER_Y + Math.cos(scene.player.rotation) * initialExhOffset,
+    'cp_player_exh_0'
+  );
   scene.exhaust.setScale(playerScale * 0.8).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
 
   // PART-03: Thrust trail — continuous blue-to-white particles behind ship.
