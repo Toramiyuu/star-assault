@@ -1,7 +1,6 @@
 import { GAME } from '../config/constants.js';
 import {
   SHIP_LEVELS,
-  SHIP_TRANSITIONS,
   EVOLUTION_TRIGGERS,
   EVOLUTION_MESSAGES,
 } from '../config/shipEvolution.js';
@@ -378,9 +377,6 @@ export class ShipEvolutionManager {
     const fromConfig = SHIP_LEVELS[this.currentLevel - 1];
     const toConfig = SHIP_LEVELS[targetLevel - 1];
     const msg = EVOLUTION_MESSAGES[targetLevel];
-    const transition = SHIP_TRANSITIONS.find(
-      t => t.from === this.currentLevel && t.to === targetLevel
-    );
 
     // Build DOM overlay
     const overlay = document.createElement('div');
@@ -442,9 +438,8 @@ export class ShipEvolutionManager {
     btn.addEventListener('click', () => {
       btn.disabled = true;
       btn.classList.add('evo-btn-pressed');
-      this._playTransition(transition, fromConfig, toConfig, targetLevel);
-    }, { once: true });
-  }
+      this._playTransition(fromConfig, toConfig, targetLevel);
+    }, { once: true });  }
 
   _renderSlotDots(fromSlots, toSlots) {
     let html = '<div class="evo-slot-row">';
@@ -558,65 +553,12 @@ export class ShipEvolutionManager {
     }
   }
 
-  _playTransition(transition, fromConfig, toConfig, targetLevel) {
+  _playTransition(fromConfig, toConfig, targetLevel) {
     // Play the 5s whirring transform sound for the full animation duration
     this.scene.audio?.playShipTransform?.();
 
-    const canvas = document.getElementById('evo-ship-canvas');
-    if (!canvas || !transition) {
-      this._completeEvolution(targetLevel);
-      return;
-    }
-
-    const ctx = canvas.getContext('2d');
-    const sheetTex = this.scene.textures.get(transition.sheetKey);
-    if (!sheetTex || sheetTex.key === '__MISSING') {
-      this._completeEvolution(targetLevel);
-      return;
-    }
-
-    const source = sheetTex.getSourceImage();
-    const { cols, rows, frameW, frameH } = transition;
-    const totalFrames = cols * rows;
-
-    const fitW = (canvas.width * 0.85) / frameW;
-    const fitH = (canvas.height * 0.85) / frameH;
-    const fixedScale = Math.min(fitW, fitH);
-
-    let frame = 0;
-    const frameDelay = 5000 / totalFrames;
-    let lastFrameTime = 0;
-
-    const tick = (now) => {
-      if (!lastFrameTime) lastFrameTime = now;
-      if (now - lastFrameTime < frameDelay) {
-        requestAnimationFrame(tick);
-        return;
-      }
-      lastFrameTime = now;
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      const col = frame % cols;
-      const row = Math.floor(frame / cols);
-      const sx = col * frameW;
-      const sy = row * frameH;
-
-      const displayW = frameW * fixedScale;
-      const displayH = frameH * fixedScale;
-      const dx = (canvas.width - displayW) / 2;
-      const dy = (canvas.height - displayH) / 2;
-
-      ctx.drawImage(source, sx, sy, frameW, frameH, dx, dy, displayW, displayH);
-
-      frame++;
-      if (frame >= totalFrames) {
-        setTimeout(() => this._completeEvolution(targetLevel), 500);
-      } else {
-        requestAnimationFrame(tick);
-      }
-    };
-    requestAnimationFrame(tick);
+    // Directly complete evolution, as there is no transition animation
+    setTimeout(() => this._completeEvolution(targetLevel), 500);
   }
 
   _completeEvolution(targetLevel) {
