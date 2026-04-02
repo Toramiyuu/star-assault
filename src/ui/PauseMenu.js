@@ -1,10 +1,11 @@
 import { GAME } from '../config/constants.js';
-import { WEAPON_CONFIGS } from '../config/weapons.js';
+import { WEAPON_CONFIGS, WEAPON_STATS } from '../config/weapons.js';
+import { UPGRADES } from '../config/upgrades.js';
 
 const PAUSE_DEPTH   = 500; // above all game objects but below floating text
 const OVERLAY_ALPHA = 0.82;
-const PANEL_W       = 740;
-const PANEL_H       = 900;
+const PANEL_W       = 600;
+const PANEL_H       = 800;
 const SLIDER_W      = 400;
 const SLIDER_H      = 12;
 const KNOB_R        = 18;
@@ -62,10 +63,6 @@ export class PauseMenu {
 
   // ─── Static utility ────────────────────────────────────────────────────────
 
-  /**
-   * Load saved volume preferences from localStorage into audioManager.
-   * AudioManager.init() already does this, but calling again is safe (idempotent).
-   */
   static loadFromLocalStorage(audioManager) {
     const parse = (key, def) => {
       const v = parseFloat(localStorage.getItem(key));
@@ -73,7 +70,6 @@ export class PauseMenu {
     };
     audioManager._sfxVolume   = parse('sa_sfx_vol',   1.0);
     audioManager._musicVolume = parse('sa_music_vol', 1.0);
-    audioManager._voiceVolume = parse('sa_voice_vol', 1.0);
   }
 
   // ─── Private: UI construction ──────────────────────────────────────────────
@@ -83,7 +79,9 @@ export class PauseMenu {
     const cx      = GAME.WIDTH  / 2;
     const cy      = GAME.HEIGHT / 2;
     const panelX  = (GAME.WIDTH  - PANEL_W) / 2;
-    const panelY  = (GAME.HEIGHT - PANEL_H) / 2;
+
+    // Clamp panel to screen — if panel is taller than screen, pin to top
+    const panelY  = Math.max(20, (GAME.HEIGHT - PANEL_H) / 2);
 
     // Fullscreen dark overlay — setInteractive() blocks clicks reaching game objects
     const overlay = scene.add.rectangle(cx, cy, GAME.WIDTH, GAME.HEIGHT, 0x000000, OVERLAY_ALPHA)
@@ -103,9 +101,9 @@ export class PauseMenu {
     this._objects.push(panel);
 
     // "PAUSED" title
-    const title = scene.add.text(cx, panelY + 56, 'PAUSED', {
+    const title = scene.add.text(cx, panelY + 46, 'PAUSED', {
       fontFamily: 'Arial',
-      fontSize:   '72px',
+      fontSize:   '64px',
       color:      '#ffffff',
       fontStyle:  'bold',
     }).setOrigin(0.5, 0.5)
@@ -113,20 +111,25 @@ export class PauseMenu {
       .setScrollFactor(0);
     this._objects.push(title);
 
-    // Three sliders — stacked vertically inside the panel
-    const sliderStartY = panelY + 170;
-    const sliderSpacing = 110;
+    // Two sliders — SFX and Music (voice removed)
+    const sliderStartY = panelY + 130;
+    const sliderSpacing = 90;
 
-    this._buildSlider('SFX',   'sfx',   sliderStartY + 0 * sliderSpacing);
-    this._buildSlider('MUSIC', 'music', sliderStartY + 1 * sliderSpacing);
-    this._buildSlider('VOICE', 'voice', sliderStartY + 2 * sliderSpacing);
+    this._buildSlider('SFX',   'sfx',   sliderStartY);
+    this._buildSlider('MUSIC', 'music', sliderStartY + sliderSpacing);
 
-    // Loadout panel — below volume sliders
-    const loadoutStartY = panelY + 170 + 3 * 110 + 30; // after 3 sliders + 30px gap
-    this._buildLoadout(loadoutStartY);
+    // Stats panel — below sliders
+    const statsStartY = sliderStartY + 2 * sliderSpacing + 20;
+    const weaponsStartY = this._buildStatsPanel(statsStartY);
 
-    // Resume button
-    const btnY   = panelY + PANEL_H - 52;
+    // Weapons section
+    const pickupsStartY = this._buildWeaponsPanel(weaponsStartY);
+
+    // Pickups section
+    this._buildPickupsPanel(pickupsStartY);
+
+    // Resume button — anchored to bottom of panel
+    const btnY   = panelY + PANEL_H - 46;
     const btnText = this._scene.add.text(cx, btnY, '[ RESUME ]', {
       fontFamily: 'Arial',
       fontSize:   '42px',
@@ -139,7 +142,7 @@ export class PauseMenu {
 
     btnText.on('pointerover',  () => btnText.setColor('#88ffaa'));
     btnText.on('pointerout',   () => btnText.setColor('#44ff88'));
-    btnText.on('pointerdown',  () => this.hide());
+    btnText.on('pointerdown',  () => { this._audio?.playUIClick?.(); this.hide(); });
     this._objects.push(btnText);
 
     // Global pointer listeners for slider dragging
@@ -161,94 +164,209 @@ export class PauseMenu {
     scene.input.on('pointerup',   this._onPointerUp);
   }
 
-  _buildLoadout(topY) {
+  // ─── Stats Panel ──────────────────────────────────────────────────────────
+
+  _buildStatsPanel(topY) {
     const scene = this._scene;
     const cx    = GAME.WIDTH / 2;
     const depth = PAUSE_DEPTH + 2;
+    const leftX = cx - PANEL_W / 2 + 28;
 
-    const loadout = scene.upgradeManager?.getLoadout?.() ?? {};
-    // Phase 13: weapons = { W01: level, W06: level, ... }, passives = { PS01: level, ... }
-    const weaponEntries  = Object.entries(loadout.weapons  || {});
-    const passiveEntries = Object.entries(loadout.passives || {});
-
-    // Section divider + title
+    // Divider
     const divGfx = scene.add.graphics().setDepth(depth).setScrollFactor(0);
     divGfx.lineStyle(1, 0x4466aa, 0.5);
-    divGfx.lineBetween(cx - PANEL_W / 2 + 20, topY, cx + PANEL_W / 2 - 20, topY);
+    divGfx.lineBetween(leftX, topY, cx + PANEL_W / 2 - 28, topY);
     this._objects.push(divGfx);
 
     this._objects.push(
-      scene.add.text(cx, topY + 18, 'LOADOUT', {
-        fontFamily: 'Arial', fontSize: '24px', color: '#aaaacc', fontStyle: 'bold',
+      scene.add.text(cx, topY + 14, 'PLAYER STATS', {
+        fontFamily: 'Arial', fontSize: '22px', color: '#aaaacc', fontStyle: 'bold',
       }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0)
     );
 
-    const ROW_H     = 54;
-    const MAX_LEVEL = 5;
-    const PIP_R     = 6;
-    const PIP_GAP   = 16;
-    const pipsW     = MAX_LEVEL * PIP_GAP - (PIP_GAP - PIP_R * 2);
-    let   rowY      = topY + 60;
+    let y = topY + 48;
+    const stats = scene.playerStats;
+    const ROW_H = 30;
 
-    // ── Weapon slots (up to 5) ────────────────────────────────────────────────
+    const statLines = [
+      this._statLine('HP', Math.round(scene.hp || 0), Math.round(scene.playerMaxHP || 100),
+        stats?.getDefault('playerMaxHP') || 100, 'playerMaxHP'),
+      this._statLine('Shield', Math.round(scene.playerShieldCurrent || 0), Math.round(scene.playerShield || 0),
+        stats?.getDefault('playerShield') || 50, 'playerShield'),
+      this._statSimple('Damage', Math.round(scene.playerDamage || 10),
+        stats?.getDefault('playerDamage') || 10),
+      this._statSimple('Speed', Math.round(scene.playerSpeed || 450),
+        stats?.getDefault('playerSpeed') || 450),
+      this._statPercent('Crit', scene.playerCrit || 0.05,
+        stats?.getDefault('playerCrit') || 0.05),
+      this._statSimple('HP Regen', Math.round(scene.playerHPRegen || 10),
+        stats?.getDefault('playerHPRegen') || 10, '/min'),
+    ];
+
+    statLines.forEach(({ label, display }) => {
+      // Label
+      this._objects.push(
+        scene.add.text(leftX, y, label, {
+          fontFamily: 'Arial', fontSize: '20px', color: '#8899aa',
+        }).setOrigin(0, 0).setDepth(depth).setScrollFactor(0)
+      );
+      // Value
+      this._objects.push(
+        scene.add.text(cx + PANEL_W / 2 - 28, y, display, {
+          fontFamily: 'Arial', fontSize: '20px', color: '#ffffff',
+        }).setOrigin(1, 0).setDepth(depth).setScrollFactor(0)
+      );
+      y += ROW_H;
+    });
+
+    return y + 8;
+  }
+
+  _statLine(label, current, max, base, statKey) {
+    const bonus = max - base;
+    let display = `${current}/${max}`;
+    if (bonus > 0) display += `  (base ${base}, +${bonus})`;
+    return { label, display };
+  }
+
+  _statSimple(label, current, base, suffix = '') {
+    const bonus = current - base;
+    let display = `${current}${suffix}`;
+    if (bonus > 0) display += `  (base ${base}, +${bonus})`;
+    else if (bonus < 0) display += `  (base ${base}, ${bonus})`;
+    return { label, display };
+  }
+
+  _statPercent(label, current, base) {
+    const curPct = Math.round(current * 100);
+    const basePct = Math.round(base * 100);
+    const bonus = curPct - basePct;
+    let display = `${curPct}%`;
+    if (bonus > 0) display += `  (base ${basePct}%, +${bonus}%)`;
+    return { label, display };
+  }
+
+  // ─── Weapons Panel ────────────────────────────────────────────────────────
+
+  _buildWeaponsPanel(topY) {
+    const scene = this._scene;
+    const cx    = GAME.WIDTH / 2;
+    const depth = PAUSE_DEPTH + 2;
+    const leftX = cx - PANEL_W / 2 + 28;
+
+    // Divider
+    const divGfx = scene.add.graphics().setDepth(depth).setScrollFactor(0);
+    divGfx.lineStyle(1, 0x4466aa, 0.5);
+    divGfx.lineBetween(leftX, topY, cx + PANEL_W / 2 - 28, topY);
+    this._objects.push(divGfx);
+
+    this._objects.push(
+      scene.add.text(cx, topY + 14, 'WEAPONS', {
+        fontFamily: 'Arial', fontSize: '22px', color: '#aaaacc', fontStyle: 'bold',
+      }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0)
+    );
+
+    let y = topY + 48;
+
+    const loadout = scene.upgradeManager?.getLoadout?.() ?? {};
+    const weaponEntries = Object.entries(loadout.weapons || {});
+
     if (weaponEntries.length === 0) {
       this._objects.push(
-        scene.add.text(cx, rowY, '— no weapons equipped —', {
+        scene.add.text(cx, y, '— no weapons equipped —', {
           fontFamily: 'Arial', fontSize: '18px', color: '#555566', fontStyle: 'italic',
         }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0)
       );
-      rowY += ROW_H;
+      y += 36;
     } else {
       weaponEntries.forEach(([id, level]) => {
         const cfg  = WEAPON_CONFIGS[id];
         const name = cfg?.name ?? id;
-        const RARITY_COLORS = { common: '#4CAF50', rare: '#2196F3', epic: '#9C27B0' };
-        // We don't store rarity in WEAPON_CONFIGS, derive from upgrade entry if possible
-        const nameColor = '#ffffff';
 
-        // Name + level number
+        // Weapon name + LV
         this._objects.push(
-          scene.add.text(cx - PANEL_W / 2 + 28, rowY, `${name}`, {
-            fontFamily: 'Arial', fontSize: '20px', color: nameColor, fontStyle: 'bold',
-          }).setOrigin(0, 0).setDepth(depth).setScrollFactor(0)
-        );
-        this._objects.push(
-          scene.add.text(cx - PANEL_W / 2 + 28, rowY + 24, `LV ${level}`, {
-            fontFamily: 'Arial', fontSize: '14px', color: '#FFD700',
+          scene.add.text(leftX, y, `${name}  LV ${level}`, {
+            fontFamily: 'Arial', fontSize: '20px', color: '#ffffff', fontStyle: 'bold',
           }).setOrigin(0, 0).setDepth(depth).setScrollFactor(0)
         );
 
-        // 5-pip level bar
+        // 3-pip level bar
         const pipGfx = scene.add.graphics().setDepth(depth).setScrollFactor(0);
-        const pipStartX = cx + 20;
-        for (let p = 0; p < MAX_LEVEL; p++) {
+        const pipStartX = cx + PANEL_W / 2 - 28 - 3 * 16;
+        for (let p = 0; p < 3; p++) {
           pipGfx.fillStyle(p < level ? 0xFFD700 : 0x444444, 1);
-          pipGfx.fillCircle(pipStartX + p * PIP_GAP, rowY + 24, PIP_R);
+          pipGfx.fillCircle(pipStartX + p * 16, y + 10, 6);
         }
         this._objects.push(pipGfx);
 
-        rowY += ROW_H;
+        y += 26;
+
+        // Damage info line from WEAPON_STATS
+        const ws = WEAPON_STATS?.[id];
+        if (ws && ws.levels[level - 1]) {
+          const lv = ws.levels[level - 1];
+          const parts = [`${lv.dmg} DMG`];
+          if (lv.interval > 0) parts.push(`${lv.interval}s`);
+          if (lv.special) parts.push(lv.special);
+          this._objects.push(
+            scene.add.text(leftX + 12, y, parts.join('  |  '), {
+              fontFamily: 'Arial', fontSize: '17px', color: '#6688aa',
+            }).setOrigin(0, 0).setDepth(depth).setScrollFactor(0)
+          );
+          y += 24;
+        }
+
+        y += 8;
       });
     }
 
-    // ── Passive slots ─────────────────────────────────────────────────────────
-    if (passiveEntries.length > 0) {
-      rowY += 8;
-      const divGfx2 = scene.add.graphics().setDepth(depth).setScrollFactor(0);
-      divGfx2.lineStyle(1, 0x4466aa, 0.3);
-      divGfx2.lineBetween(cx - PANEL_W / 2 + 20, rowY, cx + PANEL_W / 2 - 20, rowY);
-      this._objects.push(divGfx2);
-      rowY += 10;
+    return y;
+  }
 
-      passiveEntries.forEach(([id, level]) => {
-        this._objects.push(
-          scene.add.text(cx - PANEL_W / 2 + 28, rowY, `${id}  LV ${level}`, {
-            fontFamily: 'Arial', fontSize: '16px', color: '#88ccff',
-          }).setOrigin(0, 0).setDepth(depth).setScrollFactor(0)
-        );
-        rowY += 36;
-      });
+  // ─── Pickups Panel ────────────────────────────────────────────────────────
+
+  _buildPickupsPanel(topY) {
+    const scene = this._scene;
+    const cx    = GAME.WIDTH / 2;
+    const depth = PAUSE_DEPTH + 2;
+    const leftX = cx - PANEL_W / 2 + 28;
+
+    // Get owned passive upgrades (non-weapon)
+    const owned = scene.upgradeManager?.ownedUpgrades;
+    if (!owned || owned.size === 0) return;
+
+    const passiveEntries = [];
+    for (const [id, level] of owned) {
+      if (id.startsWith('W')) continue; // skip weapons — shown above
+      if (id.startsWith('META-')) continue; // skip meta rewards
+      const upg = UPGRADES.find(u => u.id === id);
+      if (!upg) continue;
+      passiveEntries.push({ id, level, name: upg.name });
     }
+
+    if (passiveEntries.length === 0) return;
+
+    // Divider
+    const divGfx = scene.add.graphics().setDepth(depth).setScrollFactor(0);
+    divGfx.lineStyle(1, 0x4466aa, 0.3);
+    divGfx.lineBetween(leftX, topY, cx + PANEL_W / 2 - 28, topY);
+    this._objects.push(divGfx);
+
+    this._objects.push(
+      scene.add.text(cx, topY + 10, 'UPGRADES', {
+        fontFamily: 'Arial', fontSize: '20px', color: '#aaaacc', fontStyle: 'bold',
+      }).setOrigin(0.5, 0).setDepth(depth).setScrollFactor(0)
+    );
+
+    let y = topY + 40;
+    passiveEntries.forEach(({ name, level }) => {
+      this._objects.push(
+        scene.add.text(leftX, y, `${name}  LV ${level}`, {
+          fontFamily: 'Arial', fontSize: '17px', color: '#88ccff',
+        }).setOrigin(0, 0).setDepth(depth).setScrollFactor(0)
+      );
+      y += 28;
+    });
   }
 
   _buildSlider(label, volumeKey, centerY) {
@@ -336,14 +454,12 @@ export class PauseMenu {
   _applyVolume(key, v) {
     if (key === 'sfx')   this._audio.setSFXVolume(v);
     if (key === 'music') this._audio.setMusicVolume(v);
-    if (key === 'voice') this._audio.setVoiceVolume(v);
   }
 
   _saveVolumes() {
     try {
       localStorage.setItem('sa_sfx_vol',   String(this._audio._sfxVolume));
       localStorage.setItem('sa_music_vol', String(this._audio._musicVolume));
-      localStorage.setItem('sa_voice_vol', String(this._audio._voiceVolume));
     } catch {
       // localStorage unavailable — no-op
     }

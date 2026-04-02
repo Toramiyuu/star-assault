@@ -1,3 +1,4 @@
+import { GAME } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
 
 /**
@@ -60,7 +61,8 @@ export class CameraFXManager {
 
     // ── Health-responsive red tint state ────────────────────────────────
     this._redTintActive = false;
-    this._redTintFx = null;      // ColorMatrix reference for cleanup
+    this._redTintFx = null;      // unused (replaced by overlay approach in Phaser 3.90)
+    this._redTintOverlay = null; // screen-pinned red rectangle for low-HP tint
     this._vignetteTween = null;  // active tween for smooth transitions
 
     // ── Bloom flash state ───────────────────────────────────────────────
@@ -109,18 +111,19 @@ export class CameraFXManager {
     });
 
     // ── Red tint toggle ─────────────────────────────────────────────────
+    // Phaser 3.90: ColorMatrix.matrix is undefined — use a screen-pinned red overlay instead
     if (isLowHP && !this._redTintActive) {
-      // Add red color matrix tint — 15% opacity keeps it atmospheric, not overwhelming
-      this._redTintFx = this.camera.postFX.addColorMatrix();
-      // tint() applies a multiplicative color shift; second param is intensity 0-1
-      this._redTintFx.tint(0xff0000, 0.15);
+      if (!this._redTintOverlay) {
+        this._redTintOverlay = this.scene.add.rectangle(
+          GAME.WIDTH / 2, GAME.HEIGHT / 2,
+          GAME.WIDTH, GAME.HEIGHT,
+          0xff0000, 0.18,
+        ).setScrollFactor(0).setDepth(999);
+      }
+      this._redTintOverlay.setVisible(true);
       this._redTintActive = true;
     } else if (!isLowHP && this._redTintActive) {
-      // Remove red tint when HP recovers above 25%
-      if (this._redTintFx) {
-        this.camera.postFX.remove(this._redTintFx);
-        this._redTintFx = null;
-      }
+      this._redTintOverlay?.setVisible(false);
       this._redTintActive = false;
     }
   }
@@ -306,9 +309,9 @@ export class CameraFXManager {
     }
     if (this.camera.postFX) {
       if (this.vignette) this.camera.postFX.remove(this.vignette);
-      if (this._redTintFx) this.camera.postFX.remove(this._redTintFx);
     }
     this.vignette = null;
+    if (this._redTintOverlay) { this._redTintOverlay.destroy(); this._redTintOverlay = null; }
     this._redTintFx = null;
     this._redTintActive = false;
     this._bloomActive = false;

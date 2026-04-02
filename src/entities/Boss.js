@@ -142,6 +142,26 @@ export class AreaBoss {
       origDestroy(...args);
     };
 
+    // Trap accidental deactivation — override setActive to log stack trace
+    const origSetActive = this.sprite.setActive.bind(this.sprite);
+    this.sprite.setActive = function (value) {
+      if (!value && !bossRef._isDead) {
+        console.error(`[AreaBoss] setActive(false) CALLED WHILE ALIVE! HP: ${bossRef.hp}/${bossRef.maxHP} phase: ${bossRef._phase}`);
+        console.trace('[AreaBoss] setActive(false) call stack');
+      }
+      return origSetActive(value);
+    };
+
+    // Trap accidental visibility loss — override setVisible to log stack trace
+    const origSetVisible = this.sprite.setVisible.bind(this.sprite);
+    this.sprite.setVisible = function (value) {
+      if (!value && !bossRef._isDead) {
+        console.error(`[AreaBoss] setVisible(false) CALLED WHILE ALIVE! HP: ${bossRef.hp}/${bossRef.maxHP} phase: ${bossRef._phase}`);
+        console.trace('[AreaBoss] setVisible(false) call stack');
+      }
+      return origSetVisible(value);
+    };
+
     // HUD — show boss HP bar with boss display name
     const BOSS_NAMES = {
       boss_01: 'FiGGY-KUN',
@@ -2158,6 +2178,42 @@ export class AreaBoss {
 
     // Play death animation
     this._playAnim('death');
+
+    // Pre-explosion distortion: rapid scale oscillation + tint warping
+    // Simulates the boss being torn apart before the explosion
+    if (this.sprite?.active) {
+      const baseScaleX = this.sprite.scaleX;
+      const baseScaleY = this.sprite.scaleY;
+      // Rapid horizontal/vertical scale jitter over 600ms
+      this.scene.tweens.add({
+        targets: this.sprite,
+        scaleX: { from: baseScaleX * 1.2, to: baseScaleX * 0.7 },
+        scaleY: { from: baseScaleY * 0.8, to: baseScaleY * 1.3 },
+        duration: 80,
+        yoyo: true,
+        repeat: 3, // 4 oscillations over ~640ms
+        ease: 'Sine.easeInOut',
+        onComplete: () => {
+          // Snap back to base scale for the explosion
+          if (this.sprite?.active) {
+            this.sprite.setScale(baseScaleX, baseScaleY);
+          }
+        },
+      });
+      // Colour tint cycling during distortion (white → red → white)
+      this.scene.tweens.addCounter({
+        from: 0, to: 1,
+        duration: 600,
+        onUpdate: (tween) => {
+          if (!this.sprite?.active) return;
+          const v = tween.getValue();
+          const r = Math.floor(255);
+          const g = Math.floor(255 * (1 - v * 0.7));
+          const b = Math.floor(255 * (1 - v * 0.9));
+          this.sprite.setTint(Phaser.Display.Color.GetColor(r, g, b));
+        },
+      });
+    }
 
     // Score for boss kill
     const pts = this.scene.scoreManager?.addBossKill?.(this.scene.waveManager?.currentWave);

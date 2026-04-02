@@ -72,6 +72,10 @@ export class TwinLaser extends WeaponSubsystem {
         flashEnemy(this.scene, e, 0x88eeff, 40);
 
         if (hp <= 0) {
+          if (this.scene.floatingText) {
+            const isElite = e.getData('isElite');
+            this.scene.floatingText.spawn(e.x, e.y, tickDamage, isElite ? 'elite' : 'kill');
+          }
           // Kill linger: store position for ~100ms glow in drawEffects, then fire killEnemy
           this._lingerTarget = { x: e.x, y: e.y, endTime: this.scene.time.now + 100 };
           const capturedE = e;
@@ -83,6 +87,8 @@ export class TwinLaser extends WeaponSubsystem {
           });
           // Mark HP 0 to prevent re-processing on next tick
           e.setData('hp', 0);
+        } else if (this.scene.floatingText) {
+          this.scene.floatingText.spawnHit(e.x, e.y - 20, tickDamage);
         }
       }
     });
@@ -94,8 +100,7 @@ export class TwinLaser extends WeaponSubsystem {
       for (const o of beamOrigins) {
         if (this._inBeam(o.x, o.y, bs.x, bs.y, aimCos, aimSin, halfW + 40)) {
           anyHit = true;
-          boss.aaxBoss.hp -= tickDamage;
-          if (boss.aaxBoss.hp <= 0) boss.aaxBoss.defeat();
+          boss.aaxBoss.takeDamage(tickDamage);
           break;
         }
       }

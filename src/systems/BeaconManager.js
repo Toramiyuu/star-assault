@@ -525,6 +525,10 @@ export class BeaconManager {
    * @param {number} delta - Frame delta in ms
    */
   _updateAutoTurrets(time, delta) {
+    // Don't fire turrets during boss fights — the boss arena already handles containment
+    // and turrets shooting at boss bullets creates confusing friendly-fire noise.
+    if (this.scene.boss?.active) return; // BossManager.active = true while a boss fight is live
+
     const enemies = this.scene.enemies?.getChildren?.() || [];
     const deltaSec = delta / 1000;
 

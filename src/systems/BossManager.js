@@ -2,6 +2,7 @@ import { GAME, WORLD, BOSS_ENCOUNTER } from "../config/constants.js";
 import { AAXBoss } from "../entities/AAXBoss.js";
 import { AreaBoss } from "../entities/Boss.js";
 import { FiggyKunBoss } from "../entities/FiggyKunBoss.js";
+import { VoidWalkerBoss } from "../entities/VoidWalkerBoss.js";
 import { triggerVictory } from "../scenes/GameScenePlayer.js";
 import { applyEnemyBulletGlow } from "../utils/CombatUtils.js";
 import { CameraFXManager } from "./CameraFXManager.js";
@@ -305,6 +306,64 @@ export class BossManager {
             if (pierceCount < pierce) {
               bullet.setData('pierceCount', pierceCount + 1);
               // _hitBoss stays true — piercing bullets pass through but only damage boss once
+            } else {
+              bullet.setActive(false).setVisible(false);
+              if (bullet.body) bullet.body.enable = false;
+            }
+          },
+          null,
+          this,
+        );
+      }
+
+      this.active = true;
+      return;
+    }
+
+    if (bossType === 'void_walker') {
+      this._activeAreaBoss = new VoidWalkerBoss(this.scene);
+      this.scene.areaBoss = this._activeAreaBoss;
+
+      // Wire collision: player bullets → boss sprite
+      this.scene.physics.add.overlap(
+        this.scene.playerBullets,
+        this._activeAreaBoss.sprite,
+        (bullet, bossSprite) => {
+          if (!bullet.active || bullet.getData('_hitBoss')) return;
+          if (this._activeAreaBoss._entering) return;
+          bullet.setData('_hitBoss', true);
+          const dmg = bullet.getData('damage') || this.scene.playerDamage || 10;
+          this._activeAreaBoss.takeDamage(dmg);
+          _playBossHitSpark(this.scene, bullet.x, bullet.y);
+          if (this.scene.floatingText) {
+            this.scene.floatingText.spawnHit(bossSprite.x, bossSprite.y - 20, dmg);
+          }
+          bullet.setActive(false).setVisible(false);
+          if (bullet.body) bullet.body.enable = false;
+        },
+        null,
+        this,
+      );
+
+      // Wire collision: weapon bullets → boss sprite
+      if (this.scene.weaponManager?.weaponBullets) {
+        this.scene.physics.add.overlap(
+          this.scene.weaponManager.weaponBullets,
+          this._activeAreaBoss.sprite,
+          (bullet, bossSprite) => {
+            if (!bullet.active || bullet.getData('_hitBoss')) return;
+            if (this._activeAreaBoss._entering) return;
+            bullet.setData('_hitBoss', true);
+            const dmg = bullet.getData('damage') || this.scene.playerDamage || 10;
+            const pierce = bullet.getData('pierce') || 0;
+            const pierceCount = bullet.getData('pierceCount') || 0;
+            this._activeAreaBoss.takeDamage(dmg);
+            _playBossHitSpark(this.scene, bullet.x, bullet.y);
+            if (this.scene.floatingText) {
+              this.scene.floatingText.spawnHit(bossSprite.x, bossSprite.y - 20, dmg);
+            }
+            if (pierceCount < pierce) {
+              bullet.setData('pierceCount', pierceCount + 1);
             } else {
               bullet.setActive(false).setVisible(false);
               if (bullet.body) bullet.body.enable = false;

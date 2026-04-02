@@ -42,7 +42,14 @@ export class WeaponSubsystem {
     // Override for continuous rendering (lasers, vortexes)
   }
 
+  /** Ratio of current playerDamage to base (10). Used to scale weapon damage. */
+  getDamageMultiplier() {
+    return (this.scene.playerDamage || 10) / 10;
+  }
+
   spawnBullet(x, y, vx, vy, opts = {}) {
+    // Auto-tag bullets with weapon ID for per-weapon damage tracking
+    if (!opts.weaponId) opts.weaponId = this.id;
     return this.manager.spawnBullet(x, y, vx, vy, opts);
   }
 
@@ -63,7 +70,13 @@ export class WeaponSubsystem {
     const boss = this.scene.boss;
     if (boss?.active && boss.aaxBoss?.sprite?.active) {
       const d = Math.abs(boss.aaxBoss.sprite.x - player.x) + Math.abs(boss.aaxBoss.sprite.y - player.y);
-      if (d < minDist) closest = boss.aaxBoss.sprite;
+      if (d < minDist) { minDist = d; closest = boss.aaxBoss.sprite; }
+    }
+    // Area bosses (boss_01, boss_02, boss_03)
+    const areaBoss = boss?._activeAreaBoss;
+    if (areaBoss && !areaBoss._isDead && areaBoss.sprite?.active) {
+      const d = Math.abs(areaBoss.sprite.x - player.x) + Math.abs(areaBoss.sprite.y - player.y);
+      if (d < minDist) { minDist = d; closest = areaBoss.sprite; }
     }
     return closest;
   }

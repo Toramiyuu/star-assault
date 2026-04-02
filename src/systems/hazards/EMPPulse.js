@@ -16,6 +16,7 @@
 import { GAME } from '../../config/constants.js';
 import { HAZARDS } from '../../config/constants.js';
 import { DebugLogger } from '../DebugLogger.js';
+import { LightningRenderer } from '../LightningRenderer.js';
 
 // ── State machine phases ─────────────────────────────────────────────────────
 const PHASE_WARNING  = 'WARNING';
@@ -84,7 +85,8 @@ export class EMPPulse {
   }
 
   /**
-   * Draw random jagged lightning lines from screen edges inward.
+   * Draw proper lightning bolts from screen edges inward.
+   * Uses LightningRenderer for realistic jagged electrical arcs.
    * Called every CRACKLE_INTERVAL ms during WARNING phase.
    */
   _redrawCrackle() {
@@ -96,11 +98,11 @@ export class EMPPulse {
     this._crackleAlphaFlip = !this._crackleAlphaFlip;
     const alpha = this._crackleAlphaFlip ? 0.8 : 0.4;
 
-    gfx.lineStyle(2, CRACKLE_COLOR, alpha);
-
     const w = GAME.WIDTH;
     const h = GAME.HEIGHT;
     const rand = this.random;
+    const centerX = w / 2;
+    const centerY = h / 2;
 
     for (let i = 0; i < CRACKLE_LINE_COUNT; i++) {
       // Pick a random edge point
@@ -108,33 +110,27 @@ export class EMPPulse {
       let startX, startY;
 
       switch (edge) {
-        case 0: startX = rand() * w; startY = 0; break;           // top
-        case 1: startX = rand() * w; startY = h; break;           // bottom
-        case 2: startX = 0; startY = rand() * h; break;           // left
-        case 3: startX = w; startY = rand() * h; break;           // right
+        case 0: startX = rand() * w; startY = 0; break;
+        case 1: startX = rand() * w; startY = h; break;
+        case 2: startX = 0; startY = rand() * h; break;
+        case 3: startX = w; startY = rand() * h; break;
       }
 
-      // Direction toward center, with jagged segments
-      const centerX = w / 2;
-      const centerY = h / 2;
+      // Endpoint: partway toward center (50-150px inward)
       const angle = Math.atan2(centerY - startY, centerX - startX);
-      const lineLen = 50 + rand() * 100; // 50-150px long
-      const segments = 3 + Math.floor(rand() * 3); // 3-5 jagged segments
-      const segLen = lineLen / segments;
+      const lineLen = 80 + rand() * 120;
+      const endX = startX + Math.cos(angle) * lineLen;
+      const endY = startY + Math.sin(angle) * lineLen;
 
-      gfx.beginPath();
-      gfx.moveTo(startX, startY);
-
-      let cx = startX;
-      let cy = startY;
-      for (let s = 0; s < segments; s++) {
-        // Add some perpendicular jag
-        const jag = (rand() - 0.5) * 30;
-        cx += Math.cos(angle) * segLen + Math.sin(angle) * jag;
-        cy += Math.sin(angle) * segLen - Math.cos(angle) * jag;
-        gfx.lineTo(cx, cy);
-      }
-      gfx.strokePath();
+      LightningRenderer.renderBolt(gfx, startX, startY, endX, endY, {
+        color: CRACKLE_COLOR,
+        alpha,
+        thickness: 2,
+        subdivisions: 4,
+        displacement: 0.5,
+        branchProb: 0.2,
+        branchScale: 0.4,
+      });
     }
   }
 

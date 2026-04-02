@@ -20,6 +20,9 @@ const MAX_ENTRIES = 500;           // FIFO cap — oldest dropped when exceeded
 const FPS_WARN_COOLDOWN = 10000;   // ms between FPS < 30 warnings
 const PERF_INTERVAL = 2000;        // ms between performance samples
 
+// Dev server log endpoint — only active when running under Vite (port 5181)
+const LOG_ENDPOINT = 'http://localhost:5181/api/log-dump';
+
 class DebugLogger {
   static _instance = null;
 
@@ -60,8 +63,10 @@ class DebugLogger {
     this._installErrorHandlers();
 
     // Auto-save on tab close / crash (DIAG-07)
+    // Use sendBeacon for page-unload so the POST survives navigation
     window.addEventListener('beforeunload', () => {
       this._saveToLocalStorage('beforeunload');
+      this._postToDevServer('beforeunload', /* useBeacon */ true);
     });
 
     this.log('GAME', 'DebugLogger initialized');
@@ -122,6 +127,7 @@ class DebugLogger {
           gameState: this._getGameStateSnapshot(),
         });
         this._saveToLocalStorage('crash');
+        this._postToDevServer('crash');
       } finally {
         this._isCapturing = false;
       }
@@ -137,6 +143,7 @@ class DebugLogger {
           gameState: this._getGameStateSnapshot(),
         });
         this._saveToLocalStorage('crash');
+        this._postToDevServer('crash');
       } finally {
         this._isCapturing = false;
       }
@@ -209,6 +216,10 @@ class DebugLogger {
         isGameOver: scene.isGameOver,
         godMode: scene.godMode,
         particleCount: scene.particles?.getParticleCount() ?? 0,
+        isDrifting: !!scene.shiftKey?.isDown,
+        isBoosting: !!scene.spaceKey?.isDown,
+        heat: Math.round(scene.playerBoostHeat || 0),
+        isRolling: !!scene._isRolling,
       };
     } catch (e) {
       return { note: 'snapshot failed', error: e.message };
@@ -352,9 +363,66 @@ class DebugLogger {
     }
 
     this._saveToLocalStorage(trigger);
-    this._downloadAsFile(metrics);
+    // POST to Vite dev server — writes to logs/latest.json and logs/session-*.json
+    // Claude reads these directly. Falls back silently in production builds.
+    this._postToDevServer(trigger);
     this.log('GAME', `Metrics exported (trigger=${trigger})`);
     return metrics;
+  }
+
+  /**
+   * POST metrics JSON to the Vite dev server so it's written to disk.
+   * Claude reads logs/latest.json directly — no browser devtools needed.
+   *
+   * In production builds the server isn't running, so we silently no-op.
+   *
+   * @param {string}  trigger    - What caused the save ('death', 'victory', etc.)
+   * @param {boolean} useBeacon  - Use sendBeacon (for beforeunload, non-blocking)
+   */
+  _postToDevServer(trigger = 'unknown', useBeacon = false) {
+    try {
+      const metrics = {
+        version: '1.0',
+        exportedAt: new Date().toISOString(),
+        trigger,
+        sessionDuration: Date.now() - this._startTime,
+        summary: this._getSummary(),
+        entries: this._entries,
+      };
+
+      // Merge RunStatLogger / fusions / time-dilation if available
+      try {
+        const scene = this._game?.scene?.getScene('Game');
+        if (scene?.statLogger) {
+          const runStats = scene.statLogger.dump();
+          if (runStats) metrics.runStats = runStats;
+        }
+        if (scene?.weaponFusionManager) {
+          const fusionLog = scene.weaponFusionManager.getFusionLog();
+          if (fusionLog.length > 0) metrics.fusions = fusionLog;
+        }
+        if (scene?.timeDilationManager) {
+          const tdStats = scene.timeDilationManager.getSessionStats();
+          if (tdStats.activations > 0) metrics.timeDilation = tdStats;
+        }
+      } catch (_) { /* optional enrichment — ignore failures */ }
+
+      const json = JSON.stringify(metrics);
+
+      if (useBeacon && navigator.sendBeacon) {
+        // sendBeacon is fire-and-forget — works reliably on page unload
+        navigator.sendBeacon(LOG_ENDPOINT, new Blob([json], { type: 'application/json' }));
+      } else {
+        // Regular fetch for in-session exports (death, victory, F9)
+        fetch(LOG_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: json,
+        }).catch(() => { /* dev server not running (prod build) — silently ignore */ });
+      }
+    } catch (_) {
+      // Never let logging break the game
+    }
   }
 
   /**

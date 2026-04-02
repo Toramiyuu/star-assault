@@ -142,8 +142,8 @@ export class AsteroidStorm {
     const spread = (this.random() - 0.5) * (Math.PI / 6); // +/- 15 degrees = 30 total
     const aimAngle = baseAngle + spread;
 
-    // Speed: 200-400 px/s
-    const speed = 200 + this.random() * 200;
+    // Speed: 250-500 px/s (faster = more threatening, harder to dodge)
+    const speed = 250 + this.random() * 250;
     const vx = Math.cos(aimAngle) * speed;
     const vy = Math.sin(aimAngle) * speed;
 
@@ -159,12 +159,12 @@ export class AsteroidStorm {
       .setAngularVelocity(50 + this.random() * 150); // 50-200 deg/s spin
 
     if (useCraftpix) {
-      // Scale craftpix meteor to 40-60px display size based on source dimensions
-      const targetSize = 40 + this.random() * 20;
-      const maxDim = Math.max(asteroid.width, asteroid.height);
+      // Scale craftpix meteor to 50-80px display (bigger = more visible threat)
+      const targetSize = 50 + this.random() * 30;
+      const maxDim = Math.max(asteroid.width, asteroid.height) || 128;
       asteroid.setScale(targetSize / maxDim);
     } else {
-      asteroid.setScale(0.8 + this.random() * 0.7); // 0.8-1.5 for procedural
+      asteroid.setScale(1.0 + this.random() * 0.8); // 1.0-1.8 for procedural
     }
 
     asteroid.setVelocity(vx, vy);
@@ -193,7 +193,9 @@ export class AsteroidStorm {
 
       const ax = asteroid.x;
       const ay = asteroid.y;
-      const aRadius = (asteroid.width * asteroid.scaleX) / 2;
+      // Use displayWidth for accurate collision — raw width * scaleX may be wrong
+      // for craftpix sprites where texture is large but display is scaled down
+      const aRadius = (asteroid.displayWidth || 40) / 2;
 
       // ── Player overlap ──
       if (scene.player?.active) {
@@ -219,7 +221,7 @@ export class AsteroidStorm {
           const edx = ax - enemy.x;
           const edy = ay - enemy.y;
           const eDist = Math.sqrt(edx * edx + edy * edy);
-          const eRadius = (enemy.width * (enemy.scaleX || 0.08)) / 2;
+          const eRadius = (enemy.displayWidth || 32) / 2;
 
           if (eDist < aRadius + eRadius) {
             // Apply damage to enemy

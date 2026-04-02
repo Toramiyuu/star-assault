@@ -153,30 +153,107 @@ export class GravityWellManager {
       });
     }
 
-    // Place animated Ludo planet sprites at each well center.
+    // Place animated Ludo planet sprites at each well center with full VFX treatment.
     // Priority: animated spritesheet > static image fallback
     const hasAnimPlanet = this.scene.textures.exists('ludo_gravity_planet_anim');
     const hasStaticPlanet = this.scene.textures.exists('ludo_gravity_planet_1');
-    if (hasAnimPlanet) {
-      for (let i = 0; i < this.wells.length; i++) {
-        const well = this.wells[i];
-        const sprite = this.scene.add.sprite(well.x, well.y, 'ludo_gravity_planet_anim', 0)
-          .setDepth(GRAVITY_WELL.DEPTH - 1) // below distortion rings
-          .setDisplaySize(96, 96);           // spritesheet frame -> 96px display
+
+    /** @type {Phaser.GameObjects.Particles.ParticleEmitter[]} */
+    this._orbitEmitters = [];
+
+    for (let i = 0; i < this.wells.length; i++) {
+      const well = this.wells[i];
+      let sprite;
+
+      if (hasAnimPlanet) {
+        sprite = this.scene.add.sprite(well.x, well.y, 'ludo_gravity_planet_anim', 0)
+          .setDepth(GRAVITY_WELL.DEPTH - 1)
+          .setDisplaySize(128, 128); // larger — gravity wells should feel massive
         if (this.scene.anims.exists('anim_gravity_planet')) {
           sprite.play('anim_gravity_planet');
         }
+      } else if (hasStaticPlanet) {
+        const key = (i % 2 === 0) ? 'ludo_gravity_planet_1' : 'ludo_gravity_planet_2';
+        sprite = this.scene.add.image(well.x, well.y, key)
+          .setDepth(GRAVITY_WELL.DEPTH - 1)
+          .setDisplaySize(128, 128);
+      }
+
+      if (sprite) {
+        // Slow rotation — planets feel alive
+        this.scene.tweens.add({
+          targets: sprite,
+          angle: 360,
+          duration: 20000 + Math.random() * 15000, // 20-35s per rotation
+          repeat: -1,
+          ease: 'Linear',
+        });
+
+        // preFX glow — purple-blue atmospheric haze around the planet
+        if (sprite.preFX) {
+          const glow = sprite.preFX.addGlow(
+            GRAVITY_WELL.GLOW_COLOR, 4, 0, false, 0.15, 16,
+          );
+          // Pulsing glow strength
+          this.scene.tweens.add({
+            targets: glow,
+            outerStrength: { from: 3, to: 6 },
+            yoyo: true,
+            repeat: -1,
+            duration: 2000 + Math.random() * 1000,
+            ease: 'Sine.easeInOut',
+          });
+        }
+
         this._planetSprites.push(sprite);
       }
-    } else if (hasStaticPlanet) {
-      // Fallback: alternating static planet_1/planet_2 images
-      for (let i = 0; i < this.wells.length; i++) {
-        const well = this.wells[i];
-        const key = (i % 2 === 0) ? 'ludo_gravity_planet_1' : 'ludo_gravity_planet_2';
-        const sprite = this.scene.add.image(well.x, well.y, key)
-          .setDepth(GRAVITY_WELL.DEPTH - 1)
-          .setDisplaySize(96, 96);
-        this._planetSprites.push(sprite);
+
+      // ── Orbiting accretion disk — Phaser particle emitter with circular zone ──
+      // Particles spawn in a ring and slowly spiral inward, creating a debris disk
+      const particleKey = this.scene.textures.exists('particle_glow')
+        ? 'particle_glow'
+        : (this.scene.textures.exists('debris_ambient') ? 'debris_ambient' : null);
+
+      if (particleKey) {
+        try {
+          const emitter = this.scene.add.particles(well.x, well.y, particleKey, {
+            speed: { min: 8, max: 25 },
+            scale: { start: 0.15, end: 0.02 },
+            alpha: { start: 0.5, end: 0 },
+            lifespan: { min: 3000, max: 5000 },
+            frequency: 120,
+            blendMode: Phaser.BlendModes.ADD,
+            tint: [0x4488ff, 0x6644cc, 0x2266aa, 0x8866ff],
+            emitZone: {
+              type: 'edge',
+              source: new Phaser.Geom.Circle(0, 0, 120), // ring at 120px radius
+              quantity: 24,
+            },
+            // Radial acceleration inward — particles spiral toward center
+            radial: true,
+            rotate: { start: 0, end: 360 },
+          });
+          emitter.setDepth(GRAVITY_WELL.DEPTH - 2); // behind planet sprite
+          this._orbitEmitters.push(emitter);
+        } catch (_e) {
+          // Particle creation may fail on low-end devices
+        }
+      }
+
+      // ── PointLight at well center — coloured volumetric glow ──
+      const wellLight = this.scene.lightManager?.addLight(
+        well.x, well.y, 0x4466cc, 300, 0.35,
+      );
+      if (wellLight) {
+        well._pointLight = wellLight;
+        this.scene.tweens.add({
+          targets: wellLight,
+          intensity: { from: 0.25, to: 0.45 },
+          yoyo: true,
+          repeat: -1,
+          duration: 2500,
+          ease: 'Sine.easeInOut',
+        });
       }
     }
 
@@ -305,10 +382,14 @@ export class GravityWellManager {
           Math.round(170 + 85 * pulse),
           255,
         ));
-        sprite.setScale(1.1); // slight enlargement during slingshot
+        // displaySize-safe scale boost — 128px base * 1.15
+        sprite.setDisplaySize(148, 148);
+        // Boost the PointLight during slingshot
+        if (well._pointLight) well._pointLight.intensity = 0.7;
       } else {
         sprite.clearTint();
-        sprite.setScale(1.0);
+        sprite.setDisplaySize(128, 128);
+        // Normal PointLight intensity (tween handles pulsing)
       }
     }
   }
@@ -682,7 +763,7 @@ export class GravityWellManager {
 
   /**
    * Update exit velocity boost — decays linearly over EXIT_BOOST_DURATION.
-   * Applied additively to player position each frame.
+   * Drives the physics body velocity directly so Arcade Physics doesn't override it.
    * @param {number} delta — ms since last frame
    */
   _updateExitBoost(delta) {
@@ -691,18 +772,15 @@ export class GravityWellManager {
     const player = this.scene.player;
     if (!player?.active) return;
 
-    const dt = delta / 1000;
-
     // Linear decay factor: 1.0 at start, 0.0 at end of boost
     const decayFactor = this._exitBoostRemaining / this._exitBoostTotal;
 
-    // Apply decayed exit velocity to player position (additive to normal movement)
-    player.x += this._exitVelocity.x * decayFactor * dt;
-    player.y += this._exitVelocity.y * decayFactor * dt;
-
-    // Clamp to world bounds
-    player.x = Math.max(40, Math.min(WORLD.WIDTH - 40, player.x));
-    player.y = Math.max(40, Math.min(WORLD.HEIGHT - 40, player.y));
+    // Drive the physics body — setting position directly fights Arcade Physics and
+    // leaves the player stationary relative to gravity when the boost ends.
+    if (player.body) {
+      player.body.velocity.x = this._exitVelocity.x * decayFactor;
+      player.body.velocity.y = this._exitVelocity.y * decayFactor;
+    }
 
     this._exitBoostRemaining -= delta;
 
@@ -717,13 +795,10 @@ export class GravityWellManager {
     if (this._exitBoostRemaining <= 0) {
       this._slingshotState = 'IDLE';
       this._exitBoostRemaining = 0;
+      // Don't zero velocity — decay brings it to near-zero naturally, and any
+      // residual carries the player away from the well so gravity can't trap them.
       this._exitVelocity.x = 0;
       this._exitVelocity.y = 0;
-      // KILL all residual velocity — prevents gravity from pushing player to corners
-      if (player.body) {
-        player.body.velocity.x = 0;
-        player.body.velocity.y = 0;
-      }
     }
   }
 
@@ -827,11 +902,30 @@ export class GravityWellManager {
       this._slingshotGfx = null;
     }
     this._particles = [];
+
+    // Destroy orbit particle emitters
+    if (this._orbitEmitters) {
+      for (const emitter of this._orbitEmitters) {
+        if (emitter?.active) emitter.destroy();
+      }
+      this._orbitEmitters = [];
+    }
+
+    // Destroy well PointLights
+    for (const well of this.wells) {
+      if (well._pointLight) {
+        this.scene.lightManager?._returnToPool(well._pointLight);
+      }
+    }
+
     this.wells = [];
 
-    // Destroy Ludo planet sprites
+    // Destroy Ludo planet sprites (kills rotation tweens automatically)
     for (const sprite of this._planetSprites) {
-      if (sprite?.active) sprite.destroy();
+      if (sprite?.active) {
+        this.scene.tweens.killTweensOf(sprite);
+        sprite.destroy();
+      }
     }
     this._planetSprites = [];
   }

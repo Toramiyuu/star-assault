@@ -556,6 +556,96 @@ export class AudioManager {
     this.playSFX('ui_click', 0.5);
   }
 
+  // ── Environment & interaction SFX (orphaned files now wired) ──────────────
+
+  playEngineHum() {
+    // Continuous ambient loop — call once, manages itself
+    if (this._engineHum?.isPlaying) return;
+    const s = this._scene;
+    if (!s?.cache?.audio?.exists('engine_hum')) return;
+    this._engineHum = s.sound.add('engine_hum', { loop: true, volume: 0.15 * this._sfxVolume });
+    this._engineHum.play();
+  }
+
+  stopEngineHum() {
+    if (this._engineHum?.isPlaying) {
+      this._engineHum.stop();
+    }
+    this._engineHum = null;
+  }
+
+  playTotemActivation() {
+    this.playSFX('shield_charge', 0.45); // rising charge sound — fits totem activation
+  }
+
+  playShrineActivation() {
+    this.playSFX('pickup_shield', 0.6); // bright chime for shrine pickup
+  }
+
+  playDistressSignal() {
+    this.playSFX('distress_signal', 0.6);
+  }
+
+  playNPCRescued() {
+    this.playSFX('npc_rescued', 0.65, 'high');
+  }
+
+  playSolarFlareWarning() {
+    this.playSFX('solar_flare_warning', 0.7, 'high');
+  }
+
+  playSolarFlareSweep() {
+    this.playSFX('solar_flare_sweep', 0.6);
+  }
+
+  playEMPPulse() {
+    this.playSFX('emp_pulse', 0.65, 'high');
+  }
+
+  playAsteroidImpact() {
+    this.playSFX('asteroid_impact', 0.7, 'high');
+  }
+
+  playShieldRamHit() {
+    this.playSFX('shield_ram_hit', 0.5);
+  }
+
+  playShieldCharge() {
+    this.playSFX('shield_charge', 0.4);
+  }
+
+  playSwarmApproach() {
+    this.playSFX('enemy_swarm_approach', 0.55);
+  }
+
+  playDroneAssemble() {
+    this.playSFX('drone_assemble', 0.55);
+  }
+
+  playTurretFire() {
+    this.playSFX('enemy_bullet_fire', 0.25); // reuse enemy fire SFX for turrets
+  }
+
+  playTurretDestroyed() {
+    this.playSFX('enemy_explode_heavy', 0.5);
+  }
+
+  playWarpEnter() {
+    this.playSFX('warp_exit', 0.7, 'high'); // reuse warp_exit for entry (loaded but uncalled)
+  }
+
+  playFusionMerge() {
+    this.playSFX('fusion_merge', 0.65, 'high');
+  }
+
+  playFusionReady() {
+    this.playSFX('fusion_ready', 0.6);
+  }
+
+  playStationRegen() {
+    this.playSFX('pickup_heart', 0.25); // subtle healing tick
+  }
+
   // ── Music system ─────────────────────────────────────────────────────────────
 
   /**

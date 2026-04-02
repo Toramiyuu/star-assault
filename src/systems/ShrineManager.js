@@ -374,6 +374,7 @@ export class ShrineManager {
   _activateShrine(index) {
     const shrine = this.shrines[index];
     shrine.activated = true;
+    this.scene.audio?.playShrineActivation?.();
 
     // Apply the shrine effect
     shrine.typeDef.apply(this.scene, shrine);

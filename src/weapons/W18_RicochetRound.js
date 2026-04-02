@@ -101,6 +101,15 @@ export class W18_RicochetRound extends WeaponSubsystem {
           bounced = true;
         }
         if (bounced) {
+          // Momentum: +10% damage per bounce
+          const currentDmg = bullet.getData('damage') || 10;
+          bullet.setData('damage', Math.round(currentDmg * 1.1));
+          // Visual feedback for bounce power-up
+          if (bullet.preFX) {
+            bullet.preFX.clear();
+            bullet.preFX.addGlow(0xffffff, 2, 0, false, 0.1, 8);
+          }
+          
           // Update rotation to match new velocity
           bullet.setRotation(Math.atan2(body.velocity.y, body.velocity.x) + Math.PI / 2);
           // Reset pierce count on bounce so it can hit the same enemies again

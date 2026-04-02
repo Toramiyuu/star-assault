@@ -1178,9 +1178,9 @@ export class BlackboxManager {
       this._rewardOverlay = null;
     }
 
-    // Resume game
-    scene.physics.resume();
-    scene.time.paused = false;
+    // Resume game — guard against null physics during scene teardown
+    if (scene.physics?.world) scene.physics.resume();
+    if (scene.time && !scene.sys.isDestroyed?.()) scene.time.paused = false;
   }
 
   // ── Public API ────────────────────────────────────────────────────────────

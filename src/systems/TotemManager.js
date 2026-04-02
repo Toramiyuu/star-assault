@@ -1,6 +1,7 @@
 import { WORLD, TOTEM, TIME_DILATION } from '../config/constants.js';
 import { WaveState } from './WaveManager.js';
 import { CameraFXManager } from './CameraFXManager.js';
+import { LightningRenderer } from './LightningRenderer.js';
 
 // ── Totem state machine ─────────────────────────────────────────────────────
 // READY       -> player enters range  -> ACTIVATING
@@ -188,6 +189,23 @@ export class TotemManager {
 
       // PART-06: Start ambient particles for READY totems immediately
       this._startAmbientParticles(newTotem);
+
+      // PointLight glow at totem position — gold for normal, purple for time dilation
+      const totemLight = this.scene.lightManager?.addLight(
+        x, y, 0xffaa44, 250, 0.4,
+      );
+      if (totemLight) {
+        newTotem._pointLight = totemLight;
+        // Pulsing intensity tween
+        this.scene.tweens.add({
+          targets: totemLight,
+          intensity: { from: 0.3, to: 0.6 },
+          yoyo: true,
+          repeat: -1,
+          duration: 1500,
+          ease: 'Sine.easeInOut',
+        });
+      }
     }
 
     // Phase 40: Designate TIME_DILATION.TOTEM_COUNT totems as time dilation subtype.
@@ -329,6 +347,7 @@ export class TotemManager {
           totem._decaying = false;
           this.activeTotemIndex = i;
           this._onActivationStart(i);
+          this.scene.audio?.playTotemActivation?.();
         }
 
         if (totem.state === TotemState.ACTIVATING && this.activeTotemIndex === i) {
@@ -378,12 +397,46 @@ export class TotemManager {
     this.activeTotemIndex = -1;
     this._onActivationEnd();
 
+    // Lightning discharge burst — radial bolts from totem center
+    this._emitActivationLightning(totem);
+
     // Phase 40: Time dilation totems activate the field instead of granting a reward
     if (totem._isTimeDilation) {
       this._grantTimeDilationReward(index);
     } else {
       this._grantReward(index);
     }
+  }
+
+  /**
+   * Emit 6-8 radial lightning bolts from the totem center on activation.
+   * Colour matches totem type. Bolts fade out after 300ms.
+   */
+  _emitActivationLightning(totem) {
+    const scene = this.scene;
+    const gfx = scene.add.graphics().setDepth(20).setScrollFactor(1);
+
+    // Colour by reward type or purple default for time dilation
+    const color = totem._isTimeDilation ? 0xaa44ff : 0xffcc44;
+    const boltCount = 6 + Math.floor(Math.random() * 3); // 6-8 bolts
+    const radius = TOTEM.ACTIVATION_RADIUS * 0.8;
+
+    LightningRenderer.renderRadial(gfx, totem.x, totem.y, boltCount, radius, {
+      color,
+      alpha: 0.85,
+      thickness: 2.5,
+      subdivisions: 4,
+      branchProb: 0.2,
+    });
+
+    // Fade out and destroy after 300ms
+    scene.tweens.add({
+      targets: gfx,
+      alpha: 0,
+      duration: 300,
+      ease: 'Quad.easeOut',
+      onComplete: () => { if (gfx?.scene) gfx.destroy(); },
+    });
   }
 
   // ── Spawn surge coordination ────────────────────────────────────────────

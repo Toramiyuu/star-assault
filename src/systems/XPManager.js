@@ -15,7 +15,10 @@ const XP_PER_ENEMY = {
   boss: 200,
 };
 
-const COLLECT_DISTANCE = 40;
+// Player must physically fly near XP to collect — Survivor.io feel.
+// Base pull radius is small; the Magnet upgrade cards make this meaningful.
+const COLLECT_DISTANCE = 30;   // pixels: overlap-style collect (no cheating)
+const BASE_MAGNET_FALLBACK = 50; // used only when playerMagnet stat is missing
 const ORB_RADIUS = 7;
 
 export class XPManager {
@@ -117,20 +120,15 @@ export class XPManager {
       const orb = this.orbs[i];
       orb.age += delta;
 
-      // Auto-magnetize orbs older than 8s to prevent XP being permanently left behind
-      if (orb.age > 8000 && !orb.magnetized) orb.magnetized = true;
-
-      // Camera-relative cleanup — remove orbs that drift beyond visible viewport
-      // NEVER clean up magnetized orbs — they're being pulled to the player from anywhere
-      if (!orb.magnetized) {
-        const wv = this.scene.cameras.main.worldView;
-        const orbPad = 300;
-        if (orb.x < wv.x - orbPad || orb.x > wv.x + wv.width + orbPad ||
-            orb.y < wv.y - orbPad || orb.y > wv.y + wv.height + orbPad) {
-          if (orb.sprite?.scene) orb.sprite.destroy();
-          this.orbs.splice(i, 1);
-          continue;
-        }
+      // Remove orbs that drift beyond visible viewport — no auto-magnetize.
+      // Players must fly near XP to collect; Magnet upgrade cards expand the pull radius.
+      const wv = this.scene.cameras.main.worldView;
+      const orbPad = 300;
+      if (orb.x < wv.x - orbPad || orb.x > wv.x + wv.width + orbPad ||
+          orb.y < wv.y - orbPad || orb.y > wv.y + wv.height + orbPad) {
+        if (orb.sprite?.scene) orb.sprite.destroy();
+        this.orbs.splice(i, 1);
+        continue;
       }
 
       const dx = px - orb.x;
@@ -163,20 +161,7 @@ export class XPManager {
         continue;
       }
 
-      // Magnetized orbs chase the player's live position each frame
-      if (orb.magnetized) {
-        const step = Math.min(1, (900 * dt) / Math.max(dist, 1));
-        orb.x += dx * step;
-        orb.y += dy * step;
-        this._gfx.lineStyle(1, 0x00ff88, 0.15);
-        this._gfx.lineBetween(orb.x, orb.y, orb.x + dx * 0.2, orb.y + dy * 0.2);
-        if (orb.sprite) { orb.sprite.setPosition(orb.x, orb.y); }
-        else { this._drawOrb(this._gfx, orb, time); }
-        // Animate sprite frame
-        if (orb.sprite) { orb._frame = (orb._frame + 1) % 16; orb.sprite.setFrame(orb._frame); }
-        continue;
-      }
-
+      // Pull orbs within the player's magnet radius (earned via upgrades)
       if (dist < magnetRadius) {
         const t = 1 - (dist / magnetRadius);
         const speed = 80 + t * t * 1200;

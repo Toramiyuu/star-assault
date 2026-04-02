@@ -12,9 +12,14 @@ export class ResultsScene extends Scene {
     create(data) {
         this.cameras.main.setBackgroundColor('#000000');
 
-        // ── Resolve data from both sources: breakdown object OR flat data ─────
-        // GameScenePlayer passes: { breakdown, victory, seed }
-        // Smoke test passes:      { victory, score, kills, wavesCleared, timeSurvived }
+        // ── Animated starfield background ────────────────────────────────────
+        const farKey = this.textures.exists('ludo_bg_far') ? 'ludo_bg_far' : null;
+        if (farKey) {
+            this._bgFar = this.add.tileSprite(GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, farKey)
+                .setOrigin(0.5).setDepth(0).setTint(0x334455).setAlpha(0.6);
+        }
+
+        // ── Resolve data ─────────────────────────────────────────────────────
         const breakdown = data?.breakdown;
         const victory = data?.victory || false;
 
@@ -24,163 +29,179 @@ export class ResultsScene extends Scene {
         const survivalSeconds = breakdown?.survivalSeconds ?? Math.floor((data?.timeSurvived ?? 0) / 1000);
         const accuracy = breakdown?.accuracy ?? 100;
 
-        // ── Arena stats recording ─────────────────────────────────────────────
+        // ── Arena stats recording ────────────────────────────────────────────
         if (breakdown) {
             const arena = new ArenaManager();
             arena.recordAttempt(breakdown);
         }
 
-        // ── Letter grade (waves-based) ──────────────────────────────────────
+        // ── Letter grade ─────────────────────────────────────────────────────
         const tempSM = new ScoreManager();
         const gradeObj = tempSM.getLetterGradeObj(wavesCleared);
         const grade = gradeObj.grade;
         const gradeColor = gradeObj.color;
 
-        // ── Craftpix panel background ─────────────────────────────────────────
-        // Keys loaded by PreloadScene: gui_you_win_window / gui_you_lose_window
+        // ── Craftpix panel background ────────────────────────────────────────
         const panelKey = victory ? 'gui_you_win_window' : 'gui_you_lose_window';
         const headerKey = victory ? 'gui_you_win_header' : 'gui_you_lose_header';
 
         if (this.textures.exists(panelKey)) {
             const panel = this.add.image(GAME.WIDTH / 2, GAME.HEIGHT / 2, panelKey)
-                .setDepth(10)
-                .setOrigin(0.5);
-            // Scale panel to fit width (1080px), maintain aspect ratio
-            const scaleFit = Math.min(GAME.WIDTH / panel.width, GAME.HEIGHT / panel.height);
+                .setDepth(10).setOrigin(0.5);
+            const scaleFit = Math.min((GAME.WIDTH * 0.6) / panel.width, (GAME.HEIGHT * 0.85) / panel.height);
             panel.setScale(scaleFit);
         }
 
+        // ── Title ────────────────────────────────────────────────────────────
+        const titleText = victory ? 'VICTORY!' : 'GAME OVER';
+        const titleColor = victory ? '#44ff88' : '#ff4444';
+
         if (this.textures.exists(headerKey)) {
-            const header = this.add.image(GAME.WIDTH / 2, GAME.HEIGHT * 0.10, headerKey)
-                .setDepth(11)
-                .setOrigin(0.5);
-            const hScale = Math.min((GAME.WIDTH * 0.8) / header.width, 200 / header.height);
-            header.setScale(hScale);
+            this.add.image(GAME.WIDTH / 2, GAME.HEIGHT * 0.08, headerKey)
+                .setDepth(11).setOrigin(0.5)
+                .setScale(Math.min((GAME.WIDTH * 0.5) / 600, 0.8));
         }
 
-        // ── Letter grade — most visually dominant element ─────────────────────
-        this.add.text(GAME.WIDTH / 2, GAME.HEIGHT * 0.28, grade, {
-            fontFamily: 'Arial',
-            fontSize: '140px',
+        this.add.text(GAME.WIDTH / 2, GAME.HEIGHT * 0.15, titleText, {
+            fontFamily: 'Arial Black, Arial',
+            fontSize: '72px',
+            color: titleColor,
+            fontStyle: 'bold',
+            stroke: '#000000',
+            strokeThickness: 6,
+        }).setOrigin(0.5).setDepth(20);
+
+        // ── Letter grade ─────────────────────────────────────────────────────
+        const gradeText = this.add.text(GAME.WIDTH / 2, GAME.HEIGHT * 0.27, grade, {
+            fontFamily: 'Arial Black, Arial',
+            fontSize: '120px',
             color: gradeColor,
             fontStyle: 'bold',
             stroke: '#000000',
             strokeThickness: 8,
         }).setOrigin(0.5).setDepth(20);
 
-        // ── Score breakdown ───────────────────────────────────────────────────
-        // Formatted time: mm:ss
+        // Pulsing grade
+        this.tweens.add({
+            targets: gradeText,
+            scale: { from: 1, to: 1.05 },
+            yoyo: true, repeat: -1, duration: 800,
+            ease: 'Sine.easeInOut',
+        });
+
+        // ── Score breakdown ──────────────────────────────────────────────────
         const mins = Math.floor(survivalSeconds / 60);
         const secs = survivalSeconds % 60;
         const timeStr = `${mins}:${String(secs).padStart(2, '0')}`;
 
-        const lineStyle = {
+        const statStyle = {
             fontFamily: 'Arial',
-            fontSize: '32px',
+            fontSize: '28px',
             color: '#FFFFFF',
             fontStyle: 'bold',
             stroke: '#000000',
             strokeThickness: 3,
         };
 
-        const lines = [
-            `Score: ${finalScore.toLocaleString()}`,
-            `Waves Cleared: ${wavesCleared}/12`,
-            `Kills: ${totalKills}`,
-            `Time Survived: ${timeStr}`,
-            `Accuracy: ${accuracy}%`,
+        const stats = [
+            { label: 'SCORE', value: finalScore.toLocaleString(), color: '#ffcc00' },
+            { label: 'WAVES', value: `${wavesCleared}/12`, color: '#44ccff' },
+            { label: 'KILLS', value: `${totalKills}`, color: '#ff6644' },
+            { label: 'TIME', value: timeStr, color: '#88ff88' },
+            { label: 'ACCURACY', value: `${accuracy}%`, color: '#dddddd' },
         ];
 
-        const LINE_SPACING = 42;
-        let lineY = GAME.HEIGHT * 0.44;
-        for (const line of lines) {
-            this.add.text(GAME.WIDTH / 2, lineY, line, lineStyle)
-                .setOrigin(0.5)
-                .setDepth(20);
-            lineY += LINE_SPACING;
+        let statY = GAME.HEIGHT * 0.40;
+        const STAT_GAP = 38;
+        for (const stat of stats) {
+            this.add.text(GAME.WIDTH / 2 - 180, statY, stat.label, {
+                ...statStyle, fontSize: '24px', color: '#888888',
+            }).setOrigin(0, 0.5).setDepth(20);
+
+            this.add.text(GAME.WIDTH / 2 + 180, statY, stat.value, {
+                ...statStyle, fontSize: '28px', color: stat.color,
+            }).setOrigin(1, 0.5).setDepth(20);
+
+            statY += STAT_GAP;
         }
 
-        // ── YOUR BUILD — final weapon loadout summary ─────────────────────────
-        // Prefer serialized loadout from data (passed by GameScenePlayer via getLoadout());
-        // fall back to direct access if Game scene is still in the manager.
+        // ── Weapon loadout summary ───────────────────────────────────────────
         const loadout = data?.loadout
-          ?? this.scene.get('Game')?.upgradeManager?.getLoadout?.()
-          ?? null;
+            ?? this.scene.get('Game')?.upgradeManager?.getLoadout?.()
+            ?? null;
         if (loadout) {
-          const buildHeaderY = lineY + 30;
-          this.add.text(GAME.WIDTH / 2, buildHeaderY, 'YOUR BUILD', {
+            statY += 10;
+            this.add.text(GAME.WIDTH / 2, statY, 'YOUR BUILD', {
+                fontFamily: 'Arial Black, Arial',
+                fontSize: '28px',
+                color: '#FFD700',
+                fontStyle: 'bold',
+                stroke: '#000000',
+                strokeThickness: 3,
+            }).setOrigin(0.5, 0).setDepth(20);
+
+            statY += 36;
+            const CAT_COLORS = { kill: '#FF4444', control: '#44AAFF', assist: '#44BBAA' };
+            for (const cat of ['kill', 'control', 'assist']) {
+                const weapons = loadout[cat] || [];
+                if (weapons.length === 0) continue;
+                const weaponStr = weapons.map(w => `${w.name} L${w.level}`).join(' · ');
+                this.add.text(GAME.WIDTH / 2, statY, weaponStr, {
+                    fontFamily: 'Arial',
+                    fontSize: '22px',
+                    color: CAT_COLORS[cat],
+                    stroke: '#000000',
+                    strokeThickness: 2,
+                }).setOrigin(0.5, 0).setDepth(20);
+                statY += 30;
+            }
+        }
+
+        // ── Action buttons ───────────────────────────────────────────────────
+        const btnY = GAME.HEIGHT * 0.85;
+
+        // PLAY AGAIN button
+        const retryBtn = this.add.text(GAME.WIDTH / 2, btnY, '[ PLAY AGAIN ]', {
             fontFamily: 'Arial Black, Arial',
             fontSize: '36px',
-            color: '#FFD700',
+            color: '#ffcc00',
             fontStyle: 'bold',
             stroke: '#000000',
-            strokeThickness: 3,
-          }).setOrigin(0.5, 0).setDepth(20);
+            strokeThickness: 4,
+        }).setOrigin(0.5).setDepth(20).setInteractive({ useHandCursor: true });
 
-          const CAT_COLORS = { kill: '#FF4444', control: '#44AAFF', assist: '#44BBAA' };
-          const CAT_LABELS = { kill: 'KILL WEAPONS', control: 'CONTROL WEAPONS', assist: 'ASSIST WEAPONS' };
-          const buildLineStyle = {
-            fontFamily: 'Arial',
-            fontSize: '28px',
-            color: '#FFFFFF',
-            stroke: '#000000',
-            strokeThickness: 2,
-            wordWrap: { width: 900 },
-          };
+        this.tweens.add({
+            targets: retryBtn,
+            alpha: { from: 1, to: 0.4 },
+            yoyo: true, repeat: -1, duration: 700,
+        });
 
-          let buildY = buildHeaderY + 52;
-          const BUILD_LINE_H = 54;
-
-          for (const cat of ['kill', 'control', 'assist']) {
-            const weapons = loadout[cat] || [];
-            const labelTxt = CAT_LABELS[cat] + ':  ';
-            const weaponTxt = weapons.length > 0
-              ? weapons.map(w => `${w.name} L${w.level}`).join(' · ')
-              : 'none';
-
-            // Label (color-coded) + weapons (white) on same line using rich text simulation
-            const catLabel = this.add.text(GAME.WIDTH / 2 - 440, buildY, labelTxt, {
-              fontFamily: 'Arial Black, Arial',
-              fontSize: '28px',
-              color: CAT_COLORS[cat],
-              fontStyle: 'bold',
-              stroke: '#000000',
-              strokeThickness: 2,
-            }).setOrigin(0, 0).setDepth(20);
-
-            const weaponLabel = this.add.text(GAME.WIDTH / 2 - 440 + catLabel.width, buildY, weaponTxt, {
-              fontFamily: 'Arial',
-              fontSize: '28px',
-              color: '#CCCCCC',
-              stroke: '#000000',
-              strokeThickness: 2,
-            }).setOrigin(0, 0).setDepth(20);
-
-            buildY += BUILD_LINE_H;
-          }
-        }
-
-        // ── "See you tomorrow!" messaging — NO Retry button ───────────────────
-        this.add.text(GAME.WIDTH / 2, GAME.HEIGHT * 0.88, 'See you tomorrow!', {
-            fontFamily: 'Arial',
-            fontSize: '36px',
-            color: '#FFFFFF',
-            fontStyle: 'italic',
-            stroke: '#000000',
-            strokeThickness: 3,
-        }).setOrigin(0.5).setDepth(20);
-
-        this.add.text(GAME.WIDTH / 2, GAME.HEIGHT * 0.94, 'Tap anywhere to return to menu', {
-            fontFamily: 'Arial',
-            fontSize: '32px',
-            color: '#AAAAAA',
-            stroke: '#000000',
-            strokeThickness: 2,
-        }).setOrigin(0.5).setDepth(20);
-
-        // ── Input: tap anywhere dissolves to MenuScene (no Retry) ─────────────
-        this.input.once('pointerdown', () => {
+        retryBtn.on('pointerdown', () => {
             SceneTransitionManager.dissolveToScene(this, 'Menu');
         });
+
+        // MENU text below
+        this.add.text(GAME.WIDTH / 2, btnY + 50, 'Tap anywhere to return to menu', {
+            fontFamily: 'Arial',
+            fontSize: '22px',
+            color: '#666666',
+            stroke: '#000000',
+            strokeThickness: 2,
+        }).setOrigin(0.5).setDepth(20);
+
+        // Tap anywhere also returns to menu (after short delay to prevent accidental tap)
+        this.time.delayedCall(1500, () => {
+            this.input.on('pointerdown', () => {
+                SceneTransitionManager.dissolveToScene(this, 'Menu');
+            });
+        });
+    }
+
+    update() {
+        // Drift background
+        if (this._bgFar) {
+            this._bgFar.tilePositionX += 0.1;
+            this._bgFar.tilePositionY += 0.05;
+        }
     }
 }

@@ -349,11 +349,97 @@ export class HUD {
         }
     }
 
+    // ── Rift encounter message ────────────────────────────────────────────────
+
+    /**
+     * Show a persistent rift status message in the HUD centre-top.
+     * @param {string} text
+     */
+    showRiftMessage(text) {
+        let el = document.getElementById('rift-message');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'rift-message';
+            el.style.cssText = [
+                'position:fixed', 'top:70px', 'left:50%', 'transform:translateX(-50%)',
+                'font-family:"Arial Black",Arial,sans-serif', 'font-size:22px',
+                'color:#ff3300', 'font-weight:bold', 'text-shadow:0 0 10px #ff0000',
+                'letter-spacing:3px', 'pointer-events:none', 'z-index:9999',
+                'animation:rift-pulse 1s ease-in-out infinite alternate',
+            ].join(';');
+            // Inject keyframe if not present
+            if (!document.getElementById('rift-msg-style')) {
+                const s = document.createElement('style');
+                s.id = 'rift-msg-style';
+                s.textContent = '@keyframes rift-pulse{from{opacity:0.7}to{opacity:1}}';
+                document.head.appendChild(s);
+            }
+            document.body.appendChild(el);
+        }
+        el.textContent = text;
+        el.style.display = 'block';
+    }
+
+    hideRiftMessage() {
+        const el = document.getElementById('rift-message');
+        if (el) el.style.display = 'none';
+    }
+
+    // ── Weapon Amplifier timer bar ────────────────────────────────────────────
+
+    /**
+     * Show the Weapon Amplifier countdown bar.
+     * @param {number} durationSec
+     */
+    showAmplifierTimer(durationSec) {
+        let bar = document.getElementById('amplifier-bar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'amplifier-bar';
+            bar.style.cssText = [
+                'position:fixed', 'top:108px', 'left:50%', 'transform:translateX(-50%)',
+                'width:280px', 'background:rgba(0,0,0,0.6)',
+                'border:1px solid #44ccff', 'border-radius:4px',
+                'box-shadow:0 0 8px #44ccff', 'padding:3px 6px',
+                'pointer-events:none', 'z-index:9999',
+            ].join(';');
+            bar.innerHTML = `
+              <div style="font-family:'Arial Black',Arial;font-size:11px;color:#44ccff;letter-spacing:1px;margin-bottom:2px">⚡ WEAPON AMPLIFIER</div>
+              <div style="background:#113344;border-radius:3px;height:6px;overflow:hidden">
+                <div id="amplifier-fill" style="height:100%;width:100%;background:#44ccff;transition:width 0.1s linear;box-shadow:0 0 4px #44ccff"></div>
+              </div>`;
+            document.body.appendChild(bar);
+        }
+        bar.style.display = 'block';
+        const fill = document.getElementById('amplifier-fill');
+        if (fill) fill.style.width = '100%';
+        this._amplifierDuration = durationSec * 1000;
+    }
+
+    /**
+     * Update amplifier bar fill. Called each frame by WarpRiftManager.
+     * @param {number} remainingMs
+     */
+    updateAmplifierTimer(remainingMs) {
+        const fill = document.getElementById('amplifier-fill');
+        if (fill && this._amplifierDuration) {
+            fill.style.width = Math.max(0, (remainingMs / this._amplifierDuration) * 100) + '%';
+        }
+    }
+
+    hideAmplifierTimer() {
+        const bar = document.getElementById('amplifier-bar');
+        if (bar) bar.style.display = 'none';
+        this._amplifierDuration = 0;
+    }
+
     /**
      * Clean up all tracked drop shadow pipelines to prevent leaks on scene restart.
      */
     destroy() {
         this._shadowPipelines = [];
         this._shadowPlugin = null;
+        this.hideRiftMessage();
+        this.hideAmplifierTimer();
     }
 }

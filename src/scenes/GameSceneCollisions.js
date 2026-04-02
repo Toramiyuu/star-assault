@@ -86,39 +86,36 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   let damage = Math.round(baseDamage * (scene.slingshotDamageMultiplier || 1.0));
   // Phase 36: beacon zone +15% damage boost (zero coupling via scene property)
   if (scene.beaconDamageBoost > 0) damage = Math.round(damage * (1 + scene.beaconDamageBoost));
-  const isCrit = bullet.getData('isCrit') || false;
-  const pierce = bullet.getData('pierce') || 0;
-  const pierceCount = bullet.getData('pierceCount') || 0;
-  const bulletTexKey = bullet.texture?.key ?? '';
+    const isCrit = bullet.getData('isCrit') || false;
+    const critMult = scene.playerCritMult || 1.5;
+    const pierce = bullet.getData('pierce') || 0;
+    const pierceCount = bullet.getData('pierceCount') || 0;
+    const bulletTexKey = bullet.texture?.key ?? '';
 
-  // ── Route damage to area boss via takeDamage() ──
-  const bossRef = enemy.getData('bossRef');
-  if (bossRef && typeof bossRef.takeDamage === 'function') {
+    // ... (rest of method)
+    const bossEnemy = enemy.getData('isBoss') || enemy.getData('bossRef');
+    if (bossEnemy && scene.boss && typeof scene.boss.takeDamage === 'function') {
+      // Determine which boss instance to target (main boss or area boss)
+      const targetBoss = scene.boss.aaxBoss?.sprite === enemy ? scene.boss.aaxBoss : scene.boss._activeAreaBoss;
+      if (targetBoss) {
+        targetBoss.takeDamage(damage);
+        scene.gravityWellManager?.trackSlingshotDamage(damage);
+        if (scene.floatingText) {
+          scene.floatingText.spawnHit(enemy.x, enemy.y - 20, damage);
+        }
+        // Boss hits do not deactivate the bullet by default
+        return;
+      }
+    }
+
+    // Pierce: don't deactivate if can still pierce
     if (pierceCount < pierce) {
       bullet.setData('pierceCount', pierceCount + 1);
+      // W10 Railgun: Lock vector on first hit
+      if (bullet.getData('weaponId') === 'W10') {
+        bullet.setData('_locked', true);
+      }
     } else {
-      bullet.setActive(false).setVisible(false);
-      if (bullet.body) bullet.body.enable = false;
-    }
-    spawnImpactSpark(scene, bullet.x, bullet.y, isCrit, bulletTexKey);
-    // Phase 26: boss hit shake (FEEL-01) — heavier than normal enemy hits
-    scene.cameraFX?.shake(
-      CameraFXManager.SHAKE.BOSS_HIT.duration,
-      CameraFXManager.SHAKE.BOSS_HIT.intensity,
-    );
-    bossRef.takeDamage(damage);
-    // Phase 32: Track slingshot damage for boss hits too
-    scene.gravityWellManager?.trackSlingshotDamage(damage);
-    if (scene.floatingText) {
-      scene.floatingText.spawnHit(enemy.x, enemy.y - 20, damage);
-    }
-    return;
-  }
-
-  // Pierce: don't deactivate if can still pierce
-  if (pierceCount < pierce) {
-    bullet.setData('pierceCount', pierceCount + 1);
-  } else {
     bullet.setActive(false).setVisible(false);
     bullet.body.enable = false;
   }

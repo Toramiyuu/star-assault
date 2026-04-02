@@ -82,7 +82,8 @@ export class FiggyKunBoss {
     // Movement
     this._weaveInterval = null;
     this._swoopState = 'idle';
-    this._homeY = 450;
+    // _homeY is a getter — always viewport-relative so boss stays on screen
+    // regardless of where in the world the player triggered the fight.
 
     // Telegraph graphics
     this._telegraphGfx = null;
@@ -124,6 +125,12 @@ export class FiggyKunBoss {
         this._startPhase1();
       });
     });
+  }
+
+  // ── Viewport-relative home position ────────────────────────────────────
+  /** Upper-third of the current camera viewport — always correct even deep in the world. */
+  get _homeY() {
+    return this.scene.cameras.main.worldView.y + 200;
   }
 
   // ── Timer/Tween helpers (bypass broken Phaser 4 RC6 timers) ────────────

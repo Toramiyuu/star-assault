@@ -595,7 +595,7 @@ export class SandboxScene extends Scene {
 
     if (!this._freezeEnemies) {
       this.enemies.getChildren().forEach(e => {
-        if (e.active) this.waveManager.updateEnemy(e, time);
+        if (e.active) this.waveManager.updateEnemy(e, time, delta);
       });
     }
 

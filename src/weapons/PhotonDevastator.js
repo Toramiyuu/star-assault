@@ -42,7 +42,13 @@ export class PhotonDevastator extends WeaponSubsystem {
         let hp = e.getData('hp') - damage;
         e.setData('hp', hp);
         if (hp <= 0) {
+          if (this.scene.floatingText) {
+            const isElite = e.getData('isElite');
+            this.scene.floatingText.spawn(e.x, e.y, damage, isElite ? 'elite' : 'kill');
+          }
           killEnemy(this.scene, e);
+        } else if (this.scene.floatingText) {
+          this.scene.floatingText.spawnHit(e.x, e.y - 20, damage);
         }
       }
     }
@@ -57,8 +63,7 @@ export class PhotonDevastator extends WeaponSubsystem {
       if (dot > 0) {
         const perpDist = Math.abs(-dx * aimSin + dy * aimCos);
         if (perpDist <= beamHalfW + 60) {
-          boss.aaxBoss.hp -= damage;
-          if (boss.aaxBoss.hp <= 0) boss.aaxBoss.defeat();
+          boss.aaxBoss.takeDamage(damage);
         }
       }
     }

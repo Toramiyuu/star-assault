@@ -99,6 +99,75 @@ export function fireAimedBullet(scene, enemy) {
 }
 
 /**
+ * Skirmisher AI: maintains 300px distance from player, backs away if charged.
+ */
+export function applySkirmisherAI(scene, enemy, delta, player, speed, slowFactor, tdFactor) {
+  const dx = player.x - enemy.x;
+  const dy = player.y - enemy.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const targetDist = 300;
+  
+  let moveDir = 0; // 1 for forward, -1 for backward, 0 for stop
+  if (dist > targetDist + 50) moveDir = 1;
+  else if (dist < targetDist - 50) moveDir = -1;
+
+  const angle = Math.atan2(dy, dx);
+  enemy.body.setVelocity(
+    Math.cos(angle) * speed * moveDir * slowFactor * tdFactor,
+    Math.sin(angle) * speed * moveDir * slowFactor * tdFactor
+  );
+  return angle;
+}
+
+/**
+ * Striker AI: performs high-speed passes through player position.
+ */
+export function applyStrikerAI(scene, enemy, delta, player, speed, slowFactor, tdFactor) {
+  let state = enemy.getData('_strikerState') || 'aim'; // aim -> pass
+  let angle = enemy.getData('_strikerAngle') || 0;
+
+  if (state === 'aim') {
+    angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+    enemy.setData('_strikerAngle', angle);
+    enemy.setData('_strikerState', 'pass');
+    // Strikers move at 2x speed during pass
+    enemy.setData('_strikerTimer', scene.time.now + 2000); 
+  }
+
+  const passSpeed = speed * 2;
+  enemy.body.setVelocity(
+    Math.cos(angle) * passSpeed * slowFactor * tdFactor,
+    Math.sin(angle) * passSpeed * slowFactor * tdFactor
+  );
+
+  if (scene.time.now > enemy.getData('_strikerTimer')) {
+    enemy.setData('_strikerState', 'aim');
+  }
+  return angle;
+}
+
+/**
+ * Orbiter AI: circles the player at a fixed radius.
+ */
+export function applyOrbiterAI(scene, enemy, delta, player, speed, slowFactor, tdFactor) {
+  const orbitRadius = 250;
+  const dx = enemy.x - player.x;
+  const dy = enemy.y - player.y;
+  const angleToPlayer = Math.atan2(dy, dx);
+  
+  // Tangential velocity for orbiting
+  const orbitAngle = angleToPlayer + Math.PI / 2;
+  const radialForce = (orbitRadius - Math.hypot(dx, dy)) * 0.5;
+
+  enemy.body.setVelocity(
+    (Math.cos(orbitAngle) * speed + Math.cos(angleToPlayer) * radialForce) * slowFactor * tdFactor,
+    (Math.sin(orbitAngle) * speed + Math.sin(angleToPlayer) * radialForce) * slowFactor * tdFactor
+  );
+  
+  return angleToPlayer + Math.PI; // Face the player while orbiting
+}
+
+/**
  * Formation Leader burst — fires from this leader and at most 1 nearby leader.
  */
 export function fireFormationLeaderBurst(scene, enemy, time) {

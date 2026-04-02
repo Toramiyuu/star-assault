@@ -103,23 +103,30 @@ export class ScoreManager {
      * sm.getLetterGrade(50000) and checks result === 'S', we return the plain string.
      * ResultsScene will call getLetterGradeObj() for the full {grade, color} object.
      */
-    getLetterGrade(scoreOverride) {
-        const s = scoreOverride !== undefined ? scoreOverride : (this.getFinalScore?.() ?? this.score);
-        if (s >= 50000) return 'S';
-        if (s >= 30000) return 'A';
-        if (s >= 15000) return 'B';
-        return 'C';
+    /**
+     * Returns the letter grade based on waves cleared.
+     * @param {number} [wavesOverride] - Optional waves count; defaults to this.wavesCleared.
+     * @returns {string} Letter grade: 'S' | 'A' | 'B' | 'C' | 'D' | 'F'
+     */
+    getLetterGrade(wavesOverride) {
+        const w = wavesOverride !== undefined ? wavesOverride : (this.wavesCleared || 0);
+        if (w >= 12) return 'S';
+        if (w >= 10) return 'A';
+        if (w >= 7)  return 'B';
+        if (w >= 4)  return 'C';
+        if (w >= 2)  return 'D';
+        return 'F';
     }
 
     /**
      * Returns the letter grade with display color — for ResultsScene visual use.
-     * @param {number} [scoreOverride]
+     * @param {number} [wavesOverride] - Optional waves count; defaults to this.wavesCleared.
      * @returns {{ grade: string, color: string }}
      */
-    getLetterGradeObj(scoreOverride) {
-        const grade = this.getLetterGrade(scoreOverride);
-        const colorMap = { S: '#FFD700', A: '#44FF44', B: '#4488FF', C: '#888888' };
-        return { grade, color: colorMap[grade] || '#888888' };
+    getLetterGradeObj(wavesOverride) {
+        const grade = this.getLetterGrade(wavesOverride);
+        const colorMap = { S: '#FFD700', A: '#44FF44', B: '#4488FF', C: '#AAAAAA', D: '#FF8844', F: '#FF4444' };
+        return { grade, color: colorMap[grade] || '#AAAAAA' };
     }
 
     getWavesCleared() {

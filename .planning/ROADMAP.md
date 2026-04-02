@@ -451,10 +451,40 @@ Plans:
 
 ---
 
+### Phase 41: Rift Redesign — In-World Encounter
+**Goal**: Kill PocketDimensionScene entirely; rift encounter happens fully inside GameScene as a red zone with a Void Walker mini-boss, XP burst, Weapon Amplifier buff, and credits
+**Depends on**: Phase 37 (Warp Rift Zones complete)
+**Plans:** 0/1 plans complete
+Plans:
+- [ ] 41-01-PLAN.md — Delete PocketDimensionScene, in-world red zone, Void Walker (electric blue/white), rewards, 60s HUD amplifier timer
+
+### Phase 42: Scrapyard Audit
+**Goal**: Wire ScrapyardPanel.open() to wave-end events (currently dead code), fix item effects, tune prices vs credit earn rate, add Weapon Amplifier item, extend shop timer
+**Depends on**: Phase 41 (Void Walker credits established)
+**Plans:** 0/1 plans complete
+Plans:
+- [ ] 42-01-PLAN.md — Wire open() trigger, raise Void Walker reward to 50cr, add Weapon Amplifier item (150cr), fix Ammo Dump cleanup bug, verify all 9 items
+
+### Phase 43: Atmosphere Pass
+**Goal**: Add comet streaks (world-crossing every 4-7min), aurora ribbons (viewport sine waves), and ion storm flashes (deep background lightning) to make the world feel alive
+**Depends on**: Phase 30 (visual polish baseline)
+**Plans:** 0/1 plans complete
+Plans:
+- [ ] 43-01-PLAN.md — Comet, aurora ribbons, ion storm in ParallaxBackground; verify asteroid storm damages enemies
+
+### Phase 44: Beacon System Audit
+**Goal**: Audit the fully-built BeaconManager (1103 lines) — run it in-game, test placement/territory/turrets/repair/defense, fix what's broken, tune underperforming constants
+**Depends on**: Phase 36 (BeaconManager built)
+**Plans:** 0/1 plans complete
+Plans:
+- [ ] 44-01-PLAN.md — Investigate-first audit: placement UX, turret bullets, enemy beacon targeting, zone effects tuning
+
+---
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 -> 39 -> 40
+Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 -> 39 -> 40 -> 41 -> 42 -> 43 -> 44
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -478,3 +508,7 @@ Phases execute in numeric order: 31 -> 32 -> 33 -> 34 -> 35 -> 36 -> 37 -> 38 ->
 | 38. Blackbox Bounty | 2/2 | Complete    | 2026-03-29 | - |
 | 39. Weapon Fusion | 2/2 | Complete    | 2026-03-29 | - |
 | 40. Time Dilation | 2/2 | Complete    | 2026-03-29 | - |
+| 41. Rift Redesign | 0/1 | Planned     | - | - |
+| 42. Scrapyard Audit | 0/1 | Planned   | - | - |
+| 43. Atmosphere Pass | 0/1 | Planned   | - | - |
+| 44. Beacon Audit | 0/1 | Planned     | - | - |

@@ -15,7 +15,6 @@ import { ResultsScene } from './scenes/ResultsScene.js';
 import { SandboxScene } from './scenes/SandboxScene.js';
 import { PrologueScene } from './narrative/PrologueScene.js';
 import { EpilogueScene } from './narrative/EpilogueScene.js';
-import { PocketDimensionScene } from './scenes/PocketDimensionScene.js';
 
 // Initialize DebugLogger BEFORE Phaser — captures startup errors (DIAG-02)
 const debugLogger = DebugLogger.init();
@@ -27,6 +26,8 @@ const config = {
     scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
+        parent: document.body,
+        expandParent: true,
     },
     physics: {
         default: 'arcade',
@@ -46,7 +47,7 @@ const config = {
         ],
     },
     backgroundColor: '#000000',
-    scene: [BootScene, PreloadScene, MenuScene, StarterSelectScene, SandboxScene, PrologueScene, GameScene, PocketDimensionScene, EpilogueScene, ResultsScene],
+    scene: [BootScene, PreloadScene, MenuScene, StarterSelectScene, SandboxScene, PrologueScene, GameScene, EpilogueScene, ResultsScene],
 };
 
 const game = new Phaser.Game(config);

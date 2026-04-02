@@ -34,12 +34,12 @@ export class PrologueScene extends Scene {
     for (let i = 0; i < lines.length; i++) {
       const t = this.add.text(0, 0, lines[i], {
         fontFamily: 'Georgia, serif',
-        fontSize: '28px',
+        fontSize: '24px',
         color: '#FFFFFF',
         stroke: '#000',
         strokeThickness: 3,
         align: 'center',
-        lineSpacing: 6,
+        lineSpacing: 5,
         wordWrap: { width: GAME.WIDTH - 120 },
       }).setOrigin(0.5, 0).setVisible(false);
       tempTexts.push(t);
@@ -55,12 +55,12 @@ export class PrologueScene extends Scene {
     for (let i = 0; i < lines.length; i++) {
       const t = this.add.text(GAME.WIDTH / 2, curY, lines[i], {
         fontFamily: 'Georgia, serif',
-        fontSize: '28px',
+        fontSize: '24px',
         color: '#FFFFFF',
         stroke: '#000',
         strokeThickness: 3,
         align: 'center',
-        lineSpacing: 6,
+        lineSpacing: 5,
         wordWrap: { width: GAME.WIDTH - 120 },
       }).setOrigin(0.5, 0).setDepth(DEPTH).setAlpha(0);
       lineObjects.push(t);
@@ -76,11 +76,12 @@ export class PrologueScene extends Scene {
       }
     }
 
-    // "PRESS ANY KEY" prompt
+    // "PRESS ANY KEY" prompt — positioned below the last story line
     const totalDelay = seen ? 500 : lines.length * LINE_DELAY + 500;
-    const prompt = this.add.text(GAME.WIDTH / 2, GAME.HEIGHT - 160, 'PRESS ANY KEY TO CONTINUE', {
+    const promptY = Math.min(curY + 40, GAME.HEIGHT - 60); // below last line, clamped to screen
+    const prompt = this.add.text(GAME.WIDTH / 2, promptY, 'PRESS ANY KEY TO CONTINUE', {
       fontFamily: 'Arial Black, Arial',
-      fontSize: '28px',
+      fontSize: '22px',
       color: '#FFD700',
       stroke: '#000',
       strokeThickness: 3,

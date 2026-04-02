@@ -17,7 +17,7 @@ import { killEnemy } from '../utils/CombatUtils.js';
 const ORB_COUNTS     = [2, 3, 4, 5];
 const ORBIT_RADII    = [130, 150, 170, 190];
 const ORBIT_SPEEDS   = [2.0, 2.5, 3.0, 3.5]; // rad/s
-const CONTACT_DMGS   = [15, 22, 30, 40];
+const CONTACT_DMGS   = [18, 26, 36, 50];
 const HIT_RADIUS     = 32; // distance from orb center to register a hit
 const DAMAGE_TICK_MS = 300; // min time between hits on the same enemy
 
@@ -87,10 +87,15 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
     }
 
     const dt         = delta / 1000;
-    const orbitSpeed = ORBIT_SPEEDS[this.level - 1] ?? 2.0;
+    // Fire Rate stat increases orbit speed (same multiplier as weapon cooldown reduction)
+    const cdMult     = this.manager.getCooldownMultiplier();
+    const baseOrbitSpeed = ORBIT_SPEEDS[this.level - 1] ?? 2.0;
+    // Inverse: lower cooldown multiplier = faster orbits (e.g., 0.79 → 1.27x speed)
+    const orbitSpeed = cdMult > 0 ? baseOrbitSpeed / cdMult : baseOrbitSpeed;
     const radius     = ORBIT_RADII[this.level - 1] ?? 90;
     const orbCount   = this._orbs.length;
-    const dmg        = CONTACT_DMGS[this.level - 1] ?? 15;
+    const baseDmg    = CONTACT_DMGS[this.level - 1] ?? 15;
+    const dmg        = Math.round(baseDmg * this.getDamageMultiplier());
 
     this._orbitAngle += orbitSpeed * dt;
 
@@ -169,21 +174,40 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
       flashEnemy(this.scene, e, 0xffaa00, 60);
 
       if (hp <= 0) {
+        if (this.scene.floatingText) {
+          const isElite = e.getData('isElite');
+          this.scene.floatingText.spawn(e.x, e.y, dmg, isElite ? 'elite' : 'kill');
+        }
         killEnemy(this.scene, e);
+      } else if (this.scene.floatingText) {
+        this.scene.floatingText.spawnHit(e.x, e.y - 20, dmg);
       }
     }
 
-    // Boss contact check
-    const boss = this.scene.boss?.aaxBoss;
-    if (boss?.sprite?.active) {
-      const bdx = boss.sprite.x - ox;
-      const bdy = boss.sprite.y - oy;
+    // Boss contact check — AAX boss
+    const aaxBoss = this.scene.boss?.aaxBoss;
+    if (aaxBoss?.sprite?.active) {
+      const bdx = aaxBoss.sprite.x - ox;
+      const bdy = aaxBoss.sprite.y - oy;
       if (bdx * bdx + bdy * bdy <= HIT_RADIUS * HIT_RADIUS * 4) {
-        const lastBossHit = this._hitTimers.get(boss) || 0;
+        const lastBossHit = this._hitTimers.get(aaxBoss) || 0;
         if (time - lastBossHit >= DAMAGE_TICK_MS) {
-          this._hitTimers.set(boss, time);
-          boss.hp -= dmg;
-          if (boss.hp <= 0) boss.defeat();
+          this._hitTimers.set(aaxBoss, time);
+          aaxBoss.takeDamage?.(dmg) ?? (aaxBoss.hp -= dmg);
+          if (aaxBoss.hp <= 0 && !aaxBoss.takeDamage) aaxBoss.defeat();
+        }
+      }
+    }
+    // Boss contact check — Area boss (boss_01/02/03)
+    const areaBoss = this.scene.boss?._activeAreaBoss;
+    if (areaBoss?.sprite?.active && !areaBoss._isDead && areaBoss.sprite.body?.enable) {
+      const bdx = areaBoss.sprite.x - ox;
+      const bdy = areaBoss.sprite.y - oy;
+      if (bdx * bdx + bdy * bdy <= HIT_RADIUS * HIT_RADIUS * 4) {
+        const lastBossHit = this._hitTimers.get(areaBoss) || 0;
+        if (time - lastBossHit >= DAMAGE_TICK_MS) {
+          this._hitTimers.set(areaBoss, time);
+          areaBoss.takeDamage(dmg);
         }
       }
     }

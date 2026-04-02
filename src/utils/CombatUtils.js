@@ -94,6 +94,9 @@ export function killEnemy(scene, enemy) {
   const explScale = _getExplosionScale(enemyType, isElite);
   scene.explosions.play(x, y, explCfg.prefix, explCfg.frames, explScale);
   scene.audio?.playEnemyDeath(enemyType);
+
+  // PointLight flash on explosion — brief white/warm illumination
+  scene.lightManager?.explosionFlash(x, y);
   scene.voice?.fireChatter('enemy_death');
 
   // Fragment scatter — faction-specific fragments radiate outward, fade + shrink
@@ -141,7 +144,7 @@ export function killEnemy(scene, enemy) {
   scene.score = scene.scoreManager.score;
 
   // 7b. Credits (Scrapyard currency)
-  const CREDIT_TABLE = { grunt: 10, zigzagger: 20, diver: 25, formation_leader: 40, bomber: 80 };
+  const CREDIT_TABLE = { grunt: 10, zigzagger: 20, diver: 25, formation_leader: 40, bomber: 80, crimson: 15, sentinel: 12 };
   const creditBase = CREDIT_TABLE[enemyType] || 10;
   scene.credits = (scene.credits || 0) + (isElite ? 60 : creditBase);
 
@@ -175,12 +178,15 @@ export function killEnemy(scene, enemy) {
     scene.xpManager.spawnOrb(x, y, xp);
   }
 
-  // 10. Ground drop
+  // 10. Ground drop — wave-gated pool via DropUnlockManager
   if (scene.groundDrops) {
     if (enemyType === 'bomber' && bomberState !== 'detonate') {
+      // Bombers always guarantee a bomb drop regardless of wave gate
       scene.groundDrops.spawnGuaranteed(x, y, 'bomb');
     } else {
-      scene.groundDrops.trySpawnDrop(x, y, isElite);
+      const wave = scene.waveManager?.currentWave ?? 1;
+      const allowedTypes = scene.dropUnlockManager?.getPool(wave, isElite) ?? null;
+      scene.groundDrops.trySpawnDrop(x, y, isElite, allowedTypes);
     }
   }
 

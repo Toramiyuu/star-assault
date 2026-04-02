@@ -92,9 +92,10 @@ export class PreloadScene extends Scene {
     // Ambient
     this.load.image('ludo_nebula', 'assets/ludo/nebula_cloud.webp');
     // Parallax backgrounds (tileable layers + large placed nebulae)
-    this.load.image('ludo_bg_far', 'assets/ludo/bg_far_starfield.webp');
-    this.load.image('ludo_bg_mid', 'assets/ludo/bg_mid_nebula.webp');
-    this.load.image('ludo_bg_near', 'assets/ludo/bg_near_dust.webp');
+    // Seamless tileable backgrounds (CC0 — Screaming Brain Studios + SpaceSphermaps)
+    this.load.image('ludo_bg_far', 'assets/backgrounds/starfield_far.png');
+    this.load.image('ludo_bg_mid', 'assets/backgrounds/bg_mid_seamless.png');
+    this.load.image('ludo_bg_near', 'assets/backgrounds/bg_near_seamless.png');
     this.load.image('ludo_bg_nebula_1', 'assets/ludo/bg_nebula_large_1.webp');
     this.load.image('ludo_bg_nebula_2', 'assets/ludo/bg_nebula_large_2.webp');
     this.load.image('ludo_bg_nebula_3', 'assets/ludo/bg_nebula_large_3.webp');
@@ -118,6 +119,22 @@ export class PreloadScene extends Scene {
     this.load.spritesheet('ludo_scan_station_anim', 'assets/ludo/scan_station_anim.webp', { frameWidth: 128, frameHeight: 128 });            // 512/4=128
     this.load.spritesheet('ludo_npc_ship_anim', 'assets/ludo/npc_ship_anim.webp', { frameWidth: 128, frameHeight: 128 });                    // 512/4=128
     this.load.spritesheet('ludo_companion_anim', 'assets/ludo/companion_anim.webp', { frameWidth: 128, frameHeight: 128 });                  // 512/4=128
+    // Void Walker boss — 36-frame spritesheets (3840×3840, 6×6 grid → 640×640 per frame)
+    this.load.spritesheet('vw_idle',    'assets/bosses/void_walker_spritesheet.webp',        { frameWidth: 640, frameHeight: 640 });
+    this.load.spritesheet('vw_attack1', 'assets/bosses/void_walker_attack1_spritesheet.webp', { frameWidth: 640, frameHeight: 640 });
+    this.load.spritesheet('vw_attack2', 'assets/bosses/void_walker_attack2_spritesheet.webp', { frameWidth: 640, frameHeight: 640 });
+    this.load.spritesheet('vw_attack3', 'assets/bosses/void_walker_attack3_spritesheet.webp', { frameWidth: 640, frameHeight: 640 });
+    this.load.spritesheet('vw_death',   'assets/bosses/void_walker_death_spritesheet.webp',   { frameWidth: 640, frameHeight: 640 });
+
+    // Merchant ship (Arden) — 36-frame spritesheets (3840×3840, 6×6 grid → 640×640 per frame)
+    this.load.spritesheet('merchant_enter_ss', 'assets/ludo/merchant_enter_spritesheet.webp', { frameWidth: 640, frameHeight: 640 });
+    this.load.spritesheet('merchant_idle_ss',  'assets/ludo/merchant_idle_spritesheet.webp',  { frameWidth: 640, frameHeight: 640 });
+
+    // Phase 43 — Atmosphere Pass: comet, aurora ribbon, ion lightning
+    this.load.image('ludo_comet',         'assets/ludo/comet_1.webp');
+    this.load.image('ludo_aurora',        'assets/ludo/aurora_1.webp');
+    this.load.image('ludo_ion_lightning', 'assets/ludo/ion_lightning_4.webp');
+
     // Additional static Ludo assets (non-spritesheet)
     this.load.image('ludo_minimap_frame', 'assets/ludo/minimap_frame.webp');
 
@@ -561,6 +578,25 @@ export class PreloadScene extends Scene {
     this.load.image('drop_magnet',      BONUS + 'Magnet_Bonus.png');
     this.load.image('drop_boost',       BONUS + 'Rockets_Bonus.png');
     this.load.image('drop_bomb',        PROPS + 'Bomb_01.png');
+    this.load.image('drop_elite_shard', 'assets/drops/elite_shard.png');
+
+    // ── Space station sprites (single complete images per station) ──────────
+    const STRUCT = 'assets/structures/';
+    this.load.image('station_military_01', STRUCT + 'station_military_01.png');
+    this.load.image('station_military_02', STRUCT + 'station_military_02.png');
+    this.load.image('station_research_01', STRUCT + 'station_research_01.png');
+    this.load.image('station_research_02', STRUCT + 'station_research_02.png');
+    this.load.image('station_derelict_01', STRUCT + 'station_derelict_01.png');
+    this.load.image('station_derelict_02', STRUCT + 'station_derelict_02.png');
+    this.load.image('station_outpost_01',  STRUCT + 'station_outpost_01.png');
+    this.load.image('station_outpost_02',  STRUCT + 'station_outpost_02.png');
+    this.load.image('station_fuel_01',     STRUCT + 'station_fuel_01.png');
+    this.load.image('station_fuel_02',     STRUCT + 'station_fuel_02.png');
+    // Turret and overlay assets
+    this.load.image('turret_idle_base',   STRUCT + 'turrets/turret_idle_base.webp');
+    this.load.image('turret_bullet',      STRUCT + 'turrets/turret_bullet.webp');
+    this.load.image('hostile_beacon',     STRUCT + 'hostile_beacon_base.webp');
+    this.load.image('friendly_shield',    STRUCT + 'friendly_shield_base.webp');
 
     // Weapon card icons — the 10 active weapons (AI-generated PNGs with transparent backgrounds)
     for (const wid of ['W01','W06','W10','W14','W18','W20','W23','W28','W32','W34']) {
@@ -647,7 +683,7 @@ export class PreloadScene extends Scene {
 
     // Music tracks — user supplies Suno .mp3 files in assets/audio/music/
     // Expected filenames: menu.mp3, early_zone.mp3, mid_zone.mp3, intense_zone.mp3, boss_battle.mp3, victory.mp3
-    const MUSIC_KEYS = ['menu', 'early_zone', 'mid_zone', 'intense_zone', 'boss_battle', 'victory'];
+    const MUSIC_KEYS = ['menu', 'early_zone', 'mid_zone', 'intense_zone', 'boss_battle', 'victory', 'arden'];
     for (const key of MUSIC_KEYS) {
       this.load.audio(`music_${key}`, `assets/audio/music/${key}.mp3`);
     }
@@ -732,68 +768,64 @@ export class PreloadScene extends Scene {
     );
     this.load.image("magnet_bonus", "assets/powerups/magnet_bonus.png");
 
-    // ── Narrative portraits (animated spritesheets) ────────────────────────
-    this.load.spritesheet('figgykun_nervous', 'assets/portraits/figgykun_nervous_spritesheet.png', {
+    // ── Narrative portraits (animated spritesheets — webp for fast loading) ──
+    this.load.spritesheet('figgykun_nervous', 'assets/portraits/figgykun_nervous_spritesheet.webp', {
       frameWidth: 256, frameHeight: 256,  // 1024/4 = 256
     });
-    this.load.spritesheet('figgykun_normal', 'assets/portraits/figgykunnormal.png', {
+    this.load.spritesheet('figgykun_normal', 'assets/portraits/figgykunnormal.webp', {
       frameWidth: 362, frameHeight: 616,  // 2172/6=362, 3696/6=616, 6x6=36 frames
     });
-    // Dialogue portrait spritesheets for talk/blink animation
-    this.load.spritesheet('figgykun_normal2', 'assets/portraits/figgykunnormal2.png', {
+    this.load.spritesheet('figgykun_normal2', 'assets/portraits/figgykunnormal2.webp', {
       frameWidth: 366, frameHeight: 616,  // 2196/6=366, 3696/6=616, 6x6=36 frames
     });
-    this.load.spritesheet('figgykun_blink', 'assets/portraits/figgykunblink.png', {
+    this.load.spritesheet('figgykun_blink', 'assets/portraits/figgykunblink.webp', {
       frameWidth: 480, frameHeight: 836,  // 2880/6=480, 5016/6=836, 6x6=36 frames
     });
-    this.load.spritesheet('figgykun_scared', 'assets/portraits/figgykunscared.png', {
+    this.load.spritesheet('figgykun_scared', 'assets/portraits/figgykunscared.webp', {
       frameWidth: 368, frameHeight: 658,  // 2208/6=368, 3948/6=658, 6x6=36 frames
     });
-    // FiGGY-KUN before helmet (nervous, no helmet)
-    this.load.spritesheet('figgykun_beforehelmet', 'assets/portraits/figgykunbeforehelmet.png', {
+    this.load.spritesheet('figgykun_beforehelmet', 'assets/portraits/figgykunbeforehelmet.webp', {
       frameWidth: 368, frameHeight: 654,  // 2208/6=368, 3924/6=654, 6x6=36 frames
     });
-    // FiGGY-KUN helmet-on transition + helmet talking spritesheets (boss intro)
-    this.load.spritesheet('figgykun_helmeton', 'assets/portraits/figgykunhelmeton.png', {
+    this.load.spritesheet('figgykun_helmeton', 'assets/portraits/figgykunhelmeton.webp', {
       frameWidth: 362, frameHeight: 864,  // 2172/6=362, 5184/6=864, 6x6=36 frames
     });
-    this.load.spritesheet('figgykun_helmettalking1', 'assets/portraits/figgykunhelmettalking1.png', {
+    this.load.spritesheet('figgykun_helmettalking1', 'assets/portraits/figgykunhelmettalking1.webp', {
       frameWidth: 496, frameHeight: 864,  // 2976/6=496, 5184/6=864, 6x6=36 frames
     });
-    this.load.spritesheet('figgykun_helmettalking2', 'assets/portraits/figgykunhelmettalking2.png', {
+    this.load.spritesheet('figgykun_helmettalking2', 'assets/portraits/figgykunhelmettalking2.webp', {
       frameWidth: 496, frameHeight: 864,  // 2976/6=496, 5184/6=864, 6x6=36 frames
     });
-    // FiGGY-KUN broken helmet talking (post-defeat)
-    this.load.spritesheet('figgykun_brokenhelmettalk', 'assets/portraits/figgykunbrokenhelmettalk.png', {
+    this.load.spritesheet('figgykun_brokenhelmettalk', 'assets/portraits/figgykunbrokenhelmettalk.webp', {
       frameWidth: 496, frameHeight: 864,  // 3968/8=496, 6912/8=864, 8x8=64 frames
     });
     // FiGGY-KUN helmet explosion video — NOT preloaded into Phaser cache
     // (DOM <video> streams it directly to avoid memory bloat)
     // ── Jose portrait spritesheets ──────────────────────────────────────────
-    this.load.spritesheet('jose_talk1', 'assets/portraits/josetalk1.png', {
+    this.load.spritesheet('jose_talk1', 'assets/portraits/josetalk1.webp', {
       frameWidth: 496, frameHeight: 864,  // 2976/6=496, 5184/6=864, 6x6=36 frames
     });
-    this.load.spritesheet('jose_talk2', 'assets/portraits/josetalk2.png', {
+    this.load.spritesheet('jose_talk2', 'assets/portraits/josetalk2.webp', {
       frameWidth: 496, frameHeight: 864,
     });
-    this.load.spritesheet('jose_blink', 'assets/portraits/joseblink.png', {
-      frameWidth: 496, frameHeight: 864,  // only first row (6 frames) used for blink
-    });
-    this.load.spritesheet('jose_helmeton', 'assets/portraits/josehelmeton.png', {
+    this.load.spritesheet('jose_blink', 'assets/portraits/joseblink.webp', {
       frameWidth: 496, frameHeight: 864,
     });
-    this.load.spritesheet('jose_helmetbroken', 'assets/portraits/josehelmetbroken.png', {
+    this.load.spritesheet('jose_helmeton', 'assets/portraits/josehelmeton.webp', {
       frameWidth: 496, frameHeight: 864,
     });
-    this.load.spritesheet('jose_brokentalk1', 'assets/portraits/josebrokenhelmettalk1.png', {
+    this.load.spritesheet('jose_helmetbroken', 'assets/portraits/josehelmetbroken.webp', {
       frameWidth: 496, frameHeight: 864,
     });
-    this.load.spritesheet('jose_brokentalk2', 'assets/portraits/josebrokenhelmettalke2.png', {
+    this.load.spritesheet('jose_brokentalk1', 'assets/portraits/josebrokenhelmettalk1.webp', {
+      frameWidth: 496, frameHeight: 864,
+    });
+    this.load.spritesheet('jose_brokentalk2', 'assets/portraits/josebrokenhelmettalke2.webp', {
       frameWidth: 496, frameHeight: 864,
     });
 
     // ── Nanobot swarm spritesheet ─────────────────────────────────────────
-    this.load.spritesheet('nanobot_swarm', 'assets/nanobots/nanobotswarmanimation.png', {
+    this.load.spritesheet('nanobot_swarm', 'assets/nanobots/nanobotswarmanimation.webp', {
       frameWidth: 640, frameHeight: 640,  // 3840/6=640 (6x6 grid, 36 frames)
     });
   }

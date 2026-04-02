@@ -1,21 +1,22 @@
 /**
- * WarpRiftManager.js -- Warp rift portal lifecycle manager.
+ * WarpRiftManager.js -- Warp rift portal lifecycle + in-world Void Walker encounter.
  *
- * Implements the first half of System 3 (phase-c-prompt.md):
- *   1. Schedule: first rift at 2:30, every 2-3 minutes thereafter
- *   2. Spawn: purple swirling portal at random world position 1500-3000px from player
- *   3. Visual: rotating, pulsing portal with particle emitter + glow ring
- *   4. Shrink: portal shrinks in last 5s, flickers in last 3s, closes after 30s
- *   5. Entry: player within 80px triggers dissolve to PocketDimensionScene
- *   6. Minimap: purple pulsing dot via getRifts() API
- *   7. Edge indicator: purple arrow at screen edge when rift is off-screen
+ * Phase 41 redesign: NO scene transition. When player enters a rift, the encounter
+ * happens fully in GameScene:
+ *   1. Red zone border (circle, 350px radius) drawn around rift centre
+ *   2. World dims with a viewport-pinned red overlay
+ *   3. Void Walker mini-boss spawns — electric blue/white energy being
+ *   4. Player kills Void Walker → XP burst + 50 credits + 60s Weapon Amplifier buff
+ *   5. Rift closes 5s after kill, minimap re-enables
  *
- * Phase 37 Plan 01 — foundation for Plan 02's pocket dimension combat.
+ * Rift lifecycle (pre-encounter) unchanged:
+ *   - First rift at 2:30, every 2-3 minutes thereafter
+ *   - Purple swirling portal, 30s lifetime, minimap blip, edge indicator
  */
 
 import { WORLD, GAME } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
-import { SceneTransitionManager } from './SceneTransitionManager.js';
+import { createWarpVortex } from '../shaders/WarpVortexShader.js';
 
 // ── Pacing constants ────────────────────────────────────────────────────────
 const FIRST_RIFT_TIME = 150000;          // 2:30 into run
@@ -24,22 +25,39 @@ const RIFT_ACTIVE_DURATION = 30000;      // 30 seconds before closing
 const LATE_GAME_THRESHOLD = 900000;      // 15 minutes — 2 concurrent rifts allowed
 const MAX_CONCURRENT_EARLY = 1;
 const MAX_CONCURRENT_LATE = 2;
-const SPAWN_CHECK_INTERVAL = 500;        // ms between spawn checks (matches HazardManager)
-const SPAWN_CHANCE = 0.6;               // 60% when eligible
+const SPAWN_CHECK_INTERVAL = 500;
+const SPAWN_CHANCE = 0.6;
 
-// ── Visual constants ────────────────────────────────────────────────────────
+// ── Portal visual constants ─────────────────────────────────────────────────
 const PORTAL_SIZE = 64;
-const ENTRY_RADIUS = 80;                 // player collision radius for rift entry
+const ENTRY_RADIUS = 80;
 const SPAWN_MIN_DIST = 1500;
 const SPAWN_MAX_DIST = 3000;
-const SHRINK_START = 5000;               // ms remaining when shrink begins
-const FLICKER_START = 3000;              // ms remaining when alpha flicker begins
+const SHRINK_START = 5000;
+const FLICKER_START = 3000;
 
 // ── Edge indicator constants ────────────────────────────────────────────────
 const EDGE_MARGIN = 35;
 const EDGE_ARROW_SIZE = 14;
 const EDGE_COLOR = 0x8844ff;
 const EDGE_ALPHA = 0.85;
+
+// ── Encounter constants ─────────────────────────────────────────────────────
+const ENCOUNTER_RADIUS = 350;           // red zone circle radius (px)
+const ENCOUNTER_BOUNDARY_WARN = 380;    // warn when player > this from centre
+const VOID_WALKER = {
+  HP: 800,
+  SPEED: 60,
+  FIRE_INTERVAL: 1800,   // ms between arc bursts
+  BULLET_SPEED: 220,
+  BULLET_COUNT: 6,
+  BULLET_SPREAD_DEG: 120,
+  DAMAGE_CONTACT: 15,
+  DAMAGE_BULLET: 8,
+  CREDIT_REWARD: 50,
+  XP_ORBS: 15,
+  XP_VALUE: 80,          // per orb (high value — equivalent to ~8 normal orbs)
+};
 
 export class WarpRiftManager {
   /**
@@ -50,28 +68,33 @@ export class WarpRiftManager {
     this.scene = scene;
     this.random = random;
 
-    /** @type {Array<Object>} Active rift instances */
+    /** @type {Array<Object>} Active rift portals (pre-encounter) */
     this._rifts = [];
 
-    /** @type {number} Phaser time of last spawn */
     this._lastSpawnTime = 0;
-
-    /** @type {number} Accumulator for spawn-check throttle */
     this._spawnCheckTimer = 0;
-
-    /** @type {number|null} Current spawn interval (computed after each spawn) */
     this._nextInterval = null;
 
-    // Graphics object for screen-edge indicators (pinned to camera)
+    // Screen-edge indicators (camera-pinned)
     this._edgeGfx = scene.add.graphics().setScrollFactor(0).setDepth(99);
 
-    // Generate procedural textures once
+    // ── Encounter state ─────────────────────────────────────────────────────
+    /** @type {Object|null} Active encounter: { x, y, voidWalker, border, overlay, ... } */
+    this._encounter = null;
+
+    // Graphics for encounter visuals (world space for border, viewport for overlay)
+    this._encounterBorderGfx = scene.add.graphics().setDepth(12);
+    this._encounterOverlay = scene.add.rectangle(
+      GAME.WIDTH / 2, GAME.HEIGHT / 2,
+      GAME.WIDTH, GAME.HEIGHT,
+      0x550000, 0
+    ).setScrollFactor(0).setDepth(11).setVisible(false);
+
+    // Void Walker bullets pool (manual array)
+    this._voidBullets = [];
+    this._lastBoundaryWarnTime = 0;
+
     WarpRiftManager.createTextures(scene);
-
-    // Dev tools cycle index
-    this._devCycleIndex = 0;
-
-    // Cleanup on scene shutdown
     scene.events.on('shutdown', () => this.shutdown());
 
     DebugLogger.instance?.log('GAME', '[WarpRift] Manager initialized — first rift at 2:30');
@@ -79,32 +102,20 @@ export class WarpRiftManager {
 
   // ── Procedural texture generation ───────────────────────────────────────────
 
-  /**
-   * Generate procedural portal and particle textures using Graphics API.
-   * Called once per game instance — guard prevents duplicate generation.
-   *
-   * @param {Phaser.Scene} scene
-   */
   static createTextures(scene) {
     if (scene.textures.exists('warprift_portal')) return;
 
-    // Use Ludo warp portal art if available, otherwise procedural
     if (scene.textures.exists('ludo_warp_portal')) {
       scene.textures.addImage(
         'warprift_portal',
         scene.textures.get('ludo_warp_portal').source[0].image,
       );
     } else {
-      // 64x64 purple/blue swirling concentric rings with additive glow
       const portalGfx = scene.add.graphics();
       const cx = PORTAL_SIZE / 2;
       const cy = PORTAL_SIZE / 2;
-
-      // Outer glow
       portalGfx.fillStyle(0x4400aa, 0.3);
       portalGfx.fillCircle(cx, cy, 30);
-
-      // Concentric rings — alternating purple/blue with decreasing alpha
       const ringColors = [0x8844ff, 0x4466ff, 0xaa44ff, 0x6644cc, 0xcc66ff];
       for (let i = 0; i < ringColors.length; i++) {
         const radius = 26 - i * 5;
@@ -112,81 +123,82 @@ export class WarpRiftManager {
         portalGfx.lineStyle(2, ringColors[i], 0.7 - i * 0.1);
         portalGfx.strokeCircle(cx, cy, radius);
       }
-
-      // Bright center
       portalGfx.fillStyle(0xcc88ff, 0.9);
       portalGfx.fillCircle(cx, cy, 5);
-
       portalGfx.generateTexture('warprift_portal', PORTAL_SIZE, PORTAL_SIZE);
       portalGfx.destroy();
     }
 
-    // 8x8 purple particle dot for emitter
     const particleGfx = scene.add.graphics();
     particleGfx.fillStyle(0xaa66ff, 1);
     particleGfx.fillCircle(4, 4, 3);
     particleGfx.generateTexture('warprift_particle', 8, 8);
     particleGfx.destroy();
+
+    // Void Walker bullet texture (small cyan dot)
+    if (!scene.textures.exists('void_bullet')) {
+      const vbGfx = scene.add.graphics();
+      vbGfx.fillStyle(0x44ccff, 1);
+      vbGfx.fillCircle(4, 4, 4);
+      vbGfx.generateTexture('void_bullet', 8, 8);
+      vbGfx.destroy();
+    }
   }
 
   // ── Update loop ─────────────────────────────────────────────────────────────
 
-  /**
-   * Main update — checks pacing, updates active rifts, draws edge indicators.
-   *
-   * @param {number} time -- Phaser scene time
-   * @param {number} delta -- ms since last frame
-   */
   update(time, delta) {
     if (!this.scene.gameStarted) return;
 
     const runElapsed = this.scene.runElapsed || 0;
 
-    // Throttle spawn checks to SPAWN_CHECK_INTERVAL
+    // Spawn check (throttled)
     this._spawnCheckTimer += delta;
     if (this._spawnCheckTimer >= SPAWN_CHECK_INTERVAL) {
       this._spawnCheckTimer -= SPAWN_CHECK_INTERVAL;
       this._checkSpawn(time, runElapsed);
     }
 
-    // Update all active rifts (countdown, shrink, cleanup)
-    for (let i = this._rifts.length - 1; i >= 0; i--) {
-      this._updateRift(this._rifts[i], time, delta);
-      if (!this._rifts[i].isActive) {
-        this._rifts.splice(i, 1);
+    // Update portal rifts (only when no encounter active)
+    if (!this._encounter) {
+      for (let i = this._rifts.length - 1; i >= 0; i--) {
+        this._updateRift(this._rifts[i], time, delta);
+        if (!this._rifts[i].isActive) {
+          this._rifts.splice(i, 1);
+        }
       }
+      this._drawEdgeIndicators();
     }
 
-    // Draw edge indicators for off-screen rifts
-    this._drawEdgeIndicators();
+    // Update active encounter
+    if (this._encounter) {
+      this._updateEncounter(time, delta);
+    }
+
+    // Update Weapon Amplifier expiry
+    if (this.scene._amplifierActive && time >= this.scene._amplifierExpiry) {
+      this.scene._amplifierActive = false;
+      this.scene.hud?.hideAmplifierTimer?.();
+      DebugLogger.instance?.log('GAME', '[WarpRift] Weapon Amplifier expired');
+    } else if (this.scene._amplifierActive) {
+      const remaining = this.scene._amplifierExpiry - time;
+      this.scene.hud?.updateAmplifierTimer?.(remaining);
+    }
   }
 
   // ── Spawn eligibility ───────────────────────────────────────────────────────
 
-  /**
-   * Check if a new rift should spawn based on pacing rules.
-   *
-   * @param {number} time -- Phaser scene time
-   * @param {number} runElapsed -- total run time in ms
-   */
   _checkSpawn(time, runElapsed) {
-    // Not eligible before FIRST_RIFT_TIME
+    if (this._encounter) return; // no new rifts during active encounter
     if (runElapsed < FIRST_RIFT_TIME) return;
 
-    // Check max concurrent cap (1 early, 2 late game)
     const maxConcurrent = runElapsed >= LATE_GAME_THRESHOLD
-      ? MAX_CONCURRENT_LATE
-      : MAX_CONCURRENT_EARLY;
+      ? MAX_CONCURRENT_LATE : MAX_CONCURRENT_EARLY;
     if (this._rifts.length >= maxConcurrent) return;
 
-    // Check cooldown interval since last spawn
-    if (this._nextInterval === null) {
-      // First rift — eligible immediately after FIRST_RIFT_TIME
-      this._nextInterval = 0;
-    }
+    if (this._nextInterval === null) this._nextInterval = 0;
     if (time - this._lastSpawnTime < this._nextInterval) return;
 
-    // Probabilistic spawn (60% chance per eligible check)
     if (this.random() < SPAWN_CHANCE) {
       this._spawnRift(time);
     }
@@ -194,272 +206,474 @@ export class WarpRiftManager {
 
   // ── Rift spawning ───────────────────────────────────────────────────────────
 
-  /**
-   * Spawn a new warp rift at a random world position near the player.
-   *
-   * @param {number} time -- Phaser scene time
-   */
   _spawnRift(time) {
     const player = this.scene.player;
     if (!player?.active) return;
 
-    // Pick random world position 1500-3000px from player, clamped to world bounds
     const angle = this.random() * Math.PI * 2;
     const dist = SPAWN_MIN_DIST + this.random() * (SPAWN_MAX_DIST - SPAWN_MIN_DIST);
     let x = player.x + Math.cos(angle) * dist;
     let y = player.y + Math.sin(angle) * dist;
 
-    // Clamp to world bounds with margin
     const margin = 200;
     x = Math.max(margin, Math.min(WORLD.WIDTH - margin, x));
     y = Math.max(margin, Math.min(WORLD.HEIGHT - margin, y));
 
-    // Create portal sprite — use animated spritesheet if available, else static
+    const structBounds = this.scene.spaceStructureManager?.getStructureBounds();
+    if (structBounds) {
+      for (const b of structBounds) {
+        if (x > b.x - b.w / 2 && x < b.x + b.w / 2 &&
+            y > b.y - b.h / 2 && y < b.y + b.h / 2) return;
+      }
+    }
+
     const useAnim = this.scene.anims.exists('anim_warp_portal');
     const portalKey = useAnim ? 'ludo_warp_portal_anim' : 'warprift_portal';
     const sprite = this.scene.add.sprite(x, y, portalKey, 0);
-    sprite.setBlendMode(Phaser.BlendModes.ADD);
-    sprite.setDepth(10);
+    sprite.setBlendMode(Phaser.BlendModes.ADD).setDepth(10);
 
-    // Compute scale so display is ~96px regardless of source frame size
     const texW = useAnim ? 128 : (sprite.texture.source[0]?.width || PORTAL_SIZE);
-    const portalBase = (96 / texW);  // 96px display target
+    const portalBase = 96 / texW;
     sprite.setScale(portalBase);
+    if (useAnim) sprite.play('anim_warp_portal');
 
-    // Play looping portal animation if available
-    if (useAnim) {
-      sprite.play('anim_warp_portal');
-    }
-
-    // Pulsing scale tween (0.9x to 1.1x of base scale)
     this.scene.tweens.add({
       targets: sprite,
       scaleX: { from: portalBase * 0.9, to: portalBase * 1.1 },
       scaleY: { from: portalBase * 0.9, to: portalBase * 1.1 },
-      yoyo: true,
-      repeat: -1,
-      duration: 800,
-      ease: 'Sine.easeInOut',
+      yoyo: true, repeat: -1, duration: 800, ease: 'Sine.easeInOut',
     });
-
-    // Slow rotation tween
     this.scene.tweens.add({
-      targets: sprite,
-      angle: 360,
-      repeat: -1,
-      duration: 3000,
-      ease: 'Linear',
+      targets: sprite, angle: 360, repeat: -1, duration: 3000, ease: 'Linear',
     });
 
-    // Purple particle emitter around portal (slow inward drift)
     let particles = null;
     try {
       particles = this.scene.add.particles(x, y, 'warprift_particle', {
-        speed: { min: 10, max: 40 },
-        scale: { start: 0.8, end: 0 },
-        alpha: { start: 0.7, end: 0 },
-        lifespan: 1500,
-        frequency: 100,
+        speed: { min: 10, max: 40 }, scale: { start: 0.8, end: 0 },
+        alpha: { start: 0.7, end: 0 }, lifespan: 1500, frequency: 100,
         blendMode: Phaser.BlendModes.ADD,
         tint: [0x8844ff, 0xaa66ff, 0x6644cc],
-        emitZone: {
-          type: 'random',
-          source: new Phaser.Geom.Circle(0, 0, 50),
-        },
+        emitZone: { type: 'random', source: new Phaser.Geom.Circle(0, 0, 50) },
       });
       particles.setDepth(9);
-    } catch (_e) {
-      // Particle creation may fail on low-end devices — non-critical
-    }
+    } catch (_e) {}
 
-    // Glow ring using Graphics API — concentric circles with alpha gradient
-    const gfx = this.scene.add.graphics();
-    gfx.setDepth(9);
-    for (let r = 60; r >= 20; r -= 8) {
-      const alpha = 0.1 + (60 - r) * 0.005;
-      gfx.lineStyle(2, 0x8844ff, alpha);
-      gfx.strokeCircle(x, y, r);
-    }
+    let vortexShader = null;
+    try { vortexShader = createWarpVortex(this.scene, x, y); } catch (_e) {}
 
-    // Build rift record
-    const rift = {
-      x, y,
-      sprite,
-      particles,
-      gfx,
-      spawnTime: time,
-      duration: RIFT_ACTIVE_DURATION,
-      isActive: true,
-      _baseScale: portalBase,
-    };
+    const rift = { x, y, sprite, particles, vortexShader,
+      spawnTime: time, duration: RIFT_ACTIVE_DURATION, isActive: true, _baseScale: portalBase };
 
     this._rifts.push(rift);
     this._lastSpawnTime = time;
+    this._nextInterval = RIFT_INTERVAL[0] + this.random() * (RIFT_INTERVAL[1] - RIFT_INTERVAL[0]);
 
-    // SFX: warp rift opening sound
     if (this.scene.sound?.get('warp_open')) {
       this.scene.sound.play('warp_open', { volume: 0.4 });
     }
 
-    // Compute next spawn interval
-    this._nextInterval = RIFT_INTERVAL[0] +
-      this.random() * (RIFT_INTERVAL[1] - RIFT_INTERVAL[0]);
-
-    DebugLogger.instance?.log('GAME',
-      `[WarpRift] Rift opened at (${Math.round(x)}, ${Math.round(y)})`);
+    DebugLogger.instance?.log('GAME', `[WarpRift] Rift opened at (${Math.round(x)}, ${Math.round(y)})`);
   }
 
   // ── Per-rift update ─────────────────────────────────────────────────────────
 
-  /**
-   * Update a single rift: countdown, shrink animation, flicker, close.
-   *
-   * @param {Object} rift -- rift data object
-   * @param {number} time -- Phaser scene time
-   * @param {number} delta -- ms since last frame
-   */
   _updateRift(rift, time, _delta) {
     if (!rift.isActive) return;
 
     const elapsed = time - rift.spawnTime;
     const remaining = rift.duration - elapsed;
 
-    // Rift expired — close it
-    if (remaining <= 0) {
-      this._closeRift(rift);
-      return;
-    }
+    if (remaining <= 0) { this._closeRift(rift); return; }
 
-    // Shrink portal in last 5 seconds: scale from base down to 0
     if (remaining <= SHRINK_START) {
-      const shrinkRatio = remaining / SHRINK_START; // 1.0 -> 0.0
-      const targetScale = rift._baseScale * shrinkRatio;
-      // Override the pulsing tween by setting scale directly (tween still runs but we overwrite)
-      if (rift.sprite?.active) {
-        rift.sprite.setScale(targetScale);
-      }
+      const shrinkRatio = remaining / SHRINK_START;
+      if (rift.sprite?.active) rift.sprite.setScale(rift._baseScale * shrinkRatio);
+      rift.vortexShader?.setIntensity?.(shrinkRatio);
     }
 
-    // Flicker alpha in last 3 seconds
     if (remaining <= FLICKER_START) {
       const flicker = 0.4 + 0.6 * Math.abs(Math.sin(time * 0.015));
-      if (rift.sprite?.active) {
-        rift.sprite.setAlpha(flicker);
-      }
+      if (rift.sprite?.active) rift.sprite.setAlpha(flicker);
     }
+
+    rift.vortexShader?.update?.();
   }
 
-  // ── Close rift ──────────────────────────────────────────────────────────────
-
-  /**
-   * Destroy rift visuals and mark as inactive.
-   *
-   * @param {Object} rift -- rift data object
-   */
   _closeRift(rift) {
     if (!rift.isActive) return;
     rift.isActive = false;
-
-    // Remove all tweens targeting this sprite before destroying
-    if (rift.sprite) {
-      this.scene.tweens.killTweensOf(rift.sprite);
-      rift.sprite.destroy();
-      rift.sprite = null;
-    }
-    if (rift.particles) {
-      rift.particles.destroy();
-      rift.particles = null;
-    }
-    if (rift.gfx) {
-      rift.gfx.destroy();
-      rift.gfx = null;
-    }
-
+    if (rift.sprite) { this.scene.tweens.killTweensOf(rift.sprite); rift.sprite.destroy(); rift.sprite = null; }
+    if (rift.particles) { rift.particles.destroy(); rift.particles = null; }
+    if (rift.vortexShader) { rift.vortexShader.destroy(); rift.vortexShader = null; }
     DebugLogger.instance?.log('GAME', '[WarpRift] Rift closed (no entry)');
   }
 
   // ── Player entry detection ──────────────────────────────────────────────────
 
-  /**
-   * Check if the player is close enough to enter any active rift.
-   * Called from GameScene.update() — returns true if player enters a rift.
-   *
-   * @param {number} playerX
-   * @param {number} playerY
-   * @returns {boolean} true if player entered a rift
-   */
   checkPlayerEntry(playerX, playerY) {
+    if (this._encounter) return false; // already in an encounter
     for (let i = 0; i < this._rifts.length; i++) {
       const rift = this._rifts[i];
       if (!rift.isActive) continue;
-
       const dx = playerX - rift.x;
       const dy = playerY - rift.y;
       if (dx * dx + dy * dy < ENTRY_RADIUS * ENTRY_RADIUS) {
-        this._enterRift(rift);
+        this._startRiftEncounter(rift);
         return true;
       }
     }
     return false;
   }
 
+  // ── In-world Encounter ──────────────────────────────────────────────────────
+
   /**
-   * Player has entered a rift — store return data, clean up rifts, transition.
-   *
-   * @param {Object} rift -- the rift being entered
+   * Replace the old dissolve-to-scene logic with a fully in-world red zone encounter.
+   * Closes all portal rifts, draws the red zone border, spawns the Void Walker.
    */
-  _enterRift(rift) {
+  _startRiftEncounter(rift) {
     const scene = this.scene;
 
-    // Store return position on scene for GameScene re-entry
-    scene._riftReturnX = rift.x;
-    scene._riftReturnY = rift.y;
-    scene._riftRunElapsed = scene.runElapsed;
+    scene.audio?.playWarpEnter?.();
 
-    DebugLogger.instance?.log('GAME',
-      `[WarpRift] Player entered rift at (${Math.round(rift.x)}, ${Math.round(rift.y)})`);
-
-    // Close all active rifts (entering one closes all)
+    // Close all portal rifts
     for (let i = this._rifts.length - 1; i >= 0; i--) {
       this._closeRift(this._rifts[i]);
     }
     this._rifts = [];
-
-    // Clear edge indicator graphics before transition
     this._edgeGfx.clear();
 
-    // Build transition data payload — preserve run state for round-trip
-    const transitionData = {
-      returnX: rift.x,
-      returnY: rift.y,
-      runElapsed: scene.runElapsed,
-      score: scene.score,
-      totalKills: scene.totalKills,
-      credits: scene.credits || 0,
-      playerHP: scene.hp,
-      playerMaxHP: scene.playerMaxHP,
-      playerShield: scene.playerShieldCurrent,
-      playerMaxShield: scene.playerShield,
-      seed: scene.random._seed || 'starassault-default',
-      starterWeaponId: scene.weaponManager?._starterWeaponId,
-      devMode: scene.devMode,
-      // Phase 37 Plan 02: preserve wave state so WaveManager resumes correctly
-      currentWave: scene.waveManager?.currentWave ?? 1,
+    // Draw red zone border ring in world space
+    this._encounterBorderGfx.clear();
+    this._encounterBorderGfx.lineStyle(6, 0xff2200, 0.9);
+    this._encounterBorderGfx.strokeCircle(rift.x, rift.y, ENCOUNTER_RADIUS);
+    // Second inner ring for visual weight
+    this._encounterBorderGfx.lineStyle(2, 0xff6600, 0.5);
+    this._encounterBorderGfx.strokeCircle(rift.x, rift.y, ENCOUNTER_RADIUS - 10);
+
+    // Fade in red world overlay
+    this._encounterOverlay.setAlpha(0).setVisible(true);
+    scene.tweens.add({
+      targets: this._encounterOverlay,
+      alpha: 0.35,
+      duration: 600,
+      ease: 'Quad.easeOut',
+    });
+
+    // Hide minimap
+    scene.minimapManager?.setVisible(false);
+
+    // Show HUD message
+    scene.hud?.showRiftMessage?.('VOID RIFT ACTIVE');
+
+    // Spawn Void Walker at rift centre
+    const voidWalker = this._spawnVoidWalker(rift.x, rift.y);
+
+    this._encounter = {
+      x: rift.x,
+      y: rift.y,
+      voidWalker,
+      voidWalkerLastFire: 0,
+      voidWalkerBaseY: rift.y,
     };
 
-    // Dissolve transition to pocket dimension
-    SceneTransitionManager.dissolveToScene(scene, 'PocketDimension', transitionData);
+    DebugLogger.instance?.log('GAME',
+      `[WarpRift] Encounter started at (${Math.round(rift.x)}, ${Math.round(rift.y)})`);
+  }
+
+  /**
+   * Spawn the Void Walker — electric blue/white energy being at (x, y).
+   */
+  _spawnVoidWalker(x, y) {
+    const scene = this.scene;
+
+    // Pick best available sprite key
+    const key = ['ludo_enemy_elite', 'ludo_enemy_1', 'enemy_basic', 'warprift_portal']
+      .find(k => scene.textures.exists(k)) || 'warprift_portal';
+
+    const vw = scene.physics.add.image(x, y, key);
+    vw.setScale(2.2).setTint(0xffffff).setDepth(15);
+    vw.body.setCollideWorldBounds(true);
+    vw.setData('hp', VOID_WALKER.HP);
+    vw.setData('maxHP', VOID_WALKER.HP);
+    vw.setData('type', 'voidwalker');
+
+    // Electric blue + white glow chain
+    if (vw.preFX) {
+      vw.preFX.addGlow(0x44ccff, 6, 0, false, 0.1, 16);
+      vw.preFX.addGlow(0xffffff, 2, 0, false, 0.1, 8);
+    }
+
+    // Pulse scale tween
+    scene.tweens.add({
+      targets: vw,
+      scaleX: { from: 2.0, to: 2.4 },
+      scaleY: { from: 2.0, to: 2.4 },
+      yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut',
+    });
+
+    // Hit by player bullets
+    if (scene.bullets) {
+      scene.physics.add.overlap(scene.bullets, vw, (bullet, walker) => {
+        this._onBulletHitVoidWalker(bullet, walker);
+      });
+    }
+
+    // Contact damage to player
+    if (scene.player) {
+      scene.physics.add.overlap(scene.player, vw, () => {
+        this._onVoidWalkerContact();
+      });
+    }
+
+    // HP bar label
+    vw._hpLabel = scene.add.text(x, y - 60, 'VOID WALKER', {
+      fontFamily: 'Arial Black, Arial', fontSize: '20px',
+      color: '#44ccff', stroke: '#000000', strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(16).setScrollFactor(1);
+
+    return vw;
+  }
+
+  _onBulletHitVoidWalker(bullet, walker) {
+    if (!bullet.active || !walker.active) return;
+    bullet.setActive(false).setVisible(false);
+    if (bullet.body) bullet.body.enable = false;
+
+    const damage = this.scene.playerDamage || 10;
+    let hp = walker.getData('hp') - damage;
+    walker.setData('hp', hp);
+
+    // Damage flash
+    walker.setTint(0xff4444);
+    this.scene.time.delayedCall(80, () => {
+      if (walker.active) walker.setTint(0xffffff);
+    });
+
+    // Floating damage number
+    this.scene.showFloatingText?.(walker.x, walker.y - 20, `-${damage}`, '#ff4444');
+
+    if (hp <= 0) this._onVoidWalkerDeath(walker);
+  }
+
+  _onVoidWalkerContact() {
+    if (!this._encounter) return;
+    // Throttle: once per 500ms
+    const now = this.scene.time.now;
+    if ((this._lastContactTime || 0) + 500 > now) return;
+    this._lastContactTime = now;
+    this.scene.damagePlayer?.(VOID_WALKER.DAMAGE_CONTACT, 'voidwalker');
+  }
+
+  _onVoidWalkerDeath(walker) {
+    if (!this._encounter || this._encounter.defeated) return;
+    this._encounter.defeated = true;
+
+    const scene = this.scene;
+    const { x, y } = this._encounter;
+
+    // Destroy the walker
+    scene.tweens.killTweensOf(walker);
+    if (walker._hpLabel) { walker._hpLabel.destroy(); walker._hpLabel = null; }
+    scene.explosions?.play(x, y, 'cp_ufo_expl', 8, 0.15);
+    walker.destroy();
+
+    // Kill remaining void bullets
+    for (const b of this._voidBullets) {
+      if (b.active) { b.setActive(false).setVisible(false); }
+    }
+    this._voidBullets = [];
+
+    // ── Rewards ────────────────────────────────────────────────────────────
+
+    // XP burst: 15 orbs in a circle
+    if (scene.xpManager) {
+      for (let i = 0; i < VOID_WALKER.XP_ORBS; i++) {
+        const angle = (i / VOID_WALKER.XP_ORBS) * Math.PI * 2;
+        const ox = x + Math.cos(angle) * 120;
+        const oy = y + Math.sin(angle) * 120;
+        scene.xpManager.spawnOrb(ox, oy, VOID_WALKER.XP_VALUE);
+      }
+    }
+
+    // Credits
+    scene.credits = (scene.credits || 0) + VOID_WALKER.CREDIT_REWARD;
+    scene.hud?.updateCredits?.(scene.credits);
+
+    // Weapon Amplifier (+40% damage, +20% fire rate for 60s)
+    const now = scene.time.now;
+    scene._amplifierActive = true;
+    scene._amplifierExpiry = now + 60000;
+    scene.hud?.showAmplifierTimer?.(60);
+
+    scene.showFloatingText?.(x, y - 80, `+${VOID_WALKER.CREDIT_REWARD} CR`, '#FFD700');
+    scene.showFloatingText?.(x, y - 110, 'WEAPON AMPLIFIER — 60s!', '#44ccff');
+
+    DebugLogger.instance?.log('GAME',
+      `[WarpRift] Void Walker defeated — +${VOID_WALKER.CREDIT_REWARD}cr, amplifier active`);
+
+    // Close encounter 5s after death
+    scene.time.delayedCall(5000, () => this._closeEncounter());
+  }
+
+  _closeEncounter() {
+    const scene = this.scene;
+
+    // Fade out overlay and border
+    scene.tweens.add({
+      targets: this._encounterOverlay,
+      alpha: 0,
+      duration: 800,
+      onComplete: () => this._encounterOverlay.setVisible(false),
+    });
+    scene.tweens.add({
+      targets: this._encounterBorderGfx,
+      alpha: 0,
+      duration: 800,
+      onComplete: () => { this._encounterBorderGfx.clear(); this._encounterBorderGfx.setAlpha(1); },
+    });
+
+    scene.hud?.hideRiftMessage?.();
+    scene.minimapManager?.setVisible(true);
+
+    this._encounter = null;
+    DebugLogger.instance?.log('GAME', '[WarpRift] Encounter closed');
+  }
+
+  // ── Encounter update (per-frame) ────────────────────────────────────────────
+
+  _updateEncounter(time, delta) {
+    const enc = this._encounter;
+    if (!enc || enc.defeated) return;
+
+    const vw = enc.voidWalker;
+    if (!vw?.active) return;
+
+    const scene = this.scene;
+    const player = scene.player;
+    if (!player?.active) return;
+
+    // Sine wave float
+    vw.y = enc.voidWalkerBaseY + Math.sin(time * 0.002) * 18;
+
+    // Slow pursuit of player, clamped to encounter circle
+    const dx = player.x - vw.x;
+    const dy = player.y - vw.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist > 5) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      vw.x += nx * VOID_WALKER.SPEED * (delta / 1000);
+      vw.y += ny * VOID_WALKER.SPEED * (delta / 1000);
+    }
+
+    // Keep Void Walker inside encounter circle
+    const ex = vw.x - enc.x;
+    const ey = vw.y - enc.y;
+    const ewDist = Math.sqrt(ex * ex + ey * ey);
+    if (ewDist > ENCOUNTER_RADIUS - 30) {
+      const ratio = (ENCOUNTER_RADIUS - 30) / ewDist;
+      vw.x = enc.x + ex * ratio;
+      vw.y = enc.y + ey * ratio;
+    }
+
+    // Update HP label position
+    if (vw._hpLabel?.active) {
+      vw._hpLabel.setPosition(vw.x, vw.y - 60);
+      const hpRatio = vw.getData('hp') / VOID_WALKER.HP;
+      vw._hpLabel.setText(`VOID WALKER ${Math.round(hpRatio * 100)}%`);
+    }
+
+    // Arc-burst fire
+    if (time - enc.voidWalkerLastFire >= VOID_WALKER.FIRE_INTERVAL) {
+      enc.voidWalkerLastFire = time;
+      this._fireVoidWalkerBurst(vw, player);
+    }
+
+    // Update void bullets
+    this._updateVoidBullets(delta);
+
+    // Boundary warning: player left the zone
+    if (player.active) {
+      const pdx = player.x - enc.x;
+      const pdy = player.y - enc.y;
+      const pDist = Math.sqrt(pdx * pdx + pdy * pdy);
+      if (pDist > ENCOUNTER_BOUNDARY_WARN) {
+        if (time - this._lastBoundaryWarnTime > 2000) {
+          this._lastBoundaryWarnTime = time;
+          scene.hud?.showRiftMessage?.('⚠ RETURN TO RIFT ZONE ⚠');
+        }
+      } else {
+        // Restore normal message when back inside
+        if (time - this._lastBoundaryWarnTime > 500) {
+          scene.hud?.showRiftMessage?.('VOID RIFT ACTIVE');
+        }
+      }
+    }
+  }
+
+  /**
+   * Fire 6 arc-burst bullets spread 120° around the player direction.
+   */
+  _fireVoidWalkerBurst(vw, player) {
+    const scene = this.scene;
+    const baseAngle = Math.atan2(player.y - vw.y, player.x - vw.x);
+    const spreadRad = (VOID_WALKER.BULLET_SPREAD_DEG * Math.PI) / 180;
+    const count = VOID_WALKER.BULLET_COUNT;
+
+    for (let i = 0; i < count; i++) {
+      const angle = baseAngle - spreadRad / 2 + (i / (count - 1)) * spreadRad;
+      const b = scene.physics.add.image(vw.x, vw.y, 'void_bullet');
+      b.setScale(1.2).setTint(0x44ccff).setDepth(13).setBlendMode(Phaser.BlendModes.ADD);
+      b.setData('damage', VOID_WALKER.DAMAGE_BULLET);
+      b.setData('isVoidBullet', true);
+      if (b.preFX) b.preFX.addGlow(0x44ccff, 3, 0, false, 0.1, 8);
+      b.setVelocity(
+        Math.cos(angle) * VOID_WALKER.BULLET_SPEED,
+        Math.sin(angle) * VOID_WALKER.BULLET_SPEED,
+      );
+
+      // Bullet-player overlap
+      if (scene.player) {
+        scene.physics.add.overlap(b, scene.player, () => {
+          if (!b.active) return;
+          b.setActive(false).setVisible(false);
+          scene.damagePlayer?.(VOID_WALKER.DAMAGE_BULLET, 'voidbullet');
+        });
+      }
+
+      this._voidBullets.push(b);
+    }
+  }
+
+  _updateVoidBullets(delta) {
+    const scene = this.scene;
+    const cam = scene.cameras.main;
+    const margin = 200;
+
+    for (let i = this._voidBullets.length - 1; i >= 0; i--) {
+      const b = this._voidBullets[i];
+      if (!b.active) {
+        b.destroy();
+        this._voidBullets.splice(i, 1);
+        continue;
+      }
+      // Destroy bullets that fly far off screen
+      const sx = b.x - cam.scrollX;
+      const sy = b.y - cam.scrollY;
+      if (sx < -margin || sx > GAME.WIDTH + margin ||
+          sy < -margin || sy > GAME.HEIGHT + margin) {
+        b.destroy();
+        this._voidBullets.splice(i, 1);
+      }
+    }
   }
 
   // ── Edge indicators ─────────────────────────────────────────────────────────
 
-  /**
-   * Draw purple triangular arrows at screen edge for each off-screen rift.
-   * Reuses the same ray-casting pattern as DistressManager._drawEdgeIndicator().
-   */
   _drawEdgeIndicators() {
     this._edgeGfx.clear();
-
     if (this._rifts.length === 0) return;
 
     const cam = this.scene.cameras.main;
@@ -471,18 +685,12 @@ export class WarpRiftManager {
       const rift = this._rifts[i];
       if (!rift.isActive) continue;
 
-      // Skip if rift is on-screen
       if (rift.x >= view.x && rift.x <= view.x + view.width &&
-          rift.y >= view.y && rift.y <= view.y + view.height) {
-        continue;
-      }
+          rift.y >= view.y && rift.y <= view.y + view.height) continue;
 
-      // Rift position in screen space
       const screenX = rift.x - view.x;
       const screenY = rift.y - view.y;
       const angle = Math.atan2(screenY - cy, screenX - cx);
-
-      // Ray cast to screen edge
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
       let t = Infinity;
@@ -502,162 +710,121 @@ export class WarpRiftManager {
 
       const ix = cx + dx * t;
       const iy = cy + dy * t;
-
-      // Purple triangle pointing toward the rift
       this._edgeGfx.fillStyle(EDGE_COLOR, EDGE_ALPHA);
       const tipX = ix + Math.cos(angle) * EDGE_ARROW_SIZE;
       const tipY = iy + Math.sin(angle) * EDGE_ARROW_SIZE;
-      const baseAngle1 = angle + Math.PI * 0.75;
-      const baseAngle2 = angle - Math.PI * 0.75;
-      const b1x = ix + Math.cos(baseAngle1) * EDGE_ARROW_SIZE * 0.6;
-      const b1y = iy + Math.sin(baseAngle1) * EDGE_ARROW_SIZE * 0.6;
-      const b2x = ix + Math.cos(baseAngle2) * EDGE_ARROW_SIZE * 0.6;
-      const b2y = iy + Math.sin(baseAngle2) * EDGE_ARROW_SIZE * 0.6;
-      this._edgeGfx.fillTriangle(tipX, tipY, b1x, b1y, b2x, b2y);
+      const ba1 = angle + Math.PI * 0.75;
+      const ba2 = angle - Math.PI * 0.75;
+      this._edgeGfx.fillTriangle(
+        tipX, tipY,
+        ix + Math.cos(ba1) * EDGE_ARROW_SIZE * 0.6, iy + Math.sin(ba1) * EDGE_ARROW_SIZE * 0.6,
+        ix + Math.cos(ba2) * EDGE_ARROW_SIZE * 0.6, iy + Math.sin(ba2) * EDGE_ARROW_SIZE * 0.6,
+      );
     }
   }
 
   // ── Public API ──────────────────────────────────────────────────────────────
 
+  getRifts() { return this._rifts; }
+
   /**
-   * Return active rifts array for minimap rendering.
-   * @returns {Array<Object>} array of { x, y, isActive } rift records
+   * Force-start an encounter near the player (dev tools).
    */
-  getRifts() {
-    return this._rifts;
+  forceEncounter() {
+    const player = this.scene.player;
+    if (!player?.active) return;
+    if (this._encounter) return;
+
+    const angle = Math.random() * Math.PI * 2;
+    const x = Math.max(400, Math.min(WORLD.WIDTH - 400, player.x + Math.cos(angle) * 300));
+    const y = Math.max(400, Math.min(WORLD.HEIGHT - 400, player.y + Math.sin(angle) * 300));
+    this._startRiftEncounter({ x, y });
+    DebugLogger.instance?.log('GAME', '[WarpRift] DEV: Force encounter triggered');
   }
 
-  // ── Dev tools ───────────────────────────────────────────────────────────────
-
   /**
-   * Force-spawn a warp rift 500px from the player (ignores pacing/cooldown).
-   * Used by dev tools (W key).
+   * Force-spawn a portal rift 500px from player (dev tools — W key).
    */
   forceSpawn() {
     const player = this.scene.player;
     if (!player?.active) return;
 
-    // Temporarily override random to place rift near player
-    const savedRandom = this.random;
     const angle = Math.random() * Math.PI * 2;
-    // Override _spawnRift positioning by temporarily adjusting spawn constants
-    const origMin = SPAWN_MIN_DIST;
-    const origMax = SPAWN_MAX_DIST;
+    const x = Math.max(200, Math.min(WORLD.WIDTH - 200, player.x + Math.cos(angle) * 500));
+    const y = Math.max(200, Math.min(WORLD.HEIGHT - 200, player.y + Math.sin(angle) * 500));
 
-    // Direct spawn at 500px from player
-    const x = Math.max(200, Math.min(WORLD.WIDTH - 200,
-      player.x + Math.cos(angle) * 500));
-    const y = Math.max(200, Math.min(WORLD.HEIGHT - 200,
-      player.y + Math.sin(angle) * 500));
-
-    // Create portal sprite — use animated spritesheet if available, else static
-    const devUseAnim = this.scene.anims.exists('anim_warp_portal');
-    const devPortalKey = devUseAnim ? 'ludo_warp_portal_anim' : 'warprift_portal';
-    const sprite = this.scene.add.sprite(x, y, devPortalKey, 0);
-    sprite.setBlendMode(Phaser.BlendModes.ADD);
-    sprite.setDepth(10);
-    const devTexW = devUseAnim ? 128 : (sprite.texture.source[0]?.width || PORTAL_SIZE);
-    const devBase = (96 / devTexW);
+    const useAnim = this.scene.anims.exists('anim_warp_portal');
+    const portalKey = useAnim ? 'ludo_warp_portal_anim' : 'warprift_portal';
+    const sprite = this.scene.add.sprite(x, y, portalKey, 0);
+    sprite.setBlendMode(Phaser.BlendModes.ADD).setDepth(10);
+    const devTexW = useAnim ? 128 : (sprite.texture.source[0]?.width || PORTAL_SIZE);
+    const devBase = 96 / devTexW;
     sprite.setScale(devBase);
-
-    // Play looping portal animation if available
-    if (devUseAnim) {
-      sprite.play('anim_warp_portal');
-    }
+    if (useAnim) sprite.play('anim_warp_portal');
 
     this.scene.tweens.add({
       targets: sprite,
       scaleX: { from: devBase * 0.9, to: devBase * 1.1 },
       scaleY: { from: devBase * 0.9, to: devBase * 1.1 },
-      yoyo: true, repeat: -1, duration: 800,
-      ease: 'Sine.easeInOut',
+      yoyo: true, repeat: -1, duration: 800, ease: 'Sine.easeInOut',
     });
-
     this.scene.tweens.add({
-      targets: sprite,
-      angle: 360,
-      repeat: -1, duration: 3000,
-      ease: 'Linear',
+      targets: sprite, angle: 360, repeat: -1, duration: 3000, ease: 'Linear',
     });
 
     let particles = null;
     try {
       particles = this.scene.add.particles(x, y, 'warprift_particle', {
-        speed: { min: 10, max: 40 },
-        scale: { start: 0.8, end: 0 },
-        alpha: { start: 0.7, end: 0 },
-        lifespan: 1500,
-        frequency: 100,
-        blendMode: Phaser.BlendModes.ADD,
-        tint: [0x8844ff, 0xaa66ff, 0x6644cc],
-        emitZone: {
-          type: 'random',
-          source: new Phaser.Geom.Circle(0, 0, 50),
-        },
+        speed: { min: 10, max: 40 }, scale: { start: 0.8, end: 0 },
+        alpha: { start: 0.7, end: 0 }, lifespan: 1500, frequency: 100,
+        blendMode: Phaser.BlendModes.ADD, tint: [0x8844ff, 0xaa66ff, 0x6644cc],
+        emitZone: { type: 'random', source: new Phaser.Geom.Circle(0, 0, 50) },
       });
       particles.setDepth(9);
-    } catch (_e) { /* non-critical */ }
+    } catch (_e) {}
 
-    const gfx = this.scene.add.graphics();
-    gfx.setDepth(9);
-    for (let r = 60; r >= 20; r -= 8) {
-      const alpha = 0.1 + (60 - r) * 0.005;
-      gfx.lineStyle(2, 0x8844ff, alpha);
-      gfx.strokeCircle(x, y, r);
-    }
+    let vortexShader = null;
+    try { vortexShader = createWarpVortex(this.scene, x, y); } catch (_e) {}
 
-    const rift = {
-      x, y, sprite, particles, gfx,
-      spawnTime: this.scene.time.now,
-      duration: RIFT_ACTIVE_DURATION,
-      isActive: true,
-      _baseScale: devBase,
-    };
+    this._rifts.push({
+      x, y, sprite, particles, vortexShader,
+      spawnTime: this.scene.time.now, duration: RIFT_ACTIVE_DURATION,
+      isActive: true, _baseScale: devBase,
+    });
 
-    this._rifts.push(rift);
-
-    DebugLogger.instance?.log('GAME',
-      `[WarpRift] DEV: Force-spawned rift at (${Math.round(x)}, ${Math.round(y)})`);
+    DebugLogger.instance?.log('GAME', `[WarpRift] DEV: Force-spawned rift at (${Math.round(x)}, ${Math.round(y)})`);
   }
 
-  /**
-   * Get current rift system status for debug display.
-   *
-   * @returns {{ activeCount: number, positions: string[], remaining: number[] }}
-   */
   getStatus() {
     const now = this.scene.time.now;
     return {
       activeCount: this._rifts.length,
-      positions: this._rifts.map(r =>
-        `(${Math.round(r.x)},${Math.round(r.y)})`),
-      remaining: this._rifts.map(r =>
-        Math.max(0, Math.round((r.duration - (now - r.spawnTime)) / 1000))),
+      encounterActive: !!this._encounter,
+      encounterDefeated: this._encounter?.defeated ?? false,
+      amplifierActive: this.scene._amplifierActive ?? false,
+      positions: this._rifts.map(r => `(${Math.round(r.x)},${Math.round(r.y)})`),
+      remaining: this._rifts.map(r => Math.max(0, Math.round((r.duration - (now - r.spawnTime)) / 1000))),
       runElapsed: Math.round((this.scene.runElapsed || 0) / 1000),
     };
   }
 
   // ── Cleanup ─────────────────────────────────────────────────────────────────
 
-  /**
-   * Destroy all active rifts and clean up graphics objects.
-   */
   shutdown() {
-    for (let i = this._rifts.length - 1; i >= 0; i--) {
-      this._closeRift(this._rifts[i]);
-    }
+    for (let i = this._rifts.length - 1; i >= 0; i--) this._closeRift(this._rifts[i]);
     this._rifts = [];
 
-    if (this._edgeGfx) {
-      this._edgeGfx.destroy();
-      this._edgeGfx = null;
+    for (const b of this._voidBullets) { if (b?.active) b.destroy(); }
+    this._voidBullets = [];
+
+    if (this._encounter?.voidWalker?.active) {
+      this._encounter.voidWalker.destroy();
     }
+    this._encounter = null;
+
+    if (this._edgeGfx) { this._edgeGfx.destroy(); this._edgeGfx = null; }
+    if (this._encounterBorderGfx) { this._encounterBorderGfx.destroy(); this._encounterBorderGfx = null; }
   }
 
-  /**
-   * Alias for shutdown — matches other manager destroy() convention.
-   */
-  destroy() {
-    this.shutdown();
-  }
+  destroy() { this.shutdown(); }
 }

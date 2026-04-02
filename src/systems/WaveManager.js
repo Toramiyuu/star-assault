@@ -1,14 +1,20 @@
 import { GAME, WORLD, SCORING, BEACON, TIME_DILATION } from "../config/constants.js";
+import { MerchantShip } from "../entities/MerchantShip.js";
+import { DebugLogger } from "./DebugLogger.js";
 import {
   WAVE_CONFIGS,
   ENEMY_TYPES,
   WAVE_COUNT,
   BOSS_WAVES,
 } from "../config/waves.js";
+import { EVOLUTION_TRIGGERS } from "../config/shipEvolution.js";
 import {
   fireAimedBullet,
   fireFormationLeaderBurst,
   fireDiveSpread,
+  applySkirmisherAI,
+  applyStrikerAI,
+  applyOrbiterAI,
 } from "../entities/EnemyBehaviors.js";
 
 // Survivor.io: seamless transitions — no pause, no wave text
@@ -94,6 +100,8 @@ export class WaveManager {
   startNextWave() {
     this.currentWave++;
     this.waveDamageTaken = false;
+
+    DebugLogger.instance?.log('GAME', `Wave ${this.currentWave} STARTING — credits=${this.scene.credits} isBoss=${BOSS_WAVES.includes(this.currentWave)}`);
 
     if (this.currentWave > WAVE_COUNT) {
       this._enterVictory();
@@ -263,21 +271,10 @@ export class WaveManager {
     this.waveActive = false;
     this._clearingScreen = false;
 
+    DebugLogger.instance?.log('GAME', `Wave ${this.currentWave} CLEARED — credits=${this.scene.credits} damage=${this.waveDamageTaken}`);
+
     // Wave-clear score bonus (500 × wave number)
     this.scene.scoreManager?.addWaveClear?.(this.currentWave);
-
-    // Perfect wave bonus — show at player position (showFloatingText is world-space)
-    if (!this.waveDamageTaken) {
-      this.scene.score = (this.scene.score || 0) + SCORING.PERFECT_WAVE;
-      const px = this.scene.player?.x ?? WORLD.CENTER_X;
-      const py = this.scene.player?.y ?? WORLD.CENTER_Y;
-      this.scene.showFloatingText?.(
-        px,
-        py - 80,
-        'PERFECT WAVE! +500',
-        '#00ff00',
-      );
-    }
 
     // Wave complete SFX for all waves
     this.scene.audio?.playWaveCompleteSFX?.();
@@ -558,11 +555,25 @@ export class WaveManager {
     const scene = this.scene;
     const hasCredits = (scene.credits || 0) >= 20;
     const scrapyard = scene.scrapyard;
-    const merchantAvailable = hasCredits && scrapyard && !scrapyard.active;
+    // Arden only visits on evolution waves (2, 4, 6, 8, 10) — not every wave
+    const isEvolutionWave = !!EVOLUTION_TRIGGERS[this.currentWave];
+    const merchantAvailable = hasCredits && scrapyard && !scrapyard.active && isEvolutionWave;
+
+    DebugLogger.instance?.log('GAME', `PostWaveFlow wave=${this.currentWave} credits=${scene.credits} hasCredits=${hasCredits} isEvolutionWave=${isEvolutionWave} scrapyardActive=${scrapyard?.active} merchantAvailable=${merchantAvailable} merchantShipActive=${this._merchantShip?._active}`);
 
     if (merchantAvailable) {
-      scrapyard.open(() => this._doEvolutionOrAdvance());
+      // Lazy-create the merchant ship (persists across waves)
+      if (!this._merchantShip) {
+        this._merchantShip = new MerchantShip(scene);
+      }
+      DebugLogger.instance?.log('GAME', `Merchant ship entering — wave=${this.currentWave} shipActive=${this._merchantShip._active}`);
+      // Arden flies in, opens the shop internally, then flies out — then we advance
+      this._merchantShip.enter(this.currentWave, () => {
+        DebugLogger.instance?.log('GAME', 'Merchant ship sequence complete — advancing');
+        this._doEvolutionOrAdvance();
+      });
     } else {
+      DebugLogger.instance?.log('GAME', `Merchant SKIPPED wave=${this.currentWave} reason=${!hasCredits ? 'no-credits' : !scrapyard ? 'no-scrapyard' : 'scrapyard-active'}`);
       this._doEvolutionOrAdvance();
     }
   }
@@ -575,8 +586,12 @@ export class WaveManager {
   _doEvolutionOrAdvance() {
     const triggered = this.scene.shipEvolution?.checkEvolution(
       this.currentWave,
-      () => this.startNextWave(),
+      () => {
+        DebugLogger.instance?.log('GAME', `Evolution complete wave=${this.currentWave} — advancing to next wave`);
+        this.startNextWave();
+      },
     );
+    DebugLogger.instance?.log('GAME', `EvolutionOrAdvance wave=${this.currentWave} evolutionTriggered=${!!triggered}`);
     if (!triggered) {
       this.startNextWave();
     }
@@ -1033,7 +1048,7 @@ export class WaveManager {
     return { x, y };
   }
 
-  updateEnemy(enemy, time) {
+  updateEnemy(enemy, time, delta) {
     if (!enemy.active) return;
     const player = this.scene.player;
     if (!player?.active) return;
@@ -1044,6 +1059,7 @@ export class WaveManager {
     const dy = player.y - enemy.y;
     const angle = Math.atan2(dy, dx);
     const elapsed = time - enemy.getData('spawnTime');
+    let finalAngle = angle; // Initialize finalAngle with a default value
 
     // Damaged sprite swap below 50% HP — use _dmg suffix, re-apply elite tint
     const hp = enemy.getData('hp');
@@ -1117,15 +1133,10 @@ export class WaveManager {
       // Still update exhaust + rotation + firing below, but skip movement
     } else {
     // Homing movement per enemy type
+    let finalAngle = angle;
     switch (enemyType) {
       case 'zigzagger': {
-        const sineOffset = Math.sin(elapsed * 0.004) * 60;
-        const perpX = -Math.sin(angle) * sineOffset;
-        const perpY = Math.cos(angle) * sineOffset;
-        enemy.body.setVelocity(
-          (Math.cos(angle) * speed + perpX * 2) * slowFactor * tdFactor,
-          (Math.sin(angle) * speed + perpY * 2) * slowFactor * tdFactor,
-        );
+        finalAngle = applySkirmisherAI(this.scene, enemy, delta, player, speed, slowFactor, tdFactor);
         break;
       }
       case 'diver': {
@@ -1164,16 +1175,14 @@ export class WaveManager {
             enemy.body.setVelocity(Math.cos(angle) * 40 * slowFactor * tdFactor, Math.sin(angle) * 40 * slowFactor * tdFactor);
           }
         } else {
-          enemy.body.setVelocity(
-            Math.cos(angle) * speed * slowFactor * tdFactor,
-            Math.sin(angle) * speed * slowFactor * tdFactor,
-          );
+          finalAngle = applyOrbiterAI(this.scene, enemy, delta, player, speed, slowFactor, tdFactor);
         }
         break;
       }
       case 'bomber': {
         const dist = Math.hypot(dx, dy);
         const state = enemy.getData('bomberState');
+        finalAngle = angle;
 
         if (state === 'approach') {
           enemy.body.setVelocity(
@@ -1259,7 +1268,7 @@ export class WaveManager {
             const ct2 = this.scene.time.addEvent({ delay: 50, loop: true, callback: () => { cf2++; if (cf2 >= 9 || !cs2.active) { ct2.remove(); if (cs2.scene) cs2.destroy(); return; } cs2.setFrame(cf2); } });
           }
         }
-        enemy.body.setVelocity(Math.cos(angle) * speed * slowFactor * tdFactor, Math.sin(angle) * speed * slowFactor * tdFactor);
+        finalAngle = applyStrikerAI(this.scene, enemy, delta, player, speed, slowFactor, tdFactor);
         break;
       }
       case 'crimson': {
@@ -1302,12 +1311,13 @@ export class WaveManager {
           });
         }
         if (!enemy.getData('_phasing')) {
-          enemy.body.setVelocity(Math.cos(angle) * speed * slowFactor * tdFactor, Math.sin(angle) * speed * slowFactor * tdFactor);
+          finalAngle = applyStrikerAI(this.scene, enemy, delta, player, speed, slowFactor, tdFactor);
         }
         break;
       }
       default:
         // Grunt: pure homing (or contact rush)
+        finalAngle = angle;
         enemy.body.setVelocity(
           Math.cos(angle) * speed * slowFactor * tdFactor,
           Math.sin(angle) * speed * slowFactor * tdFactor,
@@ -1317,7 +1327,7 @@ export class WaveManager {
     } // end frozen else
 
     // Rotate sprite to face movement direction
-    enemy.setRotation(angle + Math.PI / 2);
+    enemy.setRotation(finalAngle + Math.PI / 2);
 
     // Exhaust, firing, and safety cleanup (shared with beacon-targeting enemies)
     this._updateEnemyExhaustAndFiring(enemy, time, enemyType, elapsed);

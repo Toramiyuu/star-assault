@@ -283,9 +283,10 @@ export function handleDevKey(scene, name, event) {
           devMode: scene.devMode,
           currentWave: scene.waveManager?.currentWave ?? 1,
         };
+        // PocketDimensionScene removed — rift encounters now happen in-world
         scene.showFloatingText(GAME.WIDTH / 2, GAME.HEIGHT / 2,
-          'FORCE POCKET DIMENSION (mini-boss)', "#8844ff");
-        SceneTransitionManager.dissolveToScene(scene, 'PocketDimension', transitionData);
+          'FORCE RIFT ENCOUNTER (Void Walker)', "#8844ff");
+        scene.warpRiftManager?.forceEncounter?.();
       }
     } else if (event?.shiftKey) {
       // Shift+R: dump warp rift status to console

@@ -195,7 +195,10 @@ export class WeaponManager {
 
   getCooldownMultiplier() {
     const cd = this.scene.playerCooldown || 0;
-    return Math.max(0.1, 1 - cd);
+    let mult = Math.max(0.1, 1 - cd);
+    // Weapon Amplifier buff: +20% fire rate (0.833x interval) for 60s after Void Walker kill
+    if (this.scene._amplifierActive) mult *= (1 / 1.2);
+    return mult;
   }
 
   calculateDamage() {
@@ -211,10 +214,16 @@ export class WeaponManager {
 
   getFinalDamage(isCrit) {
     const base = this.calculateDamage();
+    let dmg;
     if (this.scene.upgradeManager) {
-      return this.scene.upgradeManager.calculateDamage(base, isCrit);
+      dmg = this.scene.upgradeManager.calculateDamage(base, isCrit);
+    } else {
+      const mult = this.scene.playerCritMult || 1.5;
+      dmg = isCrit ? Math.round(base * mult) : base;
     }
-    return isCrit ? base * 2 : base;
+    // Weapon Amplifier buff: +40% damage for 60s after Void Walker kill
+    if (this.scene._amplifierActive) dmg = Math.round(dmg * 1.4);
+    return dmg;
   }
 
   /**

@@ -7,9 +7,13 @@ const DEFAULTS = {
   playerShield: 50,      // Megabonk: 50 base shield, upgrades add more
   playerMaxHP: 100,      // Megabonk: 100 base HP
   playerHPRegen: 10,     // Megabonk: 10 HP per minute passive regen
-  playerMagnet: 200,     // increased for open world — 80px was too small at 300px/s movement
+  playerMagnet: 50,      // near-contact only — earn range via Magnet upgrade cards
   playerCrit: 0.05,
+  playerCritMult: 1.5,
   playerPierce: 0,
+  playerBoostMax: 100,
+  playerBoostCooling: 0.4,
+  playerBoostSpeed: 1.8,
   playerSpread: 0,  // 0 = 3-shot base only; upgrades add 1, 2, 3 additional shots
   playerCooldown: 0,
   playerBlastArea: 1.0,
@@ -24,9 +28,13 @@ const CAPS = {
   playerShield: 500,
   playerMaxHP: 500,
   playerHPRegen: 120,    // 120 HP/min max
-  playerMagnet: 600,     // cap increased proportionally with base
+  playerMagnet: 250,     // max upgrade ~250px — large but not screen-wide vacuum
   playerCrit: 0.80,
+  playerCritMult: 4.0,
   playerPierce: 5,
+  playerBoostMax: 300,
+  playerBoostCooling: 2.0,
+  playerBoostSpeed: 2.5,
   playerSpread: 7,
   playerCooldown: 0.6,
   playerBlastArea: 2.5,

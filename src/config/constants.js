@@ -139,8 +139,8 @@ export const BOSS_ARENA = {
 // Minimap HUD overlay — Phase 21 MAP-01 through MAP-05
 // 16:9 aspect ratio (160x90) matches WORLD (19200x10800) — no distortion
 export const MINIMAP = {
-    WIDTH: 280,            // large enough to be useful
-    HEIGHT: 158,           // 16:9 ratio
+    WIDTH: 420,            // 50% larger for better navigation
+    HEIGHT: 237,           // 16:9 ratio
     MARGIN: 12,            // snug to corner
     BG_COLOR: 0x0c1a2e,    // deep navy — explored areas are this color (visible against space)
     BG_ALPHA: 0.85,        // opaque enough to read clearly
@@ -167,6 +167,56 @@ export const MINIMAP = {
     LOOT_XP_COLOR: 0x44ffcc,
     LOOT_DROP_COLOR: 0xffaa00,
     LOOT_DOT_RADIUS: 2,
+};
+
+// Radar-style minimap — replaces rectangular minimap with circular radar display
+export const RADAR = {
+    DIAMETER: 180,
+    MARGIN: 16,
+    BG_ALPHA: 0.6,
+    BG_COLOR: 0x0a1420,
+    BORDER_COLOR: 0x44ddff,
+    BORDER_WIDTH: 2,
+    DEPTH: 95,
+
+    // Range
+    RANGE_CLOSE: 3000,        // zoomed-in radius from player (px)
+    RANGE_FAR: Math.max(WORLD.WIDTH, WORLD.HEIGHT) / 2, // full map
+
+    // Player
+    PLAYER_RADIUS: 4,
+    PLAYER_COLOR: 0xffffff,
+
+    // Enemies
+    ENEMY_COLOR: 0xff4444,
+    ENEMY_DOT_RADIUS: 2,
+    ENEMY_MAX_DOTS: 30,
+
+    // Density glow
+    DENSITY_SEGMENTS: 8,
+    DENSITY_COLOR: 0xff2222,
+    DENSITY_ALPHA_MAX: 0.5,
+
+    // Landmarks
+    TOTEM_READY_COLOR: 0x00ffcc,
+    TOTEM_ACTIVE_COLOR: 0xffaa00,
+    TOTEM_DORMANT_COLOR: 0x444444,
+    STATION_COLOR: 0x4488ff,
+    BOSS_COLOR: 0xff44aa,
+    BOSS_RADIUS: 5,
+    COMPANION_COLOR: 0x44ff44,
+    BLACKBOX_COLOR: 0xffcc00,
+    WARP_COLOR: 0x8844ff,
+    GRAVITY_COLOR: 0x666688,
+    BEACON_COLOR: 0x00ccff,
+    DISTRESS_COLOR: 0xffcc00,
+    SHRINE_RADIUS: 3,
+    STRUCTURE_COLOR: 0x334455,
+
+    // Performance
+    UPDATE_INTERVAL: 3,       // update every N frames
+    FOG_CELL_SIZE: 400,       // kept for exploration reward tracking
+    DISCOVERY_RANGE: 600,
 };
 
 // Gravitational slingshot wells — Phase 32 System 1 (phase-c-prompt.md)
@@ -215,6 +265,34 @@ export const GRAVITY_WELL = {
   },
 };
 
+// Space structure flyover layer — large non-collidable world features
+export const SPACE_STRUCTURE = {
+  COUNT_MIN: 15,
+  COUNT_MAX: 20,
+  MARGIN: 600,
+  PLACEMENT_ATTEMPTS: 30,
+  MIN_SPACING: 800,
+  GRAVITY_WELL_CLEARANCE: 500,
+  TOTEM_CLEARANCE: 300,
+  DEPTH: -1,       // below enemies (0) and player (10) — stations are ground-level
+  SHADOW_DEPTH: -1.5,
+
+  // Shadow caster
+  SHADOW_OFFSET_X: 15,
+  SHADOW_OFFSET_Y: 20,
+  SHADOW_SCALE_PLAYER: 1.2,
+  SHADOW_SCALE_BOSS: 1.5,
+  SHADOW_SCALE_ENEMY: 0.8,
+  SHADOW_ALPHA_PLAYER: 0.35,
+  SHADOW_ALPHA_ENEMY: 0.25,
+  SHADOW_POOL_MAX: 50,
+  SHADOW_VIEWPORT_PAD: 200,
+
+  // Radar minimap
+  RADAR_COLOR: 0x334455,
+  RADAR_ALPHA: 0.4,
+};
+
 // Ship debris crafting — Phase 33 System 2 (phase-c-prompt.md)
 // Debris fragments from enemy kills and asteroid storms feed into drone assembly
 export const DEBRIS = {
@@ -244,10 +322,10 @@ export const HAZARDS = {
     SWEEP_DURATION: 4000,      // 4s to cross full map
   },
   ASTEROID: {
-    DAMAGE: 2,                 // per-hit damage to player
-    MAX_COUNT: 15,             // max simultaneous asteroids (entity budget)
-    STORM_DURATION: 10000,     // 10s storm phase
-    SPAWN_COUNT: [8, 15],      // random range of total asteroids per storm
+    DAMAGE: 3,                 // per-hit damage to player (noticeable but not lethal)
+    MAX_COUNT: 25,             // max simultaneous asteroids (entity budget)
+    STORM_DURATION: 12000,     // 12s storm phase (longer for more density)
+    SPAWN_COUNT: [18, 30],     // random range of total asteroids per storm (was 8-15, way too few)
   },
   EMP: {
     DISABLE_DURATION: 3000,    // 3s weapon disable
@@ -342,7 +420,7 @@ export const SHIELD_SURF = {
 export const POCKET_DIMENSION = {
   WIDTH: 1920,
   HEIGHT: 1080,
-  SURVIVAL_TIME: 15000,        // 15 seconds to survive
+  SURVIVAL_TIME: 30000,        // 30 seconds to survive
   ELITE_HP_MULT: 2.0,          // 2x HP on all pocket dimension enemies
   ELITE_SPEED_MULT: 1.5,       // 1.5x speed on all pocket dimension enemies
   SPAWN_INTERVAL: 800,         // ms between spawn pulses (rapid)

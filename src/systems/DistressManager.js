@@ -379,7 +379,7 @@ export class DistressManager {
 
     // SFX: looping distress signal beacon sound
     if (scene.sound?.get('distress_signal')) {
-      scene.sound.play('distress_signal', { volume: 0.3, loop: true });
+      scene.sound.play('distress_signal', { volume: 0.4 }); // one-shot, not looping
     }
 
     // Log to DebugLogger
@@ -704,10 +704,19 @@ export class DistressManager {
     const ix = cx + dx * t;
     const iy = cy + dy * t;
 
-    // Yellow triangle pointing toward NPC
-    const size = 14;
+    // Check distance — if player is flying away (>5000px), hide indicator
+    const player = this.scene.player;
+    const distToNPC = player?.active
+      ? Math.hypot(player.x - evt.x, player.y - evt.y) : Infinity;
+    if (distToNPC > 5000) {
+      if (this._distText) this._distText.setVisible(false);
+      return; // too far — indicator disappears
+    }
+
+    // Yellow triangle pointing toward NPC — large and visible
+    const size = 28;
     const color = 0xffcc00;
-    const alpha = 0.85;
+    const alpha = 0.9;
 
     this._edgeGfx.fillStyle(color, alpha);
     const tipX = ix + Math.cos(angle) * size;
@@ -720,22 +729,20 @@ export class DistressManager {
     const b2y = iy + Math.sin(baseAngle2) * size * 0.6;
     this._edgeGfx.fillTriangle(tipX, tipY, b1x, b1y, b2x, b2y);
 
-    // Distance text near the indicator
-    const player = this.scene.player;
+    // Distance text in metres (1px ≈ 0.1m for game feel)
     if (player?.active) {
-      const distToNPC = Math.round(Math.hypot(player.x - evt.x, player.y - evt.y));
-      // Re-use or create distance text (avoid creating new text every frame)
+      const distMetres = Math.round(distToNPC * 0.1);
       if (!this._distText) {
         this._distText = this.scene.add.text(0, 0, '', {
-          fontFamily: 'Arial',
-          fontSize: '14px',
+          fontFamily: 'Arial Black, Arial',
+          fontSize: '20px',
           color: '#ffcc00',
           stroke: '#000000',
-          strokeThickness: 3,
+          strokeThickness: 4,
         }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
       }
-      this._distText.setText(`${distToNPC}px`);
-      this._distText.setPosition(ix - Math.cos(angle) * 20, iy - Math.sin(angle) * 20);
+      this._distText.setText(`${distMetres}m`);
+      this._distText.setPosition(ix - Math.cos(angle) * 30, iy - Math.sin(angle) * 30);
       this._distText.setVisible(true);
     }
   }
@@ -754,11 +761,17 @@ export class DistressManager {
 
     // Small grey smoke particles using the scene's particle system
     const particles = this.scene.particles;
-    if (particles) {
-      // Use small simple particles — offset slightly from NPC center
+    if (particles?.burst) {
       const ox = evt.x + (Math.random() - 0.5) * 16;
       const oy = evt.y + (Math.random() - 0.5) * 16;
-      particles.emit(ox, oy, 0x888888, 3, 0.5);
+      particles.burst(ox, oy, {
+        tint: 0x888888,
+        count: 3,
+        alpha: { start: 0.5, end: 0 },
+        scale: { start: 0.3, end: 0.1 },
+        lifespan: 600,
+        speed: { min: 10, max: 30 },
+      });
     }
   }
 

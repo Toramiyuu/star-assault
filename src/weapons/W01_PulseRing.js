@@ -3,18 +3,20 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 /**
  * W01 PulseRing — omnidirectional ring of bullets (Survivor.io Lightchaser-style).
  *
- * L1:  6 bullets, 1000ms, 10 dmg
- * L2:  9 bullets,  750ms, 14 dmg
- * L3: 12 bullets,  500ms, 20 dmg — dense storm every 0.5s
+ * L1:  4 bullets, 1500ms, 2 pierce — starter ring
+ * L2:  6 bullets, 1100ms, 2 pierce — solid coverage
+ * L3:  8 bullets,  800ms, 2 pierce — dense storm
+ * L4: 12 bullets,  600ms, 2 pierce, 45 DMG — SUPERNOVA RING: bullets explode on hit (60px splash)
  */
 export class W01_PulseRing extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this.evolved = false;
-    this._intervals = [1000, 750, 500];
-    this._counts    = [6, 9, 12];
-    this._speeds    = [340, 370, 415];
-    this._damages   = [10, 14, 20];
+    this._intervals = [1500, 1100, 800, 600];
+    this._counts    = [4, 6, 8, 12];
+    this._speeds    = [300, 330, 370, 420];
+    this._damages   = [12, 20, 32, 45];
+    this._pierce    = 0;
   }
 
   getBaseInterval() {
@@ -24,6 +26,7 @@ export class W01_PulseRing extends WeaponSubsystem {
   fire(time) {
     const player = this.scene.player;
     if (!player?.active) return;
+    this.scene.audio?.playWeaponPulseRing?.();
 
     const count = this._counts[(this.level - 1)] ?? 5;
     const speed = this._speeds[(this.level - 1)] ?? 340;
@@ -33,12 +36,52 @@ export class W01_PulseRing extends WeaponSubsystem {
       const angle = (i / count) * Math.PI * 2;
       const vx = Math.cos(angle) * speed;
       const vy = Math.sin(angle) * speed;
-      this.spawnBullet(player.x, player.y, vx, vy, {
-        textureKey: 'weapon_icon_W01',
-        noRotation: true,
-        scale: 0.10,
+      const bullet = this.spawnBullet(player.x, player.y, vx, vy, {
+        textureKey: 'w01_pulse_ring',
+        frame: 0,
+        scale: this.level >= 4 ? 0.55 : 0.4,
+        blendMode: Phaser.BlendModes.ADD,
         damage: dmg,
+        pierce: this._pierce,
+        hitElement: 'energy',
       });
+
+      if (bullet) {
+        const startX = player.x;
+        const startY = player.y;
+        const maxDist = 400;
+        bullet.update = function() {
+          const dist = Math.hypot(this.x - startX, this.y - startY);
+          if (dist > maxDist) {
+            this.setActive(false).setVisible(false);
+            if (this.body) this.body.enable = false;
+          } else if (dist > maxDist * 0.7) {
+            // Fade out as it reaches range limit
+            this.setAlpha(1 - (dist - maxDist * 0.7) / (maxDist * 0.3));
+          }
+        };
+      }
+
+      // L4: tag bullet for splash damage on hit
+      if (bullet && this.level >= 4) {
+        bullet.setData('splash', true);
+        bullet.setData('splashRadius', 60);
+        bullet.setData('splashDamage', Math.round(dmg * 0.5));
+      }
+
+      // Animate through 36-frame spritesheet (6x6 grid, ~73ms/frame for 2.6s loop)
+      if (bullet) {
+        bullet.setTint(this.level >= 4 ? 0xffdd22 : 0xffaa44);
+        let mf = 0;
+        const mTimer = this.scene.time.addEvent({
+          delay: 73, loop: true,
+          callback: () => {
+            if (!bullet.active) { mTimer.remove(); return; }
+            mf = (mf + 1) % 36;
+            bullet.setFrame(mf);
+          },
+        });
+      }
     }
 
     // Evolution: knockback nearby enemies on ring fire

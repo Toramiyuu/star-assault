@@ -7,11 +7,13 @@ import { killEnemy } from '../utils/CombatUtils.js';
 // --- Drop type definitions ---
 // Drop chances tuned for ~40-enemy waves: total ~15% so ~6 drops per wave on average
 const DROPS = {
-  heart:       { color: 0xFF4444, chance: 0.03, label: 'HP',    shape: 'heart' },
-  shield:      { color: 0x44FFFF, chance: 0.04, label: 'SH',    shape: 'shield' },
-  bomb:        { color: 0xFF8800, chance: 0.010, label: 'BOMB', shape: 'bomb' },  // Phase 10: 2.5% → 1.0% (rarer, more special)
-  magnet:      { color: 0x4488FF, chance: 0.02, label: 'MAG',   shape: 'magnet' },
-  boost:       { color: 0xFFFF00, chance: 0.03, label: 'SPD',   shape: 'boost' },
+  heart:       { color: 0xFF4444, chance: 0.03,  label: 'HP',    shape: 'heart' },
+  shield:      { color: 0x44FFFF, chance: 0.04,  label: 'SH',    shape: 'shield' },
+  bomb:        { color: 0xFF8800, chance: 0.010, label: 'BOMB',  shape: 'bomb' },  // Phase 10: 2.5% → 1.0% (rarer, more special)
+  magnet:      { color: 0x4488FF, chance: 0.02,  label: 'MAG',   shape: 'magnet' },
+  boost:       { color: 0xFFFF00, chance: 0.03,  label: 'SPD',   shape: 'boost' },
+  // Wave 10+ elite-only drop — gives XP + credits as a high-value loot milestone
+  elite_shard: { color: 0xFF44FF, chance: 0.30,  label: 'SHARD', shape: 'elite_shard' },
 };
 
 const DROP_TYPES = Object.keys(DROPS);
@@ -24,6 +26,7 @@ const CP_BONUS_MAP = {
   magnet:      'cp_bonus_magnet',
   boost:       'cp_bonus_rockets',
   bomb:        'cp_bonus_destroy',
+  elite_shard: 'drop_elite_shard',
 };
 
 // --- Constants ---
@@ -49,14 +52,24 @@ export class GroundDropManager {
   //  Spawning
   // -----------------------------------------------------------------
 
-  trySpawnDrop(x, y, isElite = false) {
+  /**
+   * @param {number}   x
+   * @param {number}   y
+   * @param {boolean}  isElite
+   * @param {string[]} [allowedTypes] - optional whitelist from DropUnlockManager;
+   *                                    if omitted all types are considered eligible
+   */
+  trySpawnDrop(x, y, isElite = false, allowedTypes = null) {
     if (this.drops.length >= MAX_DROPS) return;
 
     const chanceMultiplier = isElite ? 2 : 1;
+    // Filter to the wave-unlocked pool when provided; otherwise fall back to all types
+    const eligible = allowedTypes ? DROP_TYPES.filter(t => allowedTypes.includes(t)) : DROP_TYPES;
 
-    for (let i = 0; i < DROP_TYPES.length; i++) {
-      const type = DROP_TYPES[i];
+    for (let i = 0; i < eligible.length; i++) {
+      const type = eligible[i];
       const cfg = DROPS[type];
+      if (!cfg) continue;
 
       const roll = this.random();
       if (roll < cfg.chance * chanceMultiplier) {
@@ -304,6 +317,15 @@ export class GroundDropManager {
             scene.playerStats.removePercent('playerFireRate', 0.5);
           });
         }
+        break;
+      }
+
+      case 'elite_shard': {
+        // +100 XP + 20 credits — valuable loot from elite enemies at wave 10+
+        scene.xpManager?.addXP?.(100);
+        scene.credits = (scene.credits || 0) + 20;
+        scene.hud?.updateCredits?.(scene.credits);
+        scene.showFloatingText?.(scene.player.x, scene.player.y - 60, '+100 XP  +20 CR', '#FF44FF');
         break;
       }
 

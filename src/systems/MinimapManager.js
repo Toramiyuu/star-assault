@@ -205,6 +205,59 @@ export class MinimapManager {
     this.gfx.strokeRect(this._mapX, this._mapY, MINIMAP.WIDTH, MINIMAP.HEIGHT);
   }
 
+  // ── Icon helpers — distinct shapes per object type ────────────────────────
+
+  /** Triangle pointing up — used for distress/alert markers. */
+  _iconTriangle(cx, cy, size, color, alpha) {
+    this.gfx.fillStyle(color, alpha);
+    this.gfx.fillTriangle(cx, cy - size, cx - size, cy + size * 0.7, cx + size, cy + size * 0.7);
+  }
+
+  /** Diamond (rotated square) — used for shrines and loot. */
+  _iconDiamond(cx, cy, size, color, alpha) {
+    this.gfx.fillStyle(color, alpha);
+    this.gfx.fillTriangle(cx, cy - size, cx - size, cy, cx + size, cy);
+    this.gfx.fillTriangle(cx - size, cy, cx + size, cy, cx, cy + size);
+  }
+
+  /** Plus/cross shape — used for beacons and scan stations. */
+  _iconCross(cx, cy, size, color, alpha) {
+    this.gfx.fillStyle(color, alpha);
+    this.gfx.fillRect(cx - size, cy - 1.5, size * 2, 3);   // horizontal bar
+    this.gfx.fillRect(cx - 1.5, cy - size, 3, size * 2);   // vertical bar
+  }
+
+  /** X shape — used for boss marker. */
+  _iconX(cx, cy, size, color, alpha) {
+    this.gfx.lineStyle(2.5, color, alpha);
+    this.gfx.lineBetween(cx - size, cy - size, cx + size, cy + size);
+    this.gfx.lineBetween(cx + size, cy - size, cx - size, cy + size);
+  }
+
+  /** Small square — used for chests and blackboxes. */
+  _iconSquare(cx, cy, size, color, alpha) {
+    this.gfx.fillStyle(color, alpha);
+    this.gfx.fillRect(cx - size, cy - size, size * 2, size * 2);
+  }
+
+  /** Star burst (4-pointed) — used for warp rifts and special events. */
+  _iconStar(cx, cy, size, color, alpha) {
+    this.gfx.lineStyle(1.5, color, alpha);
+    this.gfx.lineBetween(cx, cy - size, cx, cy + size);
+    this.gfx.lineBetween(cx - size, cy, cx + size, cy);
+    const d = size * 0.65;
+    this.gfx.lineBetween(cx - d, cy - d, cx + d, cy + d);
+    this.gfx.lineBetween(cx + d, cy - d, cx - d, cy + d);
+  }
+
+  /** Circle outline — used for totems and companions. */
+  _iconRing(cx, cy, size, color, alpha) {
+    this.gfx.lineStyle(1.5, color, alpha);
+    this.gfx.strokeCircle(cx, cy, size);
+    this.gfx.fillStyle(color, alpha * 0.6);
+    this.gfx.fillCircle(cx, cy, size * 0.4);
+  }
+
   /** Bright green dot with glow at player's mapped position. */
   _drawPlayer() {
     const player = this.scene.player;
@@ -248,13 +301,11 @@ export class MinimapManager {
       const pos = this._worldToMinimap(t.x, t.y);
 
       if (this._discoveredTotems.has(i)) {
-        // Discovered — draw colored dot matching totem state
-        // Phase 40: Time dilation totems use purple/blue dot color
+        // Discovered — ring icon with fill, colored by totem state
         const color = t._isTimeDilation
           ? (t.state === TotemState.DORMANT ? 0x444444 : TIME_DILATION.DOME_COLOR)
           : (TOTEM_MAP_COLORS[t.state] ?? 0x444444);
-        this.gfx.fillStyle(color, 0.9);
-        this.gfx.fillCircle(pos.x, pos.y, MINIMAP.TOTEM_RADIUS);
+        this._iconRing(pos.x, pos.y, MINIMAP.TOTEM_RADIUS + 1, color, 0.95);
       } else {
         // Explored but undiscovered — draw grey diamond + "?" label
         this._drawUndiscoveredMarker(pos.x, pos.y);
@@ -332,12 +383,11 @@ export class MinimapManager {
     }
   }
 
-  /** Phase 32: Gravity well markers — small cyan/blue dots for permanent world landmarks. */
+  /** Phase 32: Gravity well markers — ring icon (orbital/gravity symbol) for permanent world landmarks. */
   _drawGravityWells() {
     const wells = this.scene.gravityWellManager?.wells;
     if (!wells) return;
 
-    this.gfx.fillStyle(GRAVITY_WELL.GLOW_COLOR, 0.8);
     for (let i = 0; i < wells.length; i++) {
       const w = wells[i];
       // Only show if the cell is explored (respects fog of war)
@@ -347,7 +397,8 @@ export class MinimapManager {
       if (this._exploredGrid[row * this._fogCols + col] === 0) continue;
 
       const pos = this._worldToMinimap(w.x, w.y);
-      this.gfx.fillCircle(pos.x, pos.y, 3);
+      // Ring — orbital/gravitational body icon, cyan
+      this._iconRing(pos.x, pos.y, 3.5, GRAVITY_WELL.GLOW_COLOR, 0.8);
     }
   }
 
@@ -410,35 +461,31 @@ export class MinimapManager {
       const pos = this._worldToMinimap(b.x, b.y);
 
       if (b.isDestroyed) {
-        // Destroyed beacon: dark grey, smaller dot
-        this.gfx.fillStyle(0x444444, 0.6);
-        this.gfx.fillCircle(pos.x, pos.y, 2);
+        this._iconSquare(pos.x, pos.y, 2, 0x444444, 0.5);
       } else {
-        // Active beacon: cyan dot
-        this.gfx.fillStyle(0x00ccff, 0.9);
-        this.gfx.fillCircle(pos.x, pos.y, 3);
+        // Active beacon: cyan cross — distinct landmark icon
+        this._iconCross(pos.x, pos.y, 4, 0x00ccff, 0.95);
       }
     }
   }
 
-  /** Phase 38: Blue dots for scan stations — ALWAYS visible (no fog check — player must see them from start). */
+  /** Phase 38: Blue cross for scan stations — ALWAYS visible (no fog check — player must see them from start). */
   _drawScanStations() {
     const stations = this.scene.blackboxManager?.getScanStations();
     if (!stations || stations.length === 0) return;
 
-    this.gfx.fillStyle(BLACKBOX.STATION_MINIMAP_COLOR, 0.9);
     for (let i = 0; i < stations.length; i++) {
       const pos = this._worldToMinimap(stations[i].x, stations[i].y);
-      this.gfx.fillCircle(pos.x, pos.y, 3);
+      // Cross/plus shape — scanner/data station icon, blue
+      this._iconCross(pos.x, pos.y, 4, BLACKBOX.STATION_MINIMAP_COLOR, 0.9);
     }
   }
 
-  /** Phase 38: Cyan dots for world blackboxes + death drops — respects fog of war. */
+  /** Phase 38: Cyan squares for world blackboxes — respects fog of war. */
   _drawBlackboxes() {
     const boxes = this.scene.blackboxManager?.getWorldBlackboxes();
     if (!boxes || boxes.length === 0) return;
 
-    this.gfx.fillStyle(BLACKBOX.GLOW_COLOR, 0.85);
     for (let i = 0; i < boxes.length; i++) {
       const b = boxes[i];
       // Respect fog of war
@@ -448,11 +495,12 @@ export class MinimapManager {
       if (this._exploredGrid[row * this._fogCols + col] === 0) continue;
 
       const pos = this._worldToMinimap(b.x, b.y);
-      this.gfx.fillCircle(pos.x, pos.y, 2);
+      // Small square — data container/box icon, cyan
+      this._iconSquare(pos.x, pos.y, 2.5, BLACKBOX.GLOW_COLOR, 0.85);
     }
   }
 
-  /** Phase 35: Pulsing yellow dot for active distress NPC — respects fog of war. */
+  /** Phase 35: Pulsing yellow triangle for active distress NPC — respects fog of war. */
   _drawDistress(time) {
     const evt = this.scene.distressManager?._activeEvent;
     if (!evt?.npcSprite?.active) return;
@@ -465,10 +513,9 @@ export class MinimapManager {
 
     const pos = this._worldToMinimap(evt.x, evt.y);
 
-    // Pulsing effect: modulate alpha between 0.5-1.0 with sine wave
+    // Pulsing triangle — alert/distress symbol, yellow-orange
     const pulse = 0.5 + 0.5 * Math.sin(time * 0.005);
-    this.gfx.fillStyle(0xffcc00, 0.5 + 0.5 * pulse);
-    this.gfx.fillCircle(pos.x, pos.y, 4); // larger than loot dots, smaller than boss
+    this._iconTriangle(pos.x, pos.y, 4, 0xffcc00, 0.5 + 0.5 * pulse);
   }
 
   /** Phase 35 Plan 02: Companion ship markers — colored circles matching weapon type tint. */
@@ -487,7 +534,7 @@ export class MinimapManager {
     }
   }
 
-  /** Phase 37: Purple pulsing dot for active warp rifts — always visible regardless of fog. */
+  /** Phase 37: Purple pulsing star for active warp rifts — always visible regardless of fog. */
   _drawWarpRifts(time) {
     const rifts = this.scene.warpRiftManager?.getRifts();
     if (!rifts || rifts.length === 0) return;
@@ -498,14 +545,13 @@ export class MinimapManager {
 
       const pos = this._worldToMinimap(r.x, r.y);
 
-      // Pulsing effect: modulate alpha between 0.5-1.0 with sine wave
+      // Pulsing 4-pointed star — warp/portal symbol, purple
       const pulse = 0.5 + 0.5 * Math.sin(time * 0.006);
-      this.gfx.fillStyle(0x8844ff, 0.5 + 0.5 * pulse);
-      this.gfx.fillCircle(pos.x, pos.y, 4);
+      this._iconStar(pos.x, pos.y, 5, 0x8844ff, 0.5 + 0.5 * pulse);
     }
   }
 
-  /** Shrine dots — colored by type, only in explored fog cells. Activated shrines are small grey dots. */
+  /** Shrine diamonds — colored by type, only in explored fog cells. Activated shrines are small dim diamonds. */
   _drawShrines() {
     const shrines = this.scene.shrineManager?.shrines;
     if (!shrines) return;
@@ -523,23 +569,20 @@ export class MinimapManager {
       const color = this.scene.shrineManager.getShrineColor(s);
 
       if (s.activated) {
-        // Activated shrine: small grey dot
-        this.gfx.fillStyle(color, 0.5);
-        this.gfx.fillCircle(pos.x, pos.y, 2);
+        // Activated shrine: small dim diamond
+        this._iconDiamond(pos.x, pos.y, 2, color, 0.35);
       } else {
-        // Active shrine: colored dot matching shrine type
-        this.gfx.fillStyle(color, 0.9);
-        this.gfx.fillCircle(pos.x, pos.y, 4);
+        // Active shrine: colored diamond matching shrine type
+        this._iconDiamond(pos.x, pos.y, 4, color, 0.9);
       }
     }
   }
 
-  /** Gold dots for treasure chests — only in explored fog cells. */
+  /** Gold squares for treasure chests — only in explored fog cells. */
   _drawChests() {
     const chests = this.scene.waveManager?._chests;
     if (!chests) return;
 
-    this.gfx.fillStyle(0xffcc00, 0.9);
     for (let i = 0; i < chests.length; i++) {
       const ch = chests[i];
       if (ch.collected) continue;
@@ -551,11 +594,12 @@ export class MinimapManager {
       if (this._exploredGrid[row * this._fogCols + col] === 0) continue;
 
       const pos = this._worldToMinimap(ch.x, ch.y);
-      this.gfx.fillCircle(pos.x, pos.y, 3);
+      // Gold square — treasure/loot container icon
+      this._iconSquare(pos.x, pos.y, 3, 0xffcc00, 0.9);
     }
   }
 
-  /** Pulsing red dot for the boss when active — always visible (critical threat). */
+  /** Pulsing red X for the boss when active — always visible (critical threat). */
   _drawBoss(time) {
     const boss = this.scene.boss;
     if (!boss?.active) return;
@@ -566,10 +610,16 @@ export class MinimapManager {
 
     const pos = this._worldToMinimap(sprite.x, sprite.y);
 
-    // Pulsing effect: modulate alpha and radius with sine wave
+    // Pulsing X icon — danger/enemy boss marker; outer glow ring + X cross
     const pulse = 0.5 + 0.5 * Math.sin(time * MINIMAP.BOSS_PULSE_SPEED);
-    this.gfx.fillStyle(MINIMAP.BOSS_COLOR, 0.6 + 0.4 * pulse);
-    this.gfx.fillCircle(pos.x, pos.y, MINIMAP.BOSS_RADIUS + pulse);
+    const alpha = 0.6 + 0.4 * pulse;
+
+    // Outer glow ring that pulses for emphasis
+    this.gfx.lineStyle(2, MINIMAP.BOSS_COLOR, alpha * 0.4);
+    this.gfx.strokeCircle(pos.x, pos.y, MINIMAP.BOSS_RADIUS + pulse * 2);
+
+    // X cross — clear threat icon
+    this._iconX(pos.x, pos.y, MINIMAP.BOSS_RADIUS - 1, MINIMAP.BOSS_COLOR, alpha);
   }
 
   /** Convert world coordinates to minimap screen coordinates. */
@@ -578,6 +628,15 @@ export class MinimapManager {
       x: this._mapX + (worldX / WORLD.WIDTH) * MINIMAP.WIDTH,
       y: this._mapY + (worldY / WORLD.HEIGHT) * MINIMAP.HEIGHT,
     };
+  }
+
+  /**
+   * Show or hide the entire minimap (used by rift encounter).
+   * @param {boolean} visible
+   */
+  setVisible(visible) {
+    this.gfx?.setVisible(visible);
+    this._frameOverlay?.setVisible(visible);
   }
 
   destroy() {

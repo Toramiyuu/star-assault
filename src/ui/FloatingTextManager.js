@@ -146,9 +146,9 @@ export class FloatingTextManager {
 
     if (type === 'crit') {
       // Crits: gold, much larger, punch animation — must feel impactful
-      t.setText(`CRIT ${raw}!`);
+      t.setText(raw);
       t.setFontSize(Math.max(tier.fontSize + 14, 36));
-      t.setColor('#ffdd00');
+      t.setColor('#FFD700');
       t.setStroke('#664400', 5);
       t.setScale(1);
       this._animate(slot, x, y, { rise: 80, duration: 600, punch: true, punchScale: 2.0 });

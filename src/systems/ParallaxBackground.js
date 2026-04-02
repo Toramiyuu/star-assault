@@ -1,4 +1,6 @@
 import { GAME, WORLD } from '../config/constants.js';
+import { createNebulaShader } from '../shaders/NebulaShader.js';
+import { TwinklingStars } from './TwinklingStars.js';
 
 /**
  * Parallax speed multipliers applied to camera scroll position.
@@ -70,8 +72,29 @@ export class ParallaxBackground {
     // Ambient world movement — neutral formation ships and shooting stars
     this._spawnAmbientShips(scene);
     this._shootingStars = [];
-    this._nextShootingStarTime = 10000 + Math.random() * 10000; // 10-20s initial delay
+    this._nextShootingStarTime = 3000 + Math.random() * 3000; // first one within 3-6s
     this._shootingStarTimer = 0;
+
+    // Phase 43 — Atmosphere Pass: comet streaks, ion storm flashes
+    // Aurora removed — looked like a bad band across the top of the screen
+    this._auroras          = [];
+    this._comets           = [];
+    this._cometTimer       = 0;
+    this._nextCometTime    = 8000 + Math.random() * 12000;  // first comet 8-20s in
+    this._ionFlashes       = [];
+    this._ionStormTimer    = 0;
+    this._nextIonStormTime = 45000 + Math.random() * 45000; // first storm 45-90s in
+
+    // Twinkling individual star dots — viewport-pinned, depth between far and mid layers
+    this._twinklingStars = new TwinklingStars(scene, DEPTHS.FAR + 0.3);
+
+    // GPU-driven animated nebula shader — deep atmospheric gas clouds
+    this._nebulaShader = null;
+    try {
+      this._nebulaShader = createNebulaShader(scene);
+    } catch (_e) {
+      // Shader creation may fail on Canvas fallback — non-critical
+    }
   }
 
   // ── Tile layer creation ──────────────────────────────────────────────────
@@ -87,35 +110,46 @@ export class ParallaxBackground {
     const cx = GAME.WIDTH / 2;
     const cy = GAME.HEIGHT / 2;
 
+    // Oversize tiles to account for camera zoom-out (boss fight zooms to 0.85x,
+    // making the viewport ~18% wider than GAME.WIDTH). Using 1.3x ensures full
+    // coverage at any zoom level the game uses, with a comfortable margin.
+    const tileW = Math.ceil(GAME.WIDTH * 1.3);
+    const tileH = Math.ceil(GAME.HEIGHT * 1.3);
+
     // Texture keys — Ludo art or procedural fallback
     const farKey = this._useLudoBg ? 'ludo_bg_far' : 'stars_far';
     const midKey = this._useLudoBg ? 'ludo_bg_mid' : 'stars_mid';
     const nearKey = this._useLudoBg ? 'ludo_bg_near' : 'stars_near';
 
-    this._far = scene.add.tileSprite(cx, cy, GAME.WIDTH, GAME.HEIGHT, farKey)
+    this._far = scene.add.tileSprite(cx, cy, tileW, tileH, farKey)
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(DEPTHS.FAR);
 
-    this._mid = scene.add.tileSprite(cx, cy, GAME.WIDTH, GAME.HEIGHT, midKey)
+    this._mid = scene.add.tileSprite(cx, cy, tileW, tileH, midKey)
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(DEPTHS.MID);
 
-    this._near = scene.add.tileSprite(cx, cy, GAME.WIDTH, GAME.HEIGHT, nearKey)
+    this._near = scene.add.tileSprite(cx, cy, tileW, tileH, nearKey)
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(DEPTHS.NEAR);
 
-    // When using Ludo art, composite layers with blend modes + alpha:
-    // - Far layer: fully opaque NORMAL base starfield
-    // - Mid layer: ADDITIVE blend so it glows over the far layer (hides tile seams)
-    // - Near layer: ADDITIVE blend at low alpha — dust/detail layer blends softly
+    // Ludo art: now using properly seamless tileable textures (image_type=tile).
+    // Far layer renders at full opacity NORMAL blend (base starfield).
+    // Mid and near layers use ADDITIVE blend to composite over the far layer
+    // with reduced alpha for depth layering.
     if (this._useLudoBg) {
+      // Far: bright base starfield — boost so stars are clearly visible
+      this._far.setAlpha(1.0);
+      this._far.setTint(0x667799); // brighten the dark starfield with a blue-grey lift
+      // Mid: additive nebula gas overlay — visible colour
       this._mid.setBlendMode(Phaser.BlendModes.ADD);
-      this._mid.setAlpha(0.4);
+      this._mid.setAlpha(0.8);
+      // Near: additive bright dust overlay
       this._near.setBlendMode(Phaser.BlendModes.ADD);
-      this._near.setAlpha(0.25);
+      this._near.setAlpha(0.5);
     }
   }
 
@@ -553,6 +587,16 @@ export class ParallaxBackground {
 
     // Shooting stars: spawn periodically, update active ones
     this._updateShootingStars(dt);
+
+    // Phase 43 atmosphere effects
+    this._updateAurora(dt);
+    this._updateComets(dt);
+    this._updateIonStorm(dt);
+
+    // Update nebula shader with camera position for parallax offset
+    if (this._nebulaShader) {
+      this._nebulaShader.update(cam);
+    }
   }
 
   // ── Shooting Stars ──────────────────────────────────────────────────────
@@ -566,7 +610,7 @@ export class ParallaxBackground {
 
     if (this._shootingStarTimer >= this._nextShootingStarTime) {
       this._shootingStarTimer = 0;
-      this._nextShootingStarTime = 10000 + Math.random() * 10000;
+      this._nextShootingStarTime = 4000 + Math.random() * 4000;
       this._spawnShootingStar();
     }
 
@@ -624,6 +668,169 @@ export class ParallaxBackground {
     });
   }
 
+  // ── Atmosphere Pass (Phase 43) ───────────────────────────────────────────
+
+  /**
+   * Spawn 2 viewport-pinned aurora ribbon images at the top of the screen.
+   * They drift slowly sideways and pulse alpha for a "living sky" effect.
+   */
+  _spawnAurora(scene) {
+    this._auroras = [];
+    if (!scene.textures.exists('ludo_aurora')) return;
+
+    const cx = GAME.WIDTH / 2;
+    for (let i = 0; i < 2; i++) {
+      const y         = GAME.HEIGHT * (0.07 + i * 0.10);
+      const baseAlpha = 0.09 - i * 0.025;
+      const speed     = i === 0 ? 5 : -4; // drift in opposite directions
+
+      const aurora = scene.add.image(cx, y, 'ludo_aurora')
+        .setScrollFactor(0)
+        .setDepth(DEPTHS.NEAR - 0.3)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(baseAlpha)
+        // Stretch to cover full viewport width, squash height for ribbon look
+        .setScale((GAME.WIDTH * 1.1) / 512, 0.45)
+        .setTint(i === 0 ? 0xaaffdd : 0x88aaff);
+
+      aurora.setData('speed',     speed);
+      aurora.setData('baseAlpha', baseAlpha);
+      aurora.setData('phase',     Math.random() * Math.PI * 2);
+      this._auroras.push(aurora);
+    }
+  }
+
+  _updateAurora(dt) {
+    if (!this._auroras?.length) return;
+    for (const aurora of this._auroras) {
+      // Slow horizontal drift in viewport space
+      aurora.x += aurora.getData('speed') * dt;
+      if (aurora.x > GAME.WIDTH + 500)  aurora.x = -500;
+      if (aurora.x < -500)              aurora.x = GAME.WIDTH + 500;
+
+      // Gentle alpha breath — ±30% of base
+      const phase = aurora.getData('phase') + dt * 0.35;
+      aurora.setData('phase', phase);
+      const base = aurora.getData('baseAlpha');
+      aurora.setAlpha(base + Math.sin(phase) * base * 0.3);
+    }
+  }
+
+  _updateComets(dt) {
+    this._cometTimer += dt * 1000;
+    if (this._cometTimer >= this._nextCometTime) {
+      this._cometTimer    = 0;
+      this._nextCometTime = 12000 + Math.random() * 18000;
+      if (this._scene.textures.exists('ludo_comet')) this._spawnComet();
+    }
+
+    for (let i = this._comets.length - 1; i >= 0; i--) {
+      const c = this._comets[i];
+      c.img.x += c.vx * dt;
+      c.img.y += c.vy * dt;
+      c.age   += dt;
+
+      // Fade in over first 10%, fade out over remainder
+      const t     = c.age / c.life;
+      const alpha = t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.9;
+      c.img.setAlpha(Math.max(0, alpha) * 0.8);
+
+      if (c.age >= c.life) {
+        c.img.destroy();
+        this._comets.splice(i, 1);
+      }
+    }
+  }
+
+  _spawnComet() {
+    const cam      = this._scene.cameras.main;
+    const wv       = cam.worldView;
+    const fromLeft = Math.random() < 0.6;
+
+    // Start off the left or top edge, fly diagonally toward bottom-right
+    const x     = fromLeft ? wv.x - 80 : wv.x + Math.random() * wv.width  * 0.4;
+    const y     = fromLeft ? wv.y + Math.random() * wv.height * 0.5 : wv.y - 80;
+    const angle = 0.25 + Math.random() * 0.45; // 14–26° below horizontal
+    const speed = 380 + Math.random() * 240;
+    const life  = (wv.width * 1.5) / speed;
+
+    const img = this._scene.add.image(x, y, 'ludo_comet')
+      .setScale(0.065 + Math.random() * 0.045)
+      .setDepth(DEPTHS.NEAR + 0.3)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0)
+      .setRotation(angle);
+
+    this._comets.push({ img, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, age: 0, life });
+  }
+
+  _updateIonStorm(dt) {
+    this._ionStormTimer += dt * 1000;
+    if (this._ionStormTimer >= this._nextIonStormTime) {
+      this._ionStormTimer    = 0;
+      this._nextIonStormTime = 50000 + Math.random() * 50000;
+      if (this._scene.textures.exists('ludo_ion_lightning')) this._triggerIonStorm();
+    }
+  }
+
+  /**
+   * Burst of 3-5 lightning images around the viewport edges over ~3s.
+   * Each flash tweens in quickly and out slowly. First bolt also adds a
+   * subtle violet camera flash.
+   */
+  _triggerIonStorm() {
+    const scene = this._scene;
+    const cam   = scene.cameras.main;
+    const count = 3 + Math.floor(Math.random() * 3);
+
+    for (let i = 0; i < count; i++) {
+      scene.time.delayedCall(i * 550 + Math.random() * 250, () => {
+        const wv   = cam.worldView;
+        const side = Math.floor(Math.random() * 3); // 0=left edge, 1=right edge, 2=top edge
+        const x    = side === 0 ? wv.x + wv.width  * (0.05 + Math.random() * 0.12)
+                   : side === 1 ? wv.x + wv.width  * (0.83 + Math.random() * 0.12)
+                   :              wv.x + Math.random() * wv.width;
+        const y    = side === 2 ? wv.y + wv.height * (0.05 + Math.random() * 0.12)
+                   :              wv.y + Math.random() * wv.height;
+
+        const flash = scene.add.image(x, y, 'ludo_ion_lightning')
+          .setScale(0.055 + Math.random() * 0.04)
+          .setDepth(DEPTHS.NEAR + 0.4)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setAlpha(0)
+          .setRotation(Math.random() * Math.PI);
+
+        this._ionFlashes.push(flash);
+
+        // Flash in fast, hold briefly, fade out
+        scene.tweens.add({
+          targets: flash,
+          alpha: { from: 0, to: 0.65 },
+          duration: 80,
+          ease: 'Power2',
+          yoyo: false,
+          onComplete: () => {
+            scene.tweens.add({
+              targets: flash,
+              alpha: 0,
+              duration: 300,
+              delay: 100,
+              ease: 'Power2',
+              onComplete: () => {
+                flash.destroy();
+                const idx = this._ionFlashes.indexOf(flash);
+                if (idx !== -1) this._ionFlashes.splice(idx, 1);
+              },
+            });
+          },
+        });
+
+        // Subtle violet camera flash on first bolt only
+        if (i === 0) scene.cameras.main.flash(130, 55, 40, 90, false);
+      });
+    }
+  }
+
   // ── Compatibility stubs ──────────────────────────────────────────────────
   // WaveManager calls this.scene.bg?.setTheme?.(areaKey) at lines 198/322.
   // ParallaxBackground uses art textures — no theme swapping needed.
@@ -657,12 +864,30 @@ export class ParallaxBackground {
     this._debris = [];
     this._ambientShips = [];
 
+    // Clean up atmosphere effects (Phase 43)
+    this._auroras?.forEach(a => a.destroy());
+    this._auroras = [];
+    for (const c of (this._comets ?? [])) c.img?.destroy();
+    this._comets = [];
+    for (const f of (this._ionFlashes ?? [])) { if (f?.active) f.destroy(); }
+    this._ionFlashes = [];
+
+    // Clean up twinkling stars
+    this._twinklingStars?.destroy();
+    this._twinklingStars = null;
+
     // Clean up shooting stars
     if (this._shootingStars) {
       for (const star of this._shootingStars) {
         if (star.gfx?.scene) star.gfx.destroy();
       }
       this._shootingStars = [];
+    }
+
+    // Clean up nebula shader
+    if (this._nebulaShader) {
+      this._nebulaShader.shader?.destroy();
+      this._nebulaShader = null;
     }
 
     // Clean up generated canvas textures (only exist in fallback mode)

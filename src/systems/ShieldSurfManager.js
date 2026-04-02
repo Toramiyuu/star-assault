@@ -30,6 +30,7 @@ import { SHIELD_SURF } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
 import { killEnemy } from '../utils/CombatUtils.js';
 import { CameraFXManager } from './CameraFXManager.js';
+import { LightningRenderer } from './LightningRenderer.js';
 
 export class ShieldSurfManager {
   /**
@@ -180,8 +181,13 @@ export class ShieldSurfManager {
       this._updateRamState(time, delta);
     }
 
-    // Draw the shield arc visual
-    this._drawShieldArc(time);
+    // Draw the shield arc visual — skip Graphics rendering when the
+    // GPU shader bubble is handling visuals (set by GameScene)
+    if (!this.scene._shieldBubbleShader) {
+      this._drawShieldArc(time);
+    } else {
+      this._gfx.clear(); // clear stale Graphics from previous frame
+    }
 
     // L2+: check for enemy contact within shield arc (non-ram path)
     // During ram, collision is handled by _checkRamCollisions instead
@@ -681,6 +687,9 @@ export class ShieldSurfManager {
       enemy.setTintFill(0xffffff);
       scene.time.delayedCall(80, () => { if (enemy.active) enemy.clearTint(); });
 
+      // Lightning crackle at shield impact point (3-4 small bolts)
+      this._emitShieldLightning(enemy.x, enemy.y, px, py);
+
       // ── L3+ knockback: impulse away from player ──
       if (this.level >= 3 && enemy.body) {
         const pushAngle = Math.atan2(dy, dx);
@@ -699,6 +708,48 @@ export class ShieldSurfManager {
         });
       }
     }
+  }
+
+  // ── Shield impact lightning ────────────────────────────────────────────────
+
+  /**
+   * Spawn 3-4 small lightning bolts at a shield impact point.
+   * Short lifespan (150ms), white-cyan colour.
+   *
+   * @param {number} impactX — enemy X position
+   * @param {number} impactY — enemy Y position
+   * @param {number} playerX — player X position
+   * @param {number} playerY — player Y position
+   */
+  _emitShieldLightning(impactX, impactY, playerX, playerY) {
+    const scene = this.scene;
+    const gfx = scene.add.graphics().setDepth(15).setScrollFactor(1);
+
+    const boltCount = 3 + Math.floor(Math.random() * 2);
+    const boltLen = 25 + Math.random() * 15;
+
+    for (let i = 0; i < boltCount; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const ex = impactX + Math.cos(angle) * boltLen;
+      const ey = impactY + Math.sin(angle) * boltLen;
+      LightningRenderer.renderBolt(gfx, impactX, impactY, ex, ey, {
+        color: 0x88ccff,
+        alpha: 0.8,
+        thickness: 1.5,
+        subdivisions: 3,
+        displacement: 0.5,
+        branchProb: 0.1,
+      });
+    }
+
+    // Quick fade and destroy
+    scene.tweens.add({
+      targets: gfx,
+      alpha: 0,
+      duration: 150,
+      ease: 'Quad.easeOut',
+      onComplete: () => { if (gfx?.scene) gfx.destroy(); },
+    });
   }
 
   // ── Cooldown map cleanup ──────────────────────────────────────────────────

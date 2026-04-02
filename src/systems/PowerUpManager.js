@@ -110,8 +110,25 @@ export class PowerUpManager {
     }
 
     update() {
+        const player = this.scene.player;
+        const px = player?.active ? player.x : -9999;
+        const py = player?.active ? player.y : -9999;
+        // Collection radius: slightly larger than player sprite so it feels good to grab
+        const COLLECT_RADIUS = 55;
+
         this.group.getChildren().forEach(pu => {
-            if (pu.active && pu.y > GAME.HEIGHT + 50) {
+            if (!pu.active) return;
+
+            // Collect on proximity — no auto-magnet, player must fly to the pickup
+            const dx = px - pu.x;
+            const dy = py - pu.y;
+            if (dx * dx + dy * dy < COLLECT_RADIUS * COLLECT_RADIUS) {
+                this.collect(pu);
+                return;
+            }
+
+            // Scroll-out cleanup
+            if (pu.y > GAME.HEIGHT + 50) {
                 pu.destroy();
             }
         });
