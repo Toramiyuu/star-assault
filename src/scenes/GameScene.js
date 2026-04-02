@@ -110,6 +110,7 @@ export class GameScene extends Scene {
     this.boostUnlocked = false;
     this.driftUnlocked = false;
     this.blinkUnlocked = false;
+    console.log(`Initial: boostUnlocked=${this.boostUnlocked}, driftUnlocked=${this.driftUnlocked}`);
     this._freezeEnemies = false;
     // Phase 31: EMP weapon disable flags — reset on scene restart to prevent stale state
     this.weaponsDisabled = false;

@@ -67,9 +67,6 @@ export class GravityWellManager {
     this._slingshotStartTime = 0;     // time when SLINGSHOTTING began
     this._slingshotDamageDealt = 0;   // accumulated damage during slingshot
     this._slingshotEntrySpeed = 0;    // player speed magnitude on entry
-    this._exitBoostRemaining = 0;     // ms remaining for exit speed boost
-    this._exitBoostTotal = 0;         // total ms of exit boost (for decay lerp)
-    this._exitVelocity = { x: 0, y: 0 }; // additive exit velocity
     this._invulnGraceRemaining = 0;   // ms of post-exit invulnerability grace
     this._lastTrailEmitTime = 0;      // throttle for slingshot trail particles
 
@@ -117,7 +114,6 @@ export class GravityWellManager {
     this._drawGlow(time);
     this._updateParticles(delta);
     this._checkPlayerProximity(time, delta);
-    this._updateExitBoost(delta);
     this._drawSlingshotEffects(time);
   }
 
@@ -704,13 +700,10 @@ export class GravityWellManager {
 
     // Apply 2x speed boost in tangent direction
     const exitSpeed = baseSpeed * SLING.EXIT_SPEED_MULTIPLIER;
-    this._exitVelocity.x = tangentX * exitSpeed;
-    this._exitVelocity.y = tangentY * exitSpeed;
-    this._exitBoostRemaining = SLING.EXIT_BOOST_DURATION;
-    this._exitBoostTotal = SLING.EXIT_BOOST_DURATION;
+    player.body.setVelocity(tangentX * exitSpeed, tangentY * exitSpeed);
 
-    // Transition to EXITING state
-    this._slingshotState = 'EXITING';
+    // Transition to IDLE state immediately
+    this._slingshotState = 'IDLE';
 
     // Brief invulnerability grace period after exit
     this._invulnGraceRemaining = SLING.INVULN_GRACE_MS;
@@ -761,46 +754,7 @@ export class GravityWellManager {
     this._slingshotWell = null;
   }
 
-  /**
-   * Update exit velocity boost — decays linearly over EXIT_BOOST_DURATION.
-   * Drives the physics body velocity directly so Arcade Physics doesn't override it.
-   * @param {number} delta — ms since last frame
-   */
-  _updateExitBoost(delta) {
-    if (this._slingshotState !== 'EXITING' || this._exitBoostRemaining <= 0) return;
 
-    const player = this.scene.player;
-    if (!player?.active) return;
-
-    // Linear decay factor: 1.0 at start, 0.0 at end of boost
-    const decayFactor = this._exitBoostRemaining / this._exitBoostTotal;
-
-    // Drive the physics body — setting position directly fights Arcade Physics and
-    // leaves the player stationary relative to gravity when the boost ends.
-    if (player.body) {
-      player.body.velocity.x = this._exitVelocity.x * decayFactor;
-      player.body.velocity.y = this._exitVelocity.y * decayFactor;
-    }
-
-    this._exitBoostRemaining -= delta;
-
-    // Emit trail particles during exit (reduced rate: every 60ms)
-    const time = this.scene.time?.now || 0;
-    if (time - this._lastTrailEmitTime >= 60) {
-      this._lastTrailEmitTime = time;
-      // Exit trail: white-ish color shift
-      this._emitExitTrail(player, decayFactor);
-    }
-
-    if (this._exitBoostRemaining <= 0) {
-      this._slingshotState = 'IDLE';
-      this._exitBoostRemaining = 0;
-      // Don't zero velocity — decay brings it to near-zero naturally, and any
-      // residual carries the player away from the well so gravity can't trap them.
-      this._exitVelocity.x = 0;
-      this._exitVelocity.y = 0;
-    }
-  }
 
   // ── Slingshot particle trail ───────────────────────────────────────────────
 
@@ -837,31 +791,7 @@ export class GravityWellManager {
     pm.emitSlingshotTrail(player.x, player.y, moveAngleDeg, count);
   }
 
-  /**
-   * Emit exit trail particles — color shifts from orange to white as boost decays.
-   * Uses ParticleManager.emitSlingshotTrail() with tint override for color shift.
-   *
-   * @param {Phaser.GameObjects.Image} player — the player sprite
-   * @param {number} decayFactor — 1.0 = full boost, 0.0 = boost expired
-   */
-  _emitExitTrail(player, decayFactor) {
-    const pm = this.scene.particles;
-    if (!pm?.emitSlingshotTrail) return;
 
-    // Color shift: orange at full boost, white near end
-    const tints = decayFactor > 0.5
-      ? [0xffaa00, 0xffcc44]
-      : [0xffffff, 0xddddff];
-
-    const vx = this._exitVelocity.x;
-    const vy = this._exitVelocity.y;
-    const speed = Math.sqrt(vx * vx + vy * vy);
-    const moveAngleDeg = speed > 10
-      ? Math.atan2(vy, vx) * (180 / Math.PI)
-      : -90;
-
-    pm.emitSlingshotTrail(player.x, player.y, moveAngleDeg, 2, tints);
-  }
 
   // ── Public API for damage tracking during slingshot ────────────────────────
 

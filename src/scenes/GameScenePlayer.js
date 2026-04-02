@@ -407,6 +407,7 @@ export function handleInput(scene, delta) {
   // --- Drift & Boost State ---
   const isBoosting = scene.boostUnlocked && scene.spaceKey.isDown && (scene.playerBoostHeat || 0) < 100 && !scene.playerOverheated;
   const isDrifting = scene.driftUnlocked && scene.shiftKey.isDown;
+  console.log(`isBoosting=${isBoosting}, isDrifting=${isDrifting}`);
 
   // --- Barrel Roll (Contextual) ---
   // REMOVED
@@ -439,19 +440,20 @@ export function handleInput(scene, delta) {
     scene.player.body.setDrag(0);
     scene.player.setAcceleration(0, 0);
   } else {
-    scene.player.body.setDrag(300);
-    
-    let speedMult = 1.0;
-    if (isBoosting) speedMult *= 1.8;
-    const moveSpeed = baseSpeed * speedMult;
+    scene.player.body.setDrag(300); // Normal drag
 
-    if (kbX || kbY) {
+    if (kbX === 0 && kbY === 0) { // No player movement input
+      scene.player.setAcceleration(0, 0);
+      scene.player.setVelocity(0, 0); // Explicitly stop the player
+    } else { // Player has movement input
+      let speedMult = 1.0;
+      if (isBoosting) speedMult *= 1.8;
+      const moveSpeed = baseSpeed * speedMult;
+
       const len = Math.sqrt(kbX * kbX + kbY * kbY);
       const accX = (kbX / len) * moveSpeed;
       const accY = (kbY / len) * moveSpeed;
       scene.player.setAcceleration(accX, accY);
-    } else {
-      scene.player.setAcceleration(0, 0);
     }
   }
 
