@@ -58,11 +58,26 @@ export class W01_PulseRing extends WeaponSubsystem {
           delay: 73, loop: true,
           callback: () => {
             if (!bullet.active) { mTimer.remove(); return; }
+
+            // Range check
+            const dist = Phaser.Math.Distance.Between(bullet.x, bullet.y, startX, startY);
+            if (dist > maxDist) {
+              mTimer.remove();
+              bullet.setActive(false).setVisible(false);
+              if (bullet.body) bullet.body.enable = false;
+              return;
+            } else if (dist > maxDist * 0.7) {
+              // Fade out as it reaches range limit
+              bullet.setAlpha(1 - (dist - maxDist * 0.7) / (maxDist * 0.3));
+            } else {
+              bullet.setAlpha(1); // Ensure full alpha if within range
+            }
+
             mf = (mf + 1) % 36;
             bullet.setFrame(mf);
             if (mf === 35) { // Last frame of animation
               mTimer.remove();
-              bullet.setActive(false).setVisible(false); // Deactivate after animation
+              bullet.setActive(false).setVisible(false);
               if (bullet.body) bullet.body.enable = false;
             }
           },

@@ -700,7 +700,9 @@ export class GravityWellManager {
 
     // Apply 2x speed boost in tangent direction
     const exitSpeed = baseSpeed * SLING.EXIT_SPEED_MULTIPLIER;
-    player.body.setVelocity(tangentX * exitSpeed, tangentY * exitSpeed);
+    if (player.body) {
+      player.body.setVelocity(tangentX * exitSpeed, tangentY * exitSpeed);
+    }
 
     // Transition to IDLE state immediately
     this._slingshotState = 'IDLE';

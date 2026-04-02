@@ -52,8 +52,8 @@ export function createPlayer(scene) {
   scene.exhaustTimer = 0;
   const initialExhOffset = 60 * (playerScale / 0.1); // Calculate initial offset
   scene.exhaust = scene.add.image(
-    WORLD.CENTER_X - Math.sin(scene.player.rotation) * initialExhOffset,
-    WORLD.CENTER_Y + Math.cos(scene.player.rotation) * initialExhOffset,
+    scene.player.x - Math.sin(scene.player.rotation) * initialExhOffset,
+    scene.player.y + Math.cos(scene.player.rotation) * initialExhOffset,
     'cp_player_exh_0'
   );
   scene.exhaust.setScale(playerScale * 0.8).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
@@ -439,7 +439,7 @@ export function handleInput(scene, delta) {
   if (scene.cursors.up.isDown || scene.wasd.up.isDown) kbY = -1;
   if (scene.cursors.down.isDown || scene.wasd.down.isDown) kbY = 1;
 
-  const baseSpeed = (scene.playerSpeed || 300) * (1.0 - (scene.blackboxSpeedPenalty || 0));
+  const baseSpeed = scene.playerSpeed * (1.0 - (scene.blackboxSpeedPenalty || 0));
 
   if (isDrifting) {
     scene.player.body.setDrag(0);
