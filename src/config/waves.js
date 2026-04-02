@@ -17,7 +17,7 @@ export const ENEMY_TYPES = {
     faction: 'ufo',
     sprites: ['cp_ufo_ship_01', 'cp_ufo_ship_02'],
     speed: 130,           // ~54% of player — slow horde fodder, threat is numbers
-    hp: 10,
+    hp: 15,
     fireRate: 3000,
     tint: null,
   },
@@ -25,7 +25,7 @@ export const ENEMY_TYPES = {
     faction: 'pirate',
     sprites: ['cp_pir_ship_01', 'cp_pir_ship_02'],
     speed: 160,           // ~67% of player — faster flanker, can cut off escape routes
-    hp: 18,
+    hp: 25,
     fireRate: 5000,
     tint: 0x00ffff,
   },

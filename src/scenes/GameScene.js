@@ -107,6 +107,9 @@ export class GameScene extends Scene {
     this.playerBoostRechargeRate = 10; // heat reduction per second
     this.playerBoostDrainRate = 25; // heat increase per second
     this.playerOverheated = false; // true when boost heat hits max
+    this.boostUnlocked = false;
+    this.driftUnlocked = false;
+    this.blinkUnlocked = false;
     this._freezeEnemies = false;
     // Phase 31: EMP weapon disable flags — reset on scene restart to prevent stale state
     this.weaponsDisabled = false;
@@ -517,6 +520,19 @@ export class GameScene extends Scene {
     this.input.on("pointerup", () => {
       if (!this.isMobile) {
         this.touchTarget = null;
+      }
+    });
+
+    this.events.on('ability_unlocked', (ability) => {
+      if (ability === 'boost') {
+        this.boostUnlocked = true;
+        this.showFloatingText(this.player.x, this.player.y - 80, 'BOOST UNLOCKED!', '#00ff00');
+      } else if (ability === 'drift') {
+        this.driftUnlocked = true;
+        this.showFloatingText(this.player.x, this.player.y - 80, 'DRIFT UNLOCKED!', '#00ff00');
+      } else if (ability === 'blink') {
+        this.blinkUnlocked = true;
+        this.showFloatingText(this.player.x, this.player.y - 80, 'BLINK UNLOCKED!', '#00ff00');
       }
     });
     this._devKeyState = {};

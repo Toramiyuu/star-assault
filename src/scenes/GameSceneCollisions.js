@@ -134,7 +134,7 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     const method = hitMap[hitElement] ?? 'playHitEnergy';
     scene.audio[method]?.();
   } else if (scene.audio) {
-    scene.audio.playHitEnergy?.();
+    scene.audio.playSFX('enemy_hit_generic');
   }
 
   // Impact visual at hit point
@@ -149,12 +149,14 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     flashEnemy(scene, enemy, 0x44ffff, 60);
     // Shield pip break effect
     scene.showFloatingText(enemy.x, enemy.y - 50, 'SHIELD!', '#44ffff');
+    scene.audio.playSFX('enemy_shield_hit');
     return; // Shield absorbed the hit
   }
 
   // Frost slow: reduce enemy speed for 2s (W32 Frost Cross)
   const slowAmount = bullet.getData('slow');
   if (slowAmount > 0 && !enemy.getData('_frozen')) {
+    scene.audio.playSFX('enemy_slow');
     const prevSlow = enemy.getData('slowFactor') ?? 1.0;
     const newSlow = Math.max(prevSlow * (1 - slowAmount), 0.2); // floor at 20% speed
     enemy.setData('slowFactor', newSlow);
@@ -177,6 +179,7 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   // W31 CryoBolt / W32 FrostCross freeze: immobilize enemy for the specified duration
   const freezeDuration = bullet.getData('freeze');
   if (freezeDuration > 0 && !enemy.getData('_frozen')) {
+    scene.audio.playSFX('enemy_freeze');
     enemy.setData('_frozen', true);
     enemy.setTint(0x88ddff);
     // Stop movement — store original velocity so AI doesn't fight it
@@ -417,6 +420,7 @@ function onEnemyHitPlayer(scene, enemy) {
     // Enemy survives — flash white to show it took damage
     enemy.setTintFill(0xffffff);
     scene.time.delayedCall(80, () => { if (enemy.active) enemy.clearTint(); });
+    scene.audio.playSFX('enemy_contact_damage');
   }
 
   scene.damagePlayer(15, 'contact'); // player takes contact damage too

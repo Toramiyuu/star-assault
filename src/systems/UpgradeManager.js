@@ -343,6 +343,8 @@ export class UpgradeManager {
       // Power Spike Celebration — milestone when reaching 3 or 5 unique weapons
       this._checkPowerSpike();
 
+      this.scene.audio.playSFX('weapon_switch');
+
       return;
     }
 

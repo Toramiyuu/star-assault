@@ -205,6 +205,18 @@ export class WaveManager {
     if (config?.bossCredit) {
       this.scene.credits = (this.scene.credits || 0) + config.bossCredit;
     }
+
+    if (this.currentWave === 4) {
+      // Unlock Boost
+      this.scene.events.emit('ability_unlocked', 'boost');
+    } else if (this.currentWave === 8) {
+      // Unlock Drift
+      this.scene.events.emit('ability_unlocked', 'drift');
+    } else if (this.currentWave === 10) {
+      // Unlock Blink
+      this.scene.events.emit('ability_unlocked', 'blink');
+    }
+
     this._enterClear();
   }
 
@@ -292,8 +304,7 @@ export class WaveManager {
       this.scene.sound?.play('magnet_activate', { volume: 0.3 });
     }
 
-    // Feature 2: Spawn treasure chests within camera viewport
-    this._spawnTreasureChests();
+    // Feature 2: Spawn treasure chests within camera viewport - REMOVED
 
     // Survivor.io: seamless transition — no pause, no shop, no wave text
     // Boss defeated gets a brief celebration, regular waves flow instantly
@@ -557,7 +568,8 @@ export class WaveManager {
     const scrapyard = scene.scrapyard;
     // Arden only visits on evolution waves (2, 4, 6, 8, 10) — not every wave
     const isEvolutionWave = !!EVOLUTION_TRIGGERS[this.currentWave];
-    const merchantAvailable = hasCredits && scrapyard && !scrapyard.active && isEvolutionWave;
+    const isBossAbilityUnlockWave = [4, 8, 10].includes(this.currentWave);
+    const merchantAvailable = (hasCredits && scrapyard && !scrapyard.active && isEvolutionWave) || isBossAbilityUnlockWave;
 
     DebugLogger.instance?.log('GAME', `PostWaveFlow wave=${this.currentWave} credits=${scene.credits} hasCredits=${hasCredits} isEvolutionWave=${isEvolutionWave} scrapyardActive=${scrapyard?.active} merchantAvailable=${merchantAvailable} merchantShipActive=${this._merchantShip?._active}`);
 

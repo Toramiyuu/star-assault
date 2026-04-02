@@ -42,6 +42,19 @@ export class PreloadScene extends Scene {
       window.__PRELOAD_COMPLETE__ = true;
     });
 
+    this.load.audio('boost_sound', 'assets/audio/boost.mp3');
+    this.load.audio('drift_sound', 'assets/audio/drift.mp3');
+
+    const NEW_SFX = [
+      "enemy_hit_generic", "enemy_shield_hit", "enemy_freeze", "enemy_slow",
+      "ui_pause_in", "ui_pause_out", "ui_button_hover",
+      "powerup_heart", "powerup_shield", "powerup_bomb", "powerup_magnet",
+      "weapon_switch", "enemy_contact_damage"
+    ];
+    for (const key of NEW_SFX) {
+      this.load.audio(key, `assets/audio/sfx/${key}.mp3`);
+    }
+
     // === LUDO-GENERATED ART (replaces procedural canvas textures) ===
     // Totems
     this.load.image('ludo_totem_ready', 'assets/ludo/totem_ready.webp');

@@ -38,6 +38,8 @@ export function createPlayer(scene) {
     });
   }
 
+  scene.lastShiftPress = 0;
+  scene.blinkOnCooldown = false;
   scene._wasBoosting = false;
   scene._wasDrifting = false;
   scene.player.body.setSize(
@@ -384,9 +386,27 @@ export function handleInput(scene, delta) {
     return;
   }
   
+  const now = scene.time.now;
+  if (Phaser.Input.Keyboard.JustDown(scene.shiftKey)) {
+    const lastPress = scene.lastShiftPress || 0;
+    if (now - lastPress < 300) { // 300ms for double-tap
+      if (scene.blinkUnlocked && !scene.blinkOnCooldown) {
+        // Blink
+        scene.blinkOnCooldown = true;
+        scene.time.delayedCall(5000, () => { scene.blinkOnCooldown = false; });
+        const blinkDistance = 200;
+        const angle = scene.player.rotation - Math.PI / 2;
+        scene.player.x += Math.cos(angle) * blinkDistance;
+        scene.player.y += Math.sin(angle) * blinkDistance;
+        // TODO: Add blink sound and visual effect
+      }
+    }
+    scene.lastShiftPress = now;
+  }
+  
   // --- Drift & Boost State ---
-  const isBoosting = scene.spaceKey.isDown && (scene.playerBoostHeat || 0) < 100 && !scene.playerOverheated;
-  const isDrifting = scene.shiftKey.isDown;
+  const isBoosting = scene.boostUnlocked && scene.spaceKey.isDown && (scene.playerBoostHeat || 0) < 100 && !scene.playerOverheated;
+  const isDrifting = scene.driftUnlocked && scene.shiftKey.isDown;
 
   // --- Barrel Roll (Contextual) ---
   // REMOVED
@@ -536,10 +556,10 @@ export function handleInput(scene, delta) {
 
   // --- Audio ---
   if (isBoosting && !scene._wasBoosting) {
-    // TODO: scene.audio.play('boost_sound');
+    scene.audio.playSFX('boost_sound');
   }
   if (isDrifting && !scene._wasDrifting) {
-    // TODO: scene.audio.play('drift_sound');
+    scene.audio.playSFX('drift_sound');
   }
   scene._wasBoosting = isBoosting;
   scene._wasDrifting = isDrifting;

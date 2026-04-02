@@ -24,6 +24,7 @@ export class PauseMenu {
   show() {
     if (this._active) return;
     this._active = true;
+    this._audio?.playSFX('ui_pause_in');
 
     // Pause game logic (same pattern as UpgradeCardUI)
     this._scene.physics.pause();
@@ -36,6 +37,7 @@ export class PauseMenu {
   hide() {
     if (!this._active) return;
     this._active = false;
+    this._audio?.playSFX('ui_pause_out');
 
     // Resume game
     this._scene.physics.resume();
@@ -140,7 +142,10 @@ export class PauseMenu {
       .setScrollFactor(0)
       .setInteractive({ useHandCursor: true });
 
-    btnText.on('pointerover',  () => btnText.setColor('#88ffaa'));
+    btnText.on('pointerover',  () => {
+      btnText.setColor('#88ffaa');
+      this._audio?.playSFX('ui_button_hover');
+    });
     btnText.on('pointerout',   () => btnText.setColor('#44ff88'));
     btnText.on('pointerdown',  () => { this._audio?.playUIClick?.(); this.hide(); });
     this._objects.push(btnText);
