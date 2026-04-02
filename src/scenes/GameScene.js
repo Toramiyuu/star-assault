@@ -26,8 +26,9 @@ import { XPManager } from "../systems/XPManager.js";
 import { UpgradeManager } from "../systems/UpgradeManager.js";
 import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
+import { DropUnlockManager } from "../systems/DropUnlockManager.js";
 import { TotemManager } from "../systems/TotemManager.js";
-import { MinimapManager } from "../systems/MinimapManager.js";
+import { RadarManager } from "../systems/RadarManager.js";
 import { FloatingTextManager } from "../ui/FloatingTextManager.js";
 import { PauseMenu } from "../ui/PauseMenu.js";
 import { RunStatLogger } from "../systems/RunStatLogger.js";
@@ -60,6 +61,12 @@ import { WeaponFusionManager } from "../systems/WeaponFusionManager.js";
 import { TimeDilationManager } from "../systems/TimeDilationManager.js";
 import { ShrineManager } from "../systems/ShrineManager.js";
 import { DebugLogger } from "../systems/DebugLogger.js";
+import { createGravityLensShader } from "../shaders/GravityLensShader.js";
+import { createShieldBubble } from "../shaders/ShieldBubbleShader.js";
+import { LightManager } from "../systems/LightManager.js";
+import { RaycastManager } from "../systems/RaycastManager.js";
+import { PerfMonitor } from "../systems/PerfMonitor.js";
+import { SpaceStructureManager } from "../systems/SpaceStructureManager.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -83,6 +90,8 @@ export class GameScene extends Scene {
     this.scoreManager = new ScoreManager();
     this.score = 0;
     this.credits = 0; // Scrapyard currency
+    this._amplifierActive = false;  // Weapon Amplifier buff (from rift Void Walker)
+    this._amplifierExpiry = 0;      // Phaser time.now when buff expires
     this.isInvulnerable = false;
     this.slingshotDamageMultiplier = 1.0; // Phase 32: 3x during active slingshot
     this.isGameOver = false;
@@ -93,6 +102,11 @@ export class GameScene extends Scene {
     this.lastFireTime = 0;
     this.touchTarget = null;
     this.shieldActive = false;
+    this.playerBoostHeat = 0; // current boost heat (0-100)
+    this.playerMaxBoostHeat = 100;
+    this.playerBoostRechargeRate = 10; // heat reduction per second
+    this.playerBoostDrainRate = 25; // heat increase per second
+    this.playerOverheated = false; // true when boost heat hits max
     this._freezeEnemies = false;
     // Phase 31: EMP weapon disable flags — reset on scene restart to prevent stale state
     this.weaponsDisabled = false;
@@ -134,7 +148,10 @@ export class GameScene extends Scene {
     // here ensures volumes are set before PauseMenu reads them for initial slider positions)
     PauseMenu.loadFromLocalStorage(this.audio);
     this.pauseMenu = new PauseMenu(this, this.audio);
-    window.__pauseGame = () => this.pauseMenu?.show();
+    window.__pauseGame = () => {
+      if (this.pauseMenu?.isActive) this.pauseMenu.hide();
+      else this.pauseMenu?.show();
+    };
     this.bg = new ParallaxBackground(this);
     this.explosions = new Explosions(this);
     this.hud = new HUD(this);
@@ -181,6 +198,7 @@ export class GameScene extends Scene {
     this.powerups = new PowerUpManager(this, this.random);
     this.waveManager = new WaveManager(this, this.random);
     this.groundDrops = new GroundDropManager(this, this.random);
+    this.dropUnlockManager = new DropUnlockManager(this);
 
     // Phase 20: Totem system — risk/reward power-up stations scattered across world
     this._totemXPMultiplier = 1.0; // XPManager reads this for totem XP surge reward
@@ -250,9 +268,15 @@ export class GameScene extends Scene {
       this.blackboxManager._showRewardUI(options, data.count);
     });
 
-    // Phase 21: Minimap HUD — spatial awareness overlay (bottom-right corner)
-    // Created after totemManager so it can read totems array for dot positions
-    this.minimapManager = new MinimapManager(this);
+    // Space structure flyover layer — large non-collidable world features
+    // Created after all placement managers so structures can cluster near them
+    SpaceStructureManager.createTextures(this);
+    this.spaceStructureManager = new SpaceStructureManager(this, this.random);
+    this.spaceStructureManager.init();
+
+    // Radar HUD — circular radar display replacing old rectangular minimap
+    // Created after all managers so it can read their positions for landmarks
+    this.minimapManager = new RadarManager(this);
 
     // Phase 27: Screen-edge directional arrows for off-screen enemies (UIPOL-04)
     this.edgeIndicators = new EdgeIndicatorManager(this);
@@ -265,6 +289,27 @@ export class GameScene extends Scene {
     this.setupInput();
     setupCollisions(this);
     this.enemyHPBars = this.add.graphics().setDepth(50);
+
+    // ── GPU shaders — gravitational lensing + shield bubble ──
+    this._gravityLensShader = null;
+    this._shieldBubbleShader = null;
+    try {
+      this._gravityLensShader = createGravityLensShader(this);
+    } catch (_e) { /* Canvas fallback — non-critical */ }
+    try {
+      this._shieldBubbleShader = createShieldBubble(this);
+    } catch (_e) { /* Canvas fallback — non-critical */ }
+
+    // ── Dynamic PointLight system — pools of coloured volumetric light ──
+    this.lightManager = new LightManager(this);
+    this.lightManager.createPlayerLight();
+    this.lightManager.createBossLight();
+
+    // ── Raycasting system — beam weapons, LOS checks ──
+    this.raycastManager = new RaycastManager(this);
+
+    // ── Performance monitor — FPS/draw call tracker (toggle with P key in dev mode) ──
+    this.perfMonitor = new PerfMonitor(this);
 
     // Phase 16-03: VirtualJoystick for mobile landscape touch input
     // Only show on actual mobile/tablet — NOT on desktop with touchscreens.
@@ -295,7 +340,7 @@ export class GameScene extends Scene {
       this.sandboxPanel = new SandboxPanel(this);
     }
 
-    // Phase 37: Handle return from warp rift pocket dimension
+    // Legacy: returnFromRift path is inert since Phase 41 — encounters are in-world now
     if (data?.returnFromRift) {
       this._handleRiftReturn(data);
     } else {
@@ -317,14 +362,14 @@ export class GameScene extends Scene {
    * beneath music and SFX without competing.
    */
   _startAmbientLoops() {
-    // Engine hum: low rumble simulating ship engine
+    // Engine hum: audible rumble simulating ship engine — boosted so player can hear it
     if (this.cache.audio.exists('engine_hum') && !this.sound?.get('engine_hum')) {
-      this._engineHum = this.sound.add('engine_hum', { volume: 0.08, loop: true });
+      this._engineHum = this.sound.add('engine_hum', { volume: 0.25, loop: true });
       this._engineHum.play();
     }
     // Space ambient: subtle cosmic background drone
     if (this.cache.audio.exists('space_ambient') && !this.sound?.get('space_ambient')) {
-      this._spaceAmbient = this.sound.add('space_ambient', { volume: 0.05, loop: true });
+      this._spaceAmbient = this.sound.add('space_ambient', { volume: 0.12, loop: true });
       this._spaceAmbient.play();
     }
   }
@@ -446,6 +491,8 @@ export class GameScene extends Scene {
       left: "A",
       right: "D",
     });
+    this.shiftKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
+    this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
     // Phase 36: V key for beacon placement (B taken by dev tools skip-to-boss)
     this.input.keyboard.on('keydown-V', () => {
       if (!this.isGameOver && this.gameStarted) {
@@ -504,7 +551,7 @@ export class GameScene extends Scene {
   spawnBoss(bossKey, hp, instant, direction) {
     console.log('[DEBUG] spawnBoss called with:', bossKey, hp, instant, direction);
     // Area bosses (boss_01, boss_02) use AreaBoss routing in BossManager
-    if (bossKey === 'boss_01' || bossKey === 'boss_02' || bossKey === 'boss_03') {
+    if (bossKey === 'boss_01' || bossKey === 'boss_02' || bossKey === 'boss_03' || bossKey === 'void_walker') {
       this.boss.spawnBoss(bossKey, direction);
       return;
     }
@@ -779,10 +826,20 @@ export class GameScene extends Scene {
     if (!this._damageFlashActive && this.player?.preFX) {
       const shieldRatio = Math.max(0, this.playerShieldCurrent / this.playerShield);
       if (shieldRatio <= 0) {
-        // Shield broken — remove the glow effect entirely (no blue line at all)
+        // Shield broken — remove glow AND outline entirely (no blue at all)
         if (this._playerGlowFx) {
           this.player.preFX.remove(this._playerGlowFx);
           this._playerGlowFx = null;
+        }
+        // Remove rexOutline when shield is empty
+        const outlinePlugin = this.plugins.get('rexOutlinePipeline');
+        if (outlinePlugin && !this._outlineRemoved) {
+          outlinePlugin.remove(this.player);
+          this._outlineRemoved = true;
+        }
+        // Dim the player PointLight when shieldless
+        if (this.lightManager?._playerLight) {
+          this.lightManager._playerLight.intensity = 0.04;
         }
       } else {
         // Shield has charge — ensure glow exists and reflects current state
@@ -791,6 +848,22 @@ export class GameScene extends Scene {
         } else {
           this._playerGlowFx.outerStrength = 3 * shieldRatio;
           this._playerGlowFx.color = shieldRatio < 0.5 ? 0x224488 : 0x4488ff;
+        }
+        // Restore rexOutline when shield returns
+        if (this._outlineRemoved) {
+          const outlinePlugin = this.plugins.get('rexOutlinePipeline');
+          if (outlinePlugin) {
+            outlinePlugin.add(this.player, {
+              thickness: 2,
+              outlineColor: 0x44ccff,
+              quality: 0.1,
+            });
+            this._outlineRemoved = false;
+          }
+        }
+        // Restore player PointLight intensity with shield
+        if (this.lightManager?._playerLight) {
+          this.lightManager._playerLight.intensity = 0.12;
         }
       }
     }
@@ -1101,6 +1174,14 @@ export class GameScene extends Scene {
       this.gravityWellManager.destroy();
       this.gravityWellManager = null;
     }
+    // Clean up GPU shaders and lights
+    if (this._gravityLensShader) { this._gravityLensShader.destroy(); this._gravityLensShader = null; }
+    if (this._shieldBubbleShader) { this._shieldBubbleShader.destroy(); this._shieldBubbleShader = null; }
+    if (this.lightManager) { this.lightManager.destroy(); this.lightManager = null; }
+    if (this.raycastManager) { this.raycastManager.destroy(); this.raycastManager = null; }
+    if (this.perfMonitor) { this.perfMonitor.destroy(); this.perfMonitor = null; }
+    if (this.spaceStructureManager) { this.spaceStructureManager.destroy(); this.spaceStructureManager = null; }
+
     // Phase 22: reset camera zoom on shutdown so it never leaks to other scenes
     this.cameras.main.setZoom(1.0);
     window.__pauseGame = null;
@@ -1201,7 +1282,7 @@ export class GameScene extends Scene {
    * Restores run state (score, kills, elapsed time), positions the player
    * at the rift entry point, and grants 10s invulnerability with blink effect.
    *
-   * @param {Object} data -- transition data from PocketDimensionScene
+   * @param {Object} data -- transition data (legacy — no longer sent since Phase 41)
    */
   _handleRiftReturn(data) {
     // Restore preserved run state — prevents the run from restarting
@@ -1355,6 +1436,22 @@ export class GameScene extends Scene {
     }
   }
 
+  /**
+   * Called by WaveManager._advanceOrOpenScrapyard() at the end of each wave.
+   * Opens the Scrapyard shop if the player has earned enough credits (>=20),
+   * then resumes wave progression via scheduleNextWave() once the shop closes.
+   * If credits are too low, advances immediately.
+   */
+  _openScrapyardOrAdvance() {
+    if (this.credits >= 20 && this.scrapyard && !this.scrapyard.active) {
+      this.scrapyard.open(false, () => {
+        this.waveManager?.scheduleNextWave?.();
+      });
+    } else {
+      this.waveManager?.scheduleNextWave?.();
+    }
+  }
+
   updateAimAngle() {
     if (!this.player?.active) return;
     const closest = getClosestEnemy(this);
@@ -1406,9 +1503,8 @@ export class GameScene extends Scene {
       }
     }
 
-    handleInput(this, delta);
-    updateExhaust(this, delta);
     updatePlayerBars(this);
+    handleInput(this, delta);
     updateAimIndicator(this);
     updatePlayerDamageState(this);
     this.updateAimAngle();
@@ -1470,11 +1566,43 @@ export class GameScene extends Scene {
     // Phase 40: time dilation field — enemy modifiers, attraction, dome rendering
     this.timeDilationManager?.update(time, delta);
 
+    // ── Dynamic PointLight updates ──
+    this.lightManager?.update(time, delta);
+
+    // ── Space structure shadows ──
+    this.spaceStructureManager?.update(time, delta);
+
+    // ── Performance monitoring ──
+    this.perfMonitor?.update(time, delta);
+
+    // ── GPU shader updates — gravity lensing + shield bubble ──
+    if (this._gravityLensShader && this.gravityWellManager) {
+      this._gravityLensShader.update(
+        this.cameras.main,
+        this.gravityWellManager.wells,
+      );
+    }
+    if (this._shieldBubbleShader && this.shieldSurfManager?.level > 0) {
+      const ssm = this.shieldSurfManager;
+      this._shieldBubbleShader.setVisible(true);
+      this._shieldBubbleShader.update(
+        this.player.x, this.player.y,
+        this.facingAngle ?? -Math.PI / 2,
+        1.0, // shield HP normalised — always 1.0 when active
+        ssm.getShieldRadius(),
+        Math.PI * 0.6, // SHIELD_SURF.SHIELD_ARC_ANGLE (~108 degrees)
+        ssm.ramActive,
+        ssm.ramCooldownRemaining > 0,
+      );
+    } else if (this._shieldBubbleShader) {
+      this._shieldBubbleShader.setVisible(false);
+    }
+
     // Phase 37: check if player has entered a warp rift — stop frame processing on entry
     if (this.warpRiftManager?.checkPlayerEntry(this.player.x, this.player.y)) return;
 
     this.enemies.getChildren().forEach((e) => {
-      if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time);
+      if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time, delta);
     });
 
     // Separation forces — prevent enemy overlap (Survivor.io readability)

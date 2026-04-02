@@ -38,10 +38,14 @@ export function createPlayer(scene) {
     });
   }
 
+  scene._wasBoosting = false;
+  scene._wasDrifting = false;
   scene.player.body.setSize(
     scene.player.width * 0.6,
     scene.player.height * 0.7,
   );
+  scene.player.body.setDrag(300);
+  scene.player.body.setMaxVelocity(400);
   scene.exhaustFrame = 0;
   scene.exhaustTimer = 0;
   scene.exhaust = scene.add.image(WORLD.CENTER_X, WORLD.CENTER_Y + 245, 'cp_player_exh_0');
@@ -374,80 +378,18 @@ export function updatePlayerDamageState(scene) {
 
 export function handleInput(scene, delta) {
   if (scene.cutscenePlaying) {
+    scene.player.setAcceleration(0, 0);
     scene.player.setVelocity(0, 0);
     scene.touchTarget = null;
     return;
   }
-  // Phase 38: blackbox carrying speed penalty (-10% per box carried)
-  const bbPenalty = 1.0 - (scene.blackboxSpeedPenalty || 0);
-  const speed = (scene.playerSpeed || 300) * bbPenalty * delta / 1000;
-
-  // Phase 16-03: Joystick-driven movement on mobile — analog proportional input
-  // When joystick is active, it replaces tap-to-move entirely. Desktop input unchanged.
-  let joystickMoveX = 0, joystickMoveY = 0;
-  let joystickActive = false;
-
-  if (scene.isMobile && scene.joystick) {
-    const forceX = scene.joystick.forceX || 0;
-    const forceY = scene.joystick.forceY || 0;
-    const force = scene.joystick.force || 0;
-
-    if (force > 0) {
-      joystickActive = true;
-      // Normalize force: 0..1 range proportional to joystick radius
-      const normalizedForce = Math.min(force / (scene.joystick.radius || 100), 1);
-      const moveSpeed = speed * normalizedForce;
-      const dirX = forceX / force;
-      const dirY = forceY / force;
-      scene.player.x += dirX * moveSpeed;
-      scene.player.y += dirY * moveSpeed;
-      joystickMoveX = dirX;
-      joystickMoveY = dirY;
-    }
-  }
-
-  // Desktop / non-joystick: legacy tap-to-move (disabled on mobile when joystick exists)
-  if (!joystickActive && scene.touchTarget) {
-    const dx = scene.touchTarget.x - scene.player.x;
-    const dy = scene.touchTarget.y - 60 - scene.player.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    if (dist > 5) {
-      const ms = Math.min(speed, dist);
-      scene.player.x += (dx / dist) * ms;
-      scene.player.y += (dy / dist) * ms;
-    }
-  }
-
+  
   // --- Drift & Boost State ---
   const isBoosting = scene.spaceKey.isDown && (scene.playerBoostHeat || 0) < 100 && !scene.playerOverheated;
   const isDrifting = scene.shiftKey.isDown;
 
   // --- Barrel Roll (Contextual) ---
-  if (isBoosting && Phaser.Input.Keyboard.JustDown(scene.shiftKey) && !scene._isRolling) {
-    scene._isRolling = true;
-    scene.isInvulnerable = true;
-    scene.audio?.playBarrelRoll?.();
-    // Roll Animation: 360 degree spin
-    scene.tweens.add({
-      targets: scene.player,
-      rotation: scene.player.rotation + Math.PI * 2,
-      duration: 500,
-      ease: 'Cubic.easeInOut',
-      onComplete: () => {
-        scene._isRolling = false;
-        scene.isInvulnerable = false;
-      }
-    });
-    // Ghost trail during roll
-    for (let i = 0; i < 5; i++) {
-      scene.time.delayedCall(i * 80, () => {
-        if (!scene.player?.active) return;
-        const ghost = scene.add.image(scene.player.x, scene.player.y, scene.player.texture.key)
-          .setScale(scene.player.scale).setRotation(scene.player.rotation).setAlpha(0.4).setDepth(9).setTint(0xffffff);
-        scene.tweens.add({ targets: ghost, alpha: 0, duration: 300, onComplete: () => ghost.destroy() });
-      });
-    }
-  }
+  // REMOVED
   
   // Boost Heat Management
   if (isBoosting) {
@@ -464,14 +406,6 @@ export function handleInput(scene, delta) {
     }
   }
 
-  // Speed Multipliers
-  let speedMult = 1.0;
-  if (isBoosting) speedMult *= 1.8;
-  if (isDrifting) speedMult *= 0.8; // Natural drag during drift
-  
-  const baseSpeed = (scene.playerSpeed || 300) * bbPenalty;
-  const moveSpeed = baseSpeed * speedMult * delta / 1000;
-
   // --- Movement Vector Calculation ---
   let kbX = 0, kbY = 0;
   if (scene.cursors.left.isDown || scene.wasd.left.isDown) kbX = -1;
@@ -479,46 +413,25 @@ export function handleInput(scene, delta) {
   if (scene.cursors.up.isDown || scene.wasd.up.isDown) kbY = -1;
   if (scene.cursors.down.isDown || scene.wasd.down.isDown) kbY = 1;
 
+  const baseSpeed = (scene.playerSpeed || 300) * (1.0 - (scene.blackboxSpeedPenalty || 0));
+
   if (isDrifting) {
-    // DRIFT MODE: Momentum-based movement
-    if (!scene._driftVelocity) {
-      // Capture entry velocity
-      const lastVX = scene._lastMoveX || 0;
-      const lastVY = scene._lastMoveY || 0;
-      scene._driftVelocity = { x: lastVX * baseSpeed, y: lastVY * baseSpeed };
-    }
-
-    // Natural drag decay (2% per frame)
-    scene._driftVelocity.x *= 0.985;
-    scene._driftVelocity.y *= 0.985;
-
-    // "Counter-steer" force (allows curving the drift)
-    if (kbX || kbY) {
-      const steerPower = 15.0;
-      scene._driftVelocity.x += kbX * steerPower;
-      scene._driftVelocity.y += kbY * steerPower;
-    }
-
-    scene.player.x += scene._driftVelocity.x * delta / 1000;
-    scene.player.y += scene._driftVelocity.y * delta / 1000;
+    scene.player.body.setDrag(0);
+    scene.player.setAcceleration(0, 0);
   } else {
-    // NORMAL MODE: Snappy movement
-    if (scene._driftVelocity) {
-      window.debugLog?.log('MOVEMENT', 'DRIFT_SNAP_BACK', { duration: scene.time.now - (scene._driftStartTime || 0) });
-      // Snap-Burst: Releasing drift kicks you in current facing direction
-      const snapAngle = scene.player.rotation - Math.PI / 2;
-      scene.player.x += Math.cos(snapAngle) * 40;
-      scene.player.y += Math.sin(snapAngle) * 40;
-      scene.cameraFX?.shake(100, 0.003);
-      scene._driftVelocity = null;
-    }
+    scene.player.body.setDrag(300);
+    
+    let speedMult = 1.0;
+    if (isBoosting) speedMult *= 1.8;
+    const moveSpeed = baseSpeed * speedMult;
 
     if (kbX || kbY) {
       const len = Math.sqrt(kbX * kbX + kbY * kbY);
-      scene.player.x += (kbX / len) * moveSpeed;
-      scene.player.y += (kbY / len) * moveSpeed;
-      scene._lastMoveX = kbX / len;
-      scene._lastMoveY = kbY / len;
+      const accX = (kbX / len) * moveSpeed;
+      const accY = (kbY / len) * moveSpeed;
+      scene.player.setAcceleration(accX, accY);
+    } else {
+      scene.player.setAcceleration(0, 0);
     }
   }
 
@@ -580,8 +493,19 @@ export function handleInput(scene, delta) {
   scene.player.y = clamp(scene.player.y, 40, WORLD.HEIGHT - 40);
 
   // --- Rotation Logic ---
+  let joystickActive = false;
   let moveX = kbX, moveY = kbY;
-  if (joystickActive) { moveX = joystickMoveX; moveY = joystickMoveY; }
+  if (scene.isMobile && scene.joystick) {
+      const forceX = scene.joystick.forceX || 0;
+      const forceY = scene.joystick.forceY || 0;
+      const force = scene.joystick.force || 0;
+
+      if (force > 0) {
+          joystickActive = true;
+          moveX = forceX / force;
+          moveY = forceY / force;
+      }
+  }
 
   // Rotation Speed: Slower during drift to feel "heavy"
   const ROTATION_SPEED = isDrifting ? 4 : 10; 
@@ -597,6 +521,28 @@ export function handleInput(scene, delta) {
     scene.player.setRotation(currentAngle + rotDelta);
     scene.facingAngle = Math.atan2(moveY, moveX);
   }
+
+  // --- Camera Zoom ---
+  let targetZoom = 1.0;
+  if (isDrifting) {
+    targetZoom = 1.1;
+  } else if (isBoosting) {
+    targetZoom = 0.95;
+  }
+
+  if (scene.cameras.main.zoom !== targetZoom) {
+    scene.cameras.main.zoomTo(targetZoom, 300); // 300ms tween
+  }
+
+  // --- Audio ---
+  if (isBoosting && !scene._wasBoosting) {
+    // TODO: scene.audio.play('boost_sound');
+  }
+  if (isDrifting && !scene._wasDrifting) {
+    // TODO: scene.audio.play('drift_sound');
+  }
+  scene._wasBoosting = isBoosting;
+  scene._wasDrifting = isDrifting;
 }
 
 export function firePlayerBullet(scene) {
