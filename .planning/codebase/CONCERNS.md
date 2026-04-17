@@ -1,222 +1,184 @@
 # Codebase Concerns
 
-**Analysis Date:** 2026-02-24
+**Analysis Date:** 2026-04-17
+
+## Oversized Files (Refactor Candidates)
+
+Global rule of thumb: production files > 500 lines deserve scrutiny; > 1000 lines is a structural smell. The following 20+ source files exceed 500 lines, and 9 exceed 1000:
+
+**Critical size (>1500 lines):**
+- `src/entities/Boss.js` — 2,395 lines. AreaBoss class mixing movement, multi-phase attack choreography, dialogue triggers, sweep visuals, bullet spawning, sprite lifecycle. Prime candidate for splitting along the same axis as AAXBoss* helpers.
+- `src/scenes/GameScene.js` — 1,998 lines. Scene already delegates collisions (`GameSceneCollisions.js`), player (`GameScenePlayer.js`), dev tools (`GameSceneDevTools.js`), but retains `create()`/`update()` plus dozens of manager wirings and deferred texture scheduling (lines 220–300+).
+- `src/entities/FiggyKunBoss.js` — 1,891 lines. Massive single-class boss with inline arena cleanup logic (lines 1820–1889) that mutates BossManager internals — tight coupling.
+- `src/scenes/PreloadScene.js` — 1,603 lines. Mixes asset loading, procedural texture generation (`_generateDropTextures`, `_processUpgradeIcons`, particle gen), animation registration. Icon processing happens synchronously in `create()` on line 814 — has been superseded by `src/utils/runtimeAssetWarmup.js` but both codepaths still exist.
+
+**Heavy size (1000–1500):**
+- `src/systems/WaveManager.js` — 1,471
+- `src/systems/BlackboxManager.js` — 1,287
+- `src/systems/SpaceStructureManager.js` — 1,129
+- `src/systems/BeaconManager.js` — 1,103
+- `src/systems/UpgradeManager.js` — 1,073
+- `src/systems/BossManager.js` — 1,054
+
+**Fix approach:** Split along responsibility axes already modeled by AAX (`AAXBoss.js`, `AAXBossAttacks.js`, `AAXBossEffects.js`, `AAXBossHornMode.js`, `AAXBossHUD.js`). Extract FiggyKun arena setup/teardown into `ArenaManager.js`/`BossArenaManager.js` (those files already exist — consolidation not completed).
 
 ## Tech Debt
 
-**Dead Entity Classes:**
-- Issue: Five empty stub classes exist from initial scaffolding and are never imported or used anywhere in active code.
-- Files: `src/entities/Player.js`, `src/entities/Enemy.js`, `src/entities/Boss.js`, `src/entities/BulletPool.js`, `src/entities/PowerUp.js`
-- Impact: Confusing for contributors; suggests an unused OOP architecture that was abandoned for a more procedural style.
-- Fix approach: Delete all five files. No imports reference them.
+### Duplicate Icon Processing Paths
+- Issue: Upgrade icons are processed twice — once synchronously in `src/scenes/PreloadScene.js:814` (`_processUpgradeIcons`, 40 IDs in a tight loop) and again in batches of 8 via `requestAnimationFrame` in `src/utils/runtimeAssetWarmup.js:34` (`processUpgradeIconBatch`).
+- Files: `src/scenes/PreloadScene.js:814-846`, `src/utils/runtimeAssetWarmup.js:1-60`
+- Impact: Wasted CPU at boot (40 canvas operations run in a blocking loop before the deferred batches execute the same work); inconsistent behavior if `create()` partially fails.
+- Fix approach: Remove `_processUpgradeIcons` from `PreloadScene.create()` and delegate entirely to `warmRuntimeAssets()` on scene start.
 
-**Scene-as-God-Object Pattern (GameScene):**
-- Issue: `GameScene` stores 30+ state properties directly on `this` (hp, shield, killStreak, lifeStealDmgAccum, godMode, aimAngle, etc.) and every manager/system reads and writes these properties via `scene.someProperty`. PlayerStats._apply() writes computed stats directly onto the scene instance.
-- Files: `src/scenes/GameScene.js` (lines 44-68), `src/systems/PlayerStats.js` (line 98: `this.scene[key] = val`)
-- Impact: Extreme coupling. Every system depends on magic properties on the scene object. Adding a new stat requires knowledge of PlayerStats defaults, caps, the scene property convention, and every consumer. No type safety. Impossible to unit test any system in isolation.
-- Fix approach: Create a shared game state object (e.g., `GameState` class) with explicit getters/setters. Inject it into managers instead of passing the entire scene. Start with PlayerStats: make it own the data rather than mutating the scene.
+### Deferred Texture Init Ordering is Fragile
+- Issue: `GameScene.js:228-242` builds `_deferredTextureInits` array, then `WarpRiftManager.createTextures` and `SpaceStructureManager.createTextures` are appended to it on lines 266 and 293 — AFTER the `requestAnimationFrame(runNextTexInit)` loop has already started at line 242.
+- Files: `src/scenes/GameScene.js:228-295`
+- Impact: Race condition — if the loop consumes early entries before the later `.push()` calls execute (unlikely but possible on slow machines), appended tasks still run; but any code relying on these textures existing before `create()` returns is undefined behavior.
+- Fix approach: Build the full task array first, then start the RAF loop in a single place.
 
-**Duplicated Enemy Kill Logic:**
-- Issue: Enemy death handling (XP spawn, score award, explosion, floating text, ground drops, kill streak, death nova) is duplicated in at least 4 places with inconsistent coverage.
-- Files:
-  - `src/scenes/GameSceneCollisions.js` (lines 110-154) - full kill logic with XP, drops, streak, nebula, death nova
-  - `src/systems/GroundDropManager.js` (lines 443-453) - bomb AoE kills: XP orbs but no score, no streak, no death nova, no ground drops
-  - `src/systems/WeaponManager.js` (lines 194-203) - damageEnemiesInRadius: XP orbs but no score, no streak, no death nova, no ground drops
-  - `src/weapons/TwinLaser.js` (lines 77-87) - XP orbs but no score, no streak, no death nova, no ground drops
-- Impact: Enemies killed by AoE weapons, bomb drops, or twin laser do not award score, do not increment kill streak, do not trigger Death Nova chains, and do not spawn ground drops. This is a gameplay inconsistency that players may notice.
-- Fix approach: Extract a canonical `killEnemy(scene, enemy, killerType)` function that all kill paths call. Place it in a shared module like `src/systems/CombatUtils.js`.
+### Inline Arena Cleanup in Boss Entity
+- Issue: `FiggyKunBoss.js:1820-1889` reaches into `BossManager` internals (`bm._arenaFill`, `bm._arenaBgTile`, `bm._arenaDebris`, `bm._hiddenEnemies`, `bm._hiddenWorldObjects`, `bm._figgyArena`, `bm._preBossPlayerX`) to tear down the arena state it didn't create.
+- Files: `src/entities/FiggyKunBoss.js:1820-1889`, `src/systems/BossManager.js:513-688`
+- Impact: Two-way coupling between boss entity and manager; any change to arena lifecycle requires edits in both files; inconsistent with other bosses (AAX, AreaBoss) that don't own this teardown.
+- Fix approach: Move arena tear-down to `BossManager._teardownFiggyArena()` or the existing `BossArenaManager.js`; have FiggyKunBoss fire an event/callback.
 
-**Duplicated findBestCluster Algorithm:**
-- Issue: `BlackHole.findBestCluster()` and `WarpStrike.findBestCluster()` contain identical O(n^2) implementations.
-- Files: `src/weapons/BlackHole.js` (lines 37-67), `src/weapons/WarpStrike.js` (lines 84-113)
-- Impact: Code duplication. Both also push boss sprite into the enemies array, which mutates a Phaser group's internal list (potential side effect).
-- Fix approach: Move `findBestCluster` into `WeaponSubsystem` base class or into `WeaponManager` as a shared utility.
+### Arena/Boss System Class Proliferation
+- Issue: Three overlapping files — `src/systems/ArenaManager.js`, `src/systems/BossArenaManager.js`, and the inline `_figgyArena`/`_spawnFiggyGate`/`_startFiggyFightFromGate` code in `src/systems/BossManager.js:448-688` — each with partial arena responsibilities.
+- Files: `src/systems/ArenaManager.js`, `src/systems/BossArenaManager.js`, `src/systems/BossManager.js`
+- Impact: Unclear where new arena features belong; dead code risk.
+- Fix approach: Audit and collapse to one arena manager; delete the others or merge.
 
-**Duplicated getClosestEnemy:**
-- Issue: `getClosestEnemy` is implemented in both `src/scenes/GameScenePlayer.js` and `src/weapons/WeaponSubsystem.js` with identical logic.
-- Files: `src/scenes/GameScenePlayer.js` (lines 119-137), `src/weapons/WeaponSubsystem.js` (lines 53-68)
-- Impact: If targeting logic changes (e.g., priority targeting), two places need updating.
-- Fix approach: Consolidate into a single function in `WeaponManager` or a shared utility.
+### Repeated Collision Overlap Blocks per Boss Type
+- Issue: Nearly identical `physics.add.overlap` handlers for playerBullets → bossSprite and weaponBullets → bossSprite appear 4 times in `BossManager.js` (VoidWalker at 318-336, AreaBoss 376-422, FiggyKun 644-685).
+- Files: `src/systems/BossManager.js:318-685`
+- Impact: Fix-one-fix-all problems — e.g., the pierce-count-on-boss rule (only AreaBoss ignores pierce on boss hit — BossManager.js:355 allows pierce; FiggyKun at 678 explicitly denies it; inconsistent).
+- Fix approach: Extract `_wireBossCollision(bossInstance, opts)` helper.
 
-**Bullet update() Override Pattern:**
-- Issue: Every bullet spawned gets its own `update = function() {...}` closure assigned at spawn time. This happens in 8+ locations (GameScene.fireEnemyBullet, GameScenePlayer.firePlayerBullet, AAXBossAttacks.spawnBullet, EnemyBehaviors, BossManager.fireBullets, WeaponManager.spawnBullet, AAXBoss._fireDiveBurst).
-- Files: `src/scenes/GameScene.js` (line 209), `src/scenes/GameScenePlayer.js` (line 78), `src/entities/AAXBossAttacks.js` (line 10), `src/entities/EnemyBehaviors.js` (lines 21, 48), `src/systems/BossManager.js` (line 136), `src/systems/WeaponManager.js` (line 149), `src/entities/AAXBoss.js` (line 356)
-- Impact: Creates a new function object per bullet per frame cycle. With pools of 100+80+80 bullets and `runChildUpdate: true`, these closures are created frequently. GC pressure in hot loops. Also, every bullet's bounds-check logic is subtly different (some use 50, others 60, others GAME.WIDTH+50 vs GAME.WIDTH+60).
-- Fix approach: Create a single shared update function per bullet type (enemy/player) and assign it once. Use a class or prototype method. Standardize the off-screen margin.
+## Known Bugs / Recent Fix Hotspots
 
-**Two Overlapping Shield Systems:**
-- Issue: Both `PowerUpManager` (legacy shield power-up) and the new Halo-style shield recharge system (playerShieldCurrent/playerShield) coexist. `damagePlayer()` checks `playerShieldCurrent` first, then falls through to `powerups.useShield()`. The legacy `shieldActive` flag on the scene is set by PowerUpManager but never read by anything meaningful.
-- Files: `src/scenes/GameScene.js` (lines 243-271), `src/systems/PowerUpManager.js` (lines 69-71, 93-101)
-- Impact: Confusing dual shield logic. The legacy shield is a one-time-use power-up that persists until hit; the new system has regenerating pips. Players could theoretically have both active simultaneously.
-- Fix approach: Decide if legacy shield power-ups are still intended gameplay. If not, remove the shield type from PowerUpManager. If yes, document the interaction order clearly.
+Git log of last 50 commits reveals files with repeated fixes (signal for fragility):
 
-## Known Bugs
+### Gravity Well System — 3 Fixes in Recent History
+- `ae8ae74 fix: address movement speed, exhaust, pulse ring, and gravity well crash`
+- `4157445 fix: gravity well exit boost zeroes velocity on completion, reduced max vel cap`
+- `a9ac85c fix: gravity well locks player (velocity cap + skip pull during exit), shield glow fully removed at 0 HP`
+- Files: `src/systems/GravityWellManager.js` (872 lines)
+- Impact: Player-lock / crash risk on well completion; past fixes indicate state-machine around entry/exit is brittle.
+- Fix approach: Audit state transitions for `idle → pulled → inside → exiting` and ensure velocity/acceleration reset + bound clamps at each edge.
 
-**Magnet Ground Drop Crashes:**
-- Symptoms: Collecting a "magnet" ground drop causes a runtime error because it references `scene.xpManager.orbGroup` which does not exist. XPManager uses a plain `this.orbs` array, not a Phaser physics group.
-- Files: `src/systems/GroundDropManager.js` (line 297: `scene.xpManager.orbGroup.getChildren().forEach(...)`)
-- Trigger: Kill an enemy, collect the magnet drop.
-- Workaround: None. This code path crashes every time a magnet drop is collected.
-- Fix: Replace line 297 with iteration over `scene.xpManager.orbs` and set each orb's position directly (they are plain objects with x/y properties, not sprites).
+### Player Movement / Drift / Boost — 4 Recent Fixes
+- `bfede09 fix: resolve player movement conflicts and add debug logging`
+- `5744821 fix: resolve remaining movement and visual issues`
+- `0d61fb5 feat: improve drift and boost mechanics` (plus `673e3f0` same title)
+- `d8d4eb4 feat: implement boost and drift mechanics`
+- Files: `src/scenes/GameScenePlayer.js` (891 lines), `src/entities/Player.js`
+- Impact: Multiple competing velocity writers (joystick, touch target, drift, boost, gravity well, shield surf, warp rift) — consolidation incomplete.
+- Fix approach: Centralize velocity setters; establish priority chain.
 
-**Death Nova Recursive Stack Overflow Risk:**
-- Symptoms: In dense enemy groups, `checkDeathNova()` recursively calls itself when a chain-killed enemy also triggers Death Nova. With high enough enemy density and Death Nova chance, this can stack overflow.
-- Files: `src/systems/UpgradeManager.js` (lines 452-479, specifically line 475: `this.checkDeathNova(e.x, e.y)`)
-- Trigger: High Death Nova chance (e.g., 30-40%) + large cluster of low-HP enemies.
-- Workaround: Current low Death Nova chances (5-15% per level) make this rare.
-- Fix: Convert recursion to iterative queue. Track already-processed positions to prevent infinite chains.
+### Minimap — Multiple Patches
+- `6c41879 fix: minimap frame positioning — explicit origin(0.5) for center alignment`
+- `5b11f07 fix: minimap overhaul — bright explored areas, dark fog, glowing player dot, thick border`
+- `3764385 feat: add minimap shrine/chest dots`
+- Files: `src/systems/MinimapManager.js` (659 lines), `src/systems/RadarManager.js` (666 lines — replacement?)
+- Impact: Two minimap implementations coexist (`MinimapManager` and `RadarManager`); `GameScene.js:299` uses `RadarManager` but `MinimapManager.js` remains. Dead code or duplicate rendering possible.
+- Fix approach: Confirm one is dead; delete it.
 
-**Horn Mode Resets Boss HP to Full:**
-- Symptoms: When the boss enters Horn Mode at 25% HP, `_startHornMode()` sets `boss.hp = boss.maxHP`, giving it a full health bar again. This is likely intentional design but could be perceived as a bug by players since there is no visual indication that the boss healed.
-- Files: `src/entities/AAXBossHornMode.js` (line 92: `boss.hp = boss.maxHP`)
-- Trigger: Boss reaches 25% HP.
-- Workaround: None needed if intentional, but add a floating text like "FULL RESTORE" to make it clear.
+### Ludo Sprite / Graphics API Conflicts
+- `0fe97bc fix: remove Graphics API draws covering Ludo sprites, fix spritesheet frame dimensions`
+- `7c29238 fix: background seams — use ADDITIVE blend for nebulae and tile layers`
+- `08476dd fix: totem activation radius uses preFX glow instead of Graphics strokeCircle`
+- `fce4ed2 feat: replace all remaining Graphics API visuals with Ludo animated sprites`
+- Impact: Mixed rendering path (Graphics API + Ludo sprites) is being actively phased out but migration is incomplete — search for `scene.add.graphics` usage before adding new visuals.
 
-**WarpStrike Teleports Player Into Danger:**
-- Symptoms: WarpStrike teleports the player to a cluster of enemies for 200ms, during which the player can take collision damage from enemies since the weapon does not grant invulnerability during the teleport window.
-- Files: `src/weapons/WarpStrike.js` (lines 33-34: `player.x = target.x; player.y = target.y`, line 76: 200ms return delay)
-- Trigger: WarpStrike fires automatically.
-- Workaround: None.
-- Fix: Set `scene.isInvulnerable = true` before teleport and restore after the 200ms return.
+### Shield Glow State
+- `33def0f fix: shield glow properly tracks shield state, exhaust extended past glow radius`
+- `cc236ac fix: shield glow tracks shield state`
+- `a9ac85c fix: ... shield glow fully removed at 0 HP`
+- Impact: Shield glow sync with player state has been patched at least 3 times. Root cause (likely multiple writers updating glow alpha) not yet eliminated.
 
-## Security Considerations
-
-**localStorage Data Integrity:**
-- Risk: Arena data (scores, attempts, leaderboard) stored in localStorage can be trivially modified by players via browser DevTools to fake high scores.
-- Files: `src/systems/ArenaManager.js` (lines 37-40: raw JSON parse/stringify)
-- Current mitigation: None.
-- Recommendations: For a casual single-player game this is acceptable. If leaderboards ever become competitive/shared, move to server-side validation with the seeded RNG as a replay verification mechanism.
-
-**DevMode Accessible in Production:**
-- Risk: Dev mode is toggled by passing `dev: true` in scene data. The dev key handlers are always registered on window (keydown/keyup) regardless of devMode flag, but `handleDevKey` guards with `devMode` checks for some keys only (B, N check `!scene.isGameOver` but not `devMode`). The god mode toggle (I key) works regardless.
-- Files: `src/scenes/GameScene.js` (lines 184-185: window.addEventListener always runs), `src/scenes/GameSceneDevTools.js` (line 4: no devMode guard on handleDevKey)
-- Current mitigation: DevMode defaults to false; keys do nothing unless `devMode` is true (except the handlers are still registered).
-- Recommendations: Wrap `window.addEventListener` calls inside `if (this.devMode)` to avoid unnecessary event listeners in production. Consider a build-time flag to strip dev tools entirely.
+### FPS Death Spiral Patch
+- `18e83a9 fix: reduce enemy cap 250→150, cap spawn multiplier at 4x to prevent FPS death spiral`
+- File: `src/systems/WaveManager.js:727` enforces `MAX_ENEMIES_ALIVE = 150`
+- Impact: Hard cap prevents runaway spawn, but pairwise separation at 150 = ~11k distSq checks per frame (commented at `WaveManager.js:160`). On low-end devices this is the perf ceiling.
+- Fix approach: Spatial hash / grid partition for separation; replace O(n²) with O(n·k).
 
 ## Performance Bottlenecks
 
-**Per-Frame Enemy Health Bar Redraw:**
-- Problem: `drawEnemyHealthBars()` clears and redraws a single shared Graphics object every frame, iterating all enemies and drawing 2-4 filled rects per enemy (HP bar + shield bar + backgrounds).
-- Files: `src/scenes/GameScene.js` (lines 371-409)
-- Cause: Graphics.clear() + fillRect per enemy per frame. With 20+ enemies on screen, this is 80+ draw calls on a single graphics layer every frame.
-- Improvement path: Only redraw when enemy HP changes. Or use a RenderTexture. Or draw bars only for enemies below full HP. Consider individual graphics objects per enemy that move with the sprite, so unchanged bars are not redrawn.
+### O(n²) Enemy Separation
+- Problem: `applySeparationForces()` iterates all enemy pairs every frame.
+- File: `src/systems/WaveManager.js:162-200`
+- Cause: No spatial partitioning; relies on cheap distSq early-out but still visits all 11,175 pairs at 150 enemies.
+- Improvement path: Cell-grid broadphase (cell size = SEP_RADIUS); update cells as enemies move.
 
-**Per-Frame XP Orb Redraw:**
-- Problem: XPManager redraws all XP orbs every frame using a single Graphics object. Each orb draws 4 filled circles (outer glow, mid glow, core, center dot) plus conditional magnet trail lines.
-- Files: `src/systems/XPManager.js` (lines 74-129)
-- Cause: Graphics.clear() + 4 fillCircle calls per orb per frame. With 15+ orbs from AoE kills, this is 60+ draw operations per frame.
-- Improvement path: Use sprite-based orbs with a pre-rendered texture (RenderTexture or generated canvas) instead of per-frame Graphics drawing. The orb visual is static; only position changes.
+### Synchronous Canvas Icon Processing
+- Problem: `PreloadScene._processUpgradeIcons()` runs 40 canvas `arc`/`clip`/`drawImage` ops in a blocking loop during scene `create()`.
+- File: `src/scenes/PreloadScene.js:814-846`
+- Cause: Legacy pre-deferral code not removed when `runtimeAssetWarmup.js` was added.
+- Improvement path: Delete the synchronous path; rely solely on the RAF-batched path.
 
-**Per-Frame HUD Bar Redraws:**
-- Problem: HUD clears and redraws shield bar fill, health bar fill, and shield glow graphics every single frame even when values haven't changed.
-- Files: `src/systems/HUD.js` (lines 121-173)
-- Cause: `update()` called every frame from GameScene.update().
-- Improvement path: Track previous values and only redraw when shield/health ratio actually changes. The shield recharge pulse animation is the only thing requiring continuous updates.
+### Deferred Texture Creation Hides Startup Jank
+- Indicator: `src/scenes/GameScene.js:228-242` and `src/utils/runtimeAssetWarmup.js` both spread texture generation across frames via `requestAnimationFrame`. The need for this spreading indicates the raw generation cost is high.
+- Managers affected: `DebrisManager`, `DroneManager`, `DistressManager`, `CompanionManager`, `BeaconManager`, `WarpRiftManager`, `SpaceStructureManager`.
+- Impact: Gameplay may reference these textures before they're generated; current code guards with `scene.textures.exists(key)` but silent no-renders possible.
+- Fix approach: Pre-bake textures at build time into an atlas; eliminate runtime `generateTexture()` calls.
 
-**O(n^2) Cluster Finding:**
-- Problem: `findBestCluster()` iterates all enemies for each enemy candidate, making it O(n^2). Called by BlackHole and WarpStrike on their fire timers.
-- Files: `src/weapons/BlackHole.js` (lines 37-67), `src/weapons/WarpStrike.js` (lines 84-113)
-- Cause: Brute-force nearest-neighbor search.
-- Improvement path: For typical enemy counts (<30), this is acceptable. If enemy counts scale up, use spatial hashing or just pick the densest pre-computed region.
-
-**Web Audio Node Creation Per Note:**
-- Problem: ProceduralMusic creates and connects new OscillatorNode + BiquadFilterNode + GainNode for every single musical note, every step. At 130 BPM with 16th notes, that is ~8.7 nodes/sec for bass, ~8.7 for lead, plus drum nodes. The AudioContext accumulates disconnected nodes for GC.
-- Files: `src/systems/ProceduralMusic.js` (lines 218-237: `_tone()`, lines 239-253: `_kick()`, lines 255-273: `_snare()`)
-- Cause: Web Audio nodes are single-use (oscillators can only be started once), so this is somewhat unavoidable. However, filter and gain nodes could be reused.
-- Improvement path: Pool gain and filter nodes. Reuse filter nodes by resetting frequency/Q. This is a minor concern since the browser's audio thread handles node cleanup efficiently, but on low-end mobile devices it could contribute to audio glitches.
-
-**AudioManager._noise Creates New Buffer Per Call:**
-- Problem: Each SFX noise call (explosions, shield break) creates a brand new AudioBuffer filled with random data.
-- Files: `src/systems/AudioManager.js` (lines 151-165)
-- Cause: New buffer allocation per sound effect.
-- Improvement path: Pre-generate a shared noise buffer (like ProceduralMusic does with `this.noiseBuffer`) and reuse it for all noise-based SFX.
-
-**TwinLaser Double Enemy Iteration:**
-- Problem: TwinLaser iterates ALL enemies twice per frame -- once in `fire()` for damage (every 100ms tick) and once in `drawEffects()` for spark rendering (every frame). With two beam origins, that is 4 full enemy list iterations per frame.
-- Files: `src/weapons/TwinLaser.js` (lines 58-91 for fire, lines 145-154 for drawEffects)
-- Cause: No caching of hit results between fire() and drawEffects().
-- Improvement path: Cache the list of hit enemies from `fire()` and reuse it in `drawEffects()`.
+### Tween-per-Debris in Arena
+- Problem: `BossManager.js:597-604` creates a unique tween per debris sprite (6 tweens + yoyo+repeat=-1).
+- File: `src/systems/BossManager.js:582-605`
+- Impact: Low count so not catastrophic, but pattern repeats — arena boss fights accumulate idle tweens if arena is re-entered without full cleanup.
+- Fix approach: Track tweens in an array; kill all on arena teardown.
 
 ## Fragile Areas
 
-**Scene Transition / Cleanup:**
-- Files: `src/scenes/GameScene.js` (lines 412-417: `shutdown()`), all manager classes
-- Why fragile: `shutdown()` only removes window event listeners. None of the managers (WaveManager, UpgradeManager, XPManager, GroundDropManager, WeaponManager, AudioManager, ProceduralMusic) are explicitly destroyed when transitioning from GameScene to ResultsScene. Phaser's scene.start() destroys the old scene's display list, but:
-  - ProceduralMusic's `setTimeout`-based scheduler (line 183: `this.timerId = setTimeout(...)`) will continue running after scene transition since it uses raw `setTimeout`, not `scene.time`.
-  - AudioManager's Web Audio context and master gain persist across scene transitions (created once, never cleaned up).
-  - Window event listeners for dev keys are cleaned up, but only if `_onDevKeyDown` is truthy.
-- Safe modification: Always call `this.proceduralMusic.stop()` in a scene shutdown handler. Add explicit `destroy()` calls for all managers in GameScene's shutdown/destroy lifecycle hook.
-- Test coverage: No tests exist.
+### Boss Lifecycle & Arena Cleanup
+- Files: `src/systems/BossManager.js:442-688` (setup), `src/entities/FiggyKunBoss.js:1820-1889` (teardown)
+- Why fragile: 15+ pieces of state to restore on boss death (`_arenaFill`, `_arenaBgTile`, `_arenaBorder`, `_arenaDebris`, `_figgyArena`, `_hiddenEnemies`, `_hiddenWorldObjects`, `_preBossPlayerX/Y`, `scene.bg.visible`, `scene._freezeEnemies`, `controlsLocked`, camera follow, camera zoom). Distributed across two files. Any early return or player-death during arena skips restoration.
+- Safe modification: Do not add new arena state without also adding teardown in `FiggyKunBoss.js:1831-1882` AND confirming AAX/AreaBoss defeat paths (`BossManager.js:828-852`, `987-1040`) don't need the same cleanup.
+- Test coverage: No automated test of boss spawn → defeat → world-restore cycle.
 
-**delayedCall + scene.time.paused Interaction:**
-- Files: `src/systems/UpgradeManager.js` (line 49: `scene.time.paused = true`), `src/ui/UpgradeCardUI.js` (line 315: `scene.time.paused = false`)
-- Why fragile: When upgrade cards are shown, `scene.time.paused = true` stops the Phaser time. But `delayedCall` timers created BEFORE the pause (e.g., invulnerability timers, boost duration timers from GroundDropManager) also freeze. When unpaused, they resume -- but their real-world duration was extended by however long the player spent choosing an upgrade. This means invulnerability could last much longer than intended if the player pauses during it.
-- Safe modification: Track real-time for duration-sensitive effects using `Date.now()` instead of scene time, or use `scene.time.paused` only for physics and not the timer.
-- Test coverage: No tests exist.
+### Bullet Pierce vs Boss Hit Rules
+- Files: `src/scenes/GameSceneCollisions.js:91-113`, `src/systems/BossManager.js:355-360` (AreaBoss — allows pierce), `src/systems/BossManager.js:678-680` (FiggyKun — consumes bullet always)
+- Why fragile: Rule "pierce is for multi-enemy, not boss re-hits" is only enforced in Figgy; AreaBoss retains pierce on boss, allowing multi-tick damage if the sprite overlap persists. `_hitBoss` flag prevents rehit within same frame but pierce decrement still happens.
+- Safe modification: Unify rule — boss hits should always terminate bullet and never decrement pierce.
 
-**PlayerStats Flat/Percent Modifier Accumulation:**
-- Files: `src/systems/PlayerStats.js` (lines 61-87), `src/systems/UpgradeManager.js` (lines 160-178)
-- Why fragile: `_removeUpgradeValues` and `_applyUpgradeValues` assume perfect symmetry -- every `addFlat(stat, val)` must have a corresponding `removeFlat(stat, val)` with exactly the same value. Floating point arithmetic means accumulated add/remove cycles may drift. The Supernova cosmic upgrade adds 5.0 percent damage then removes it after 20s, but if the player levels up during those 20s and the timer fires while paused, the removal could fail silently.
-- Safe modification: Use named modifier keys (e.g., `modifiers['supernova'] = 5.0`) instead of anonymous accumulation, so modifiers can be precisely added and removed.
-- Test coverage: No tests exist.
-
-**Boss Bullet Hit Detection (Manual AABB):**
-- Files: `src/entities/AAXBoss.js` (lines 381-401: `_checkBulletHits()`)
-- Why fragile: Boss bullet collision is done manually each frame by iterating ALL player bullets and ALL weapon bullets, checking AABB overlap against the boss sprite. This bypasses Phaser's physics overlap system (which is used for regular enemies). If new bullet sources are added, they must be manually added to `_checkBulletHits()`.
-- Safe modification: Use Phaser's physics.add.overlap for the boss sprite as well, same as regular enemies. The boss sprite is not in the enemies group, which is why it was done manually.
-- Test coverage: No tests exist.
-
-## Scaling Limits
-
-**Bullet Pool Exhaustion:**
-- Current capacity: playerBullets: 100, enemyBullets: 80, weaponBullets: 80
-- Limit: When pools are exhausted, `group.get()` returns null and bullets silently fail to spawn. With high fire rates (BulletStorm = 10x fire rate), the spread synergy (up to 7 bullets per shot), and boss phases firing 16-bullet scream blasts, the enemy bullet pool can exhaust during intense boss fights.
-- Scaling path: Increase pool sizes or implement dynamic pool growth. Add pool exhaustion logging to detect when it occurs.
-
-**Enemy Group Growth:**
-- Current capacity: Unbounded Phaser physics group (no maxSize set).
-- Limit: With continuous spawning (minAlive enforcement + regular spawn intervals), enemy counts can grow significantly in escalation waves (wave 11+). Each enemy has physics body, sprite, data map, and gets health bar drawn per frame.
-- Scaling path: Add a hard cap (e.g., 40 enemies). The 600px off-screen cleanup margin in WaveManager is generous; reduce to 200px.
-
-**Graphics Object Accumulation:**
-- Current capacity: Multiple systems create and destroy Graphics objects for transient effects (bomb drama particles, elite spawn flashes, shield break flashes, vignette overlays). Each creates a new `scene.add.graphics()`.
-- Limit: Under rapid fire (many kills per second), many transient Graphics objects exist simultaneously, each with tween animations and delayed destruction.
-- Scaling path: Pool graphics objects for common effects. Use a single shared graphics object for transient effects.
-
-## Dependencies at Risk
-
-**No Package Lock Concerns (Minimal Dependencies):**
-- Risk: Low. This project uses Phaser 3 as its only runtime dependency, loaded via Vite.
-- Impact: Phaser version upgrades could break arcade physics API.
-- Migration plan: Pin Phaser version in package.json.
+### VoidWalker Entering Flag
+- Files: `src/systems/BossManager.js:323, 345`
+- Why fragile: Bullet overlap guarded by `_activeAreaBoss._entering` — if the entering animation is interrupted (scene pause/resume) and flag doesn't clear, boss becomes unkillable.
+- Safe modification: Add timeout-based auto-clear on `_entering`.
 
 ## Missing Critical Features
 
-**No Scene Lifecycle Cleanup:**
-- Problem: GameScene has no `destroy()` or comprehensive `shutdown()` method. When transitioning to ResultsScene, all managers, graphics objects, tweens, and timers from the game session are abandoned to Phaser's built-in scene destruction. The ProceduralMusic setTimeout scheduler specifically survives scene transitions.
-- Blocks: Playing multiple games in a single browser session may accumulate orphaned audio schedulers, causing audio glitches or memory growth.
+### No Automated Boss Lifecycle Tests
+- Problem: Bosses are the system with the most historical bugs (12+ fix commits touching boss files) but there are no tests exercising spawn → damage → phase transitions → death → arena teardown → world restoration.
+- Risk: Any change to boss, arena, or enemy-suspension code can silently break the post-boss state and is only caught by manual playthrough.
+- Priority: High.
 
-**No Pause/Resume Support:**
-- Problem: There is no pause menu or ability to pause the game mid-play (other than the upgrade card selection pause). No visibility change handler (e.g., when player switches browser tabs).
-- Blocks: Mobile players who receive a notification or switch apps lose their game with no way to resume.
-
-**No Error Boundaries:**
-- Problem: No try/catch anywhere in the update loop or collision handlers. A single null reference (e.g., accessing destroyed sprite properties) crashes the entire game loop.
-- Blocks: Graceful error recovery. The magnet drop bug (see Known Bugs) would crash the game with no recovery.
+### No Texture-Atlas Build Step
+- Problem: Runtime `generateTexture()` for drops, particles, totems, debris, drones. See `src/scenes/PreloadScene.js:848-1020`.
+- Risk: First-run jank; memory waste (each key allocates a backing canvas).
+- Priority: Medium.
 
 ## Test Coverage Gaps
 
-**No Tests Exist:**
-- What's not tested: The entire codebase. There are no test files, no test framework configured, no test scripts in package.json.
-- Files: All files under `src/`
-- Risk: Every change is a potential regression. The duplicated kill logic, stat modifier accumulation, upgrade application, and boss phase transitions are all untested.
-- Priority: High. Critical areas to test first:
-  1. `PlayerStats` modifier math (flat + percent + caps)
-  2. `UpgradeManager.applyUpgrade` / `_removeUpgradeValues` symmetry
-  3. `XPManager.addXP` threshold/level-up logic
-  4. `WaveManager.pickEnemyType` weighted random distribution
-  5. Kill logic consistency (score, XP, streak, drops)
+- **Boss lifecycle:** no unit or integration tests for `BossManager`, `AreaBoss`, `FiggyKunBoss`, `AAXBoss`, `VoidWalkerBoss`.
+- **Wave spawning caps:** `MAX_ENEMIES_ALIVE = 150` (`WaveManager.js:727`) not verified by test.
+- **Pierce behavior:** `GameSceneCollisions.js:91-113` pierce decrement logic untested; divergent boss rules untested.
+- **Arena teardown completeness:** no assertion that `_hiddenEnemies`/`_hiddenWorldObjects` are fully restored after boss_01 defeat.
+- **Gravity well exit:** 3 fix commits, no regression tests.
+- **Deferred texture readiness:** no guard that confirms required textures exist before a system activates.
+
+## Dependencies / Rendering Migration Risk
+
+- **Graphics API → Ludo sprites migration in-flight:** 5+ recent commits (`fce4ed2`, `0fe97bc`, `08476dd`, etc.) are part of a multi-step migration; some systems still draw with `scene.add.graphics()` (grep reveals usage in `BossManager.js:613`, `PreloadScene.js`).
+- Risk: Mixed rendering causes depth/blend-mode bugs (see commit `0fe97bc` — Graphics covering Ludo sprites).
+- Migration plan: Complete the sweep; add a lint rule or code-review checklist banning new `graphics()` calls in visual systems.
+
+## Scaling Limits
+
+- **Enemy cap:** 150 active enemies — `src/systems/WaveManager.js:727`. Beyond this, O(n²) separation becomes frame-dropping.
+- **Spawn multiplier cap:** 4x — added in `18e83a9`. Prevents death spiral but means late-wave intensity plateaus.
+- **Deferred texture inits:** hardcoded list in `GameScene.js:228-234`; adding a manager without appending to this list results in missing textures at runtime.
 
 ---
 
-*Concerns audit: 2026-02-24*
+*Concerns audit: 2026-04-17*

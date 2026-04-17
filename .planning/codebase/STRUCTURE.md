@@ -1,342 +1,261 @@
 # Codebase Structure
 
-**Analysis Date:** 2026-02-24
+**Analysis Date:** 2026-04-17
 
 ## Directory Layout
 
 ```
 star-assault/
-├── assets/                  # All game assets (images, audio, spritesheets)
-│   ├── backgrounds/         # Parallax background layers (bg_base, bg_stars, bg_planets)
-│   ├── bosses/              # Generic boss sprites (boss_01-03)
-│   ├── enemies/             # Enemy sprites + damaged variants + bullets + explosions
-│   ├── objects/             # Meteor sprites (meteor_01-06)
-│   ├── powerups/            # Legacy power-up item sprites
-│   ├── sfx/                 # Sound effects (.mp3) and music loop
-│   ├── ships/               # Player ship, exhaust frames, bullets, explosions
-│   ├── ui/                  # UI elements (health_dot, pause_btn)
-│   ├── boss-aax.png         # AAX boss sprite sheet (3x4 grid, ~640x736 frames)
-│   ├── deathanimation.png   # AAX death animation sprite sheet
-│   ├── enteringhornmode.png # AAX horn mode entry sprite sheet
-│   └── expressions.png      # AAX horn mode expressions sprite sheet
-├── scripts/                 # Build/utility scripts
-│   └── generate-sfx.js      # SFX generation script (puppeteer-based)
-├── src/                     # All source code
-│   ├── config/              # Static game configuration data
-│   ├── entities/            # Game entity classes and behavior functions
-│   ├── scenes/              # Phaser scene classes + helper modules
-│   ├── systems/             # Manager/system classes
-│   ├── ui/                  # In-game UI components
-│   ├── utils/               # Shared utility functions
-│   ├── weapons/             # Weapon subsystem implementations
-│   └── main.js              # Application entry point
-├── index.html               # Single-page HTML shell
-├── package.json             # NPM manifest (phaser 4.0.0-rc.6, vite 7.3.1)
-├── vite.config.js           # Vite config (relative base, dist output)
-└── .nvmrc                   # Node version specification
+├── index.html                    # Entry HTML, loads src/main.js as ES module
+├── package.json                  # npm manifest (Phaser 3.90.0, rex plugins, Vite)
+├── vite.config.js                # Vite dev/build config
+├── vite-plugin-game-log.js       # Custom Vite plugin for game-log capture
+├── src/                          # ALL production game code lives here
+│   ├── main.js                   # Phaser.Game bootstrap + window hooks
+│   ├── scenes/                   # Phaser scenes
+│   ├── systems/                  # Manager subsystems (gameplay engines)
+│   │   └── hazards/              # Hazard implementations (storms, flares...)
+│   ├── entities/                 # Long-lived game objects (bosses, player, enemies)
+│   ├── weapons/                  # WeaponSubsystem classes (W01-W34 + legacy)
+│   ├── passives/                 # Retired PassiveCC ability classes (kept for compat)
+│   ├── shaders/                  # GPU shader pipelines (lens, nebula, shield, warp)
+│   ├── narrative/                # Prologue/Epilogue scenes + cutscene/dialogue
+│   ├── ui/                       # Overlay panels (pause, upgrade, scrapyard, sandbox)
+│   ├── config/                   # Data registries (enemies, waves, weapons, upgrades)
+│   └── utils/                    # CombatUtils, helpers, runtime asset warmup
+├── assets/                       # Static art, audio, portraits (served via Vite)
+├── public/                       # Static files copied verbatim
+├── dist/                         # Vite build output
+├── scripts/                      # Dev/build scripts (audits, SFX gen, icon gen)
+├── tests/                        # Smoke/E2E harnesses (Puppeteer/Playwright)
+│   └── smoke/
+├── logs/                         # Runtime game-log output from vite-plugin-game-log
+├── game-state/                   # Captured game-state snapshots from test runs
+├── playthrough-screenshots/      # Captured test screenshots
+├── output/                       # Misc generated artifacts
+├── node_modules/                 # npm packages
+├── CLAUDE.md                     # Project directives for Claude Code
+├── star-assault-spec.md          # Primary design spec
+├── star-assault-expansion-prd-v4.md  # Expansion PRD
+├── star-assault-narrative-prd-v2.md  # Narrative PRD
+└── balance_table.md / wave_ehp.json / weapon_dps.json / combined_dps.json / game-metrics.json
 ```
 
 ## Directory Purposes
 
-**`src/config/`:**
-- Purpose: All static game data -- no logic, only exports of constants/arrays/objects
-- Contains: 4 files
-- Key files:
-  - `constants.js`: `GAME`, `PLAYER`, `ENEMIES`, `BOSSES`, `SCORING`, `POWERUPS` objects
-  - `waves.js`: `WAVE_CONFIGS` (15 wave definitions), `ENEMY_TYPES` (5 enemy stat blocks), `generateEscalationConfig()` for infinite waves
-  - `upgrades.js`: `UPGRADES` (40 upgrade definitions), `RARITY_WEIGHTS`, `RARITY_COLORS`
-  - `synergies.js`: `SYNERGIES` (8 synergy pair definitions with bonuses)
+**`src/` — Production source root**
+- Purpose: all runtime game code.
+- Contains: 142 `.js` files across 10 subdirectories.
+- Key files: `src/main.js` (bootstrap).
 
-**`src/scenes/`:**
-- Purpose: Phaser scene lifecycle classes and GameScene decomposition modules
-- Contains: 8 files (5 scene classes + 3 helper modules)
+**`src/scenes/` — Phaser scenes**
+- Purpose: lifecycle stages of the game.
+- Contains: 10 scene files.
 - Key files:
-  - `BootScene.js`: Minimal bootstrap (12 lines)
-  - `PreloadScene.js`: Asset loading + sprite sheet processing
-  - `MenuScene.js`: Title/menu with arena system
-  - `GameScene.js`: Core gameplay hub (~473 lines)
-  - `ResultsScene.js`: Score breakdown display
-  - `GameScenePlayer.js`: Player creation, input handling, exhaust animation, firing, death, victory
-  - `GameSceneCollisions.js`: All collision handlers (bullet-enemy, enemy-player, bullet-player)
-  - `GameSceneDevTools.js`: Dev mode key handlers (god mode, skip wave, kill all, force level-up)
+  - `BootScene.js` (26 lines) — rex plugin smoke test → start Preload.
+  - `PreloadScene.js` (1603 lines) — asset loading, texture generation, anim registration.
+  - `MenuScene.js` (343 lines) — title screen.
+  - `StarterSelectScene.js` (380 lines) — starter weapon pick from 40 W/legacy pool.
+  - `GameScene.js` (1998 lines) — the gameplay god scene.
+  - `GameScenePlayer.js` (891 lines) — partial: player creation, input, damage, victory.
+  - `GameSceneCollisions.js` (440 lines) — partial: `setupCollisions(scene)` wires all Phaser overlaps.
+  - `GameSceneDevTools.js` (488 lines) — partial: `handleDevKey(scene, key, event)` dev cheats.
+  - `SandboxScene.js` (635 lines) — dev-only test scene.
+  - `ResultsScene.js` (207 lines) — post-run summary.
 
-**`src/systems/`:**
-- Purpose: Stateful manager classes instantiated by GameScene
-- Contains: 13 files
+**`src/systems/` — Manager subsystems**
+- Purpose: gameplay subsystem engines; one file per concern.
+- Contains: ~60 `.js` files (plus `hazards/` subdirectory with 4 hazard types).
+- Naming: `*Manager.js` for stateful subsystems; plain nouns for services (`HUD`, `Explosions`, `ParticleManager`).
 - Key files:
-  - `WaveManager.js`: Wave progression, enemy spawning, enemy AI update per frame (~493 lines)
-  - `BossManager.js`: Generic boss spawning/phases + AAX boss delegation
-  - `AudioManager.js`: SFX playback (Phaser + Web Audio fallback) + music control
-  - `ProceduralMusic.js`: Step sequencer with 3 phase definitions (cruise/combat/boss)
-  - `PlayerStats.js`: Stat system with flat/percent modifiers and caps
-  - `XPManager.js`: XP orb spawning, magnet collection, level-up trigger
-  - `UpgradeManager.js`: Card draw, upgrade application, synergy checking, special mechanics
-  - `WeaponManager.js`: Weapon registry, shared bullet pool, damage calculation
-  - `GroundDropManager.js`: Ground item drops (heart, shield, bomb, magnet, boost, elite_shard)
-  - `HUD.js`: Shield bar, health bar, score, wave text, XP bar, boss HP bar
-  - `ScrollingBackground.js`: Parallax scroll with zone-based tint/speed changes
-  - `ScoreManager.js`: Score accumulation, accuracy tracking, breakdown generation
-  - `ArenaManager.js`: Weekly challenge persistence (localStorage), attempt tracking
-  - `Explosions.js`: Frame-by-frame explosion sprite animation
-  - `PowerUpManager.js`: Legacy power-up system (rapid fire, spread shot, shield, missile, score multi)
-  - `SeededRandom.js`: mulberry32 PRNG with string hash seeding
+  - Boss: `BossManager.js` (1054), `BossArenaManager.js` (204).
+  - Combat flow: `WaveManager.js` (1471), `WeaponManager.js` (541), `UpgradeManager.js` (1073), `XPManager.js`, `PlayerStats.js`, `ScoreManager.js`, `ComboCounter.js`.
+  - World content: `WarpRiftManager.js` (948), `BlackboxManager.js`, `BeaconManager.js`, `GravityWellManager.js`, `TotemManager.js`, `ShrineManager.js`, `SpaceStructureManager.js`, `DebrisManager.js`, `DroneManager.js`, `DistressManager.js`, `CompanionManager.js`, `GroundDropManager.js`, `DropUnlockManager.js`, `WeaponFusionManager.js`, `TimeDilationManager.js`, `ShieldSurfManager.js`, `ShipEvolutionManager.js`, `HazardManager.js`.
+  - Presentation: `ParallaxBackground.js`, `TwinklingStars.js`, `Explosions.js`, `ParticleManager.js`, `CameraFXManager.js`, `LightManager.js`, `LightningRenderer.js`, `RaycastManager.js`.
+  - HUD: `HUD.js` (454), `RadarManager.js`, `MinimapManager.js`, `EdgeIndicatorManager.js`, `PerfMonitor.js`.
+  - Audio/narrative: `AudioManager.js` (865), `ProceduralMusic.js`, `VoiceManager.js`.
+  - Infra: `SeededRandom.js`, `DebugLogger.js`, `RunStatLogger.js`, `SceneTransitionManager.js`.
+- `systems/hazards/`: `AsteroidStorm.js`, `BlackHole.js`, `EMPPulse.js`, `SolarFlare.js` (consumed by `HazardManager`).
 
-**`src/entities/`:**
-- Purpose: Game object implementations
-- Contains: 10 files (5 active AAX boss files + 1 enemy behaviors + 4 unused stubs)
+**`src/entities/` — Long-lived game objects**
+- Purpose: entity classes with their own update loops.
+- Contains: 13 files.
 - Key files:
-  - `AAXBoss.js`: Main boss class -- 4-phase state machine, dive attacks, collision detection (~456 lines)
-  - `AAXBossAttacks.js`: Boss attack functions (lasers, mouth spread, spiral burst, scream blast)
-  - `AAXBossHornMode.js`: Horn mode cutscene transition + death sequence
-  - `AAXBossHUD.js`: Boss health bar rendering
-  - `AAXBossEffects.js`: Aura rendering, laser collision, phase announcements
-  - `EnemyBehaviors.js`: Enemy-specific fire patterns (dive spread, aimed bullet, formation burst)
-- **Unused stubs** (empty class shells, not imported anywhere):
-  - `Player.js`, `Enemy.js`, `Boss.js`, `BulletPool.js`, `PowerUp.js`
+  - Player: `Player.js` — texture factory helpers.
+  - Enemies: `Enemy.js`, `EnemyBehaviors.js`, `BulletPool.js`.
+  - Bosses: `AAXBoss.js` (922) + supporting `AAXBossAttacks.js`, `AAXBossEffects.js`, `AAXBossHornMode.js`, `AAXBossHUD.js`; `Boss.js` (AreaBoss for boss_02/boss_03); `FiggyKunBoss.js` (1891); `VoidWalkerBoss.js` (509).
+  - Other: `MerchantShip.js`, `PowerUp.js`.
 
-**`src/weapons/`:**
-- Purpose: Individual weapon implementations extending WeaponSubsystem
-- Contains: 14 files (1 base class + 13 weapon implementations)
-- Key files:
-  - `WeaponSubsystem.js`: Base class with `fire()`, `update()`, `drawEffects()`, `getBaseInterval()` template methods
-  - `MainGun.js`: Default player weapon, handles aim angle + spread count
-  - `SpreadCannon.js` (B01): Replaces main gun with fan pattern
-  - `RearGuard.js` (B02): Fires backward
-  - `PlasmaBurst.js` (B03): AoE ring around player
-  - `SeekerDrone.js` (B04): Homing missiles
-  - `NebulaRounds.js` (B07): Damage clouds on kill
-  - `TwinLaser.js` (P01): Continuous dual lasers, overrides main gun
-  - `OrbitalCannon.js` (P02): Orbiting satellite turret
-  - `BlackHole.js` (P03): Gravity well pulls enemies
-  - `WarpStrike.js` (P08): Teleport + AoE detonation
-  - `EventHorizon.js` (R01): Permanent gravitational pull
-  - `PhotonDevastator.js` (R02): Full-width beam, overrides main gun
-  - `BulletStorm.js` (R04): Temporary 10x fire rate burst
+**`src/weapons/` — Weapon subsystems**
+- Purpose: player-weapon plugins implementing the `WeaponSubsystem` contract.
+- Contains: 25 files.
+- Naming: `W<number>_<name>.js` for the 10-weapon W-series; legacy classes use descriptive names.
+- Key files: `WeaponSubsystem.js` (base class), `W01_PulseRing.js`, `W06_TrackerBolts.js`, `W10_Railgun.js`, `W14_PlasmaWhip.js`, `W18_RicochetRound.js`, `W20_ArcDischarge.js`, `W23_OrbitalDrones.js`, `W28_NovaBomb.js`, `W32_FrostCross.js`, `W34_InfernoTrail.js`, legacy `MainGun.js`/`SpreadCannon.js`/etc., `FusedWeapon.js` (fusion result).
 
-**`src/ui/`:**
-- Purpose: In-game UI overlay components
-- Contains: 2 files
-- Key files:
-  - `UpgradeCardUI.js`: Upgrade selection card display -- 920x260 cards stacked vertically, slide-in animation, hover/click interactions (~342 lines)
-  - `StatBar.js`: Bottom HUD strip showing DMG/RATE/SPD/SH/HP/CRIT/PIER/STK + kill streak counter (top-right)
+**`src/config/` — Data registries**
+- Purpose: pure-data tuning tables.
+- Contains: 9 files.
+- Key files: `constants.js` (496 lines — `GAME`, `WORLD`, `PLAYER`, `ENEMIES`, `BOSS_ENCOUNTER`, `BOSS_ARENA`), `waves.js` (`ENEMY_TYPES` + wave definitions, 245 lines), `weapons.js` (`WEAPON_CONFIGS`, 135 lines), `upgrades.js` (`UPGRADES` + `RARITY_WEIGHTS`, 226 lines), `synergies.js`, `shipEvolution.js`, `story.js`, `passiveCCAbilities.js`, `sandboxContent.js`.
 
-**`src/utils/`:**
-- Purpose: Shared utility functions
-- Contains: 1 file
-- Key files:
-  - `helpers.js`: Currently empty (0 exports)
+**`src/ui/` — Overlay panels**
+- Purpose: large overlay UIs (not the in-game HUD).
+- Contains: 6 files.
+- Key files: `PauseMenu.js`, `DialogueOverlay.js`, `UpgradeCardUI.js`, `ScrapyardPanel.js`, `SandboxPanel.js`, `FloatingTextManager.js`.
+
+**`src/narrative/` — Story / cutscenes**
+- Purpose: narrative scenes and dialogue scaffolding.
+- Contains: 6 files.
+- Key files: `PrologueScene.js`, `EpilogueScene.js`, `NarrativeManager.js` (215 lines), `CutscenePlayer.js`, `DialogueBox.js`, `TauntSystem.js`.
+
+**`src/shaders/` — GPU shaders**
+- Purpose: custom WebGL pipelines.
+- Contains: 4 files.
+- Key files: `GravityLensShader.js`, `NebulaShader.js`, `ShieldBubbleShader.js`, `WarpVortexShader.js`.
+
+**`src/passives/` — Retired PassiveCC abilities**
+- Purpose: legacy crowd-control passive abilities; retained for back-compat. Phase 11 replaced these with Control-category weapons.
+- Contains: `PassiveCCBase.js`, `ArcSentinels.js`, `CrystalOrbiters.js`, `FrostVeil.js`, `GravityWell.js`, `ProximityAura.js`, `RepelBurst.js`, `ShockRing.js`, `SlowField.js`, `VoidShroud.js`.
+
+**`src/utils/` — Shared helpers**
+- Purpose: small utilities shared across managers.
+- Contains: 3 files.
+- Key files: `CombatUtils.js` (`applyEnemyBulletGlow`, damage helpers), `helpers.js`, `runtimeAssetWarmup.js`.
+
+**`assets/` — Static art/audio**
+- Purpose: CraftPix sprite kits, Ludo-generated VFX, portraits, audio.
+- Contains: `craftpix-981156-space-shooter-game-kit/`, `ludo/`, `bosses/`, `portraits/`, `audio/`, `nanobots/`.
+
+**`public/` — Vite static passthrough**
+- Purpose: files copied verbatim to the build output root.
+
+**`scripts/` — Dev utilities**
+- Purpose: audits, asset generation, balance checks. Not loaded by the game.
+- Examples: `balance-check.cjs`, `generate-upgrade-icons.js`, `generate-sfx.js`, `playthrough-audit.mjs`, `test-flight.mjs`.
+
+**`tests/` — Smoke/E2E harnesses**
+- Purpose: Playwright/Puppeteer-driven validation scripts.
+- Contains: `boss-world-space-smoke.mjs`, `minimap-smoke.mjs`, `totem-smoke.mjs`, `smoke/`.
+
+**`logs/` / `game-state/` / `playthrough-screenshots/` — Test artifacts**
+- Purpose: generated output from smoke tests; gitignored.
 
 ## Key File Locations
 
 **Entry Points:**
-- `index.html`: HTML shell, loads `src/main.js` as ES module
-- `src/main.js`: Creates Phaser.Game, registers all scenes, exposes `window.__GAME__`
+- `index.html`: browser entry, mounts canvas, hosts HUD DOM.
+- `src/main.js`: Phaser bootstrap — THE file to run if you're loading a new scene globally.
+- `src/scenes/BootScene.js`: first scene after Phaser starts.
+- `src/scenes/GameScene.js`: the gameplay god scene. Read this first to understand what's wired.
 
 **Configuration:**
-- `vite.config.js`: Vite build config (relative base, dist output, auto-open dev server)
-- `package.json`: Dependencies (phaser ^4.0.0-rc.6, vite ^7.3.1, puppeteer ^24.37.5 devDep)
-- `src/config/constants.js`: Game dimensions (1080x1920), player/enemy base stats, scoring values
-- `src/config/waves.js`: Wave definitions + enemy type stats + infinite escalation generator
-- `src/config/upgrades.js`: Full upgrade catalog (40 upgrades across 6 rarities)
-- `src/config/synergies.js`: 8 upgrade synergy pair definitions
+- `vite.config.js`: dev server, build, static copy.
+- `vite-plugin-game-log.js`: custom plugin piping in-game DebugLogger events to `logs/`.
+- `package.json`: deps + scripts (`dev`, `build`, `preview`).
+- `src/config/constants.js`: tuning constants (`GAME.WIDTH/HEIGHT`, `WORLD.WIDTH/HEIGHT`, `PLAYER.*`, `ENEMIES.*`, `BOSS_ENCOUNTER.*`, `BOSS_ARENA.*`).
 
 **Core Logic:**
-- `src/scenes/GameScene.js`: Central hub -- system instantiation, update loop, shield recharge, floating text
-- `src/scenes/GameScenePlayer.js`: `createPlayer()`, `handleInput()`, `firePlayerBullet()`, `playerDeath()`, `triggerVictory()`, `getClosestEnemy()`
-- `src/scenes/GameSceneCollisions.js`: `setupCollisions()`, `onBulletHitEnemy()` (damage, kill, XP, drops, pierce, life steal, death nova), `onEnemyBulletHitPlayer()`, `onEnemyHitPlayer()`
-- `src/systems/WaveManager.js`: Enemy spawning, weighted type selection, per-enemy AI update (movement patterns, firing logic, bomber state machine)
-- `src/systems/WeaponManager.js`: Weapon registry, `spawnBullet()` with damage/crit/pierce data, `damageEnemiesInRadius()` AoE helper
+- `src/scenes/GameScene.js`: scene composition + per-frame orchestration.
+- `src/systems/WaveManager.js`: enemy spawning, wave progression, boss wave detection.
+- `src/systems/BossManager.js`: boss dispatch + FiGGY-KUN arena.
+- `src/systems/WeaponManager.js`: weapon registry + activation.
+- `src/systems/UpgradeManager.js`: card selection + stat application.
 
 **Testing:**
-- No test files exist in the project
+- `tests/*.mjs`: root-level smoke harnesses.
+- `tests/smoke/`: smaller individual smoke scripts.
+- `scripts/playthrough-audit.mjs`: full playthrough dump.
+- No unit-test framework — Playwright/Puppeteer + `window.advanceTime()` in `src/main.js`.
 
 ## Naming Conventions
 
 **Files:**
-- Scene classes: PascalCase matching class name (`GameScene.js`, `PreloadScene.js`)
-- Scene helpers: PascalCase with scene prefix (`GameScenePlayer.js`, `GameSceneCollisions.js`)
-- System classes: PascalCase matching class name (`WaveManager.js`, `PlayerStats.js`)
-- Weapon classes: PascalCase matching class name (`MainGun.js`, `SpreadCannon.js`)
-- Config files: camelCase (`constants.js`, `waves.js`, `upgrades.js`, `synergies.js`)
+- JS production files: PascalCase — `BossManager.js`, `FiggyKunBoss.js`, `UpgradeCardUI.js`.
+- Data/utility modules: lowercase — `constants.js`, `upgrades.js`, `helpers.js`, `weapons.js`.
+- Weapon classes: `W<NN>_<Name>.js` — `W01_PulseRing.js`, `W28_NovaBomb.js`.
+- Partial scene files: `GameScene<Aspect>.js` — `GameScenePlayer.js`, `GameSceneCollisions.js`, `GameSceneDevTools.js`.
+- Scripts / tests: kebab-case — `balance-check.cjs`, `boss-world-space-smoke.mjs`.
+
+**Classes / Exports:**
+- PascalCase classes: `WeaponManager`, `FiggyKunBoss`, `BossArenaManager`.
+- SCREAMING_SNAKE_CASE for config constants: `WORLD`, `GAME`, `PLAYER`, `BOSS_ENCOUNTER`, `BOSS_ARENA`, `ENEMIES`, `ENEMY_TYPES`, `UPGRADES`, `WEAPON_CONFIGS`, `WEAPON_REGISTRY`, `LEGACY_WEAPON_CLASSES`, `RARITY_WEIGHTS`, `SYNERGIES`, `META_REWARDS`.
+- Private-ish manager fields: leading underscore (`_figgyArena`, `_arenaCameraLocked`, `_activeTweens`, `_looseTimers`).
 
 **Directories:**
-- Lowercase plural: `scenes/`, `systems/`, `entities/`, `weapons/`, `config/`, `ui/`, `utils/`
-
-**Exports:**
-- Classes: Named exports (`export class GameScene`, `export class WaveManager`)
-- Functions: Named exports (`export function createPlayer`, `export function setupCollisions`)
-- Config: Named const exports (`export const GAME = {...}`, `export const UPGRADES = [...]`)
-- Default exports: None used anywhere
-
-**Asset Keys:**
-- Sprites: `player`, `enemy_01` through `enemy_06`, `boss_01` through `boss_03`, `boss-aax`
-- Damaged variants: `enemy_01_damaged` through `enemy_06_damaged`
-- Bullets: `player_bullet_1` through `player_bullet_6`, `enemy_bullet_1` through `enemy_bullet_4`
-- Explosions: `player_explosion_1` through `player_explosion_7`, `enemy_explosion_0` through `enemy_explosion_8`
-- Audio: `sfx_shoot`, `sfx_enemy_explosion`, `sfx_player_hit`, `music_loop`, etc.
-
-## Import Graph
-
-**src/main.js** imports:
-- `phaser`
-- All 5 scene classes from `src/scenes/`
-
-**src/scenes/GameScene.js** imports (heaviest file):
-- `src/config/constants.js` (GAME, PLAYER, ENEMIES)
-- `src/systems/ScrollingBackground.js`
-- `src/systems/HUD.js`
-- `src/systems/Explosions.js`
-- `src/systems/WaveManager.js`
-- `src/systems/PowerUpManager.js`
-- `src/systems/ScoreManager.js`
-- `src/systems/AudioManager.js`
-- `src/systems/BossManager.js`
-- `src/systems/SeededRandom.js`
-- `src/systems/PlayerStats.js`
-- `src/systems/XPManager.js`
-- `src/systems/UpgradeManager.js`
-- `src/systems/WeaponManager.js`
-- `src/systems/GroundDropManager.js`
-- `src/scenes/GameScenePlayer.js`
-- `src/scenes/GameSceneCollisions.js`
-- `src/scenes/GameSceneDevTools.js`
-- `src/ui/StatBar.js`
-
-**src/systems/WaveManager.js** imports:
-- `src/config/constants.js`
-- `src/config/waves.js`
-- `src/entities/EnemyBehaviors.js`
-
-**src/systems/WeaponManager.js** imports:
-- `src/config/constants.js`
-- All 13 weapon classes from `src/weapons/`
-
-**src/systems/UpgradeManager.js** imports:
-- `src/config/constants.js`
-- `src/config/upgrades.js`
-- `src/config/synergies.js`
-- `src/ui/UpgradeCardUI.js`
-
-**src/systems/AudioManager.js** imports:
-- `src/systems/ProceduralMusic.js`
-
-**src/systems/BossManager.js** imports:
-- `src/config/constants.js`
-- `src/entities/AAXBoss.js`
-- `src/scenes/GameScenePlayer.js` (triggerVictory)
-
-**src/entities/AAXBoss.js** imports:
-- `src/config/constants.js`
-- `src/entities/AAXBossAttacks.js`
-- `src/entities/AAXBossHornMode.js`
-- `src/entities/AAXBossHUD.js`
-- `src/entities/AAXBossEffects.js`
-
-**Cross-layer dependency rule:** Systems never import other systems directly. They communicate through the shared `scene` reference (e.g., `this.scene.xpManager`, `this.scene.upgradeManager`).
+- Plural lowercase — `scenes/`, `systems/`, `entities/`, `weapons/`, `shaders/`, `narrative/`, `ui/`, `config/`, `utils/`, `passives/`.
 
 ## Where to Add New Code
 
-**New Enemy Type:**
-1. Add stat block to `ENEMY_TYPES` in `src/config/waves.js`
-2. Add scale constant to `ENEMY_SCALES` in `src/systems/WaveManager.js` (line 10)
-3. Add movement/AI behavior as a new `case` in `WaveManager.updateEnemy()` switch statement
-4. Add firing behavior function in `src/entities/EnemyBehaviors.js` if it shoots uniquely
-5. Add to wave configs in `src/config/waves.js` enemy arrays
-6. Add sprite key to `PreloadScene.preload()` in `src/scenes/PreloadScene.js`
-7. Add XP value to `XP_PER_ENEMY` in `src/systems/XPManager.js`
+**New manager / subsystem:**
+- Primary code: `src/systems/<Name>Manager.js`
+- Pattern: export a class with `constructor(scene, random?)`, optional `init()`, `update(time, delta)`, `destroy()`. If it needs runtime textures, expose `static createTextures(scene)`.
+- Wire up: instantiate in `GameScene.create()`; call `update()` from `GameScene.update()` (decide whether the new system is world-suspension-gated); call `destroy()` from `GameScene.shutdown()`.
 
-**New Weapon:**
-1. Create `src/weapons/NewWeapon.js` extending `WeaponSubsystem`
-2. Override `getBaseInterval()`, `fire()`, optionally `drawEffects()` and `onLevelChanged()`
-3. Register in `WEAPON_CLASSES` map in `src/systems/WeaponManager.js` (line 16)
-4. Add upgrade definition to `src/config/upgrades.js` with `type: 'weapon'` and `weaponId: 'XX'`
-5. Handle any special mechanics in `UpgradeManager.applyUpgrade()` if needed
+**New weapon:**
+- Implementation: `src/weapons/W<NN>_<Name>.js` extending `src/weapons/WeaponSubsystem.js`.
+- Register: add entry in `WEAPON_REGISTRY` map inside `src/systems/WeaponManager.js`.
+- Balance/data: add entry to `WEAPON_CONFIGS` in `src/config/weapons.js`.
+- If it can appear as an upgrade: add entry in `src/config/upgrades.js`.
 
-**New Upgrade (Passive/Defense):**
-1. Add definition to `UPGRADES` array in `src/config/upgrades.js`
-2. If it has a `special` field, add handler in `UpgradeManager._applySpecialPassive()` or `_applyDefenseUpgrade()`
-3. If it modifies existing stats, use standard `values` object -- `PlayerStats` handles it automatically
-4. If it introduces new stats, add default + cap to `PlayerStats` DEFAULTS/CAPS objects
+**New enemy type:**
+- Data: add entry to `ENEMY_TYPES` in `src/config/waves.js`.
+- Behavior: add/extend a function in `src/entities/EnemyBehaviors.js`.
+- Spawn: reference the type from wave definitions in `src/config/waves.js`.
 
-**New Synergy:**
-1. Add entry to `SYNERGIES` array in `src/config/synergies.js`
-2. If bonus requires special logic (not just stat boosts), add handler in `UpgradeManager._applySynergyBonus()`
+**New boss:**
+- Entity: `src/entities/<Name>Boss.js` (class with `update(time, delta)`, `takeDamage(dmg)`, `_isDead` flag, exposed `sprite`).
+- Dispatch: add a branch in `BossManager.spawnBoss(bossType, direction)` (`src/systems/BossManager.js`). Wire `physics.add.overlap` for `scene.playerBullets` and `scene.weaponManager.weaponBullets`.
+- Arena: for on-world use `BossArenaManager.activate(cx, cy)`. For an isolated arena follow the FiGGY-KUN pattern (see `_startFiggyFightFromGate` — dedicated world region + `_figgyArena` + `shouldSuspendWorldSystems()`).
 
-**New Ground Drop Type:**
-1. Add to `DROPS` object in `src/systems/GroundDropManager.js` (line 4)
-2. Add shape drawing in `_drawShape()` method
-3. Add collection logic in `_collectDrop()` switch statement
+**New scene:**
+- File: `src/scenes/<Name>Scene.js` exporting a class that extends `Phaser.Scene` with a unique `super('<Key>')`.
+- Register: add import + add to the `scene:` array in `src/main.js`.
 
-**New Scene:**
-1. Create `src/scenes/NewScene.js` extending `Phaser.Scene`
-2. Register in scene array in `src/main.js` (line 24)
-3. Transition via `this.scene.start('NewSceneName')`
+**New HUD element:**
+- In-game HUD: extend `src/systems/HUD.js`.
+- Overlay panel: new file in `src/ui/`, instantiated from `GameScene.create()`.
 
-**New System/Manager:**
-1. Create `src/systems/NewManager.js`
-2. Instantiate in `GameScene.create()` at appropriate point
-3. Call `update()` in `GameScene.update()` if it needs per-frame logic
-4. Store on `this.newManager` so other systems can access via `scene.newManager`
+**New shader:**
+- File: `src/shaders/<Name>Shader.js` exporting a factory (`create<Name>(scene)`).
+- Instantiate: in `GameScene.create()` behind a `try/catch` fallback. Update call goes in `GameScene.update()`.
 
-**New UI Component:**
-1. Create `src/ui/NewComponent.js`
-2. Instantiate in `GameScene.create()` after systems are ready
-3. Call `update()` in `GameScene.update()` if needed
+**New config / tuning data:**
+- File: `src/config/<name>.js` as a plain export of data.
+
+**New upgrade:**
+- Entry in `UPGRADES` array in `src/config/upgrades.js` (fields: `id`, `name`, `rarity`, `category`, `type`, `maxLevel`, `levels[]`, `description`, `_apply?`).
 
 ## Special Directories
 
-**`assets/`:**
-- Purpose: All game assets loaded by PreloadScene
-- Generated: Partially (sfx generated by `scripts/generate-sfx.js`)
-- Committed: Yes
+**`node_modules/`**
+- Purpose: npm packages.
+- Generated: Yes (by `npm install`).
+- Committed: No.
 
-**`scripts/`:**
-- Purpose: Build/utility scripts
-- Contains: `generate-sfx.js` (puppeteer-based SFX generation)
-- Generated: No
-- Committed: Yes
+**`dist/`**
+- Purpose: Vite production build output.
+- Generated: Yes (by `npm run build`).
+- Committed: No.
 
-**`dist/`:**
-- Purpose: Vite build output
-- Generated: Yes (by `vite build`)
-- Committed: No (in .gitignore)
+**`logs/`**
+- Purpose: runtime game-log capture from `vite-plugin-game-log.js`.
+- Generated: Yes.
+- Committed: No.
 
-**`node_modules/`:**
-- Purpose: NPM dependencies
-- Generated: Yes (by `npm install`)
-- Committed: No (in .gitignore)
+**`game-state/` / `playthrough-screenshots/`**
+- Purpose: outputs from Playwright/Puppeteer smoke harnesses in `tests/` and `scripts/`.
+- Generated: Yes.
+- Committed: No.
 
-**`.claude/`:**
-- Purpose: Claude Code agent configurations and commands
-- Generated: No
-- Committed: Yes (tracked in git)
+**`assets/` and `public/`**
+- Purpose: static game content.
+- Generated: No (art/audio authored manually or via `scripts/generate-*.js`).
+- Committed: Yes.
 
-**`.planning/`:**
-- Purpose: GSD planning documents and codebase analysis
-- Generated: Yes (by GSD commands)
-- Committed: Varies
-
-## File Size Reference (Largest Source Files)
-
-| File | Lines | Purpose |
-|------|-------|---------|
-| `src/config/upgrades.js` | 423 | 40 upgrade definitions |
-| `src/systems/WaveManager.js` | 493 | Wave/enemy spawning + AI |
-| `src/scenes/GameScene.js` | 473 | Core gameplay hub |
-| `src/systems/UpgradeManager.js` | 481 | Upgrade logic + synergies |
-| `src/systems/GroundDropManager.js` | 479 | Ground drops + bomb drama |
-| `src/entities/AAXBoss.js` | 456 | AAX boss state machine |
-| `src/ui/UpgradeCardUI.js` | 342 | Upgrade card UI |
-| `src/systems/ProceduralMusic.js` | 294 | Step sequencer music |
-| `src/scenes/PreloadScene.js` | 259 | Asset loading + sprite processing |
-| `src/entities/AAXBossHornMode.js` | 245 | Horn mode + death animation |
-| `src/systems/HUD.js` | 232 | Shield/health/score/XP bars |
-| `src/config/waves.js` | 232 | 15 wave configs + escalation |
-| `src/systems/WeaponManager.js` | 216 | Weapon registry + bullet pool |
-| `src/scenes/GameSceneCollisions.js` | 199 | All collision handlers |
-| `src/scenes/MenuScene.js` | 185 | Title/arena/leaderboard |
-| `src/scenes/GameScenePlayer.js` | 176 | Player creation/input/death |
+**Root-level screenshots (`*.png`)**
+- Purpose: ad-hoc captures from verification runs (CLAUDE.md's "prove your code" approach).
+- Generated: Yes (manually during test runs).
+- Committed: Mixed — some reference captures checked in, most ephemeral.
 
 ---
 
-*Structure analysis: 2026-02-24*
+*Structure analysis: 2026-04-17*

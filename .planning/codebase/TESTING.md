@@ -1,224 +1,286 @@
 # Testing Patterns
 
-**Analysis Date:** 2026-02-24
+**Analysis Date:** 2026-04-17
 
-## Test Framework
+## Overview
 
-**Runner:**
-- No test framework is configured. No Jest, Vitest, Mocha, or Playwright configs exist.
-- No test files exist in the project (`*.test.js`, `*.spec.js` -- only in `node_modules/`).
-- `puppeteer` is listed as a devDependency but no test scripts reference it.
+Star Assault is a browser-based Phaser 3 game. **There is no traditional unit-test framework** (no Jest, Vitest, Mocha, Bun test). Instead, the project uses a multi-layered *verification* strategy:
 
-**Run Commands:**
+1. **Smoke tests** (Puppeteer, headless) — boot game, check for canvas + JS errors
+2. **Headless integration scripts** (Playwright) — drive the running dev server through gameplay flows, capture screenshots, assert state via `window.render_game_to_text()`
+3. **Balance calculation scripts** (pure Node, no browser) — verify weapon math against `balance_table.md`
+4. **Manual visual verification** — screenshots committed at project root (`phaser_*.png`, `scrapyard_*.png`, `diag-*.png`, `test-flight-*.png`, etc.) as proof for completed phases
+5. **Build verification** — `npm run build` (Vite) must succeed before a phase is marked complete
+
+## Test Frameworks & Tooling
+
+**Runners (all ad-hoc Node scripts):**
+- Puppeteer `^24.37.5` — used by files in `tests/smoke/*.test.js`
+- Playwright `^1.58.2` — used by files in `scripts/*.mjs` and `tests/*-smoke.mjs`
+
+**Why two drivers?** Smoke tests (fast, boot-only) use Puppeteer; gameplay-driving scripts with deeper interaction use Playwright. Both are committed — do not consolidate without a plan.
+
+**Assertion style:** Hand-rolled `check(name, condition, detail)` helpers that track pass/warn/fail counters and exit with the correct code:
+```js
+function check(name, condition, detail = '') {
+  if (condition === 'warn') { warned++; console.warn(`  WARN: ${name}`); }
+  else if (condition)       { passed++; console.log(`  PASS: ${name}`); }
+  else                      { failed++; console.error(`  FAIL: ${name}`); }
+}
+```
+Exit 0 on pass (warnings are acceptable for pre-implementation scaffolds); exit 1 on any hard fail.
+
+**No assertion library** — `assert`, `expect`, `chai` etc. are not used.
+
+**Run commands** (no `test` script in `package.json`):
 ```bash
-npm run dev      # Start Vite dev server (opens browser automatically)
-npm run build    # Production build to dist/
-npm run preview  # Preview production build
+npm run dev                                # Start dev server on port 5181 (required first)
+node tests/smoke/game-loads.test.js        # Run a single smoke test
+node tests/smoke/scoring.test.js           # Run ScoreManager smoke test
+node tests/boss-world-space-smoke.mjs      # Boss spawn/world-space smoke
+node tests/minimap-smoke.mjs               # Minimap smoke
+node tests/totem-smoke.mjs                 # Totem smoke
+node scripts/combat-test.mjs               # Full combat flow (writes combat-verify.png)
+node scripts/balance-check.cjs             # Weapon balance verification (requires Sandbox scene)
+node scripts/playthrough-audit.mjs         # Full playthrough audit
+node scripts/test-flight.mjs               # Movement mechanics check
 ```
 
-There is no `npm test` script defined in `package.json`.
+**No CI/CD pipeline** — all verification is local.
 
-## Dev Mode / Debug Tools
-
-### Enabling Dev Mode
-
-Dev mode is activated via URL parameter on the menu screen:
+## Test File Organization
 
 ```
-http://localhost:5173/?dev=1
+tests/
+├── smoke/                              # Puppeteer smoke tests (fast, boot-only)
+│   ├── audio-sfx.test.js
+│   ├── boss-phases.test.js
+│   ├── camera-follow.test.js
+│   ├── debug-logger.test.js
+│   ├── debug-metrics.test.js
+│   ├── game-loads.test.js              # Canvas 1920x1080 + zero JS errors
+│   ├── hud-no-drift.test.js
+│   ├── monkey-patch-removed.test.js
+│   ├── orientation-lock.test.js
+│   ├── passive-cc.test.js
+│   ├── results-scene.test.js
+│   ├── rex-joystick.test.js
+│   ├── scoring.test.js                 # Pure module test — imports ScoreManager directly
+│   ├── virtual-joystick-active.test.js
+│   ├── wave-config.test.js
+│   └── world-bounds.test.js
+├── boss-world-space-smoke.mjs          # Larger Playwright smoke (BOSS-01..05)
+├── minimap-smoke.mjs
+└── totem-smoke.mjs
+
+scripts/                                # Playwright gameplay + verification scripts
+├── balance-check.cjs                   # CJS — W01..W40 × L1..L5 stats extraction
+├── bulletproof-test.mjs
+├── check-cards.mjs
+├── combat-test.mjs                     # End-to-end combat flow
+├── diag-test.mjs
+├── final-verify.mjs
+├── high-res-check.mjs
+├── playthrough-audit.mjs               # Writes run-flow-audit.{json,md}
+├── screenshot-sandbox.cjs
+└── test-flight.mjs                     # Movement mechanics verification
 ```
 
-**What `?dev=1` does:**
-- `MenuScene.create()` at `src/scenes/MenuScene.js` reads: `new URLSearchParams(window.location.search).get("dev") === "1"`
-- Bypasses the daily arena play limit (`canPlay = this.arena.canPlay() || devMode`)
-- Passes `dev: true` to GameScene: `this.scene.start("Game", { seed, dev: devMode })`
-- In `GameScene.create()`, when `data.dev` is true:
-  - Enables god mode by default (`this.godMode = true`)
-  - Displays dev key legend in top-left corner (red text, depth 500)
+**Naming:**
+- `tests/smoke/*.test.js` — Puppeteer fast boot/unit checks, `.test.js` suffix
+- `tests/*-smoke.mjs` — Playwright deeper smoke tests, `-smoke.mjs` suffix
+- `scripts/*.mjs` / `scripts/*.cjs` — verification/audit scripts, kebab-case, phase/feature-specific
 
-### Dev Keys (Active During Gameplay)
+## Smoke Test Pattern (Puppeteer)
 
-Defined in `src/scenes/GameSceneDevTools.js`. All keys use raw `window.addEventListener('keydown')` with debounce state tracking (`_devKeyState`). These work in both dev mode and normal mode (god mode just defaults to on in dev):
+Canonical structure — see `tests/smoke/game-loads.test.js`:
 
-| Key | Action | Function |
-|-----|--------|----------|
-| `I` | Toggle god mode (invulnerability) | `handleDevKey` -- toggles `scene.godMode`, shows floating text |
-| `B` | Skip to boss wave | `skipToBoss` -- clears enemies, sets wave to 9, starts next wave (10 = boss) |
-| `N` | Skip to next wave | `skipToNextWave` -- clears enemies, advances wave counter |
-| `K` | Kill all enemies + boss | `killAllEnemies` -- destroys all active enemies, defeats boss if active |
-| `U` | Force level-up (trigger upgrade card selection) | Calls `upgradeManager.triggerCardSelection()` |
-| `X` | Grant +50 XP | Calls `xpManager.addXP(50)` |
+```js
+import puppeteer from 'puppeteer';
 
-### Additional Dev Key (Menu)
+const DEV_URL = 'http://localhost:5181';
+const TIMEOUT = 8000;
 
-- `D` key on the menu screen: when daily attempt is used up, pressing `D` starts a new game anyway (`src/scenes/MenuScene.js` line 143)
+(async () => {
+  const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(err.message));
 
-### Global Debug Access
+  try {
+    await page.goto(DEV_URL, { waitUntil: 'domcontentloaded', timeout: TIMEOUT });
+    await page.waitForSelector('canvas', { timeout: TIMEOUT });
+    await new Promise(r => setTimeout(r, 2000));
 
-The Phaser game instance is exposed globally for console debugging:
-
-```javascript
-// src/main.js line 28
-window.__GAME__ = game;
-
-// In browser console:
-window.__GAME__.scene.scenes[3]  // GameScene instance
-window.__GAME__.scene.scenes[3].hp  // Current HP
-window.__GAME__.scene.scenes[3].playerDamage  // Current damage
+    if (errors.length > 0) {
+      console.error('FAIL: JS errors detected:\n' + errors.join('\n'));
+      process.exit(1);
+    }
+    // ... additional assertions ...
+    console.log('PASS: Game loads, canvas renders at 1920x1080, no JS errors');
+    process.exit(0);
+  } catch (err) {
+    console.error('FAIL:', err.message);
+    process.exit(1);
+  } finally {
+    await browser.close();
+  }
+})();
 ```
 
-### Console Logging
+**Required elements:**
+- CI-compatible exit codes (0 pass, 1 fail)
+- `page.on('pageerror', ...)` to catch uncaught JS errors
+- Wait for `canvas` selector before assertions
+- 2-second grace period for Phaser initialization
+- `finally { await browser.close(); }` — always clean up
 
-Minimal `console.log`/`console.warn` usage in production code:
-- `src/entities/AAXBoss.js` line 129: `console.warn("[BOSS] update stopped")` -- logged when boss update is called but boss is inactive
-- `src/entities/AAXBoss.js` line 432: `console.log("[BOSS] HP:", this.hp)` -- logged every 50 HP on boss hits
+## Module Import Smoke Pattern
 
-No other console output exists. No structured logging framework.
+Some smoke tests import source modules directly and test pure logic — see `tests/smoke/scoring.test.js`:
 
-## Build Verification
+```js
+const mod = await import('../../src/systems/ScoreManager.js');
+const ScoreManager = mod.ScoreManager;
+const sm = new ScoreManager(null);   // scene arg may be null for logic-only tests
 
-### Vite Build
-
-```bash
-npm run build    # Outputs to dist/
-npm run preview  # Serves dist/ for verification
+check('getLetterGrade(50000) === "S"', sm.getLetterGrade(50000) === 'S');
 ```
 
-**Build config** (`vite.config.js`):
-```javascript
-export default defineConfig({
-  base: './',        // Relative paths for deployment
-  build: {
-    outDir: 'dist',
-    assetsDir: 'assets',
-  },
-  server: { open: true },
-});
+This pattern works when the class's methods don't touch `this.scene`. For Phaser-dependent code, use the Puppeteer pattern instead.
+
+**Pre-implementation scaffold convention:** When the tested feature doesn't exist yet, the test exits `0` with WARN status. This lets you check in scaffolds ahead of implementation:
+```js
+if (typeof sm.getLetterGrade !== 'function') {
+  check('getLetterGrade() method exists', 'warn', 'Method not yet implemented');
+}
 ```
 
-### Asset Generation Script
+## Playwright Gameplay Scripts
 
-`scripts/generate-sfx.js` -- Node.js script that generates sound effects and music via ElevenLabs API:
+Scripts in `scripts/*.mjs` drive full gameplay flows. Pattern from `scripts/combat-test.mjs`:
 
-```bash
-ELEVENLABS_API_KEY=xxx node scripts/generate-sfx.js
+```js
+import { chromium } from 'playwright';
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage();
+await page.setViewportSize({ width: 1920, height: 1080 });
+
+await page.goto('http://localhost:5181');
+await page.waitForTimeout(3000);
+
+// Drive gameplay via mouse/keyboard
+await page.mouse.click(960, 540);
+await page.waitForTimeout(2000);
+await page.keyboard.down('w');
+await page.waitForTimeout(5000);
+await page.keyboard.up('w');
+
+await page.screenshot({ path: 'combat-verify.png' });
+await browser.close();
 ```
 
-Generates 6 SFX files + 1 music loop to `assets/sfx/`. Not part of the build pipeline -- run manually once.
+**Dev-mode URL:** Many scripts append `?dev=1` to unlock dev tools / shortcuts (e.g., `tests/boss-world-space-smoke.mjs` uses `http://localhost:5181/?dev=1`).
 
-### Pre-Deployment Checklist (Manual)
+**State inspection** — use the runtime globals exposed by `src/main.js`:
+- `window.render_game_to_text()` → JSON string of full game state (scenes, player, enemies, counts, XP, cooldowns)
+- `window.__GAME__` → Phaser.Game root
+- `window.__SA_ACTIVE_GAME_SCENE` → active GameScene
+- `window.__PRELOAD_COMPLETE__` → preload sync flag
+- `window.advanceTime(ms)` → deterministic frame-stepping for time-sensitive assertions
 
-There are no automated checks. Manual verification approach:
-
-1. **Run dev server:** `npm run dev`
-2. **Add `?dev=1`** to enable dev keys
-3. **Verify core loop:** Start game, check countdown, verify enemies spawn
-4. **Test combat:** Let enemies approach, fire, verify hit detection
-5. **Test upgrades:** Press `U` to trigger card selection, pick a card
-6. **Test boss:** Press `B` to skip to boss, verify boss spawns and takes damage
-7. **Test game over:** Press `I` to disable god mode, take damage until death
-8. **Build check:** `npm run build && npm run preview`
-
-## How the Developer Tests
-
-### Primary Testing Method: Live Browser Playtesting
-
-The primary (and only) testing method is manual browser testing via Vite dev server:
-
-```bash
-npm run dev
-# Opens http://localhost:5173
-# Add ?dev=1 for dev tools
+Example (from balance scripts):
+```js
+await page.waitForFunction(() => window.__PRELOAD_COMPLETE__ === true, { timeout: 30000 });
+const stats = await page.evaluate(() => JSON.parse(window.render_game_to_text()));
 ```
 
-### Seeded RNG for Reproducibility
+## Balance Verification
 
-The arena system provides deterministic game runs via seeded random:
-- Seed is derived from the current ISO week: `starassault-2026-W09`
-- All gameplay randomness (enemy spawns, elite rolls, XP orb scatter, weighted upgrade draws) uses `this.random` (mulberry32 PRNG seeded from the arena seed)
-- Same seed = same enemy spawn sequence, same elite rolls, same drop chances
-- This means bugs can be reproduced by using the same seed
-- Pass custom seed via: `this.scene.start("Game", { seed: 'custom-seed' })`
+Pure-Node scripts that import config and compute derived stats — no browser required:
+- `calculate_dps.mjs` — per-weapon DPS by level → `weapon_dps.json`
+- `calculate_combined_dps.mjs` → `combined_dps.json`, `combined_balance_table.md`
+- `calculate_ehp.mjs` — wave effective-HP curve → `wave_ehp.json`
+- `generate_balance_table.mjs` → `balance_table.md`
 
-### Arena System for Session Tracking
+Pattern (from `calculate_dps.mjs`):
+```js
+import { WEAPON_STATS } from './src/config/weapons.js';
+const dps = {};
+for (const [weaponId, weaponData] of Object.entries(WEAPON_STATS)) {
+  dps[weaponId] = {};
+  for (let i = 0; i < weaponData.levels.length; i++) {
+    dps[weaponId][i + 1] = weaponData.levels[i].dmg / weaponData.levels[i].interval;
+  }
+}
+console.log(JSON.stringify(dps, null, 2));
+```
 
-`src/systems/ArenaManager.js` stores attempt data in `localStorage`:
-- Key: `star-assault-arena`
-- Records: date, score breakdown, wave reached per attempt
-- Weekly rotation with leaderboard history
-- Can be inspected/cleared via browser DevTools > Application > Local Storage
+**Run these after any change to `src/config/weapons.js`, `src/config/waves.js`, or `src/config/upgrades.js`** and check that `balance_table.md` still reflects reality.
 
-### Visual Debugging Cues
+`scripts/balance-check.cjs` goes further — drives the Sandbox scene via Playwright to pull live per-level weapon stats and asserts thresholds:
+- `MIN_INTERVAL_IMPROVEMENT = 0.60` (L5 interval ≤ 60% of L1)
+- `MIN_DAMAGE_IMPROVEMENT = 1.80` (L5 damage ≥ 1.8× L1)
 
-The codebase includes several visual indicators useful for testing:
-- **StatBar** (`src/ui/StatBar.js`): Bottom HUD strip shows real-time stats (DMG, RATE, SPD, SH, HP, CRIT, PIER, STK)
-- **Enemy HP bars**: Graphics-drawn bars above every enemy showing current/max HP and shield pips
-- **Boss HP bar**: Top-center progress bar during boss fights
-- **XP bar**: Shows current XP / threshold and level
-- **Kill streak counter**: Top-right corner, changes color at 10+ and 20+
-- **Floating text**: Damage numbers, crit indicators, shield blocks, streak breaks all visible in real-time
-- **Elite spawn flash**: Golden circle + "ELITE" text when elite enemies spawn
+## DebugLogger Integration
 
-### Audio Debugging
+`src/systems/DebugLogger.js` is the primary runtime telemetry channel. Tests rely on it:
+- **F9 in-game** dumps the log buffer to console
+- **Dev server endpoint** `POST http://localhost:5181/api/log-dump` captures logs to disk (handled by `vite-plugin-game-log.js`)
+- Captures: `ERROR`, `WARN`, `PERF`, `GAME`, `SPAWN`, `PHYSICS`, `FX` categories
+- Up to 500 entries FIFO
+- Performance sampling every 2s; heartbeat every 5s during active runs
 
-`AudioManager` (`src/systems/AudioManager.js`) has built-in fallback:
-- If SFX files are not loaded (`this.hasSFX = false`), it falls back to procedurally generated Web Audio tones
-- `ProceduralMusic` (`src/systems/ProceduralMusic.js`) provides background music without any audio files
-- Useful for testing in environments where audio files may not be available
+Output lands in `logs/` and `game-state/` directories — these files become evidence for phase completion.
 
-## Test Types
+## Screenshot-Based Verification
 
-**Unit Tests:**
-- Not implemented. No unit test files exist.
+Screenshots at the project root document visual proof for each phase and are intentionally committed:
+- `phaser_01_menu.png` through `phaser_14_combat_mid.png` — phase walkthroughs
+- `scrapyard_01_menu.png`..`scrapyard_08_open.png` — scrapyard feature flow
+- `diag-01-initial.png`..`diag-03-final-state.png` — diagnostic states
+- `test-flight-02-started.png`..`test-flight-05-roll.png` — movement mechanics
+- `combat-verify.png`, `final-combat-proof.png` — combat verification outputs
+- `verify-weapon-cards.png` — upgrade UI verification
+- `game-metrics.json`, `run-flow-audit.json`, `run-flow-audit.md` — run audits
 
-**Integration Tests:**
-- Not implemented. Puppeteer is available as a devDependency but not wired up.
-
-**E2E Tests:**
-- Not implemented.
-
-**Manual Playtesting:**
-- Primary and only testing method
-- Dev keys provide shortcuts to reach specific game states quickly
-- Seeded RNG ensures reproducible sessions for bug investigation
+**CLAUDE.md mandate:** *"prove your code is working ... visually verifying with screenshots if the change is visual."* Take a screenshot before marking any visual change complete.
 
 ## Coverage
 
-**Requirements:** None enforced. No coverage tooling configured.
+**Coverage tooling:** None configured. No `nyc`, `c8`, or `--coverage` flags. Coverage is not measured.
 
-## Test Data / Fixtures
+**De-facto coverage:** Smoke tests cover boot, HUD, joystick, scoring (partial), boss phases, passive CC, audio, orientation lock, wave config, world bounds, results scene. Gameplay scripts cover the main combat loop, balance, playthrough flow, and movement.
 
-**Game Configuration as Implicit Test Data:**
-- `src/config/waves.js`: 15 hand-designed waves serve as the primary test scenarios
-- `src/config/upgrades.js`: 40 upgrades with specific stat values
-- `src/config/synergies.js`: 8 synergy pairs
-- Wave escalation beyond 15 is procedurally generated via `generateEscalationConfig()`
+**Gaps (large):** Individual weapon subclasses, most managers (`WaveManager`, `UpgradeManager`, `BossManager`, shrine/totem/rift/blackbox managers), enemy behaviors, narrative scenes, save/load. See `CONCERNS.md` for prioritization.
 
-**Arena Seeds:**
-- Weekly seeds rotate automatically
-- Custom seeds can be injected for targeted testing:
-  ```javascript
-  // In browser console:
-  window.__GAME__.scene.start("Game", { seed: 'test-seed-123', dev: true });
-  ```
+## Verification Workflow (Per Phase)
 
-## Recommendations for Adding Tests
+Follow this order before marking any phase complete:
 
-If automated testing is added in the future:
+1. **Build:** `npm run build` must succeed (Vite, outputs to `dist/`)
+2. **Start dev server:** `npm run dev` (port 5181)
+3. **Smoke:** `node tests/smoke/game-loads.test.js` — canvas + no JS errors
+4. **Feature-specific smoke:** run the relevant `tests/smoke/*.test.js` (e.g., `boss-phases.test.js` for boss work, `scoring.test.js` for score changes)
+5. **Balance (if config changed):** re-run `calculate_dps.mjs` / `calculate_combined_dps.mjs` / `calculate_ehp.mjs` and diff the output JSON
+6. **Gameplay script (for larger changes):** `node scripts/combat-test.mjs` or `scripts/playthrough-audit.mjs`
+7. **Manual visual check:** open the game in a real browser, play through the affected feature
+8. **Screenshot:** capture proof (`phaser_<N>_<label>.png` convention) for visual changes
+9. **Check DebugLogger output:** dump `logs/` contents, verify no ERROR/WARN regressions
 
-**Vitest would be the natural choice** (already using Vite for build).
+**If any step fails, do not mark the phase complete.**
 
-**Testable pure logic modules (no Phaser dependency):**
-- `src/systems/SeededRandom.js` -- pure functions, easily unit-testable
-- `src/systems/ScoreManager.js` -- pure class, no scene dependency
-- `src/systems/ArenaManager.js` -- uses localStorage, mockable
-- `src/config/waves.js` (`generateEscalationConfig`) -- pure function
-- `src/systems/PlayerStats.js` -- needs minimal scene mock (just an object with properties)
+## Common Patterns
 
-**Would require Phaser mocks:**
-- All scene classes, entity classes, weapon subsystems
-- Any code that calls `this.scene.add`, `this.scene.physics`, `this.scene.tweens`
+**Async waits:** Prefer `page.waitForFunction(...)` and `page.waitForSelector(...)` over fixed `waitForTimeout`. Fixed timeouts are present in older scripts (e.g., `combat-test.mjs`) but should be replaced when touching those files — see the condition-based waiting guidance in global rules.
+
+**Exit codes:** Every script exits `0` on success, `1` on failure (`process.exit(0)` / `process.exit(1)`). This is required for any future CI integration.
+
+**Logging format:** Two-space indent + `PASS:` / `FAIL:` / `WARN:` prefix for every check. Summary line at end: `N checks total — X passed, Y warned, Z failed`.
+
+**Cleanup:** Always `await browser.close()` in a `finally` block.
 
 ---
 
-*Testing analysis: 2026-02-24*
+*Testing analysis: 2026-04-17*

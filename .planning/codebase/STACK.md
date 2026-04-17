@@ -1,157 +1,91 @@
 # Technology Stack
 
-**Analysis Date:** 2026-02-24
+**Analysis Date:** 2026-04-17
 
 ## Languages
 
 **Primary:**
-- JavaScript (ES2022+) - All game logic, no TypeScript
+- JavaScript (ES Modules, ES2022+) — all game source in `src/`, configured as `"type": "module"` in `package.json`
+- HTML5 — single entry point at `index.html` (boots Phaser via `<script type="module" src="/src/main.js">`)
+- CSS3 — inlined in `index.html` for HUD overlay, orientation lock, ship evolution modal
 
 **Secondary:**
-- HTML5 - Single-page entry point `index.html`
-- CSS - Inline styles in `index.html` only (minimal: margin/padding reset, overflow hidden, black background)
+- Node.js scripts — `scripts/*.{js,mjs,cjs}` for asset generation, balance calculations, smoke tests
+- Python — `scripts/remove-bg.py` (one-off background removal utility)
+- PowerShell — `generate_audio.ps1` (audio batch script)
+- GLSL — embedded shader source in `src/shaders/NebulaShader.js`
 
 ## Runtime
 
 **Environment:**
-- Node.js 22 (specified in `.nvmrc`)
-- Installed: v24.5.0 (runtime machine has a newer version than `.nvmrc` requests)
-- Browser: Any modern browser with WebGL/Canvas and Web Audio support
+- Browser: modern evergreen (Chromium, Firefox, Safari) with WebGL2
+- Node.js: 22 (pinned via `.nvmrc`)
 
 **Package Manager:**
-- npm (lockfile: `package-lock.json` present)
+- npm (lockfile `package-lock.json` present, ~112 KB)
+- No `bun.lockb`, `pnpm-lock.yaml`, or `yarn.lock`
 
 ## Frameworks
 
 **Core:**
-- Phaser 4.0.0-rc.6 (`phaser` ^4.0.0-rc.6) - Game engine, handles rendering (WebGL/Canvas), physics (Arcade), input, tweens, scene management, asset loading
-  - **Note:** This is a release candidate, not a stable release. Phaser 4 uses ES module imports natively.
-  - Renderer: `Phaser.AUTO` (prefers WebGL, falls back to Canvas)
-  - Physics: Arcade (zero-gravity, top-down shooter)
-  - Scale mode: `Phaser.Scale.FIT` with `CENTER_BOTH` for responsive mobile display
+- Phaser 3.90.0 — game engine (rendering, physics, scenes, input, audio)
+  - Physics: Arcade (gravity zero — top-down space shooter)
+  - Scale mode: `FIT` + `CENTER_BOTH` at native 1920×1080
+  - Renderer: `Phaser.AUTO` (prefers WebGL)
+
+**Plugins (phaser3-rex-plugins 1.80.19):**
+- `virtualjoystick-plugin` — mobile touch controls (`src/main.js:3`, `src/scenes/BootScene.js:2`)
+- `shockwavepipeline-plugin` — boss shockwave post-FX (`src/main.js:5`)
+- `outlinepipeline-plugin` — enemy outline highlights (`src/main.js:6`)
+- `dropshadowpipeline-plugin` — drop-shadow pipeline (`src/main.js:7`)
+- `dissolvepipeline-plugin` — dissolve transitions (`src/main.js:8`)
 
 **Testing:**
-- None configured (no test framework, no test files, no test scripts)
+- No unit test framework installed (no jest/vitest/mocha in deps)
+- Smoke tests: plain Node `.mjs` scripts under `tests/` executed via `node` (e.g., `tests/boss-world-space-smoke.mjs`, `tests/minimap-smoke.mjs`, `tests/totem-smoke.mjs`, `tests/smoke/`)
+- E2E/browser automation: `playwright ^1.58.2` and `puppeteer ^24.37.5` (devDependencies), driven by `scripts/*.mjs` such as `scripts/playthrough-audit.mjs`, `scripts/combat-test.mjs`, `scripts/test-flight.mjs`, `scripts/diag-test.mjs`
 
 **Build/Dev:**
-- Vite 7.3.1 (`vite` ^7.3.1) - Dev server with hot reload, production bundler
-  - Config: `vite.config.js`
-  - Dev server: `npm run dev` (auto-opens browser)
-  - Build output: `dist/` directory with `index.html` + `assets/`
-  - Base path: `./` (relative, suitable for static hosting)
+- Vite ^7.3.1 — dev server + production bundler (`vite.config.js`)
+- `vite-plugin-static-copy` ^3.2.0 — copies `assets/` into `dist/` at build time
+- `vite-plugin-game-log.js` — local plugin exposing `POST /api/log-dump` dev endpoint that writes game DebugLogger metrics to `logs/session-*.json` (keeps 5 most recent, also overwrites `logs/latest.json`)
+- `sharp` ^0.34.5 — image processing for asset-generation scripts
 
 ## Key Dependencies
 
 **Critical (production):**
-- `phaser` 4.0.0-rc.6 - The entire game engine. Provides rendering, physics, input, audio playback, asset loading, tweens, scene graph, timers, sprite batching, and groups/pools
+- `phaser` 3.90.0 — hard runtime dependency; all scenes, entities, and systems extend Phaser classes
+- `phaser3-rex-plugins` 1.80.19 — virtual joystick + 4 shader pipelines; removing breaks mobile input and Phase 24 visual FX
 
-**Dev Dependencies:**
-- `vite` 7.3.1 - Build tooling and dev server
-- `puppeteer` 24.37.5 - Listed but no scripts reference it directly; likely used for automated screenshot/testing workflows outside the codebase
-
-## Scripts
-
-```json
-{
-  "dev": "vite",           // Start dev server with HMR, auto-opens browser
-  "build": "vite build",   // Production build to dist/
-  "preview": "vite preview" // Preview production build locally
-}
-```
-
-**Utility Scripts:**
-- `scripts/generate-sfx.js` - Node.js script that calls the ElevenLabs API to generate sound effects and music. Requires `ELEVENLABS_API_KEY` env var. Outputs MP3 files to `assets/sfx/`. Run manually, not wired to npm scripts.
+**Infrastructure (dev only):**
+- `vite` ^7.3.1 — dev server on port 5181, HMR, ESM-native bundling; output to `dist/` with assets in `_js/`
+- `playwright` / `puppeteer` — headless browser drivers for automated playthrough audits and screenshot capture
+- `sharp` — sprite-sheet slicing, alpha cleanup, icon generation in `scripts/generate-*.js`
 
 ## Configuration
 
-**Vite Config** (`vite.config.js`):
-```javascript
-export default defineConfig({
-    base: './',           // Relative paths for static hosting
-    build: {
-        outDir: 'dist',
-        assetsDir: 'assets',
-    },
-    server: {
-        open: true,       // Auto-open browser on dev
-    },
-});
-```
-
-**Game Config** (`src/main.js`):
-```javascript
-const config = {
-    type: Phaser.AUTO,
-    width: 1080,
-    height: 1920,          // Mobile portrait
-    scale: {
-        mode: Phaser.Scale.FIT,
-        autoCenter: Phaser.Scale.CENTER_BOTH,
-    },
-    physics: {
-        default: 'arcade',
-        arcade: { gravity: { y: 0 }, debug: false },
-    },
-    backgroundColor: '#000000',
-    scene: [BootScene, PreloadScene, MenuScene, GameScene, ResultsScene],
-};
-```
-
-**Game Constants** (`src/config/constants.js`):
-- `GAME` - Width/height (1080x1920), background scroll speed
-- `PLAYER` - Speed, max HP, invulnerability duration, fire rate, bullet speed
-- `ENEMIES` - Speed, HP, fire rate, bullet speed
-- `BOSSES` - HP multiplier, phase thresholds
-- `SCORING` - Kill values, wave bonuses, accuracy multipliers
-- `POWERUPS` - Drop chance, duration values
-
 **Environment:**
-- `.env` in `.gitignore` - Expected to contain `ELEVENLABS_API_KEY` for SFX generation script
-- No runtime env vars needed (fully client-side game)
-- Dev mode activated via URL param: `?dev=1`
+- `.env` present in project root — contents not inspected. Based on script references, it holds `ELEVENLABS_API_KEY` consumed by `scripts/generate-sfx*.js` and `scripts/fix-missing-voice.js`. Ludo API key is currently hardcoded in `CLAUDE.md` and `.mcp.json` (not read from `.env`).
+- No environment variables consumed by the browser bundle at runtime — the shipped game is fully static
 
-## Module System
-
-**Type:** ES Modules (`"type": "module"` in `package.json`)
-
-**Import Pattern:**
-```javascript
-import { Scene } from 'phaser';             // Framework imports
-import { GAME, PLAYER } from '../config/constants.js'; // Config
-import { AudioManager } from '../systems/AudioManager.js'; // Systems
-```
-
-- All internal imports use explicit `.js` extensions
-- No path aliases configured
-- No barrel/index files
+**Build:**
+- `vite.config.js` — `base: './'` (relative asset URLs for static hosting), `outDir: 'dist'`, `assetsDir: '_js'`, dev server port 5181 with `fs.strict: false` to serve untracked assets (portraits, nanobots, ship sprites)
+- `index.html` at project root — Vite entry, defines HUD DOM overlay (`#hud-top`), orientation lock overlay (`#rotate-overlay`), and ship evolution modal (`#ship-evolution-overlay`)
+- `.nvmrc` — Node 22
+- No `tsconfig.json` (plain JS project), no ESLint/Prettier/Biome config
 
 ## Platform Requirements
 
 **Development:**
-- Node.js 22+ (for Vite dev server)
-- npm (for dependency management)
-- Modern browser with WebGL support
+- Node.js 22 + npm
+- `npm install` then `npm run dev` → http://localhost:5181 (auto-opens browser)
+- Scripts: `npm run dev` | `npm run build` | `npm run preview`
 
 **Production:**
-- Static file hosting only (no server required)
-- Browser requirements: WebGL or Canvas 2D, Web Audio API, ES Module support
-- Target: Mobile portrait (1080x1920) with responsive scaling
-- `window.__GAME__` exposed globally for debugging
-
-## Asset Pipeline
-
-**Build:**
-- Vite handles JS bundling and asset copying
-- Assets in `assets/` are loaded at runtime by Phaser's loader (not imported via JS)
-- Production build outputs to `dist/` with `dist/assets/` mirroring source structure
-
-**No Additional Tooling:**
-- No linting (no ESLint, no Biome)
-- No formatting (no Prettier)
-- No TypeScript
-- No CSS preprocessors
-- No CI/CD configuration files detected
+- Static hosting of `dist/` (any CDN — no server-side runtime required)
+- Build output: `dist/index.html`, `dist/_js/` (bundled JS), `dist/assets/` (sprites, audio, video copied via `viteStaticCopy`)
+- No deployment manifest committed (no `netlify.toml`, `vercel.json`, `Dockerfile`, or `.github/workflows/`)
 
 ---
 
-*Stack analysis: 2026-02-24*
+*Stack analysis: 2026-04-17*

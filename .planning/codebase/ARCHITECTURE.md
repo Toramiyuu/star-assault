@@ -1,293 +1,282 @@
 # Architecture
 
-**Analysis Date:** 2026-02-24
+**Analysis Date:** 2026-04-17
 
 ## Pattern Overview
 
-**Overall:** Scene-based game architecture using Phaser 3's scene lifecycle, with manager/system composition inside the central GameScene.
+**Overall:** Phaser 3 scene-graph game with a central **god scene** (`GameScene`) that owns a fleet of specialized **Manager** subsystems. Each manager encapsulates one gameplay subsystem and conforms to a lifecycle contract of `constructor(scene[, random]) → init()/update(time, delta) → destroy()`. Cross-system communication flows through either the scene's shared `events` emitter or direct references held on the scene instance (e.g. `scene.weaponManager`, `scene.boss`).
 
 **Key Characteristics:**
-- Phaser 3 scene graph with 5 sequential scenes (Boot -> Preload -> Menu -> Game -> Results)
-- GameScene acts as the central hub, instantiating ~12 manager/system objects in `create()`
-- No ECS framework -- entities are Phaser physics sprites with data stored via `sprite.setData()`
-- Seeded RNG (mulberry32) passed to all systems for deterministic arena runs
-- GameScene decomposed into helper modules (`GameScenePlayer.js`, `GameSceneCollisions.js`, `GameSceneDevTools.js`) that accept `scene` as first parameter
-- Config-driven design: wave definitions, enemy types, upgrade tables, and scoring constants live in `src/config/`
-
-## Scene Flow
-
-**BootScene** (`src/scenes/BootScene.js`):
-- Purpose: Minimal bootstrap -- sets black background, immediately starts Preload
-- Contains: 12 lines, no logic
-
-**PreloadScene** (`src/scenes/PreloadScene.js`):
-- Purpose: Load all assets (sprites, audio, backgrounds, UI), process boss sprite sheets
-- Contains: Asset loading with progress bar, `_removeWhiteBG()` flood-fill algorithm for checkerboard sprite sheet cleanup
-- Transitions to: Menu
-
-**MenuScene** (`src/scenes/MenuScene.js`):
-- Purpose: Title screen, arena system (weekly seeded challenges), leaderboard display
-- Creates: `ArenaManager` to check play eligibility, get weekly seed
-- Passes data: `{ seed, dev: devMode }` to GameScene via `scene.start("Game", data)`
-
-**GameScene** (`src/scenes/GameScene.js`):
-- Purpose: Core gameplay -- all combat, upgrades, enemies, weapons, boss fights
-- Creates 12+ manager instances in `create()` (see Layers below)
-- Update loop: ~35 lines calling subsystem updates in sequence
-- Transitions to: Results (on death via `playerDeath()` or victory via `triggerVictory()`)
-
-**ResultsScene** (`src/scenes/ResultsScene.js`):
-- Purpose: Score breakdown display with detailed combat/accuracy/bonus stats
-- Receives: `{ breakdown, seed, victory }` from GameScene
-- Records attempt via `ArenaManager.recordAttempt()`
-- Transitions to: Menu
+- Single-scene gameplay: the live run is a long-lived `GameScene` (`src/scenes/GameScene.js`, 1998 lines) that composes 40+ managers.
+- Manager-per-subsystem: each file in `src/systems/` owns a specific gameplay loop (waves, upgrades, bosses, hazards, warp rifts, drones, …) and plugs into the scene.
+- Data-driven: combat content (enemies, waves, weapons, upgrades) lives in `src/config/*.js` as plain registries.
+- Boss encapsulation: bosses are entities (`src/entities/*Boss.js`) orchestrated by `BossManager`. The FiGGY-KUN fight uses a **dedicated off-world arena** with world-system suspension; the other bosses use an on-world `BossArenaManager` zone.
+- Deferred work: heavy textures and late-game assets are queued across frames via `_deferredTextureInits` and `_startDeferredLoads` to keep the initial frame smooth.
+- Camera-relative logic: post Phase 22, most world cleanup uses `camera.worldView` rather than hardcoded `GAME.WIDTH/HEIGHT`.
 
 ## Layers
 
-**Config Layer:**
-- Purpose: Static game data -- constants, wave definitions, upgrade tables, synergy definitions
-- Location: `src/config/`
-- Contains: `constants.js` (GAME/PLAYER/ENEMIES/BOSSES/SCORING/POWERUPS), `waves.js` (WAVE_CONFIGS + ENEMY_TYPES + escalation generator), `upgrades.js` (40 upgrade definitions + rarity weights), `synergies.js` (8 synergy pair definitions)
-- Depends on: Nothing
-- Used by: Every system and scene
+**Entry / Bootstrap Layer:**
+- Purpose: create the Phaser `Game`, register rex plugins, expose `window.*` hooks for E2E/test harnesses.
+- Location: `src/main.js`
+- Contains: `Phaser.Game` config, plugin registration (`rexVirtualJoystick`, `rexShockwavePipeline`, `rexOutlinePipeline`, `rexDropShadowPipeline`, `rexDissolvePipeline`), HTML HUD bar positioning, `window.render_game_to_text`, `window.advanceTime`.
+- Depends on: all top-level scenes, `DebugLogger`.
+- Used by: `index.html` (as ES module).
 
 **Scene Layer:**
-- Purpose: Phaser scene lifecycle management and game flow
-- Location: `src/scenes/`
-- Contains: 5 scene classes + 3 GameScene helper modules
-- Depends on: Config, Systems, Entities, UI
-- Used by: Phaser scene manager (automatic)
-
-**Systems Layer:**
-- Purpose: Game logic managers instantiated by GameScene
-- Location: `src/systems/`
-- Contains: 13 system classes
-- Depends on: Config
-- Used by: GameScene (owner), GameScene helper modules
+- Purpose: Phaser scenes that gate lifecycle stages of the game.
+- Location: `src/scenes/`, plus `src/narrative/PrologueScene.js` and `src/narrative/EpilogueScene.js`.
+- Scene list (registered in `src/main.js`): `Boot → Preload → Menu → StarterSelect → Sandbox → Prologue → Game → Epilogue → Results`.
+- `GameScene` is the gameplay god scene; `GameSceneCollisions.js`, `GameSceneDevTools.js`, `GameScenePlayer.js` are partial files — function-style modules imported and mutated into the scene instance.
+- Depends on: `systems/*`, `entities/*`, `ui/*`, `config/*`.
 
 **Entity Layer:**
-- Purpose: Game objects (player, enemies, boss) -- mostly functions and sprite management, not OOP classes
+- Purpose: long-lived game objects with behavior (player, enemies, bosses, pickups).
 - Location: `src/entities/`
-- Contains: AAXBoss (5 files), EnemyBehaviors (fire patterns), plus unused stub classes (Player.js, Enemy.js, Boss.js, BulletPool.js, PowerUp.js)
-- Depends on: Config, Systems (via scene reference)
-- Used by: Systems (WaveManager, BossManager)
+- Contents:
+  - `Player.js` — texture factory helpers; the player sprite itself is produced by `createPlayer()` in `src/scenes/GameScenePlayer.js`.
+  - `Enemy.js`, `EnemyBehaviors.js` — per-frame movement/attack patterns; driven by `WaveManager`.
+  - `Boss.js` (`AreaBoss` — boss_02/boss_03), `AAXBoss.js` (+ `AAXBossAttacks.js`, `AAXBossEffects.js`, `AAXBossHornMode.js`, `AAXBossHUD.js`), `FiggyKunBoss.js`, `VoidWalkerBoss.js`.
+  - `BulletPool.js`, `PowerUp.js`, `MerchantShip.js`.
+- Depends on: `systems/*` (for side effects), `utils/CombatUtils.js`, `config/constants.js`.
+- Used by: `src/systems/BossManager.js`, `src/systems/WaveManager.js`, `src/systems/WarpRiftManager.js`, collision setup.
 
-**Weapons Layer:**
-- Purpose: Individual weapon implementations following the WeaponSubsystem pattern
-- Location: `src/weapons/`
-- Contains: 13 weapon classes + base class
-- Depends on: WeaponSubsystem base class, WeaponManager
-- Used by: WeaponManager (registry pattern)
+**Systems (Manager) Layer:**
+- Purpose: gameplay subsystems. Each is instantiated on `GameScene.create()` and stored on `this`.
+- Location: `src/systems/` (+ `src/systems/hazards/` for hazard types).
+- Lifecycle: `new Manager(scene, random?)` → optional `init()` → `update(time, delta)` called from `GameScene.update()` → `destroy()` called from `GameScene.shutdown()`.
+- Grouped by concern:
+  - **Core combat/flow:** `WaveManager`, `WeaponManager`, `UpgradeManager`, `XPManager`, `PlayerStats`, `ScoreManager`, `PowerUpManager`, `ComboCounter`, `PassiveCCManager` (retired but still instantiable).
+  - **Bosses & arenas:** `BossManager`, `BossArenaManager`.
+  - **World content & pacing:** `GroundDropManager`, `DropUnlockManager`, `TotemManager`, `ShrineManager`, `GravityWellManager`, `SpaceStructureManager`, `DebrisManager`, `BeaconManager`, `DistressManager`, `CompanionManager`, `BlackboxManager`, `WarpRiftManager`, `ShipEvolutionManager`, `HazardManager` (+ `hazards/AsteroidStorm`, `BlackHole`, `EMPPulse`, `SolarFlare`).
+  - **Skill/build expansion:** `WeaponFusionManager`, `TimeDilationManager`, `ShieldSurfManager`, `DroneManager`.
+  - **Presentation/FX:** `ParallaxBackground`, `TwinklingStars`, `Explosions`, `ParticleManager`, `CameraFXManager`, `LightManager`, `LightningRenderer`, `RaycastManager`.
+  - **HUD & camera-space UI:** `HUD`, `RadarManager` (aka minimap), `EdgeIndicatorManager`, `PerfMonitor`.
+  - **Audio & narrative:** `AudioManager`, `ProceduralMusic`, `VoiceManager`, `NarrativeManager`, `TauntSystem`.
+  - **Infra:** `SeededRandom`, `DebugLogger`, `RunStatLogger`, `SceneTransitionManager`.
+- Depends on: `config/*`, `utils/*`, Phaser.
+- Used by: `GameScene` directly.
 
 **UI Layer:**
-- Purpose: In-game UI components
+- Purpose: overlay panels and HUD-level widgets (the in-game HUD lives in `src/systems/HUD.js`).
 - Location: `src/ui/`
-- Contains: `UpgradeCardUI.js` (upgrade selection cards), `StatBar.js` (bottom HUD stat strip)
-- Depends on: Config, UpgradeManager
-- Used by: GameScene, UpgradeManager
+- Contents: `PauseMenu.js`, `DialogueOverlay.js`, `UpgradeCardUI.js` (owned by `UpgradeManager`), `ScrapyardPanel.js`, `SandboxPanel.js`, `FloatingTextManager.js`.
 
-## System Instantiation (GameScene.create)
+**Config (Data) Layer:**
+- Purpose: static registries and tuning tables — pure data modules.
+- Location: `src/config/`
+- Contents: `constants.js` (`GAME`, `WORLD`, `PLAYER`, `ENEMIES`, `BOSS_ENCOUNTER`, `BOSS_ARENA`), `waves.js` (`ENEMY_TYPES`), `weapons.js` (`WEAPON_CONFIGS`), `upgrades.js` (`UPGRADES`, `RARITY_WEIGHTS`), `synergies.js`, `shipEvolution.js`, `story.js`, `passiveCCAbilities.js`, `sandboxContent.js`.
 
-All systems are created in `GameScene.create()` in this order:
-
-```javascript
-// 1. Roguelite upgrade subsystems
-this.playerStats = new PlayerStats(this);        // Stat modifiers (flat + percent + caps)
-this.xpManager = new XPManager(this, this.random);   // XP orbs, level-up trigger
-this.upgradeManager = new UpgradeManager(this, this.random); // Card draw, upgrade application
-this.weaponManager = new WeaponManager(this);    // Weapon registry, bullet pool
-
-// 2. Core systems
-this.audio = new AudioManager();                 // SFX + procedural music
-this.bg = new ScrollingBackground(this);         // Parallax zones
-this.explosions = new Explosions(this);          // Frame-by-frame explosion animations
-this.hud = new HUD(this);                       // Shield/health/score/wave/XP/boss bars
-this.boss = new BossManager(this, this.random);  // Boss spawning + generic boss logic
-
-// 3. Gameplay systems
-this.powerups = new PowerUpManager(this, this.random); // Legacy power-up drops
-this.waveManager = new WaveManager(this, this.random); // Wave progression, enemy spawning
-this.groundDrops = new GroundDropManager(this, this.random); // Ground item drops
-
-// 4. UI
-this.statBar = new StatBar(this);               // Bottom stat strip
-```
+**Weapon Subsystems:**
+- Purpose: each active player weapon is a class implementing the `WeaponSubsystem` contract (`src/weapons/WeaponSubsystem.js`): `onCreate()`, `update(time, delta)`, `setLevel(level)`, `onDestroy()`.
+- Location: `src/weapons/`
+- Registries in `src/systems/WeaponManager.js`:
+  - `WEAPON_REGISTRY` — 10 W-series weapons: `W01_PulseRing`, `W06_TrackerBolts`, `W10_Railgun`, `W14_PlasmaWhip`, `W18_RicochetRound`, `W20_ArcDischarge`, `W23_OrbitalDrones`, `W28_NovaBomb`, `W32_FrostCross`, `W34_InfernoTrail`.
+  - `LEGACY_WEAPON_CLASSES` — MAIN, B01–B04, B07, P01–P03, P08, R01, R02, R04 → `MainGun`, `SpreadCannon`, `RearGuard`, `PlasmaBurst`, `SeekerDrone`, `NebulaRounds`, `TwinLaser`, `OrbitalCannon`, `BlackHole`, `WarpStrike`, `EventHorizon`, `PhotonDevastator`, `BulletStorm`.
+- `src/weapons/FusedWeapon.js` — blended weapon emitted by `WeaponFusionManager`.
 
 ## Data Flow
 
-**Config -> Gameplay:**
+**Boot → Gameplay:**
+1. `index.html` loads `src/main.js` as an ES module → constructs `Phaser.Game` with 9 scenes.
+2. `BootScene` (`src/scenes/BootScene.js`) runs a VirtualJoystick smoke test then starts `Preload`.
+3. `PreloadScene` (`src/scenes/PreloadScene.js`, 1603 lines) loads CraftPix sprite kit, Ludo VFX, boss sprites, audio, generates runtime textures, registers anims, then → `Menu`.
+4. `MenuScene` → `StarterSelectScene` (player picks one of 40 starter weapons) → `GameScene.create(data)` with `{ starterWeaponId, seed, dev }`.
+5. `GameScene.create()` instantiates every manager, plays a 3-2-1-GO countdown, then kicks `WaveManager.startNextWave()`.
 
-1. `src/config/waves.js` defines `WAVE_CONFIGS` (array of 15 wave objects) and `ENEMY_TYPES` (5 enemy type stat blocks)
-2. `WaveManager.getWaveConfig()` reads the config for current wave (or generates escalation config for wave 16+)
-3. `WaveManager.spawnEnemy()` creates Phaser sprites from `ENEMY_TYPES`, stores HP/speed/fireRate/shield as sprite data
-4. `WaveManager.updateEnemy()` reads sprite data each frame to determine movement, firing, and behavior
+**Per-Frame (`GameScene.update(time, delta)`):**
+1. Early outs: `isGameOver` → return; `upgradePaused` → return.
+2. `bg.update()` (parallax + TileSprite drift), `narrative?.update()`, `particles?.update()`, `weaponManager.updateBulletTrails()`.
+3. If `cutscenePlaying`: zero player velocity, run the boss update only, redraw HP bars, return.
+4. Player: `updatePlayerBars()`, `handleInput()`, `updateExhaust()`, `updateAimIndicator()`, `updatePlayerDamageState()`, `updateAimAngle()`.
+5. `weaponManager.update(time, delta)` (skipped when `weaponsDisabled` — e.g. EMP hazard).
+6. Compute `suspendWorldSystems = boss.shouldSuspendWorldSystems()` — true while a FiGGY-KUN arena exists. Also detect `gateActive = !!boss._figgyGate`.
+7. If **not** suspended and **not** gate: `waveManager.update()`. Either way call `bg.setSuppressed(suspendWorldSystems)` + `spaceStructureManager.setSuppressed(suspendWorldSystems)`.
+8. Suspension-gated managers: `totemManager`, `shrineManager`, `hazardManager`, `gravityWellManager`, `distressManager`, `beaconManager`, `warpRiftManager`, `blackboxManager`, `spaceStructureManager`.
+9. Always-on managers: `boss`, `bossArena`, `debrisManager`, `droneManager`, `shieldSurfManager`, `companionManager`, `weaponFusionManager`, `timeDilationManager`, `lightManager`, `perfMonitor`, `minimapManager`, `edgeIndicators`.
+10. GPU shader updates: `_gravityLensShader` (reads `gravityWellManager.wells`), `_shieldBubbleShader` (reads `shieldSurfManager` state + `facingAngle`).
+11. `warpRiftManager.checkPlayerEntry()` can early-return the whole frame (legacy Phase 41 guard — rift encounter is now in-world, but the guard remains).
+12. Per-enemy update: `enemies.getChildren().forEach(e => waveManager.updateEnemy(e, time, delta))`, then `waveManager.applySeparationForces(delta)`.
+13. `updateShieldRecharge(delta)` + `updateHPRegen(delta)` + `groundDrops.update()`.
+14. HUD sync: `drawEnemyHealthBars`, `hud.updateTimer/Kills/Credits`, `xpManager.update`, `hud.updateXPBar`, `_checkDiscoveryHints()`.
 
-**Upgrade -> Stats -> Weapons:**
+**State Management:**
+- Run state is held on `GameScene` instance fields: `hp`, `score`, `credits`, `runElapsed`, `totalKills`, `playerMaxHP`, `playerShield`, `playerShieldCurrent`, `playerDamage`, `playerSpeed`, `playerBlastArea`, `killStreak`, flags like `isGameOver`, `gameStarted`, `controlsLocked`, `cutscenePlaying`, `godMode`, `upgradePaused`, `weaponsDisabled`, `_freezeEnemies`.
+- Derived/owned state in managers: `xpManager.level/xp`, `waveManager.currentWave`, `upgradeManager.ownedUpgrades/weaponSlots/killSlots/controlSlots/assistSlots/passiveSlots`, `weaponManager.weapons` (`Map<id, WeaponSubsystem>`).
+- `PlayerStats` (`src/systems/PlayerStats.js`) centralises stat mutation via `addFlat(key, amount)` / `removeFlat(key, amount)`; upgrades apply through this so sandbox panel can cleanly reverse them.
+- `random` (`createSeededRandom(seed)` in `src/systems/SeededRandom.js`) is passed to anything that needs deterministic randomness: `WaveManager`, `PowerUpManager`, `UpgradeManager`, `XPManager`, `TotemManager`, `ShrineManager`, `GravityWellManager`, `DistressManager`, `BeaconManager`, `WarpRiftManager`, `HazardManager`, `SpaceStructureManager`.
 
-1. `src/config/upgrades.js` defines 40 `UPGRADES` with rarity, type, and per-level stat values
-2. `UpgradeManager.drawCards()` uses weighted random (seeded) to select 3 cards from eligible pool
-3. `UpgradeManager.applyUpgrade()` calls `PlayerStats.modify()` which adjusts flat/percent modifiers
-4. `PlayerStats._apply()` recalculates all stats: `base * (1 + percent) + flat`, clamped to CAPS
-5. Stats are written directly to `scene.playerDamage`, `scene.playerFireRate`, etc.
-6. `WeaponManager` reads these scene properties each frame for damage/cooldown calculations
-7. `MainGun.getBaseInterval()` reads `scene.playerFireRate`; `WeaponManager.getCooldownMultiplier()` reads `scene.playerCooldown`
-
-**Enemy Kill -> XP -> Level Up -> Upgrade Cards:**
-
-1. `GameSceneCollisions.onBulletHitEnemy()` detects kill, calls `xpManager.spawnOrb()`
-2. `XPManager.update()` moves orbs, detects collection, calls `addXP()`
-3. `XPManager.addXP()` checks threshold, calls `onLevelUp()` -> `upgradeManager.triggerCardSelection()`
-4. `UpgradeManager.triggerCardSelection()` pauses game (`upgradePaused = true`, `physics.pause()`), shows `UpgradeCardUI`
-5. Player selects card -> `UpgradeManager.applyUpgrade()` -> `UpgradeManager.onCardSelected()` resumes game
-
-**Damage Flow (Player Hit):**
-
-1. Collision detected (enemy bullet/body hits player) -> `scene.damagePlayer()`
-2. Check shield: `playerShieldCurrent > 0` -> absorb, play shield SFX
-3. Check PowerUp shield: `powerups.useShield()`
-4. Apply HP damage: `this.hp--`
-5. Check death: `hp <= 0` -> check `upgradeManager.checkUndying()` -> `playerDeath()` or revive
-6. Apply invulnerability frames (2500ms flashing)
-
-**Score Flow:**
-
-1. Kills/powerups/waves -> `ScoreManager` methods accumulate points
-2. `ScoreManager.getBreakdown()` computes final score: `(baseScore + survivalBonus) * accuracyMultiplier`
-3. Passed to ResultsScene, then `ArenaManager.recordAttempt()` persists to localStorage
+**Event Flow:**
+- Scene-level events (`scene.events.emit/on`):
+  - `ability_unlocked` (payload: `'boost' | 'drift' | 'blink'`) — fired by upgrades; handled in `GameScene.setupInput()`.
+  - `blackboxDecoded` — emitted by `BlackboxManager` decode station; handled in `GameScene.create()` to open reward UI.
+  - `riftReturnSurvival` — fired on legacy rift return path (`_handleRiftReturn`).
+- Global DOM:
+  - `window.addEventListener('keydown'/'keyup')` for dev keys and pause (ESC/P); routed through `handleDevKey()` in `src/scenes/GameSceneDevTools.js`.
+  - `window.__setGameHudVisible`, `window.__pauseGame`, `window.__toggleFullscreen`, `window.__SA_ACTIVE_GAME_SCENE`, `window.render_game_to_text`, `window.advanceTime` — test/integration hooks defined in `src/main.js` and `GameScene.create()`.
+- Phaser built-ins: `this.input.on('pointerdown' | 'pointermove' | 'pointerup')` for touch targets and mobile joystick positioning; Phaser `physics.add.overlap` wires collisions (see `src/scenes/GameSceneCollisions.js` and manual overlaps added by `BossManager`).
 
 ## Key Abstractions
 
-**Seeded Random (`src/systems/SeededRandom.js`):**
-- Purpose: Deterministic randomness for weekly arena challenges
-- Implementation: mulberry32 PRNG seeded from string hash
-- Usage: `this.random = createSeededRandom(seed)` in GameScene, passed to WaveManager, XPManager, UpgradeManager, GroundDropManager, BossManager
-- Pattern: All randomness (enemy spawns, elite rolls, upgrade draws, drop rolls) uses `this.random()` instead of `Math.random()`
+**Scene-as-Container:**
+- Purpose: `GameScene` is the dependency-injection hub. Every manager takes `scene` and reads/writes `scene.*` fields directly.
+- Examples: `src/scenes/GameScene.js` (create block ~line 84), `src/systems/BossManager.js` (reads `scene.playerBullets`, `scene.weaponManager.weaponBullets`, `scene.player`, `scene.hud`), every other manager.
+- Pattern: no DI container — the shared scene instance IS the DI registry.
 
-**WeaponSubsystem (`src/weapons/WeaponSubsystem.js`):**
-- Purpose: Base class for all weapon types
-- Pattern: Template Method -- subclasses override `getBaseInterval()`, `fire()`, `drawEffects()`, `onLevelChanged()`
-- Registry: `WeaponManager.weapons` Map keyed by weapon ID (e.g., `'B01'`, `'P01'`, `'MAIN'`)
-- Examples: `MainGun`, `SpreadCannon`, `TwinLaser`, `OrbitalCannon`, `BlackHole`, `PhotonDevastator`, `BulletStorm`, etc.
-- Bullet spawning: `WeaponSubsystem.spawnBullet()` delegates to `WeaponManager.spawnBullet()` which uses a shared physics group (`weaponBullets`, maxSize 80)
+**Manager Lifecycle Contract:**
+- Purpose: uniform `constructor → init?() → update(time, delta)? → destroy()?` contract.
+- Examples: `src/systems/WeaponManager.js` (`init()` builds `weaponBullets` group and `aoeGraphics`), `src/systems/BossArenaManager.js` (`activate()`/`update()`/`dissolve()`/`destroy()`), `src/systems/WarpRiftManager.js`.
+- Managers with static texture factories expose `static createTextures(scene)` (see `DebrisManager`, `DroneManager`, `DistressManager`, `CompanionManager`, `BeaconManager`, `WarpRiftManager`, `SpaceStructureManager`). These are queued into `scene._deferredTextureInits` and executed one-per-frame via `requestAnimationFrame`.
 
-**PlayerStats (`src/systems/PlayerStats.js`):**
-- Purpose: Centralized stat system with flat + percent modifiers and caps
-- Pattern: `base * (1 + percentMods) + flatMods`, clamped to `CAPS`
-- 12 stats: playerDamage, playerFireRate, playerSpeed, playerShield, playerMaxHP, playerMagnet, playerCrit, playerPierce, playerSpread, playerCooldown, playerBlastArea, playerLifeSteal
-- Stats written directly to scene: `this.scene[key] = val` -- other systems read `scene.playerDamage` etc.
+**WeaponSubsystem Contract:**
+- Purpose: uniform plug-in for each player weapon.
+- Location: `src/weapons/WeaponSubsystem.js` — base class with `onCreate()`, `update(time, delta)`, `setLevel(level)`, `onDestroy()`, `damageEnemiesInRadius(x, y, r, dmg)` helper.
+- Subclasses: everything in `src/weapons/W*.js` + legacy (`MainGun`, `SpreadCannon`, …).
+- Registry / activation: `WeaponManager.addWeapon(id, level)` in `src/systems/WeaponManager.js`.
 
-**Sprite Data Pattern (Enemies):**
-- Purpose: Per-entity state without classes
-- Pattern: Enemies are Phaser sprites created via `scene.enemies.create()` with data stored via `setData()`
-- Data keys: `hp`, `maxHP`, `enemyType`, `speed`, `fireRate`, `lastFireTime`, `shield`, `maxShield`, `isElite`, `damaged`, `bomberState`, `dived`
-- Read in update: `enemy.getData('hp')`, `enemy.getData('enemyType')`
+**Data-Driven Content:**
+- Purpose: enemies, weapons, upgrades, synergies are plain JS registries; managers iterate them.
+- Examples: `ENEMY_TYPES` in `src/config/waves.js`, `WEAPON_CONFIGS` in `src/config/weapons.js`, `UPGRADES` + `RARITY_WEIGHTS` in `src/config/upgrades.js`, `SYNERGIES` in `src/config/synergies.js`.
 
-**Physics Groups (Object Pools):**
-- `scene.playerBullets`: Phaser physics group, maxSize 100, `runChildUpdate: true`
-- `scene.enemyBullets`: Phaser physics group, maxSize 80, `runChildUpdate: true`
-- `scene.weaponManager.weaponBullets`: Phaser physics group, maxSize 80, `runChildUpdate: true`
-- `scene.enemies`: Phaser physics group (no maxSize), `runChildUpdate: false` (manually iterated)
-- `scene.powerups.group`: Phaser physics group for legacy power-up drops
-
-**Manual Arrays (Non-Physics):**
-- `xpManager.orbs`: Array of plain objects `{ x, y, vx, vy, xp, age, collected }` -- drawn via Graphics API, no physics
-- `groundDrops.drops`: Array of objects with Phaser graphics references `{ x, y, type, gfx, label, spawnTime, collected }`
-- `boss.activeLasers`: Array of laser beam objects for AAX boss collision detection
+**Boss as Entity + Manager:**
+- Purpose: bosses are entity classes with their own update loop, orchestrated by `BossManager` which handles spawn, routing, collision wiring, defeat hooks.
+- Pattern: `BossManager.spawnBoss(bossType, direction)` dispatches to one of four paths (`boss_01` → FiGGY-KUN gate, `void_walker` → `VoidWalkerBoss`, `boss_02`/`boss_03` → `AreaBoss` (`src/entities/Boss.js`), `boss_aax` → `AAXBoss` via `BossManager.spawn()`). Each path constructs the entity and wires `physics.add.overlap` against `scene.playerBullets` and `scene.weaponManager.weaponBullets`.
 
 ## Entry Points
 
-**Application Entry (`src/main.js`):**
+**HTML Entry:**
+- Location: `index.html`
+- Triggers: browser load.
+- Responsibilities: load `src/main.js` as ES module, host the HUD `<div id="hud-top">`.
+
+**Phaser Bootstrap:**
 - Location: `src/main.js`
-- Triggers: Loaded by `index.html` as `<script type="module">`
-- Responsibilities: Creates Phaser.Game with config (1080x1920, Arcade physics, FIT scaling), registers all 5 scenes
-- Exposes: `window.__GAME__` for debugging
+- Triggers: HTML load.
+- Responsibilities: construct `Phaser.Game`, register rex plugins, expose test hooks, scale/orientation handling, wire `DebugLogger`.
 
-**Game Loop (`GameScene.update`):**
-- Location: `src/scenes/GameScene.js` lines 433-472
-- Triggers: Called every frame by Phaser
-- Responsibilities: Coordinates all subsystem updates in sequence:
-  1. Background scroll
-  2. Player input + exhaust animation
-  3. Aim angle calculation (auto-aim toward closest enemy)
-  4. Weapon updates (fires weapons based on intervals)
-  5. Wave manager (spawning, enemy AI updates)
-  6. Boss updates
-  7. Shield recharge
-  8. Ground drop collection
-  9. Enemy health bar rendering
-  10. HUD update
-  11. XP orb movement/collection
-  12. Stat bar refresh
-  13. Kill streak bonus calculation
+**Scene Entry:**
+- Location: `src/scenes/BootScene.js` → `PreloadScene` → `MenuScene` → `StarterSelectScene` → `GameScene`.
+- Triggers: previous scene calls `this.scene.start('NextKey', data)`.
 
-**Dev Mode Entry:**
-- Location: `src/scenes/GameSceneDevTools.js`
-- Triggers: Window keydown events (I/B/N/K/U/X)
-- Activated by: `?dev=1` URL parameter or `data.dev` in scene start
+**Run Entry (gameplay):**
+- Location: `GameScene.create(data)` in `src/scenes/GameScene.js` (create block starts line 84).
+- Triggers: `StarterSelectScene` calls `this.scene.start('Game', { starterWeaponId, seed })`.
+- Responsibilities: instantiate 40+ managers, build bullet groups, setup input + collisions, start countdown, then `WaveManager.startNextWave()`.
+
+## Boss Fight System
+
+**Central dispatcher:** `src/systems/BossManager.js` (1054 lines).
+
+**Four boss paths:**
+
+| Boss Key | Entity File | Routed via | Arena Style |
+|---|---|---|---|
+| `boss_aax` (final) | `src/entities/AAXBoss.js` (+ `AAXBossAttacks.js`, `AAXBossEffects.js`, `AAXBossHornMode.js`, `AAXBossHUD.js`) | `BossManager.spawn()` | On-world + `BossArenaManager` zone + horn mode |
+| `boss_01` FiGGY-KUN | `src/entities/FiggyKunBoss.js` (1891 lines) | `BossManager.spawnBoss()` → duel gate → `_startFiggyFightFromGate()` | **Off-world portal arena** (world-system suspension) |
+| `boss_02` / `boss_03` | `src/entities/Boss.js` (`AreaBoss`) | `BossManager.spawnBoss()` | On-world with `BossArenaManager` zone |
+| `void_walker` | `src/entities/VoidWalkerBoss.js` | `BossManager.spawnBoss()` via `WarpRiftManager` in-world encounter | Red zone circle + viewport overlay |
+
+**FiGGY-KUN dedicated arena (`BossManager._startFiggyFightFromGate`):**
+- Fixed arena at world coords `(2000, 2000)` with half-extents `(3000, 2000)` — a 6000×4000 px zone far from regular gameplay.
+- Flow:
+  1. Player approaches the duel gate sprite (`_spawnFiggyGate()` at the pre-boss player position); `BossManager.update()` detects proximity inside `_figgyGate.radius` (120 px).
+  2. White camera flash; player is **teleported** to `(ARENA_CENTER_X, ARENA_CENTER_Y + 350)`.
+  3. World cleanup — `_hiddenWorldObjects` accumulates space structures, totems, shrines, gravity wells within `hideRadius` and deactivates them. `_hiddenEnemies` does the same for active enemies. `scene._freezeEnemies = true`.
+  4. `_arenaFill` rectangle (dark blue) at depth −1 covers the zone.
+  5. `_arenaBgTile` is a **single `TileSprite`** using `boss_arena_figgykun_bg` — seamless tile, one draw call. This refactor replaces a prior per-tile grid approach.
+  6. Floating debris sprites added at random positions, each with a slow drift tween.
+  7. `_figgyArena` record stored: `{ cx, cy, halfW, halfH }` — read by `BossManager.update()` each frame to **soft-push + hard-clamp** the player inside the bounds.
+  8. Visible border rectangle + corner markers drawn with `scene.add.graphics()`.
+  9. `scene.bg.setVisible(false)` — parallax hidden.
+  10. `FiggyKunBoss` instantiated; bullet overlaps wired for `playerBullets` and `weaponManager.weaponBullets` (both respect `_bossImmune`).
+- **World suspension:** `BossManager.shouldSuspendWorldSystems()` returns `true` while `_figgyArena` exists. `GameScene.update()` reads this to skip ALL world managers (waves, hazards, rifts, totems, shrines, …) for the duration of the fight.
+
+**FiGGY-KUN boss behaviour (`src/entities/FiggyKunBoss.js`):**
+- 3 phases — "I Read The Manual" (1400→900 HP), "Competitive Mode" (900→400 HP), "Anxiety Mode" (400→0 HP with two shield drones that make the boss immune while alive).
+- Uses an **orbit movement system** (`_orbitActive`, `_orbitAngle`, `_orbitRadius=800`, `_orbitSpeed=0.25 rad/s`) — boss circles around the player keeping a consistent gap, always facing them. Replaces earlier weave/swoop patterns.
+- Hurt zones: core + 2 wings + lower hull (4 overlapping circles). `isPointInsideHurtZone(px, py, extraRadius)` used by AoE weapons.
+- Manual tween/timer system (`_manualTween`, `_delay`, `_repeatEvent`, `_activeTweens`) bypasses Phaser 4 RC6 timer bugs. `_updateTweens(delta)` drains the queue each frame.
+- Intro: fly-in from off-arena → `_playCutscene('intro')` via `NarrativeManager.onBossIntro()` → phase 1 starts.
+
+**`BossArenaManager` (on-world arena — boss_02 / boss_03 / AAX):**
+- Location: `src/systems/BossArenaManager.js` (204 lines).
+- Rectangle 1800×1012 with gridlines, pulsing glow walls, perimeter mines (`BOSS_ARENA.MINE_COUNT`), arena boundary damage (`damagePlayer('arena_boundary')` throttled by `BOSS_ARENA.DAMAGE_COOLDOWN`).
+- `activate(centerX, centerY)` tweens `progress` 0→1 (forms in with `Back.easeOut`); `dissolve()` tweens back to 0 (`Sine.easeIn`) and destroys the Graphics.
+- Does **not** teleport the player or suspend world systems — the arena sits inside the normal world.
+
+**Arena cleanup on boss defeat:**
+- AAX: `BossManager.onAAXBossDefeated()` calls `bossArena.dissolve()`, `_zoomRestore()`, `_restoreWorldCamera()`, then `narrative.onAAXDefeat()` → `triggerVictory()`.
+- Legacy `defeat()`: same pattern for one-off bosses.
+- FiGGY-KUN: arena rectangle, TileSprite, debris, hidden objects restored, `_figgyArena` cleared → `shouldSuspendWorldSystems()` returns `false` → world managers resume next frame.
+
+**Camera behavior:**
+- `BossManager._zoomForBoss()` zooms camera to `BOSS_ENCOUNTER.ZOOM_LEVEL` (0.85×).
+- `_lockArenaCamera(cx, cy)` marks `_arenaCameraLocked`; camera continues following the player (arena clamping keeps the player in view). Restoring calls `cameras.main.startFollow(player, true, 0.08, 0.08)`.
+
+## Weapon System
+
+**Dispatcher:** `WeaponManager` (`src/systems/WeaponManager.js`).
+
+**Bullet groups (all owned by `GameScene`):**
+- `scene.playerBullets` — default player bullet pool (`maxSize: 100`, `runChildUpdate: true`).
+- `scene.enemyBullets` — enemy projectiles (`maxSize: 80`).
+- `weaponManager.weaponBullets` — shared pool for W-series subsystems (`maxSize: 80`).
+
+**Lifecycle:**
+- `init()` creates `weaponBullets` group + `aoeGraphics`.
+- `addWeapon(id, level)`: if already present, call `setLevel(level)`; else instantiate from `WEAPON_REGISTRY` or `LEGACY_WEAPON_CLASSES`, `onCreate()`, store in `this.weapons: Map<id, WeaponSubsystem>`. Respects dynamic slot cap via `shipEvolution.getWeaponSlots()`.
+- `removeWeapon(id)`: `onDestroy()`, delete from map.
+- `update(time, delta)`: iterate map, call each `weapon.update(time, delta)`.
+
+**Fusion:** `WeaponFusionManager` polls for max-level weapon pairs and triggers `UpgradeCardUI` fusion prompt, swapping the pair for a `FusedWeapon` (`src/weapons/FusedWeapon.js`).
+
+## Upgrade / Progression System
+
+**`XPManager`** (`src/systems/XPManager.js`):
+- `orbs` physics group + `addXP(amount, source)`. On threshold cross, increments `level` and emits level-up → `UpgradeManager.triggerCardSelection()`.
+
+**`UpgradeManager`** (`src/systems/UpgradeManager.js`, 1073 lines):
+- Owns `ownedUpgrades: Map<id, level>`, category-specific slot maps (`weaponSlots`, `killSlots`, `controlSlots`, `assistSlots`, `passiveSlots`).
+- `triggerCardSelection()` picks 3 cards weighted by rarity (`RARITY_WEIGHTS`) + luck modifiers + near-miss bonus. Meta rewards (`META-SCORE`, `META-SHIELD`, `META-HP`) are injected when the pool is thin.
+- `applyUpgrade(id)` mutates `playerStats` via `addFlat()` (so sandbox can cleanly reverse).
+- `UpgradeCardUI` (`src/ui/UpgradeCardUI.js`) handles card rendering + selection.
+
+**`ShipEvolutionManager`** (`src/systems/ShipEvolutionManager.js`):
+- Gates weapon slot count and unlocks (boost/drift/blink) by level/nanobot collection.
 
 ## Error Handling
 
-**Strategy:** Defensive null checks, no try-catch in game loop
+**Strategy:** graceful best-effort — try/catch around optional subsystems (shaders, rexrainbow plugins, voice manager) with silent fallback. Hard failures log via `DebugLogger.instance?.log(category, message, payload)`.
 
 **Patterns:**
-- Optional chaining everywhere: `this.sprite?.active`, `player?.active`, `scene.upgradeManager?.rollCrit()`
-- Guard returns: `if (this.isGameOver) return;` at top of update/action methods
-- Fallback values: `bullet.getData('damage') || scene.playerDamage || 10`
-- No error boundaries or crash recovery -- if something fails, the game silently continues
+- `try { this._gravityLensShader = createGravityLensShader(this); } catch (_e) { /* Canvas fallback */ }` — shader init.
+- Optional chaining everywhere: `this.scene.narrative?.onBossIntro?.(...)`.
+- Sprite-destruction guards: `if (sprite?.active)` / `if (this.sys?.isDestroyed?.())` before deferred callbacks.
+- `DebugLogger` (`src/systems/DebugLogger.js`) — central structured log sink; ring buffer + `window.debugLog` for E2E harnesses.
 
 ## Cross-Cutting Concerns
 
-**Logging:**
-- Console.log/warn used sparingly in boss code: `console.log("[BOSS] HP:", ...)`, `console.warn("[BOSS] DEFEATED ...")`
-- No structured logging framework
+**Logging:** `DebugLogger` singleton at `window.debugLog` and `DebugLogger.instance`. Categories include `BOSS`, `BBOX`, `GAME`. Initialized in `src/main.js` before Phaser construction.
 
-**Validation:**
-- No input validation on config data
-- Stats capped in `PlayerStats._apply()` using CAPS object
-- Wave configs validated implicitly by WaveManager falling back to escalation generator
+**Validation:** no formal schema — config files are raw JS registries. Runtime defends via `if (!def) continue` style.
 
-**Authentication:**
-- None -- single-player game
-- Arena system uses localStorage for weekly persistence (no server)
+**Authentication:** not applicable (single-player offline game).
 
-**State Management:**
-- All game state lives on the GameScene instance as properties (`this.hp`, `this.score`, `this.isGameOver`, etc.)
-- Player stats injected directly onto scene: `scene.playerDamage`, `scene.playerSpeed`, etc.
-- `upgradePaused` flag gates the entire update loop when upgrade cards are shown
-- `cutscenePlaying` flag gates player input and weapon firing during boss cutscenes
+**Persistence:** `localStorage` via `PauseMenu.loadFromLocalStorage(audio)` for audio prefs. `RunStatLogger` collects per-run metrics.
 
-**Game Pause Flow:**
-- `upgradePaused = true` -> physics.pause() + time.paused = true
-- Resume: `upgradePaused = false` -> physics.resume() + time.paused = false + 1s invulnerability
+**Determinism:** `SeededRandom` (`src/systems/SeededRandom.js`) powers anything that needs reproducibility. Seed is threaded through from `GameScene.create(data.seed)`.
 
-## AAX Boss Architecture
+**Performance:**
+- Deferred texture generation (`_deferredTextureInits`) spread across `requestAnimationFrame`.
+- Deferred heavy asset loads at 6s / 12s post-countdown (`_queueNonCriticalStartupWork`, `_startDeferredLoads`).
+- Camera-viewport bullet cleanup (not world bounds) for enemy bullets and boss bullets.
+- `ParticleManager` tracks emitters against a per-frame budget.
+- `PerfMonitor` overlay (P key in dev mode).
 
-The AAX boss is the most complex entity, split across 5 files:
+**World-suspension switch:** single source of truth is `BossManager.shouldSuspendWorldSystems()`. Every consumer reads it per frame and gates itself.
 
-- `src/entities/AAXBoss.js` -- Main class: state machine (4 phases + horn mode), spawn, update loop, bullet hit detection, dive attack state machine
-- `src/entities/AAXBossAttacks.js` -- Attack functions: `fireLasers()`, `fireMouthSpread()`, `fireSpiralBurst()`, `fireScreamBlast()`
-- `src/entities/AAXBossHornMode.js` -- Horn mode transition cutscene, sprite sheet swap, death animation, `defeatBoss()`
-- `src/entities/AAXBossHUD.js` -- Boss health bar (900px wide, color-coded by HP ratio)
-- `src/entities/AAXBossEffects.js` -- Aura rendering, laser collision detection, phase announcement text
-
-**Boss Phase Progression:**
-1. Phase 1 (100-75% HP): Eye lasers only, slow movement
-2. Phase 2 (75-50% HP): + Mouth spread, + dive attacks
-3. Phase 3 (50-25% HP): + Spiral burst, faster movement/attacks
-4. Phase 4 / Horn Mode (25-0% HP): Cutscene transition, full HP reset, all attacks at 1.4x speed, + scream blast
-
-**Boss is NOT a physics body** -- uses manual AABB collision checks in `_checkBulletHits()` and `_checkPlayerCollision()` instead of Phaser overlap.
-
-## Audio Architecture
-
-**Dual audio system:**
-1. Phaser audio (loaded .mp3 files) -- used when SFX assets exist
-2. Web Audio API fallback -- oscillator tones and noise for SFX when no files loaded
-3. `ProceduralMusic` -- Step sequencer with 3 phases (cruise/combat/boss), runs on Web Audio API
-   - 16th-note resolution, lookahead scheduling pattern
-   - Bass (sawtooth + lowpass filter), Lead (square/sawtooth), Drums (kick/snare/hihat)
-   - Crossfade transitions between phases (2s fade)
+**Background refactor:** `ParallaxBackground` (`src/systems/ParallaxBackground.js`) uses viewport-pinned `TileSprite`s for the 3 parallax layers rather than chunked per-region backgrounds. The FiGGY-KUN arena background is likewise a single `TileSprite` sized to cover the arena plus margin — drastically fewer draw calls than the prior tile-grid implementation.
 
 ---
 
-*Architecture analysis: 2026-02-24*
+*Architecture analysis: 2026-04-17*
