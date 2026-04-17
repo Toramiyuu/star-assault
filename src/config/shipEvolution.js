@@ -47,7 +47,7 @@ export const SHIP_LEVELS = [
     level: 6,
     textureKey: 'cp_player_lv6',
     scale: 0.113,
-    weaponSlots: 3,
+    weaponSlots: 4, // was 3 — Lvl 6 was a combat no-op at wave 11 (balance audit §8)
     weaponMaxLevel: 4,
     label: 'MK-VI Omega',
   },

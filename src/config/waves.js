@@ -133,7 +133,8 @@ export const WAVE_CONFIGS = [
     waveNum: 4,
     boss: 'boss_01',
     bossHP: 1400, // matches FiggyKunBoss.maxHP — entity value is authoritative; this field is informational
-    bossCredit: 200,
+    bossCredit: 500, // boss rewards should exceed horde-wave credits (balance audit §7)
+
     enemies: [],
   },
   // ── Wave 5: + Formation Leaders — post-boss ramp (990 CR) ────────────────
@@ -182,8 +183,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 8,
     boss: 'boss_02',
-    bossHP: 1500,
-    bossCredit: 400,
+    bossHP: 8500, // was 1500 → TTK 10.8s; 8500 targets ~60s at ship lvl 4 avg 139 DPS
+    bossCredit: 800, // boss > horde credits
     enemies: [],
   },
   // ── Wave 9: + Sentinels — full roster (1544 CR) ──────────────────────────
@@ -238,8 +239,8 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 12,
     boss: 'void_walker',
-    bossHP: 2200,
-    bossCredit: 800,
+    bossHP: 25000, // was 2200 → TTK 9.1s; 25000 targets ~105s at ship lvl 6 avg 242 DPS (mid of 90-180s band)
+    bossCredit: 1500, // final-boss economic peak
     enemies: [],
   },
 ];
