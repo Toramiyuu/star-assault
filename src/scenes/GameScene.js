@@ -67,6 +67,7 @@ import { LightManager } from "../systems/LightManager.js";
 import { RaycastManager } from "../systems/RaycastManager.js";
 import { PerfMonitor } from "../systems/PerfMonitor.js";
 import { SpaceStructureManager } from "../systems/SpaceStructureManager.js";
+import { warmRuntimeAssets } from "../utils/runtimeAssetWarmup.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -84,6 +85,8 @@ export class GameScene extends Scene {
     const seed = data?.seed || "starassault-default";
     this.random = createSeededRandom(seed);
     this.devMode = data?.dev || false;
+    window.__SA_ACTIVE_GAME_SCENE = this;
+    window.__setGameHudVisible?.(true);
     // Phase 13-03: starter weapon selected in StarterSelectScene from full 40-weapon pool
     const { starterWeaponId } = data || {};
 
@@ -99,6 +102,7 @@ export class GameScene extends Scene {
     this.gameStarted = false; // true after countdown reaches GO
     this.bossEntryShieldOnly = false; // during boss entry, damage only strips shields
     this.cutscenePlaying = false;
+    this.controlsLocked = true;
     this.lastFireTime = 0;
     this.touchTarget = null;
     this.shieldActive = false;
@@ -110,7 +114,7 @@ export class GameScene extends Scene {
     this.boostUnlocked = false;
     this.driftUnlocked = false;
     this.blinkUnlocked = false;
-    console.log(`Initial: boostUnlocked=${this.boostUnlocked}, driftUnlocked=${this.driftUnlocked}`);
+    this._debugMovementState = null;
     this._freezeEnemies = false;
     // Phase 31: EMP weapon disable flags — reset on scene restart to prevent stale state
     this.weaponsDisabled = false;
@@ -219,35 +223,42 @@ export class GameScene extends Scene {
     this.gravityWellManager = new GravityWellManager(this, this.random);
     this.gravityWellManager.init();
 
-    // Phase 33: Debris crafting system — spawn, collect, inventory, drones
-    // Created after gravityWellManager; DebrisManager handles debris lifecycle
-    DebrisManager.createTextures(this);
+    // Phase 33-36: Defer texture generation to spread across frames during countdown.
+    // Only managers whose first texture use happens AFTER the first gameplay frame
+    // may live in this array. Any manager whose init()/constructor references its own
+    // textures during create() MUST have createTextures run synchronously below
+    // (see SpaceStructureManager fix for the startup-lag regression).
+    this._deferredTextureInits = [
+      () => DebrisManager.createTextures(this),
+      () => DroneManager.createTextures(this),
+      () => DistressManager.createTextures(this),
+      () => CompanionManager.createTextures(this),
+      () => BeaconManager.createTextures(this),
+    ];
+    // Note: RAF loop is started AFTER all synchronous manager construction completes,
+    // so that the array cannot be mutated after drain begins.
+
     this.debrisManager = new DebrisManager(this);
 
     // Phase 33 Plan 02: Drone companion system — assembly, orbit, firing, expiry
-    DroneManager.createTextures(this);
     this.droneManager = new DroneManager(this);
 
     // Phase 34: Shield surf / ramming build — offensive shield upgrade path
     this.shieldSurfManager = new ShieldSurfManager(this);
 
     // Phase 35: Distress signal / escort events — NPC rescue for companion reward
-    DistressManager.createTextures(this);
     this.distressManager = new DistressManager(this, this.random);
 
     // Phase 35 Plan 02: Companion system — rescued NPCs follow in formation
-    CompanionManager.createTextures(this);
     this.companionManager = new CompanionManager(this);
 
     // Phase 36: Beacon network — level-gated placement with zone effects
-    BeaconManager.createTextures(this);
     this.beaconManager = new BeaconManager(this, this.random);
     this.beaconDamageBoost = 0;    // read by collision pipeline for +15% damage in beacon zone
     this.beaconSpawnReduction = 0; // read by WaveManager for -30% spawn in beacon zone
     this.inTerritory = false;      // true when player is inside a beacon territory triangle
 
-    // Phase 37: Warp rift system — portal spawning, entry, pocket dimension transition
-    WarpRiftManager.createTextures(this);
+    // Phase 37: Warp rift system — constructor self-generates textures (WarpRiftManager:101).
     this.warpRiftManager = new WarpRiftManager(this, this.random);
 
     // Phase 38: Blackbox bounty system — boss/elite drops, carry penalties, scan stations, decode
@@ -272,11 +283,35 @@ export class GameScene extends Scene {
       this.blackboxManager._showRewardUI(options, data.count);
     });
 
-    // Space structure flyover layer — large non-collidable world features
-    // Created after all placement managers so structures can cluster near them
+    // Space structure flyover layer — large non-collidable world features.
+    // createTextures MUST run synchronously because init() -> _placeStations()
+    // spawns sprites referencing these keys on the same frame.
+    // (Deferring this was the root cause of the countdown-FPS regression; see
+    //  docs/plans/2026-04-17-startup-lag-fix.md.)
     SpaceStructureManager.createTextures(this);
     this.spaceStructureManager = new SpaceStructureManager(this, this.random);
     this.spaceStructureManager.init();
+
+    // Dev-only sanity check: textures required by init() must exist now.
+    if (import.meta.env?.DEV) {
+      const missing = ['structure_shadow', 'turret_idle_base']
+        .filter((key) => !this.textures.exists(key));
+      if (missing.length > 0) {
+        DebugLogger.instance?.log('PERF',
+          `[startup] Missing textures after sync createTextures: ${missing.join(', ')}`);
+      }
+    }
+
+    // Start the deferred-texture RAF loop NOW — after the array is finalised and
+    // every synchronous manager construction above has completed.
+    let _dti = 0;
+    const runNextTexInit = () => {
+      if (_dti >= this._deferredTextureInits.length || this.sys?.isDestroyed?.()) return;
+      this._deferredTextureInits[_dti]();
+      _dti++;
+      requestAnimationFrame(runNextTexInit);
+    };
+    requestAnimationFrame(runNextTexInit);
 
     // Radar HUD — circular radar display replacing old rectangular minimap
     // Created after all managers so it can read their positions for landmarks
@@ -350,9 +385,11 @@ export class GameScene extends Scene {
     } else {
       this.showCountdown(() => {
         this.gameStarted = true;
+        this.controlsLocked = false;
         this.audio.resume();
         this.audio.startMusic();
         this.waveManager.startNextWave();
+        this._queueNonCriticalStartupWork();
 
         // Ambient audio loops — subtle background atmosphere during gameplay
         this._startAmbientLoops();
@@ -425,6 +462,24 @@ export class GameScene extends Scene {
       },
     });
     this._countdownText = txt;
+  }
+
+  _queueNonCriticalStartupWork() {
+    if (this._nonCriticalStartupQueued) return;
+    this._nonCriticalStartupQueued = true;
+
+    // Defer asset warming well after gameplay starts to avoid FPS hitch
+    // Warmup processes upgrade icons in small batches across multiple frames
+    this.time.delayedCall(6000, () => {
+      if (!this || this.sys?.isDestroyed?.()) return;
+      warmRuntimeAssets(this);
+    });
+
+    // Heavy spritesheet loads (boss sprites, portraits) — push even later
+    this.time.delayedCall(12000, () => {
+      if (!this || this.sys?.isDestroyed?.()) return;
+      this._startDeferredLoads();
+    });
   }
 
   createBulletGroups() {
@@ -565,8 +620,256 @@ export class GameScene extends Scene {
     window.addEventListener("keyup", this._onDevKeyUp);
   }
 
+  _startDeferredLoads() {
+    if (this._deferredLoadsStarted) return;
+    this._deferredLoadsStarted = true;
+
+    const queued = [];
+    const queueImage = (key, assetPath) => {
+      if (!this.textures.exists(key)) {
+        this.load.image(key, assetPath);
+        queued.push(key);
+      }
+    };
+    const queueSheet = (key, assetPath, frameWidth, frameHeight) => {
+      if (!this.textures.exists(key)) {
+        this.load.spritesheet(key, assetPath, { frameWidth, frameHeight });
+        queued.push(key);
+      }
+    };
+    const queueAudio = (key, assetPath) => {
+      if (!this.cache.audio.exists(key)) {
+        this.load.audio(key, assetPath);
+        queued.push(key);
+      }
+    };
+
+    // Heavy late-run / optional assets only
+    queueSheet('vw_idle', 'assets/bosses/void_walker_spritesheet.webp', 640, 640);
+    queueSheet('vw_attack1', 'assets/bosses/void_walker_attack1_spritesheet.webp', 640, 640);
+    queueSheet('vw_attack2', 'assets/bosses/void_walker_attack2_spritesheet.webp', 640, 640);
+    queueSheet('vw_attack3', 'assets/bosses/void_walker_attack3_spritesheet.webp', 640, 640);
+    queueSheet('vw_death', 'assets/bosses/void_walker_death_spritesheet.webp', 640, 640);
+    queueSheet('merchant_enter_ss', 'assets/ludo/merchant_enter_spritesheet.webp', 640, 640);
+    queueSheet('merchant_idle_ss', 'assets/ludo/merchant_idle_spritesheet.webp', 640, 640);
+    queueSheet('nanobot_swarm', 'assets/nanobots/nanobotswarmanimation.webp', 640, 640);
+    queueSheet('jose_talk1', 'assets/portraits/josetalk1.webp', 496, 864);
+    queueSheet('jose_talk2', 'assets/portraits/josetalk2.webp', 496, 864);
+    queueSheet('jose_blink', 'assets/portraits/joseblink.webp', 496, 864);
+    queueSheet('jose_helmeton', 'assets/portraits/josehelmeton.webp', 496, 864);
+    queueSheet('jose_helmetbroken', 'assets/portraits/josehelmetbroken.webp', 496, 864);
+    queueSheet('jose_brokentalk1', 'assets/portraits/josebrokenhelmettalk1.webp', 496, 864);
+    queueSheet('jose_brokentalk2', 'assets/portraits/josebrokenhelmettalke2.webp', 496, 864);
+    queueImage('cp_player_lv6', 'assets/craftpix-981156-space-shooter-game-kit/Spaceship-2d-game-sprites/PNG/Ship_01/Ship_LVL_Final.png');
+    queueImage('ship_trans_4_5', 'assets/craftpix-981156-space-shooter-game-kit/Spaceship-2d-game-sprites/shiplv4-5.png');
+    queueImage('ship_trans_5_6', 'assets/craftpix-981156-space-shooter-game-kit/Spaceship-2d-game-sprites/shiplv5-6.png');
+    queueImage('boss-aax-img', 'assets/boss-aax.png');
+    queueImage('aax-horn-entry-img', 'assets/enteringhornmode.png');
+    queueImage('aax-expressions-img', 'assets/expressions.png');
+    queueImage('aax-death-img', 'assets/deathanimation.png');
+    queueAudio('music_arden', 'assets/audio/music/arden.mp3');
+
+    const bossBase = 'assets/craftpix-981156-space-shooter-game-kit/Boss-spaceship-game-sprites/PNG/';
+    for (let i = 0; i <= 9; i++) {
+      const n = String(i).padStart(3, '0');
+      queueImage(`boss02_flight_${i}`, bossBase + `Boss_02/Boss_Sprites/Flight_${n}.png`);
+      queueImage(`boss02_atk1_${i}`, bossBase + `Boss_02/Boss_Sprites/Attack_01_${n}.png`);
+      queueImage(`boss02_atk2_${i}`, bossBase + `Boss_02/Boss_Sprites/Attack_02_${n}.png`);
+      queueImage(`boss02_atk3_${i}`, bossBase + `Boss_02/Boss_Sprites/Attack_03_${n}.png`);
+      queueImage(`boss02_atk4_${i}`, bossBase + `Boss_02/Boss_Sprites/Attack_04_${n}.png`);
+      queueImage(`boss02_idle1_${i}`, bossBase + `Boss_02/Boss_Sprites/Idle_01_${n}.png`);
+      queueImage(`boss02_idle2_${i}`, bossBase + `Boss_02/Boss_Sprites/Idle_02_${n}.png`);
+      queueImage(`boss02_death_${i}`, bossBase + `Boss_02/Boss_Sprites/Death_${n}.png`);
+      queueImage(`boss03_flight_${i}`, bossBase + `Boss_03/Boss_Sprites/Flight_${n}.png`);
+      queueImage(`boss03_atk1_${i}`, bossBase + `Boss_03/Boss_Sprites/Attack_01_${n}.png`);
+      queueImage(`boss03_atk2_${i}`, bossBase + `Boss_03/Boss_Sprites/Attack_02_${n}.png`);
+      queueImage(`boss03_atk3_${i}`, bossBase + `Boss_03/Boss_Sprites/Attack_03_${n}.png`);
+      queueImage(`boss03_atk4_${i}`, bossBase + `Boss_03/Boss_Sprites/Attack_04_${n}.png`);
+      queueImage(`boss03_idle1_${i}`, bossBase + `Boss_03/Boss_Sprites/Idle_01_${n}.png`);
+      queueImage(`boss03_idle2_${i}`, bossBase + `Boss_03/Boss_Sprites/Idle_02_${n}.png`);
+      queueImage(`boss03_death_${i}`, bossBase + `Boss_03/Boss_Sprites/Death_${n}.png`);
+    }
+    for (let i = 1; i <= 8; i++) {
+      const n = String(i).padStart(3, '0');
+      queueImage(`boss02_expl_${i}`, bossBase + `Boss_02/Effects_Sprites/Explosion_${n}.png`);
+      queueImage(`boss02_shot_${i}`, bossBase + `Boss_02/Effects_Sprites/Shot_${n}.png`);
+      queueImage(`boss03_expl_${i}`, bossBase + `Boss_03/Effects_Sprites/Explosion_${n}.png`);
+      queueImage(`boss03_shot_${i}`, bossBase + `Boss_03/Effects_Sprites/Shot_${n}.png`);
+    }
+    for (let i = 0; i <= 9; i++) {
+      const n = String(i).padStart(3, '0');
+      queueImage(`boss02_laser_${i}`, bossBase + `Boss_02/Effects_Sprites/Laser_${n}.png`);
+      queueImage(`boss02_missile_${i}`, bossBase + `Boss_02/Effects_Sprites/Missile_${n}.png`);
+      queueImage(`boss03_laser_${i}`, bossBase + `Boss_03/Effects_Sprites/Laser_${n}.png`);
+      queueImage(`boss03_missile_${i}`, bossBase + `Boss_03/Effects_Sprites/Missile_${n}.png`);
+    }
+    queueImage('cp_boss_icon_2', bossBase + 'Boss_Icons/Icon_02.png');
+    queueImage('cp_boss_icon_3', bossBase + 'Boss_Icons/Icon_03.png');
+    const bg2dBase = 'assets/craftpix-981156-space-shooter-game-kit/Space-shooter-2d-game-backgrounds/PNG/';
+    for (let i = 1; i <= 4; i++) {
+      const id = String(i).padStart(2, '0');
+      queueImage(`cp_bg_planets_${i}`, bg2dBase + `Space_BG_${id}/Layers/Planets.png`);
+    }
+
+    if (queued.length === 0) return;
+
+    this.load.once('complete', () => {
+      // Deferred animation registration
+      if (this.textures.exists('merchant_enter_ss') && !this.anims.exists('merchant_enter')) {
+        this.anims.create({
+          key: 'merchant_enter',
+          frames: this.anims.generateFrameNumbers('merchant_enter_ss', { start: 0, end: 35 }),
+          frameRate: 12,
+          repeat: 0,
+        });
+      }
+      if (this.textures.exists('merchant_idle_ss') && !this.anims.exists('merchant_idle')) {
+        this.anims.create({
+          key: 'merchant_idle',
+          frames: this.anims.generateFrameNumbers('merchant_idle_ss', { start: 0, end: 35 }),
+          frameRate: 12,
+          repeat: -1,
+        });
+      }
+      const ensureVwAnim = (animKey, texKey) => {
+        if (this.textures.exists(texKey) && !this.anims.exists(animKey)) {
+          this.anims.create({
+            key: animKey,
+            frames: this.anims.generateFrameNumbers(texKey, { start: 0, end: 35 }),
+            frameRate: 12,
+            repeat: animKey === 'vw_anim_death' ? 0 : -1,
+          });
+        }
+      };
+      ensureVwAnim('vw_anim_idle', 'vw_idle');
+      ensureVwAnim('vw_anim_attack1', 'vw_attack1');
+      ensureVwAnim('vw_anim_attack2', 'vw_attack2');
+      ensureVwAnim('vw_anim_attack3', 'vw_attack3');
+      ensureVwAnim('vw_anim_death', 'vw_death');
+
+      // Deferred image processing copied from PreloadScene create-path for late assets.
+      const removeWhiteBG = (image) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const px = data.data;
+        const w = canvas.width;
+        const h = canvas.height;
+        const idx = (x, y) => (y * w + x) * 4;
+        const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        const colorDist = (r, g, b, ref) => Math.abs(r - ref[0]) + Math.abs(g - ref[1]) + Math.abs(b - ref[2]);
+        const isNeutral = (r, g, b) => {
+          const max = Math.max(r, g, b);
+          const min = Math.min(r, g, b);
+          return (max - min) < 40 && max > 60;
+        };
+        const edgeColors = new Map();
+        const sampleEdge = (ex, ey) => {
+          const i = idx(ex, ey);
+          const r = px[i], g = px[i + 1], b = px[i + 2];
+          if (!isNeutral(r, g, b)) return;
+          const qr = Math.round(r / 5) * 5;
+          const qg = Math.round(g / 5) * 5;
+          const qb = Math.round(b / 5) * 5;
+          const key = `${qr},${qg},${qb}`;
+          edgeColors.set(key, (edgeColors.get(key) || 0) + 1);
+        };
+        for (let ex = 0; ex < w; ex += 3) {
+          sampleEdge(ex, 0); sampleEdge(ex, 1); sampleEdge(ex, h - 2); sampleEdge(ex, h - 1);
+        }
+        for (let ey = 0; ey < h; ey += 3) {
+          sampleEdge(0, ey); sampleEdge(1, ey); sampleEdge(w - 2, ey); sampleEdge(w - 1, ey);
+        }
+        if (edgeColors.size === 0) return canvas;
+        const sorted = [...edgeColors.entries()].sort((a, b) => b[1] - a[1]);
+        const bgPalette = sorted.slice(0, 4).map((e) => e[0].split(',').map(Number));
+        const THRESH = 60;
+        const isBG = (x, y) => {
+          const i = idx(x, y);
+          const r = px[i], g = px[i + 1], b = px[i + 2];
+          if (!isNeutral(r, g, b)) return false;
+          return bgPalette.some((ref) => colorDist(r, g, b, ref) < THRESH);
+        };
+        const removed = new Uint8Array(w * h);
+        const queue = [];
+        for (let x = 0; x < w; x++) {
+          if (isBG(x, 0)) { removed[x] = 1; queue.push(x); }
+          if (isBG(x, h - 1)) { const bi = (h - 1) * w + x; removed[bi] = 1; queue.push(bi); }
+        }
+        for (let y = 1; y < h - 1; y++) {
+          if (isBG(0, y)) { removed[y * w] = 1; queue.push(y * w); }
+          if (isBG(w - 1, y)) { const ri = y * w + w - 1; removed[ri] = 1; queue.push(ri); }
+        }
+        let head = 0;
+        while (head < queue.length) {
+          const pi = queue[head++];
+          const x = pi % w, y = (pi - x) / w;
+          for (const [dx, dy] of DIRS) {
+            const nx = x + dx, ny = y + dy;
+            if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+            const npi = ny * w + nx;
+            if (removed[npi]) continue;
+            if (isBG(nx, ny)) { removed[npi] = 1; queue.push(npi); }
+          }
+        }
+        for (let i = 0; i < w * h; i++) {
+          if (removed[i]) px[i * 4 + 3] = 0;
+        }
+        ctx.putImageData(data, 0, 0);
+        return canvas;
+      };
+
+      if (this.textures.exists('boss-aax-img') && !this.textures.exists('boss-aax')) {
+        const src = this.textures.get('boss-aax-img').source[0];
+        if (src.width > 32) {
+          const img = removeWhiteBG(src.image);
+          this.textures.addSpriteSheet('boss-aax', img, {
+            frameWidth: Math.floor(src.width / 3),
+            frameHeight: Math.floor(src.height / 4),
+          });
+        }
+        this.textures.remove('boss-aax-img');
+      }
+
+      const lateSheets = [
+        { rawKey: 'aax-horn-entry-img', key: 'aax-horn-entry' },
+        { rawKey: 'aax-expressions-img', key: 'aax-expressions' },
+        { rawKey: 'aax-death-img', key: 'aax-death' },
+      ];
+      for (const { rawKey, key } of lateSheets) {
+        if (this.textures.exists(rawKey) && !this.textures.exists(key)) {
+          const src = this.textures.get(rawKey).source[0];
+          if (src.width > 32) {
+            const cleaned = removeWhiteBG(src.image);
+            this.textures.addSpriteSheet(key, cleaned, {
+              frameWidth: 640,
+              frameHeight: 736,
+            });
+          }
+          this.textures.remove(rawKey);
+        }
+      }
+
+      if (this.textures.exists('cp_player_lv6')) {
+        const lv6Src = this.textures.get('cp_player_lv6').source[0];
+        if (lv6Src.width > 32) {
+          const cleaned = removeWhiteBG(lv6Src.image);
+          this.textures.remove('cp_player_lv6');
+          this.textures.addImage('cp_player_lv6', cleaned);
+        }
+      }
+
+      if (this.bg?._spawnPlanetScenes && (!this.bg._planetScenes || this.bg._planetScenes.length === 0)) {
+        this.bg._spawnPlanetScenes(this);
+      }
+    });
+    this.load.start();
+  }
+
   spawnBoss(bossKey, hp, instant, direction) {
-    console.log('[DEBUG] spawnBoss called with:', bossKey, hp, instant, direction);
     // Area bosses (boss_01, boss_02) use AreaBoss routing in BossManager
     if (bossKey === 'boss_01' || bossKey === 'boss_02' || bossKey === 'boss_03' || bossKey === 'void_walker') {
       this.boss.spawnBoss(bossKey, direction);
@@ -1201,6 +1504,8 @@ export class GameScene extends Scene {
 
     // Phase 22: reset camera zoom on shutdown so it never leaks to other scenes
     this.cameras.main.setZoom(1.0);
+    if (window.__SA_ACTIVE_GAME_SCENE === this) window.__SA_ACTIVE_GAME_SCENE = null;
+    window.__setGameHudVisible?.(false);
     window.__pauseGame = null;
     this.pauseMenu = null;
     if (this.sandboxPanel) { this.sandboxPanel.destroy(); this.sandboxPanel = null; }
@@ -1324,9 +1629,11 @@ export class GameScene extends Scene {
 
     // Skip countdown — go directly to active gameplay
     this.gameStarted = true;
+    this.controlsLocked = false;
     this.audio?.resume?.();
     this.audio?.startMusic?.();
     this.waveManager?.startNextWave();
+    this._queueNonCriticalStartupWork();
 
     // Ambient audio loops on rift return (no countdown path)
     this._startAmbientLoops();
@@ -1440,11 +1747,11 @@ export class GameScene extends Scene {
     } else {
       // All weapons at max level — grant bonus XP instead
       if (this.xpManager) {
-        this.xpManager.addXP(500);
+        this.xpManager.addXP(250, 'warpRift');
         this.showFloatingText(
           this.player?.x || WORLD.CENTER_X,
           (this.player?.y || WORLD.CENTER_Y) - 30,
-          '+500 BONUS XP',
+          '+250 BONUS XP',
           '#88ff88',
         );
         DebugLogger.instance?.log('GAME',
@@ -1502,8 +1809,15 @@ export class GameScene extends Scene {
     // Freeze gameplay during dialogue/cutscenes (enemies, weapons, timer, drops all pause)
     if (this.cutscenePlaying) {
       this._wasCutscenePlaying = true;
+      // Zero player velocity so ship doesn't drift during cutscene
+      if (this.player?.body) {
+        this.player.body.setVelocity(0, 0);
+        this.player.body.setAcceleration(0, 0);
+      }
       updatePlayerBars(this);
       this.drawEnemyHealthBars();
+      // Boss update MUST run during cutscenes — visibility watchdog + entry tweens
+      if (this.boss) this.boss.updateAreaBoss(time, delta);
       return;
     }
 
@@ -1522,6 +1836,7 @@ export class GameScene extends Scene {
 
     updatePlayerBars(this);
     handleInput(this, delta);
+    updateExhaust(this, delta);
     updateAimIndicator(this);
     updatePlayerDamageState(this);
     this.updateAimAngle();
@@ -1529,13 +1844,19 @@ export class GameScene extends Scene {
     // EMP hazard: skip weapon firing when disabled
     if (this.gameStarted && !this.weaponsDisabled) this.weaponManager.update(time, delta);
 
-    this.waveManager.update(time, delta);
+    const suspendWorldSystems = this.boss?.shouldSuspendWorldSystems?.() || false;
+    // Also pause waves during gate approach (but don't dim background)
+    const gateActive = !!this.boss?._figgyGate;
+    if (!suspendWorldSystems && !gateActive) this.waveManager.update(time, delta);
+    // Only dim background during active boss fight, never during gate approach
+    this.bg?.setSuppressed?.(suspendWorldSystems);
+    this.spaceStructureManager?.setSuppressed?.(suspendWorldSystems);
 
     // Totem proximity checks + visuals (after waveManager so spawn surge reads same frame)
-    if (this.totemManager) this.totemManager.update(time, delta);
+    if (!suspendWorldSystems && this.totemManager) this.totemManager.update(time, delta);
 
     // Shrine proximity checks + visuals
-    if (this.shrineManager) this.shrineManager.update(time, delta);
+    if (!suspendWorldSystems && this.shrineManager) this.shrineManager.update(time, delta);
 
     // Phase 21: Minimap overlay — only during active gameplay (not during countdown)
     if (this.gameStarted && this.minimapManager) this.minimapManager.update(time, delta);
@@ -1548,10 +1869,10 @@ export class GameScene extends Scene {
     if (this.bossArena) this.bossArena.update(time, delta);
 
     // Phase 31: update environmental hazards (asteroid storms, solar flares, etc.)
-    this.hazardManager?.update(time, delta);
+    if (!suspendWorldSystems) this.hazardManager?.update(time, delta);
 
     // Phase 32: update gravity wells (visuals, particles, player proximity physics)
-    this.gravityWellManager?.update(time, delta);
+    if (!suspendWorldSystems) this.gravityWellManager?.update(time, delta);
 
     // Phase 33: update debris fragments (rotation, lifetime, magnet collection)
     this.debrisManager?.update(time, delta);
@@ -1563,19 +1884,19 @@ export class GameScene extends Scene {
     this.shieldSurfManager?.update(time, delta);
 
     // Phase 35: distress signal events (schedule, announce, protect, resolve)
-    this.distressManager?.update(time, delta);
+    if (!suspendWorldSystems) this.distressManager?.update(time, delta);
 
     // Phase 35 Plan 02: companion formation following, auto-fire, health
     this.companionManager?.update(time, delta);
 
     // Phase 36: beacon network — level milestones, zone effects, pulsing visuals
-    this.beaconManager?.update(time, delta);
+    if (!suspendWorldSystems) this.beaconManager?.update(time, delta);
 
     // Phase 37: warp rift portals — pacing, visuals, edge indicators
-    this.warpRiftManager?.update(time, delta);
+    if (!suspendWorldSystems) this.warpRiftManager?.update(time, delta);
 
     // Phase 38: blackbox bounty — pickup, carry penalties, decode, death drops
-    this.blackboxManager?.update(time, delta);
+    if (!suspendWorldSystems) this.blackboxManager?.update(time, delta);
 
     // Phase 39: weapon fusion — throttled max-level detection + prompt trigger
     this.weaponFusionManager?.update(time, delta);
@@ -1587,7 +1908,7 @@ export class GameScene extends Scene {
     this.lightManager?.update(time, delta);
 
     // ── Space structure shadows ──
-    this.spaceStructureManager?.update(time, delta);
+    if (!suspendWorldSystems) this.spaceStructureManager?.update(time, delta);
 
     // ── Performance monitoring ──
     this.perfMonitor?.update(time, delta);
@@ -1616,7 +1937,7 @@ export class GameScene extends Scene {
     }
 
     // Phase 37: check if player has entered a warp rift — stop frame processing on entry
-    if (this.warpRiftManager?.checkPlayerEntry(this.player.x, this.player.y)) return;
+    if (!suspendWorldSystems && this.warpRiftManager?.checkPlayerEntry(this.player.x, this.player.y)) return;
 
     this.enemies.getChildren().forEach((e) => {
       if (e.active && !this._freezeEnemies) this.waveManager.updateEnemy(e, time, delta);

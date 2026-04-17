@@ -94,6 +94,7 @@ export class PreloadScene extends Scene {
     this.load.image('ludo_beacon_turret', 'assets/ludo/beacon_turret.webp');
     this.load.image('ludo_blackbox', 'assets/ludo/blackbox_cube.webp');
     this.load.image('ludo_scan_station', 'assets/ludo/scan_station.webp');
+    this.load.image('ludo_figgy_duel_gate', 'assets/ludo/boss-gate/figgy_duel_gate_v1.webp');
     // Companions
     this.load.image('ludo_companion_turret', 'assets/ludo/companion_turret.webp');
     // Hazard overlays (replaces procedural Graphics walls/overlays)
@@ -130,18 +131,12 @@ export class PreloadScene extends Scene {
     this.load.spritesheet('ludo_beacon_anim', 'assets/ludo/beacon_anim.webp', { frameWidth: 128, frameHeight: 128 });                        // 512/4=128
     this.load.spritesheet('ludo_blackbox_anim', 'assets/ludo/blackbox_anim.webp', { frameWidth: 128, frameHeight: 128 });                    // 512/4=128
     this.load.spritesheet('ludo_scan_station_anim', 'assets/ludo/scan_station_anim.webp', { frameWidth: 128, frameHeight: 128 });            // 512/4=128
+    this.load.spritesheet('ludo_figgy_duel_gate_anim', 'assets/ludo/boss-gate/figgy_duel_gate_anim_v1.webp', { frameWidth: 256, frameHeight: 256 });
     this.load.spritesheet('ludo_npc_ship_anim', 'assets/ludo/npc_ship_anim.webp', { frameWidth: 128, frameHeight: 128 });                    // 512/4=128
     this.load.spritesheet('ludo_companion_anim', 'assets/ludo/companion_anim.webp', { frameWidth: 128, frameHeight: 128 });                  // 512/4=128
     // Void Walker boss — 36-frame spritesheets (3840×3840, 6×6 grid → 640×640 per frame)
-    this.load.spritesheet('vw_idle',    'assets/bosses/void_walker_spritesheet.webp',        { frameWidth: 640, frameHeight: 640 });
-    this.load.spritesheet('vw_attack1', 'assets/bosses/void_walker_attack1_spritesheet.webp', { frameWidth: 640, frameHeight: 640 });
-    this.load.spritesheet('vw_attack2', 'assets/bosses/void_walker_attack2_spritesheet.webp', { frameWidth: 640, frameHeight: 640 });
-    this.load.spritesheet('vw_attack3', 'assets/bosses/void_walker_attack3_spritesheet.webp', { frameWidth: 640, frameHeight: 640 });
-    this.load.spritesheet('vw_death',   'assets/bosses/void_walker_death_spritesheet.webp',   { frameWidth: 640, frameHeight: 640 });
 
     // Merchant ship (Arden) — 36-frame spritesheets (3840×3840, 6×6 grid → 640×640 per frame)
-    this.load.spritesheet('merchant_enter_ss', 'assets/ludo/merchant_enter_spritesheet.webp', { frameWidth: 640, frameHeight: 640 });
-    this.load.spritesheet('merchant_idle_ss',  'assets/ludo/merchant_idle_spritesheet.webp',  { frameWidth: 640, frameHeight: 640 });
 
     // Phase 43 — Atmosphere Pass: comet, aurora ribbon, ion lightning
     this.load.image('ludo_comet',         'assets/ludo/comet_1.webp');
@@ -183,7 +178,7 @@ export class PreloadScene extends Scene {
     for (let lv = 1; lv <= 5; lv++) {
       this.load.image(`cp_player_lv${lv}`, SPC + `Ship_01/Ship_LVL_${lv}.png`);
     }
-    this.load.image('cp_player_lv6', SPC + 'Ship_01/Ship_LVL_Final.png');
+    // Deferred heavy late-game ship asset: cp_player_lv6 loads during gameplay.
     this.load.image('cp_player', SPC + 'Ship_01/Ship_LVL_1.png'); // legacy alias
     for (let i = 0; i < 10; i++) {
       const n = String(i).padStart(3, '0');
@@ -195,8 +190,7 @@ export class PreloadScene extends Scene {
     this.load.image('ship_trans_1_2', SHIP_SHEET + 'shiplv1-2.png');
     this.load.image('ship_trans_2_3', SHIP_SHEET + 'shiplv2-3.png');
     this.load.image('ship_trans_3_4', SHIP_SHEET + 'shiplv3-4.png');
-    this.load.image('ship_trans_4_5', SHIP_SHEET + 'shiplv4-5.png');
-    this.load.image('ship_trans_5_6', SHIP_SHEET + 'shiplv5-6.png');
+    // Deferred heavy late-game transition sheets: 4->5 and 5->6 load during gameplay.
 
     // Red faction ships (Ship_02) — 5 levels
     for (let lv = 1; lv <= 5; lv++) {
@@ -439,17 +433,15 @@ export class PreloadScene extends Scene {
       const id = String(i).padStart(2, "0");
       this.load.image(`boss_${id}`, `assets/bosses/boss_${id}.png`);
     }
-    this.load.image("boss-aax-img", "assets/boss-aax.png");
-    this.load.image("aax-horn-entry-img", "assets/enteringhornmode.png");
-    this.load.image("aax-expressions-img", "assets/expressions.png");
-    this.load.image("aax-death-img", "assets/deathanimation.png");
+    // Deferred heavy boss-12 assets: AAX raw sheets load during gameplay.
 
-    // Legacy background images — kept for safety (bg_base/bg_stars may be referenced
-    // by older code paths); ScrollingBackground now uses craftpix assets instead.
-    // @deprecated — remove once craftpix parallax system is fully confirmed stable
+    // Legacy background fallback for MenuScene.
     this.load.image("bg_base", "assets/backgrounds/bg_base.png");
-    this.load.image("bg_stars", "assets/backgrounds/bg_stars.png");
-    this.load.image("bg_planets", "assets/backgrounds/bg_planets.png");
+
+    // === BOSS ARENA ASSETS ===
+    this.load.image('boss_arena_figgykun_bg', 'assets/backgrounds/arena_nebula_purple.webp');
+    this.load.image('boss_debris_1', 'assets/sprites/boss_debris_1.webp');
+    this.load.image('boss_debris_2', 'assets/sprites/boss_debris_2.webp');
 
     // === CRAFTPIX BOSS SPRITES (Phase 07-04) ===
     // Individual PNG pattern — craftpix ships individual frames, NOT spritesheets.
@@ -480,80 +472,13 @@ export class PreloadScene extends Scene {
       this.load.image(`boss01_missile_${i}`, BOSS_BASE + `Boss_01/Effects_Sprites/Missile_${n}.png`);
     }
 
-    // Boss_02 frames (warship-style boss — wave 8)
-    for (let i = 0; i <= 9; i++) {
-      const n = String(i).padStart(3, '0');
-      this.load.image(`boss02_flight_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Flight_${n}.png`);
-      this.load.image(`boss02_atk1_${i}`,   BOSS_BASE + `Boss_02/Boss_Sprites/Attack_01_${n}.png`);
-      this.load.image(`boss02_atk2_${i}`,   BOSS_BASE + `Boss_02/Boss_Sprites/Attack_02_${n}.png`);
-      this.load.image(`boss02_atk3_${i}`,   BOSS_BASE + `Boss_02/Boss_Sprites/Attack_03_${n}.png`);
-      this.load.image(`boss02_atk4_${i}`,   BOSS_BASE + `Boss_02/Boss_Sprites/Attack_04_${n}.png`);
-      this.load.image(`boss02_idle1_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Idle_01_${n}.png`);
-      this.load.image(`boss02_idle2_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Idle_02_${n}.png`);
-      this.load.image(`boss02_death_${i}`,  BOSS_BASE + `Boss_02/Boss_Sprites/Death_${n}.png`);
-    }
-    // Boss_02 effect sprite sequences
-    for (let i = 1; i <= 8; i++) {
-      const n = String(i).padStart(3, '0');
-      this.load.image(`boss02_expl_${i}`, BOSS_BASE + `Boss_02/Effects_Sprites/Explosion_${n}.png`);
-      this.load.image(`boss02_shot_${i}`, BOSS_BASE + `Boss_02/Effects_Sprites/Shot_${n}.png`);
-    }
-    for (let i = 0; i <= 9; i++) {
-      const n = String(i).padStart(3, '0');
-      this.load.image(`boss02_laser_${i}`,   BOSS_BASE + `Boss_02/Effects_Sprites/Laser_${n}.png`);
-      this.load.image(`boss02_missile_${i}`, BOSS_BASE + `Boss_02/Effects_Sprites/Missile_${n}.png`);
-    }
-
-    // Boss_03 frames (claw-type boss — wave 12)
-    for (let i = 0; i <= 9; i++) {
-      const n = String(i).padStart(3, '0');
-      this.load.image(`boss03_flight_${i}`,  BOSS_BASE + `Boss_03/Boss_Sprites/Flight_${n}.png`);
-      this.load.image(`boss03_atk1_${i}`,   BOSS_BASE + `Boss_03/Boss_Sprites/Attack_01_${n}.png`);
-      this.load.image(`boss03_atk2_${i}`,   BOSS_BASE + `Boss_03/Boss_Sprites/Attack_02_${n}.png`);
-      this.load.image(`boss03_atk3_${i}`,   BOSS_BASE + `Boss_03/Boss_Sprites/Attack_03_${n}.png`);
-      this.load.image(`boss03_atk4_${i}`,   BOSS_BASE + `Boss_03/Boss_Sprites/Attack_04_${n}.png`);
-      this.load.image(`boss03_idle1_${i}`,  BOSS_BASE + `Boss_03/Boss_Sprites/Idle_01_${n}.png`);
-      this.load.image(`boss03_idle2_${i}`,  BOSS_BASE + `Boss_03/Boss_Sprites/Idle_02_${n}.png`);
-      this.load.image(`boss03_death_${i}`,  BOSS_BASE + `Boss_03/Boss_Sprites/Death_${n}.png`);
-    }
-    // Boss_03 effect sprite sequences
-    for (let i = 1; i <= 8; i++) {
-      const n = String(i).padStart(3, '0');
-      this.load.image(`boss03_expl_${i}`, BOSS_BASE + `Boss_03/Effects_Sprites/Explosion_${n}.png`);
-      this.load.image(`boss03_shot_${i}`, BOSS_BASE + `Boss_03/Effects_Sprites/Shot_${n}.png`);
-    }
-    for (let i = 0; i <= 9; i++) {
-      const n = String(i).padStart(3, '0');
-      this.load.image(`boss03_laser_${i}`,   BOSS_BASE + `Boss_03/Effects_Sprites/Laser_${n}.png`);
-      this.load.image(`boss03_missile_${i}`, BOSS_BASE + `Boss_03/Effects_Sprites/Missile_${n}.png`);
-    }
+    // Boss_02 and Boss_03 art is deferred during gameplay.
     // Boss Icons — 3 portrait icons for UI/HUD
     this.load.image('cp_boss_icon_1', BOSS_BASE + 'Boss_Icons/Icon_01.png');
-    this.load.image('cp_boss_icon_2', BOSS_BASE + 'Boss_Icons/Icon_02.png');
-    this.load.image('cp_boss_icon_3', BOSS_BASE + 'Boss_Icons/Icon_03.png');
     // === END CRAFTPIX BOSS SPRITES ===
 
     // === CRAFTPIX BACKGROUND SYSTEM (Phase 07-03) ===
     const CP_BASE = 'assets/craftpix-981156-space-shooter-game-kit/';
-    const MAP_BASE = CP_BASE + 'Space-shooter-game-level-map-pack/PNG/Maps/';
-    const VBG_BASE = CP_BASE + 'Space-vertical-game-backgrounds/PNG/';
-
-    // Map base layers (4 area bases — 1080x3000px)
-    for (let m = 1; m <= 4; m++) {
-      const id = String(m).padStart(2, '0');
-      this.load.image(`cp_map_${m}_base`, MAP_BASE + `Map_${id}/Layers/BG_1080x3000.png`);
-    }
-
-    // Vertical BG overlay packs for all 4 areas (Space_BG_01-04)
-    for (let b = 1; b <= 4; b++) {
-      const id = String(b).padStart(2, '0');
-      const folder = VBG_BASE + `Space_BG_${id}/Layers/`;
-      this.load.image(`cp_vbg_${b}_bg`,      folder + 'BG.png');
-      this.load.image(`cp_vbg_${b}_planets`, folder + 'Planets.png');
-      this.load.image(`cp_vbg_${b}_stars`,   folder + 'Stars.png');
-      this.load.image(`cp_vbg_${b}_meteors`, folder + 'Meteors.png');
-    }
-
     // You_Win / You_Lose GUI panels (needed for Plan 06 results screen)
     const GUI_BASE = CP_BASE + 'Space-shooter-game-gui/PNG/';
     this.load.image('gui_you_win_window',  GUI_BASE + 'You_Win/Window.png');
@@ -569,12 +494,6 @@ export class PreloadScene extends Scene {
     this.load.image('gui_inv_hex',     GUI_BASE + 'Shop/Table_01.png');         // 421x171 hex slot
     this.load.image('gui_portrait_frame', GUI_BASE + 'Ship_Shop/Table_01.png'); // portrait border for dialogue
     this.load.image('gui_dialogue_window', GUI_BASE + 'Accept/Window.png');     // 940x780 dialogue box bg
-    // Craftpix 2D planet scene layers (1080x1920 portrait — dramatic background features)
-    const BG2D_BASE = CP_BASE + 'Space-shooter-2d-game-backgrounds/PNG/';
-    for (let i = 1; i <= 4; i++) {
-      const id = String(i).padStart(2, '0');
-      this.load.image(`cp_bg_planets_${i}`, BG2D_BASE + `Space_BG_${id}/Layers/Planets.png`);
-    }
     // === END CRAFTPIX BACKGROUND SYSTEM ===
 
     for (let i = 1; i <= 6; i++) {
@@ -619,7 +538,7 @@ export class PreloadScene extends Scene {
       this.load.image(`wicon_${wid}`, `assets/weapons/${wid}_${names[wid]}.png`);
     }
 
-    // Upgrade icons — loaded as _src, circle-clipped in create() via _processUpgradeIcons()
+    // Upgrade icons — loaded as _src, circle-clipped at runtime via runtimeAssetWarmup.processUpgradeIconBatch()
     for (const id of [
       'G01','G02','G03','G04','G05','G06',
       'Gn01','Gn02','Gn03','Gn04','Gn05','Gn06','Gn07','Gn08',
@@ -815,84 +734,12 @@ export class PreloadScene extends Scene {
     // FiGGY-KUN helmet explosion video — NOT preloaded into Phaser cache
     // (DOM <video> streams it directly to avoid memory bloat)
     // ── Jose portrait spritesheets ──────────────────────────────────────────
-    this.load.spritesheet('jose_talk1', 'assets/portraits/josetalk1.webp', {
-      frameWidth: 496, frameHeight: 864,  // 2976/6=496, 5184/6=864, 6x6=36 frames
-    });
-    this.load.spritesheet('jose_talk2', 'assets/portraits/josetalk2.webp', {
-      frameWidth: 496, frameHeight: 864,
-    });
-    this.load.spritesheet('jose_blink', 'assets/portraits/joseblink.webp', {
-      frameWidth: 496, frameHeight: 864,
-    });
-    this.load.spritesheet('jose_helmeton', 'assets/portraits/josehelmeton.webp', {
-      frameWidth: 496, frameHeight: 864,
-    });
-    this.load.spritesheet('jose_helmetbroken', 'assets/portraits/josehelmetbroken.webp', {
-      frameWidth: 496, frameHeight: 864,
-    });
-    this.load.spritesheet('jose_brokentalk1', 'assets/portraits/josebrokenhelmettalk1.webp', {
-      frameWidth: 496, frameHeight: 864,
-    });
-    this.load.spritesheet('jose_brokentalk2', 'assets/portraits/josebrokenhelmettalke2.webp', {
-      frameWidth: 496, frameHeight: 864,
-    });
 
     // ── Nanobot swarm spritesheet ─────────────────────────────────────────
-    this.load.spritesheet('nanobot_swarm', 'assets/nanobots/nanobotswarmanimation.webp', {
-      frameWidth: 640, frameHeight: 640,  // 3840/6=640 (6x6 grid, 36 frames)
-    });
   }
 
   create() {
-    if (this.textures.exists("boss-aax-img")) {
-      const src = this.textures.get("boss-aax-img").source[0];
-      if (src.width > 32) {
-        const img = this._removeWhiteBG(src.image);
-        this.textures.addSpriteSheet("boss-aax", img, {
-          frameWidth: Math.floor(src.width / 3),
-          frameHeight: Math.floor(src.height / 4),
-        });
-      }
-      this.textures.remove("boss-aax-img");
-    }
-
-    const sheetDefs = [
-      { rawKey: "aax-horn-entry-img", key: "aax-horn-entry" },
-      { rawKey: "aax-expressions-img", key: "aax-expressions" },
-      { rawKey: "aax-death-img", key: "aax-death" },
-    ];
-    for (const { rawKey, key } of sheetDefs) {
-      if (this.textures.exists(rawKey)) {
-        const src = this.textures.get(rawKey).source[0];
-        if (src.width > 32) {
-          const cleaned = this._removeWhiteBG(src.image);
-          this.textures.addSpriteSheet(key, cleaned, {
-            frameWidth: 640,
-            frameHeight: 736,
-          });
-        }
-        this.textures.remove(rawKey);
-      }
-    }
-
-    // Remove white background from MK-VI Omega ship sprite (Ship_LVL_Final.png)
-    if (this.textures.exists('cp_player_lv6')) {
-      const lv6Src = this.textures.get('cp_player_lv6').source[0];
-      if (lv6Src.width > 32) {
-        const cleaned = this._removeWhiteBG(lv6Src.image);
-        this.textures.remove('cp_player_lv6');
-        this.textures.addImage('cp_player_lv6', cleaned);
-      }
-    }
-
-    this._processDropPNGs();      // strip solid backgrounds from AI-generated PNGs
-    this._generateDropTextures(); // programmatic fallback for any that didn't load
-    this._processUpgradeIcons();  // circle-clip AI-generated upgrade icons
-    this._generatePortraitPlaceholders(); // narrative system placeholder portraits
-    this._generateParticleTextures(); // ART-02: placeholder particle textures for Phase 25
-    this._generateAmbientTextures(); // ART-04: ambient nebula & debris textures for Phase 27
-    this._generateTotemTextures();   // TOTEM-13: procedural totem sprite textures for Phase 28
-    this._createLudoAnimations();    // Create animations from Ludo animated spritesheets
+    this._generatePortraitPlaceholders();
     this.scene.start("Menu");
   }
 
@@ -960,42 +807,6 @@ export class PreloadScene extends Scene {
 
     ctx.putImageData(data, 0, 0);
     return canvas;
-  }
-
-  // Circle-clip AI-generated upgrade icons so they display as perfect circles
-  // with no white/grey square corners from the source PNG.
-  _processUpgradeIcons() {
-    const SIZE = 172; // matches ICON_R * 2 in UpgradeCardUI (86 * 2)
-    const ids = [
-      'G01','G02','G03','G04','G05','G06',
-      'Gn01','Gn02','Gn03','Gn04','Gn05','Gn06','Gn07','Gn08',
-      'B01','B02','B03','B04','B05','B06','B07','B08',
-      'P01','P02','P03','P04','P05','P06','P07','P08',
-      'R01','R02','R03','R04','R05','R06',
-      'Au01','Au02','Au03','Au04',
-    ];
-    for (const id of ids) {
-      const srcKey = `upgrade_${id}_src`;
-      if (!this.textures.exists(srcKey)) continue;
-      const src = this.textures.get(srcKey).source[0];
-      if (!src || src.width < 32) { this.textures.remove(srcKey); continue; }
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width  = SIZE;
-        canvas.height = SIZE;
-        const ctx = canvas.getContext('2d');
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 1, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.drawImage(src.image, 0, 0, SIZE, SIZE);
-        ctx.restore();
-        this.textures.addCanvas(`upgrade_${id}`, canvas);
-      } catch (e) {
-        console.warn(`[upgrade-icons] circle-clip failed for ${id}:`, e.message);
-      }
-      this.textures.remove(srcKey);
-    }
   }
 
   _generateDropTextures() {
@@ -1590,6 +1401,14 @@ export class PreloadScene extends Scene {
       this.anims.create({
         key: 'anim_scan_station',
         frames: this.anims.generateFrameNumbers('ludo_scan_station_anim', { start: 0, end: 15 }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+    if (this.textures.exists('ludo_figgy_duel_gate_anim')) {
+      this.anims.create({
+        key: 'anim_figgy_duel_gate',
+        frames: this.anims.generateFrameNumbers('ludo_figgy_duel_gate_anim', { start: 0, end: 15 }),
         frameRate: 8,
         repeat: -1,
       });

@@ -474,9 +474,9 @@ export class ShrineManager {
     }
   }
 
-  // ── Public API for MinimapManager ──────────────────────────────────────
+  // ── Public API for RadarManager ────────────────────────────────────────
 
-  /** Get shrine color for minimap rendering. Returns hex int. */
+  /** Get shrine color for radar rendering. Returns hex int. */
   getShrineColor(shrine) {
     return shrine.activated ? 0x666666 : shrine.typeDef.color;
   }
