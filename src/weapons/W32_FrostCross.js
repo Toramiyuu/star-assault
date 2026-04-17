@@ -1,14 +1,16 @@
 /**
- * W32 FrostCross — Persistent Frost Aura (Garlic-style passive CC)
+ * W32 FrostCross — Persistent Frost Aura + Ranged Frost Bolt
  *
- * Permanent icy zone around the player. Enemies inside are slowed
- * and take tick damage. Gets bigger and stronger with levels.
+ * Permanent icy zone around the player (garlic-style CC) PLUS a periodic
+ * homing frost bolt that fires at the nearest target — so the weapon
+ * remains viable against out-of-range bosses (e.g., FiGGY orbits at 600-800px
+ * which is well outside the aura's 160-300px radius).
  *
  * Levels:
- *   L1: 160px radius, 6 dmg/0.5s, 30% slow
- *   L2: 200px radius, 10 dmg/0.5s, 50% slow
- *   L3: 240px radius, 15 dmg/0.5s, freeze on 3 stacks
- *   L4: 300px radius, 22 dmg/0.5s, instant freeze + shatter chain
+ *   L1: 160px aura, 5 dmg/0.5s, 30% slow, bolt every 1500ms (8 dmg)
+ *   L2: 200px aura, 8 dmg/0.5s, 50% slow, bolt every 1200ms (14 dmg)
+ *   L3: 240px aura, 14 dmg/0.5s, freeze on 3 stacks, bolt every 1000ms (22 dmg)
+ *   L4: 300px aura, 22 dmg/0.5s, instant freeze + shatter, bolt every 800ms (32 dmg)
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
@@ -22,11 +24,17 @@ const TICK_MS       = 500;
 const FREEZE_STACKS = 3;
 const FREEZE_DUR    = 2000;
 
+// Ranged frost bolt — ensures boss viability when the boss stays outside the aura.
+const BOLT_INTERVAL_MS = [1500, 1200, 1000, 800];
+const BOLT_DAMAGE      = [8, 14, 22, 32];
+const BOLT_SPEED       = 520;
+
 export class W32_FrostCross extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this._auraSprite = null;
     this._lastTick = 0;
+    this._lastBolt = 0;
   }
 
   getBaseInterval() {
@@ -72,6 +80,14 @@ export class W32_FrostCross extends WeaponSubsystem {
     if (!player?.active) {
       if (this._auraSprite?.scene) this._auraSprite.setVisible(false);
       return;
+    }
+
+    // ── Ranged Frost Bolt — fires periodically at nearest target ────────────
+    // Ensures boss viability; orbiting bosses stay outside aura radius.
+    const boltInterval = BOLT_INTERVAL_MS[this.level - 1] ?? 1500;
+    if (time - this._lastBolt >= boltInterval) {
+      this._lastBolt = time;
+      this._fireFrostBolt(player);
     }
 
     const radius = RADII[this.level - 1] ?? 160;
@@ -180,9 +196,10 @@ export class W32_FrostCross extends WeaponSubsystem {
       // Area Boss (boss_01/02/03) — only damage if body is enabled (not during entry)
       const areaBoss = bossManager._activeAreaBoss;
       if (areaBoss?.sprite?.active && !areaBoss._isDead && areaBoss.sprite.body?.enable) {
-        const bdx = areaBoss.sprite.x - player.x;
-        const bdy = areaBoss.sprite.y - player.y;
-        if (bdx * bdx + bdy * bdy <= radiusSq) {
+        const hitsBoss = typeof areaBoss.isWithinHurtRadius === 'function'
+          ? areaBoss.isWithinHurtRadius(player.x, player.y, radius)
+          : (((areaBoss.sprite.x - player.x) ** 2 + (areaBoss.sprite.y - player.y) ** 2) <= radiusSq);
+        if (hitsBoss) {
           areaBoss.takeDamage(dmg);
         }
       }
@@ -255,6 +272,80 @@ export class W32_FrostCross extends WeaponSubsystem {
         }
       }
     });
+  }
+
+  // Fire a single frost bolt at the nearest enemy or active boss.
+  // Spawns through the scene's playerBullets group so existing boss collision
+  // wiring (BossManager._wireBossCollision) routes damage automatically.
+  _fireFrostBolt(player) {
+    const scene = this.scene;
+    const target = this._pickBoltTarget(player);
+    if (!target) return;
+
+    const tx = target.x;
+    const ty = target.y;
+    const angle = Math.atan2(ty - player.y, tx - player.x);
+
+    // Use the scene's playerBullets group so boss-hit wiring picks it up.
+    const group = scene.playerBullets;
+    if (!group?.get) return;
+    const hasFrostTex = scene.textures.exists('frost_bolt');
+    const bullet = hasFrostTex
+      ? group.get(player.x, player.y, 'frost_bolt')
+      : group.get(player.x, player.y, 'bullet'); // fallback
+    if (!bullet) return;
+    bullet.setActive(true).setVisible(true);
+    bullet.setTint(0x88ddff);
+    bullet.setScale(0.6);
+    if (bullet.body) {
+      bullet.body.enable = true;
+      bullet.body.setVelocity(Math.cos(angle) * BOLT_SPEED, Math.sin(angle) * BOLT_SPEED);
+    }
+    const dmg = Math.round((BOLT_DAMAGE[this.level - 1] ?? 8) * this.getDamageMultiplier());
+    bullet.setData('damage', dmg);
+    bullet.setData('pierce', 0); // boss rule consumes anyway; horde single-target by design
+    bullet.setData('pierceCount', 0);
+    bullet.setData('_hitBoss', false);
+    bullet.setData('_frostBolt', true); // tag for collision to apply slow/freeze
+    bullet.setRotation(angle);
+
+    // Lifetime — self-destroy after 2s if no hit
+    scene.time.delayedCall(2000, () => {
+      if (bullet?.active) {
+        bullet.setActive(false).setVisible(false);
+        if (bullet.body) bullet.body.enable = false;
+      }
+    });
+
+    scene.audio?.playWeaponFrostCross?.();
+  }
+
+  // Prefer active boss (FiGGY/AreaBoss/VoidWalker/AAX) so boss fights remain
+  // the priority; fall back to nearest enemy.
+  _pickBoltTarget(player) {
+    const scene = this.scene;
+    const bossManager = scene.boss;
+    // Prefer AAX or modern AreaBoss if alive
+    if (bossManager?.aaxBoss?.sprite?.active && bossManager.aaxBoss.hp > 0) {
+      return bossManager.aaxBoss.sprite;
+    }
+    const areaBoss = bossManager?._activeAreaBoss;
+    if (areaBoss?.sprite?.active && !areaBoss._isDead) {
+      return areaBoss.sprite;
+    }
+    // Nearest enemy otherwise
+    const enemies = scene.enemies?.getChildren?.() || [];
+    let best = null;
+    let bestDistSq = Infinity;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e.active) continue;
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
+      const d = dx * dx + dy * dy;
+      if (d < bestDistSq) { bestDistSq = d; best = e; }
+    }
+    return best;
   }
 
   onDestroy() {

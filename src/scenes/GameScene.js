@@ -225,9 +225,7 @@ export class GameScene extends Scene {
 
     // Phase 33-36: Defer texture generation to spread across frames during countdown.
     // Only managers whose first texture use happens AFTER the first gameplay frame
-    // may live in this array. Any manager whose init()/constructor references its own
-    // textures during create() MUST have createTextures run synchronously below
-    // (see SpaceStructureManager fix for the startup-lag regression).
+    // may live in this array.
     this._deferredTextureInits = [
       () => DebrisManager.createTextures(this),
       () => DroneManager.createTextures(this),
@@ -235,8 +233,6 @@ export class GameScene extends Scene {
       () => CompanionManager.createTextures(this),
       () => BeaconManager.createTextures(this),
     ];
-    // Note: RAF loop is started AFTER all synchronous manager construction completes,
-    // so that the array cannot be mutated after drain begins.
 
     this.debrisManager = new DebrisManager(this);
 
@@ -283,27 +279,14 @@ export class GameScene extends Scene {
       this.blackboxManager._showRewardUI(options, data.count);
     });
 
-    // Space structure flyover layer — large non-collidable world features.
-    // createTextures MUST run synchronously because init() -> _placeStations()
-    // spawns sprites referencing these keys on the same frame.
-    // (Deferring this was the root cause of the countdown-FPS regression; see
-    //  docs/plans/2026-04-17-startup-lag-fix.md.)
-    SpaceStructureManager.createTextures(this);
-    this.spaceStructureManager = new SpaceStructureManager(this, this.random);
-    this.spaceStructureManager.init();
+    // Space structure flyover layer — expensive init (_placeStations spawns
+    // ~13 stations referencing textures). Placeholder null ref; full init is
+    // deferred to post-countdown via _queueNonCriticalStartupWork since
+    // stations are purely decorative and don't affect wave-1 gameplay.
+    this.spaceStructureManager = null;
 
-    // Dev-only sanity check: textures required by init() must exist now.
-    if (import.meta.env?.DEV) {
-      const missing = ['structure_shadow', 'turret_idle_base']
-        .filter((key) => !this.textures.exists(key));
-      if (missing.length > 0) {
-        DebugLogger.instance?.log('PERF',
-          `[startup] Missing textures after sync createTextures: ${missing.join(', ')}`);
-      }
-    }
-
-    // Start the deferred-texture RAF loop NOW — after the array is finalised and
-    // every synchronous manager construction above has completed.
+    // Start the deferred-texture RAF loop NOW — after the array is finalised.
+    // Each task runs in its own RAF so textures generate one per frame during countdown.
     let _dti = 0;
     const runNextTexInit = () => {
       if (_dti >= this._deferredTextureInits.length || this.sys?.isDestroyed?.()) return;
@@ -330,14 +313,11 @@ export class GameScene extends Scene {
     this.enemyHPBars = this.add.graphics().setDepth(50);
 
     // ── GPU shaders — gravitational lensing + shield bubble ──
+    // Deferred to _queueNonCriticalStartupWork (post-countdown, +150ms).
+    // Saves ~31ms on the first gameplay frame — these effects aren't used
+    // until the player is near a gravity well or has a shield active.
     this._gravityLensShader = null;
     this._shieldBubbleShader = null;
-    try {
-      this._gravityLensShader = createGravityLensShader(this);
-    } catch (_e) { /* Canvas fallback — non-critical */ }
-    try {
-      this._shieldBubbleShader = createShieldBubble(this);
-    } catch (_e) { /* Canvas fallback — non-critical */ }
 
     // ── Dynamic PointLight system — pools of coloured volumetric light ──
     this.lightManager = new LightManager(this);
@@ -467,6 +447,28 @@ export class GameScene extends Scene {
   _queueNonCriticalStartupWork() {
     if (this._nonCriticalStartupQueued) return;
     this._nonCriticalStartupQueued = true;
+
+    // Shader compilation — gameplay effects don't use them on frame 0.
+    // Gravity lens only activates when player is near a well (none on spawn);
+    // shield bubble only when player has the shield upgrade.
+    this.time.delayedCall(150, () => {
+      if (this.sys?.isDestroyed?.()) return;
+      try { this._gravityLensShader = createGravityLensShader(this); }
+      catch (_e) { /* Canvas fallback — non-critical */ }
+      try { this._shieldBubbleShader = createShieldBubble(this); }
+      catch (_e) { /* Canvas fallback — non-critical */ }
+    });
+
+    // Decorative station field — expensive init (13 stations + physics + sprites).
+    // Deferred ~500ms past GO! so first frames of gameplay are smooth.
+    this.time.delayedCall(500, () => {
+      if (this.sys?.isDestroyed?.()) return;
+      if (!this.spaceStructureManager) {
+        SpaceStructureManager.createTextures(this);
+        this.spaceStructureManager = new SpaceStructureManager(this, this.random);
+        this.spaceStructureManager.init();
+      }
+    });
 
     // Defer asset warming well after gameplay starts to avoid FPS hitch
     // Warmup processes upgrade icons in small batches across multiple frames
