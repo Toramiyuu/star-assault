@@ -26,6 +26,108 @@ export class BossManager {
     this._bossSpawnTime = null;  // Phase 22: timestamp for time-to-kill tracking
     this._warningArrow = null;   // Phase 22: directional warning indicator
     this._warningText = null;    // Phase 22: "WARNING" text during pre-spawn
+    this._figgyGate = null;
+    this._arenaCameraLocked = false;
+  }
+
+  // ── FiGGY arena teardown (boss audit F2, F6, F7) ──────────────────────────
+  // Centralises the teardown logic that previously lived inside FiggyKunBoss.js.
+  // Callable from: (a) FiGGY's _die resumeAfterDefeat path (normal defeat),
+  //                (b) player-death handler when player dies inside the arena.
+  // skipPlayerTeleport=true skips the teleport (player is dying, not returning).
+  _teardownFiggyArena({ skipPlayerTeleport = false } = {}) {
+    const scene = this.scene;
+    // Clean up arena background, fill, border, and debris
+    if (this._arenaFill) { this._arenaFill.destroy(); this._arenaFill = null; }
+    if (this._arenaBgTile) { this._arenaBgTile.destroy(); this._arenaBgTile = null; }
+    if (this._arenaBg) { this._arenaBg.destroy(); this._arenaBg = null; }
+    if (this._arenaBorder) { this._arenaBorder.destroy(); this._arenaBorder = null; }
+    if (this._arenaDebris) {
+      this._arenaDebris.forEach(d => {
+        try { scene.tweens.killTweensOf(d); } catch (_e) {}
+        d.destroy?.();
+      });
+      this._arenaDebris = null;
+    }
+
+    // Teleport player back to pre-boss position (skipped on player death)
+    if (!skipPlayerTeleport) {
+      const player = scene.player;
+      if (player?.active && this._preBossPlayerX != null) {
+        scene.cameras.main.flash(400, 255, 255, 255);
+        player.setPosition(this._preBossPlayerX, this._preBossPlayerY);
+      }
+    }
+
+    // Restore world background, unfreeze enemies, restore hidden objects
+    scene.bg?.setVisible?.(true);
+    scene._freezeEnemies = false;
+    if (this._hiddenWorldObjects) {
+      this._hiddenWorldObjects.forEach(obj => {
+        if (obj._wasVisible !== false) obj.setVisible?.(true);
+        if (obj.body) obj.body.enable = true;
+      });
+      this._hiddenWorldObjects = null;
+    }
+    if (this._hiddenEnemies) {
+      this._hiddenEnemies.forEach(e => {
+        if (e?.scene) {
+          e.setActive(true).setVisible(true);
+          if (e.body) e.body.enable = true;
+        }
+      });
+      this._hiddenEnemies = null;
+    }
+
+    this._activeAreaBoss = null;
+    this.active = false;
+    scene.areaBoss = null;
+
+    // Camera / HUD restore
+    this._zoomRestore?.();
+    this._restoreWorldCamera?.();
+    this._cleanupWarning?.();
+
+    // LAST: release world suspension — shouldSuspendWorldSystems() reads _figgyArena.
+    // All zoom/camera/bg/freeze restore has completed above; safe to resume.
+    this._figgyArena = null;
+  }
+
+  // Called from GameScenePlayer.playerDeath when player dies mid-arena.
+  abortArenaOnPlayerDeath() {
+    if (!this._figgyArena) return; // not in arena, nothing to do
+    this._teardownFiggyArena({ skipPlayerTeleport: true });
+  }
+
+  // ── Unified boss-bullet collision (boss audit F4) ─────────────────────────
+  // Single rule for all modern bosses: on overlap with either playerBullets or
+  // weaponBullets, do damage once (guarded by _hitBoss flag), then ALWAYS
+  // consume the bullet. Pierce is for multi-enemy, never boss re-hits.
+  // Respects _entering and _bossImmune guards if present on the boss.
+  _wireBossCollision(bossInstance) {
+    const scene = this.scene;
+    if (!bossInstance?.sprite) return;
+    const onHit = (bullet, bossSprite) => {
+      if (!bullet.active || bullet.getData('_hitBoss')) return;
+      if (bossInstance._entering) return;
+      if (bossInstance._bossImmune) return;
+      bullet.setData('_hitBoss', true);
+      const dmg = bullet.getData('damage') || scene.playerDamage || 10;
+      bossInstance.takeDamage(dmg);
+      _playBossHitSpark(scene, bullet.x, bullet.y);
+      if (scene.floatingText) {
+        scene.floatingText.spawnHit(bossSprite.x, bossSprite.y - 20, dmg);
+      }
+      // Uniform rule: boss hits always consume bullet, never decrement pierce.
+      bullet.setActive(false).setVisible(false);
+      if (bullet.body) bullet.body.enable = false;
+    };
+    scene.physics.add.overlap(scene.playerBullets, bossInstance.sprite, onHit, null, this);
+    if (scene.weaponManager?.weaponBullets) {
+      scene.physics.add.overlap(
+        scene.weaponManager.weaponBullets, bossInstance.sprite, onHit, null, this,
+      );
+    }
   }
 
   // ── Phase 22: World-space spawn + camera zoom + warning + debug logging ──
@@ -71,9 +173,9 @@ export class BossManager {
   }
 
   /** Zoom camera to boss-fight level (0.85x over 1000ms). */
-  _zoomForBoss() {
+  _zoomForBoss(level = BOSS_ENCOUNTER.ZOOM_LEVEL) {
     this.scene.cameras.main.zoomTo(
-      BOSS_ENCOUNTER.ZOOM_LEVEL,
+      level,
       BOSS_ENCOUNTER.ZOOM_IN_DURATION,
       BOSS_ENCOUNTER.ZOOM_EASE_IN,
       true,
@@ -88,6 +190,31 @@ export class BossManager {
       BOSS_ENCOUNTER.ZOOM_EASE_OUT,
       true,
     );
+  }
+
+  _lockArenaCamera(centerX, centerY) {
+    // Keep camera following the player — arena boundary clamps player position,
+    // and boss uses camera.worldView-relative coords so it stays in view.
+    // Stopping follow caused the player to drift off-screen from the boss.
+    this._arenaCenterX = centerX;
+    this._arenaCenterY = centerY;
+    this._arenaCameraLocked = true;
+  }
+
+  _restoreWorldCamera() {
+    if (!this._arenaCameraLocked) return;
+    const player = this.scene.player;
+    if (player?.active) {
+      this.scene.cameras.main.startFollow(player, true, 0.08, 0.08);
+    }
+    this._arenaCameraLocked = false;
+  }
+
+  _clearFiggyGate() {
+    if (!this._figgyGate) return;
+    this._figgyGate.sprite?.destroy();
+    this._figgyGate.text?.destroy();
+    this._figgyGate = null;
   }
 
   /**
@@ -250,130 +377,43 @@ export class BossManager {
   spawnBoss(bossType, direction) {
     console.log('[DEBUG] BossManager.spawnBoss called with:', bossType, direction);
 
-    // Phase 22: camera zoom + debug logging for all boss types
-    this._zoomForBoss();
     this._logBossSpawn(bossType);
-
-    // Phase 29: activate containment arena centered on player position (ARENA-01)
     const scene = this.scene;
-    scene.bossArena?.activate(scene.player.x, scene.player.y);
+    const arenaX = scene.player?.x ?? WORLD.CENTER_X;
+    const arenaY = scene.player?.y ?? WORLD.CENTER_Y;
 
-    // FiGGY-KUN — dedicated Dark Souls-style boss fight
+    // FiGGY-KUN — dedicated portal-transport boss fight (no red arena, no zoom)
     if (bossType === 'boss_01') {
-      this._activeAreaBoss = new FiggyKunBoss(this.scene);
-      this.scene.areaBoss = this._activeAreaBoss;
 
-      // Wire collision: player bullets → boss sprite
-      this.scene.physics.add.overlap(
-        this.scene.playerBullets,
-        this._activeAreaBoss.sprite,
-        (bullet, bossSprite) => {
-          if (!bullet.active || bullet.getData('_hitBoss')) return;
-          // Phase 3 drone immunity: let bullets pass through boss to hit drones
-          if (this._activeAreaBoss._bossImmune) return;
-          bullet.setData('_hitBoss', true);
-          const dmg = bullet.getData('damage') || this.scene.playerDamage || 10;
-          this._activeAreaBoss.takeDamage(dmg);
-          _playBossHitSpark(this.scene, bullet.x, bullet.y);
-          if (this.scene.floatingText) {
-            this.scene.floatingText.spawnHit(bossSprite.x, bossSprite.y - 20, dmg);
-          }
-          bullet.setActive(false).setVisible(false);
-          if (bullet.body) bullet.body.enable = false;
-        },
-        null,
-        this,
-      );
-
-      // Wire collision: weapon bullets → boss sprite
-      if (this.scene.weaponManager?.weaponBullets) {
-        this.scene.physics.add.overlap(
-          this.scene.weaponManager.weaponBullets,
-          this._activeAreaBoss.sprite,
-          (bullet, bossSprite) => {
-            if (!bullet.active || bullet.getData('_hitBoss')) return;
-            // Phase 3 drone immunity: let bullets pass through boss to hit drones
-            if (this._activeAreaBoss._bossImmune) return;
-            bullet.setData('_hitBoss', true);
-            const dmg = bullet.getData('damage') || this.scene.playerDamage || 10;
-            const pierce = bullet.getData('pierce') || 0;
-            const pierceCount = bullet.getData('pierceCount') || 0;
-            this._activeAreaBoss.takeDamage(dmg);
-            _playBossHitSpark(this.scene, bullet.x, bullet.y);
-            if (this.scene.floatingText) {
-              this.scene.floatingText.spawnHit(bossSprite.x, bossSprite.y - 20, dmg);
-            }
-            if (pierceCount < pierce) {
-              bullet.setData('pierceCount', pierceCount + 1);
-              // _hitBoss stays true — piercing bullets pass through but only damage boss once
-            } else {
-              bullet.setActive(false).setVisible(false);
-              if (bullet.body) bullet.body.enable = false;
-            }
-          },
-          null,
-          this,
-        );
+      const player = scene.player;
+      scene.controlsLocked = true;
+      scene.touchTarget = null;
+      if (player?.body) {
+        player.body.setVelocity(0, 0);
+        player.body.setAcceleration(0, 0);
       }
 
-      this.active = true;
+      // Save player's world position for return after boss defeat
+      this._preBossPlayerX = player?.x ?? WORLD.CENTER_X;
+      this._preBossPlayerY = player?.y ?? WORLD.CENTER_Y;
+
+      const startGate = () => {
+        this._spawnFiggyGate(this._preBossPlayerX, this._preBossPlayerY);
+        scene.controlsLocked = false;
+        this.active = true;
+      };
+      if (this.scene.narrative) {
+        this.scene.narrative.onBossGateIntro('boss_01', startGate);
+      } else {
+        startGate();
+      }
       return;
     }
 
     if (bossType === 'void_walker') {
       this._activeAreaBoss = new VoidWalkerBoss(this.scene);
       this.scene.areaBoss = this._activeAreaBoss;
-
-      // Wire collision: player bullets → boss sprite
-      this.scene.physics.add.overlap(
-        this.scene.playerBullets,
-        this._activeAreaBoss.sprite,
-        (bullet, bossSprite) => {
-          if (!bullet.active || bullet.getData('_hitBoss')) return;
-          if (this._activeAreaBoss._entering) return;
-          bullet.setData('_hitBoss', true);
-          const dmg = bullet.getData('damage') || this.scene.playerDamage || 10;
-          this._activeAreaBoss.takeDamage(dmg);
-          _playBossHitSpark(this.scene, bullet.x, bullet.y);
-          if (this.scene.floatingText) {
-            this.scene.floatingText.spawnHit(bossSprite.x, bossSprite.y - 20, dmg);
-          }
-          bullet.setActive(false).setVisible(false);
-          if (bullet.body) bullet.body.enable = false;
-        },
-        null,
-        this,
-      );
-
-      // Wire collision: weapon bullets → boss sprite
-      if (this.scene.weaponManager?.weaponBullets) {
-        this.scene.physics.add.overlap(
-          this.scene.weaponManager.weaponBullets,
-          this._activeAreaBoss.sprite,
-          (bullet, bossSprite) => {
-            if (!bullet.active || bullet.getData('_hitBoss')) return;
-            if (this._activeAreaBoss._entering) return;
-            bullet.setData('_hitBoss', true);
-            const dmg = bullet.getData('damage') || this.scene.playerDamage || 10;
-            const pierce = bullet.getData('pierce') || 0;
-            const pierceCount = bullet.getData('pierceCount') || 0;
-            this._activeAreaBoss.takeDamage(dmg);
-            _playBossHitSpark(this.scene, bullet.x, bullet.y);
-            if (this.scene.floatingText) {
-              this.scene.floatingText.spawnHit(bossSprite.x, bossSprite.y - 20, dmg);
-            }
-            if (pierceCount < pierce) {
-              bullet.setData('pierceCount', pierceCount + 1);
-            } else {
-              bullet.setActive(false).setVisible(false);
-              if (bullet.body) bullet.body.enable = false;
-            }
-          },
-          null,
-          this,
-        );
-      }
-
+      this._wireBossCollision(this._activeAreaBoss);
       this.active = true;
       return;
     }
@@ -381,56 +421,7 @@ export class BossManager {
     if (bossType === 'boss_02' || bossType === 'boss_03') {
       this._activeAreaBoss = new AreaBoss(this.scene, bossType);
       this.scene.areaBoss = this._activeAreaBoss;
-
-      // Wire collision: player bullets → boss sprite
-      this.scene.physics.add.overlap(
-        this.scene.playerBullets,
-        this._activeAreaBoss.sprite,
-        (bullet, bossSprite) => {
-          if (!bullet.active || bullet.getData('_hitBoss')) return;
-          bullet.setData('_hitBoss', true);
-          const dmg = bullet.getData('damage') || this.scene.playerDamage || 10;
-          this._activeAreaBoss.takeDamage(dmg);
-          _playBossHitSpark(this.scene, bullet.x, bullet.y);
-          if (this.scene.floatingText) {
-            this.scene.floatingText.spawnHit(bossSprite.x, bossSprite.y - 20, dmg);
-          }
-          bullet.setActive(false).setVisible(false);
-          if (bullet.body) bullet.body.enable = false;
-        },
-        null,
-        this,
-      );
-
-      // Wire collision: weapon bullets → boss sprite
-      if (this.scene.weaponManager?.weaponBullets) {
-        this.scene.physics.add.overlap(
-          this.scene.weaponManager.weaponBullets,
-          this._activeAreaBoss.sprite,
-          (bullet, bossSprite) => {
-            if (!bullet.active || bullet.getData('_hitBoss')) return;
-            bullet.setData('_hitBoss', true);
-            const dmg = bullet.getData('damage') || this.scene.playerDamage || 10;
-            const pierce = bullet.getData('pierce') || 0;
-            const pierceCount = bullet.getData('pierceCount') || 0;
-            this._activeAreaBoss.takeDamage(dmg);
-            _playBossHitSpark(this.scene, bullet.x, bullet.y);
-            if (this.scene.floatingText) {
-              this.scene.floatingText.spawnHit(bossSprite.x, bossSprite.y - 20, dmg);
-            }
-            if (pierceCount < pierce) {
-              bullet.setData('pierceCount', pierceCount + 1);
-              // _hitBoss stays true — piercing bullets pass through but only damage boss once
-            } else {
-              bullet.setActive(false).setVisible(false);
-              if (bullet.body) bullet.body.enable = false;
-            }
-          },
-          null,
-          this,
-        );
-      }
-
+      this._wireBossCollision(this._activeAreaBoss);
       this.active = true;
       return;
     }
@@ -440,9 +431,218 @@ export class BossManager {
 
   // Called every frame from BossManager.update()
   updateAreaBoss(time, delta) {
+    // Always update the boss if it exists and isn't dead — the boss update()
+    // contains the visibility watchdog that reactivates the sprite if needed.
+    // Previously gated on sprite.active which created a deadlock: sprite gets
+    // deactivated → update never runs → watchdog never fires → boss vanishes.
     if (this._activeAreaBoss && !this._activeAreaBoss._isDead) {
       this._activeAreaBoss.update(time, delta);
     }
+  }
+
+  shouldSuspendWorldSystems() {
+    // Suspend while arena exists — covers the full lifecycle including
+    // death sequence, dialogue, and cleanup (not just while boss is alive)
+    return !!this._figgyArena;
+  }
+
+  _spawnFiggyGate(arenaX, arenaY) {
+    const gateY = arenaY - 220;
+    const useAnim = this.scene.textures.exists('ludo_figgy_duel_gate_anim') &&
+      this.scene.anims.exists('anim_figgy_duel_gate');
+    const key = useAnim
+      ? 'ludo_figgy_duel_gate_anim'
+      : (this.scene.textures.exists('ludo_figgy_duel_gate')
+          ? 'ludo_figgy_duel_gate'
+          : (this.scene.textures.exists('warprift_portal') ? 'warprift_portal' : null));
+
+    let sprite = null;
+    if (key) {
+      sprite = (useAnim ? this.scene.add.sprite(arenaX, gateY, key, 0) : this.scene.add.image(arenaX, gateY, key))
+        .setDepth(14)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.95);
+      if (useAnim) sprite.play('anim_figgy_duel_gate');
+      const baseScale = useAnim || key === 'ludo_figgy_duel_gate' ? 0.42 : 0.9;
+      sprite.setScale(baseScale);
+      this.scene.tweens.add({
+        targets: sprite,
+        scaleX: { from: baseScale * 0.94, to: baseScale * 1.04 },
+        scaleY: { from: baseScale * 0.94, to: baseScale * 1.04 },
+        alpha: { from: 0.8, to: 1.0 },
+        yoyo: true,
+        repeat: -1,
+        duration: 700,
+        ease: 'Sine.easeInOut',
+      });
+    }
+
+    const text = this.scene.add.text(arenaX, gateY + 120, 'ENTER THE DUEL GATE', {
+      fontFamily: 'Arial Black, Arial',
+      fontSize: '26px',
+      color: '#FFD700',
+      fontStyle: 'bold',
+      stroke: '#000000',
+      strokeThickness: 4,
+    }).setOrigin(0.5).setDepth(15);
+
+    this._figgyGate = {
+      x: arenaX,
+      y: gateY,
+      radius: 120,
+      sprite,
+      text,
+    };
+  }
+
+  _startFiggyFightFromGate() {
+    const gate = this._figgyGate;
+    if (!gate) return;
+    gate.sprite?.destroy();
+    gate.text?.destroy();
+    this._figgyGate = null;
+
+    const scene = this.scene;
+    const player = scene.player;
+    scene.controlsLocked = true;
+    scene.touchTarget = null;
+    if (player?.body) {
+      player.body.setVelocity(0, 0);
+      player.body.setAcceleration(0, 0);
+    }
+
+    // Freeze all non-boss enemies so they don't chase the player into the arena
+    scene._freezeEnemies = true;
+
+    // ── Portal transport: warp flash → teleport → new background ──
+    // Dedicated arena zone in far corner of world (away from regular gameplay)
+    const ARENA_CENTER_X = 2000;
+    const ARENA_CENTER_Y = 2000;
+    const ARENA_HALF_W = 3000;  // 6000px wide — massive arena, feels endless
+    const ARENA_HALF_H = 2000;  // 4000px tall — ~3.7x viewport height
+
+    // White warp flash
+    scene.cameras.main.flash(500, 255, 255, 255);
+
+    // Teleport player to lower third of arena — boss will be in upper portion
+    if (player?.active) {
+      player.setPosition(ARENA_CENTER_X, ARENA_CENTER_Y + 350);
+    }
+
+    // Hide world objects that could overlap with the arena zone
+    this._hiddenWorldObjects = [];
+    const hideRadius = Math.max(ARENA_HALF_W, ARENA_HALF_H) + 500;
+    const hideNear = (obj) => {
+      if (!obj?.active && !obj?.visible) return;
+      const dx = (obj.x || 0) - ARENA_CENTER_X;
+      const dy = (obj.y || 0) - ARENA_CENTER_Y;
+      if (dx * dx + dy * dy < hideRadius * hideRadius) {
+        obj._wasVisible = obj.visible;
+        obj.setVisible(false);
+        if (obj.body) obj.body.enable = false;
+        this._hiddenWorldObjects.push(obj);
+      }
+    };
+    // Hide space structures, totems, shrines, gravity wells near arena
+    scene.spaceStructureManager?.structures?.forEach(hideNear);
+    scene.totemManager?._totems?.forEach(t => { if (t.sprite) hideNear(t.sprite); });
+    scene.shrineManager?._shrines?.forEach(s => { if (s.sprite) hideNear(s.sprite); });
+    scene.gravityWellManager?.wells?.forEach(w => { if (w.sprite) hideNear(w.sprite); });
+    // Deactivate enemies near the arena zone and track them for restoration
+    this._hiddenEnemies = [];
+    scene.enemies?.getChildren().forEach(e => {
+      if (e.active) {
+        const dx = e.x - ARENA_CENTER_X;
+        const dy = e.y - ARENA_CENTER_Y;
+        if (dx * dx + dy * dy < hideRadius * hideRadius) {
+          e.setActive(false).setVisible(false);
+          if (e.body) e.body.enable = false;
+          this._hiddenEnemies.push(e);
+        }
+      }
+    });
+
+    // Solid dark fill behind everything so no bare scene color bleeds through
+    this._arenaFill = scene.add.rectangle(
+      ARENA_CENTER_X, ARENA_CENTER_Y,
+      ARENA_HALF_W * 4, ARENA_HALF_H * 4,
+      0x050510, 1,
+    ).setDepth(-1).setScrollFactor(1);
+
+    // Seamless tiled nebula background — single TileSprite for efficiency
+    if (scene.textures.exists('boss_arena_figgykun_bg')) {
+      const coverW = (ARENA_HALF_W + 960) * 2;
+      const coverH = (ARENA_HALF_H + 540) * 2;
+      this._arenaBgTile = scene.add.tileSprite(
+        ARENA_CENTER_X, ARENA_CENTER_Y,
+        coverW, coverH,
+        'boss_arena_figgykun_bg',
+      ).setDepth(0).setScrollFactor(1);
+    }
+
+    // Floating debris for visual depth
+    this._arenaDebris = [];
+    const debrisKeys = ['boss_debris_1', 'boss_debris_2'];
+    for (let i = 0; i < 6; i++) {
+      const key = debrisKeys[i % 2];
+      if (!scene.textures.exists(key)) continue;
+      const dx = (Math.random() - 0.5) * ARENA_HALF_W * 1.8;
+      const dy = (Math.random() - 0.5) * ARENA_HALF_H * 1.8;
+      const debris = scene.add.image(ARENA_CENTER_X + dx, ARENA_CENTER_Y + dy, key)
+        .setScale(0.15 + Math.random() * 0.1)
+        .setAlpha(0.4 + Math.random() * 0.3)
+        .setAngle(Math.random() * 360)
+        .setDepth(1);
+      this._arenaDebris.push(debris);
+      // Slow drift
+      scene.tweens.add({
+        targets: debris,
+        x: debris.x + (Math.random() - 0.5) * 100,
+        y: debris.y + (Math.random() - 0.5) * 60,
+        angle: debris.angle + (Math.random() - 0.5) * 30,
+        duration: 8000 + Math.random() * 4000,
+        yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+      });
+    }
+
+    // Arena boundary with visible border line
+    this._figgyArena = {
+      cx: ARENA_CENTER_X, cy: ARENA_CENTER_Y,
+      halfW: ARENA_HALF_W, halfH: ARENA_HALF_H,
+    };
+    // Draw visible boundary rectangle — placeholder, swap for fancier art later
+    this._arenaBorder = scene.add.graphics().setDepth(2).setScrollFactor(1);
+    this._arenaBorder.lineStyle(3, 0x4466aa, 0.5);
+    this._arenaBorder.strokeRect(
+      ARENA_CENTER_X - ARENA_HALF_W, ARENA_CENTER_Y - ARENA_HALF_H,
+      ARENA_HALF_W * 2, ARENA_HALF_H * 2,
+    );
+    // Corner markers for extra clarity
+    const cornerSize = 60;
+    const corners = [
+      [ARENA_CENTER_X - ARENA_HALF_W, ARENA_CENTER_Y - ARENA_HALF_H],
+      [ARENA_CENTER_X + ARENA_HALF_W, ARENA_CENTER_Y - ARENA_HALF_H],
+      [ARENA_CENTER_X - ARENA_HALF_W, ARENA_CENTER_Y + ARENA_HALF_H],
+      [ARENA_CENTER_X + ARENA_HALF_W, ARENA_CENTER_Y + ARENA_HALF_H],
+    ];
+    this._arenaBorder.lineStyle(4, 0x6688cc, 0.7);
+    for (const [cx, cy] of corners) {
+      const sx = cx === ARENA_CENTER_X - ARENA_HALF_W ? 1 : -1;
+      const sy = cy === ARENA_CENTER_Y - ARENA_HALF_H ? 1 : -1;
+      this._arenaBorder.beginPath();
+      this._arenaBorder.moveTo(cx + sx * cornerSize, cy);
+      this._arenaBorder.lineTo(cx, cy);
+      this._arenaBorder.lineTo(cx, cy + sy * cornerSize);
+      this._arenaBorder.strokePath();
+    }
+
+    // Hide world background elements during boss fight
+    scene.bg?.setVisible?.(false);
+
+    this._activeAreaBoss = new FiggyKunBoss(this.scene, ARENA_CENTER_X, ARENA_CENTER_Y);
+    this.scene.areaBoss = this._activeAreaBoss;
+    this._wireBossCollision(this._activeAreaBoss);
+    this.active = true;
   }
 
   spawn(bossKey, hp, instant, direction) {
@@ -546,6 +746,35 @@ export class BossManager {
   }
 
   update(time, delta) {
+    // FiggyKun arena boundary — soft push-back at edges, hard stop at limit
+    if (this._figgyArena && this.scene.player?.active) {
+      const a = this._figgyArena;
+      const p = this.scene.player;
+      const softMargin = 200; // start pushing back this far before the edge
+      const minX = a.cx - a.halfW, maxX = a.cx + a.halfW;
+      const minY = a.cy - a.halfH, maxY = a.cy + a.halfH;
+      // Soft push toward center when near edges
+      const pushStrength = 0.15;
+      if (p.x < minX + softMargin) p.x += (minX + softMargin - p.x) * pushStrength;
+      if (p.x > maxX - softMargin) p.x -= (p.x - (maxX - softMargin)) * pushStrength;
+      if (p.y < minY + softMargin) p.y += (minY + softMargin - p.y) * pushStrength;
+      if (p.y > maxY - softMargin) p.y -= (p.y - (maxY - softMargin)) * pushStrength;
+      // Hard stop at absolute edge (safety net)
+      p.x = Phaser.Math.Clamp(p.x, minX, maxX);
+      p.y = Phaser.Math.Clamp(p.y, minY, maxY);
+    }
+
+    if (this._figgyGate) {
+      const player = this.scene.player;
+      if (player?.active) {
+        const dx = player.x - this._figgyGate.x;
+        const dy = player.y - this._figgyGate.y;
+        if (dx * dx + dy * dy <= this._figgyGate.radius * this._figgyGate.radius) {
+          this._startFiggyFightFromGate();
+        }
+      }
+    }
+
     if (this.aaxBoss?.active) {
       this.aaxBoss.update(time, delta);
       this.sprite = this.aaxBoss.sprite;
@@ -558,11 +787,13 @@ export class BossManager {
     this.active = false;
     this.aaxBoss = null;
     this.sprite = null;
+    this._clearFiggyGate();
 
     // Phase 29: dissolve arena BEFORE zoom restore for simultaneous collapse + zoom-out
     this.scene.bossArena?.dissolve();
     // Phase 22: restore camera zoom, log defeat, cleanup warning
     this._zoomRestore();
+    this._restoreWorldCamera();
     this._logBossDefeat('boss_aax');
     this._cleanupWarning();
 
@@ -579,7 +810,7 @@ export class BossManager {
   }
 
   startAttack() {
-    if (!this.active || this.scene.isGameOver) return;
+    if (!this.active || this.scene.isGameOver || !this.sprite?.active) return;
     const delay = this.phase === 3 ? 600 : this.phase === 2 ? 900 : 1200;
     this.fireTimer = this.scene.time.addEvent({
       delay,
@@ -616,6 +847,7 @@ export class BossManager {
       scene.fireEnemyBullet({ x: bx + 60, y: by });
     }
     if (this.phase >= 3) {
+      if (!scene.player?.active) return;
       const angle = Math.atan2(scene.player.y - by, scene.player.x - bx);
       const b = scene.enemyBullets.get(bx, by);
       if (b) {
@@ -667,7 +899,7 @@ export class BossManager {
   }
 
   onBulletHit(bullet) {
-    if (!this.active || !bullet.active) return;
+    if (!this.active || !bullet?.active || !this.sprite?.active) return;
     const scene = this.scene;
     bullet.setActive(false).setVisible(false);
     bullet.body.enable = false;
@@ -712,6 +944,12 @@ export class BossManager {
 
   defeat() {
     const scene = this.scene;
+    if (!this.sprite?.active) {
+      this.active = false;
+      this.sprite = null;
+      scene.hud?.hideBossHP?.();
+      return;
+    }
     this.active = false;
     if (this.fireTimer) this.fireTimer.destroy();
 
@@ -719,6 +957,7 @@ export class BossManager {
     this.scene.bossArena?.dissolve();
     // Phase 22: restore camera zoom, log defeat, cleanup warning
     this._zoomRestore();
+    this._restoreWorldCamera();
     this._logBossDefeat('legacy');
     this._cleanupWarning();
 

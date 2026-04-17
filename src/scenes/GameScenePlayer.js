@@ -47,7 +47,7 @@ export function createPlayer(scene) {
     scene.player.height * 0.7,
   );
   scene.player.body.setDrag(300);
-  scene.player.body.setMaxVelocity(400);
+  scene.player.body.setMaxVelocity(280);
   scene.exhaustFrame = 0;
   scene.exhaustTimer = 0;
   const initialExhOffset = 60 * (playerScale / 0.1); // Calculate initial offset
@@ -93,6 +93,7 @@ export function createPlayer(scene) {
     loop: true,
     callback: () => {
       if (!scene.player?.active || scene.isGameOver) return;
+      if (!scene.gameStarted) return;
       // Only spawn trail when moving (velocity magnitude > 10)
       const vx = scene.player.body?.velocity?.x ?? 0;
       const vy = scene.player.body?.velocity?.y ?? 0;
@@ -141,6 +142,21 @@ export function updateExhaust(scene, delta) {
   );
   scene.exhaust.setScale(scene.player.scale * 0.8);
   scene.exhaust.setRotation(rot);
+
+  if (!scene.gameStarted) {
+    scene._thrustPrevX = scene.player.x;
+    scene._thrustPrevY = scene.player.y;
+    if (scene._thrustEmitter?.scene) {
+      scene._thrustEmitter.setPosition(
+        scene.player.x - Math.sin(rot) * exhOffset,
+        scene.player.y + Math.cos(rot) * exhOffset,
+      );
+      scene._thrustEmitter.setAngle({ min: 80, max: 100 });
+      scene._thrustEmitter.setFrequency(250);
+      scene._thrustEmitter.setQuantity(1);
+    }
+    return;
+  }
 
   // PART-03: Update thrust trail position and intensity per frame.
   // Placed here (not handleInput) because updateExhaust already has
@@ -384,10 +400,19 @@ export function updatePlayerDamageState(scene) {
 }
 
 export function handleInput(scene, delta) {
-  if (scene.cutscenePlaying) {
+  if (scene.cutscenePlaying || scene.controlsLocked) {
     scene.player.setAcceleration(0, 0);
     scene.player.setVelocity(0, 0);
     scene.touchTarget = null;
+    scene._debugMovementState = {
+      boostUnlocked: !!scene.boostUnlocked,
+      driftUnlocked: !!scene.driftUnlocked,
+      isBoosting: false,
+      isDrifting: false,
+      usingTouchTarget: false,
+      inputMagnitude: 0,
+      speed: 0,
+    };
     return;
   }
   
@@ -412,7 +437,6 @@ export function handleInput(scene, delta) {
   // --- Drift & Boost State ---
   const isBoosting = scene.boostUnlocked && scene.spaceKey.isDown && (scene.playerBoostHeat || 0) < 100 && !scene.playerOverheated;
   const isDrifting = scene.driftUnlocked && scene.shiftKey.isDown;
-  console.log(`isBoosting=${isBoosting}, isDrifting=${isDrifting}`);
 
   // --- Barrel Roll (Contextual) ---
   // REMOVED
@@ -439,28 +463,74 @@ export function handleInput(scene, delta) {
   if (scene.cursors.up.isDown || scene.wasd.up.isDown) kbY = -1;
   if (scene.cursors.down.isDown || scene.wasd.down.isDown) kbY = 1;
 
+  let moveX = kbX;
+  let moveY = kbY;
+  let usingTouchTarget = false;
   const baseSpeed = scene.playerSpeed * (1.0 - (scene.blackboxSpeedPenalty || 0));
+
+  if (scene.isMobile && scene.joystick) {
+    const forceX = scene.joystick.forceX || 0;
+    const forceY = scene.joystick.forceY || 0;
+    const force = scene.joystick.force || 0;
+    if (force > 0) {
+      moveX = forceX / force;
+      moveY = forceY / force;
+    }
+  } else if (scene.touchTarget) {
+    const dx = scene.touchTarget.x - scene.player.x;
+    const dy = scene.touchTarget.y - scene.player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 8) {
+      moveX = dx / dist;
+      moveY = dy / dist;
+      usingTouchTarget = true;
+    } else {
+      scene.touchTarget = null;
+    }
+  }
+
+  const inputMagnitude = Math.hypot(moveX, moveY);
+  const hasMovementInput = inputMagnitude > 0.01;
+  const moveDirX = hasMovementInput ? moveX / inputMagnitude : 0;
+  const moveDirY = hasMovementInput ? moveY / inputMagnitude : 0;
+  const boostMult = isBoosting ? (scene.playerBoostSpeed || 1.8) : 1.0;
+  const moveSpeed = baseSpeed * boostMult;
 
   if (isDrifting) {
     scene.player.body.setDrag(0);
     scene.player.setAcceleration(0, 0);
+    if (!hasMovementInput) {
+      scene.player.body.velocity.scale(0.985);
+    }
   } else {
-    scene.player.body.setDrag(300); // Normal drag
+    scene.player.body.setDrag(0);
+    scene.player.setAcceleration(0, 0);
 
-    if (kbX === 0 && kbY === 0) { // No player movement input
+    if (!hasMovementInput) {
       scene.player.setAcceleration(0, 0);
-      scene.player.setVelocity(0, 0); // Explicitly stop the player
-    } else { // Player has movement input
-      let speedMult = 1.0;
-      if (isBoosting) speedMult *= 1.8;
-      const moveSpeed = baseSpeed * speedMult;
-
-      const len = Math.sqrt(kbX * kbX + kbY * kbY);
-      const accX = (kbX / len) * moveSpeed;
-      const accY = (kbY / len) * moveSpeed;
-      scene.player.setAcceleration(accX, accY);
+      const vx = scene.player.body.velocity.x;
+      const vy = scene.player.body.velocity.y;
+      const speed = Math.hypot(vx, vy);
+      if (speed < 10) {
+        scene.player.setVelocity(0, 0);
+      } else {
+        // Gentler deceleration for smoother feel
+        scene.player.setVelocity(vx * 0.88, vy * 0.88);
+      }
+    } else {
+      // Smooth acceleration ramp (lerp 20% per frame) instead of instant snap
+      const curVX = scene.player.body.velocity.x;
+      const curVY = scene.player.body.velocity.y;
+      const targetVX = moveDirX * moveSpeed;
+      const targetVY = moveDirY * moveSpeed;
+      scene.player.setVelocity(
+        curVX + (targetVX - curVX) * 0.2,
+        curVY + (targetVY - curVY) * 0.2,
+      );
     }
   }
+
+  scene.player.body.setMaxVelocity(Math.max(320, moveSpeed));
 
   // --- Visual & Gameplay Effects ---
   const px = scene.player.x;
@@ -520,33 +590,19 @@ export function handleInput(scene, delta) {
   scene.player.y = clamp(scene.player.y, 40, WORLD.HEIGHT - 40);
 
   // --- Rotation Logic ---
-  let joystickActive = false;
-  let moveX = kbX, moveY = kbY;
-  if (scene.isMobile && scene.joystick) {
-      const forceX = scene.joystick.forceX || 0;
-      const forceY = scene.joystick.forceY || 0;
-      const force = scene.joystick.force || 0;
+  // Rotation: immediate for normal flight, deliberately heavier during drift.
+  const ROTATION_SPEED = isDrifting ? 4 : 18;
 
-      if (force > 0) {
-          joystickActive = true;
-          moveX = forceX / force;
-          moveY = forceY / force;
-      }
-  }
-
-  // Rotation Speed: Slower during drift to feel "heavy"
-  const ROTATION_SPEED = isDrifting ? 4 : 10; 
-
-  if (Math.abs(moveX) > 0.01 || Math.abs(moveY) > 0.01) {
-    const targetAngle = Math.atan2(moveY, moveX) + Math.PI / 2;
+  if (hasMovementInput) {
+    const targetAngle = Math.atan2(moveDirY, moveDirX) + Math.PI / 2;
     const currentAngle = scene.player.rotation;
     let angleDiff = targetAngle - currentAngle;
     while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
     while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
 
-    const rotDelta = angleDiff * Math.min(1, ROTATION_SPEED * delta / 1000);
-    scene.player.setRotation(currentAngle + rotDelta);
-    scene.facingAngle = Math.atan2(moveY, moveX);
+    const turnFactor = Math.min(1, ROTATION_SPEED * delta / 1000);
+    scene.player.setRotation(currentAngle + angleDiff * turnFactor);
+    scene.facingAngle = Math.atan2(moveDirY, moveDirX);
   }
 
   // --- Camera Zoom ---
@@ -570,6 +626,15 @@ export function handleInput(scene, delta) {
   }
   scene._wasBoosting = isBoosting;
   scene._wasDrifting = isDrifting;
+  scene._debugMovementState = {
+    boostUnlocked: !!scene.boostUnlocked,
+    driftUnlocked: !!scene.driftUnlocked,
+    isBoosting,
+    isDrifting,
+    usingTouchTarget,
+    inputMagnitude: hasMovementInput ? 1 : 0,
+    speed: Math.round(Math.hypot(scene.player.body.velocity.x, scene.player.body.velocity.y)),
+  };
 }
 
 export function firePlayerBullet(scene) {
@@ -666,6 +731,7 @@ export function firePlayerBullet(scene) {
 }
 
 export function getClosestEnemy(scene) {
+  if (!scene.player?.active) return null;
   let closest = null,
     minDist = Infinity;
   scene.enemies.getChildren().forEach((e) => {
@@ -738,6 +804,12 @@ export function playerDeath(scene) {
 
   scene.isGameOver = true;
   scene.statLogger?.dump();
+
+  // Boss audit F2: if player died inside the FiGGY arena, tear it down now
+  // so the world state (suspension flag, hidden enemies/objects, freeze,
+  // camera zoom) is restored before the retry / results flow runs. Without
+  // this, a retry inherits frozen enemies and permanently-suspended systems.
+  try { scene.boss?.abortArenaOnPlayerDeath?.(); } catch (_e) { /* swallow — death flow must not fail */ }
 
   // Export debug metrics before scene transition (DIAG-04)
   DebugLogger.instance?.exportMetrics('death');

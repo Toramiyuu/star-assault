@@ -1813,77 +1813,34 @@ export class FiggyKunBoss {
     // Allow death tweens/timers to run despite _isDead
     this._allowDeathTweens = true;
 
+    // Use scene.time.delayedCall (not native setTimeout) so the timers are
+    // tracked by Phaser, pause when the scene pauses, and cancel on scene
+    // shutdown — otherwise callbacks fire into a torn-down scene. (boss audit F3)
     for (let i = 0; i < 3; i++) {
-      setTimeout(() => {
+      this.scene.time.delayedCall(i * 250, () => {
         if (!this.sprite?.active) return;
         const ox = (Math.random() - 0.5) * 100;
         const oy = (Math.random() - 0.5) * 100;
         this.scene.explosions?.play?.(this.sprite.x + ox, this.sprite.y + oy, 'boss01_expl', 8, 0.15, 1);
-      }, i * 250);
+      });
     }
 
     // Destroy sprite → defeat dialogue → resume waves
-    setTimeout(() => {
+    this.scene.time.delayedCall(3500, () => {
       if (this.sprite?.active) {
         this.sprite.destroy();
       }
 
       const resumeAfterDefeat = () => {
         const bm = this.scene.boss;
-        if (bm) {
-          // Clean up arena background, fill, border, and debris
-          if (bm._arenaFill) { bm._arenaFill.destroy(); bm._arenaFill = null; }
-          if (bm._arenaBgTile) { bm._arenaBgTile.destroy(); bm._arenaBgTile = null; }
-          if (bm._arenaBg) { bm._arenaBg.destroy(); bm._arenaBg = null; }
-          if (bm._arenaBorder) { bm._arenaBorder.destroy(); bm._arenaBorder = null; }
-          if (bm._arenaDebris) {
-            bm._arenaDebris.forEach(d => { this.scene.tweens.killTweensOf(d); d.destroy(); });
-            bm._arenaDebris = null;
-          }
-          // NOTE: bm._figgyArena is cleared LAST (below) so shouldSuspendWorldSystems()
-          // stays true across zoom/camera/bg restore. See boss audit F6.
-
-          // Teleport player back to pre-boss position
-          const player = this.scene.player;
-          if (player?.active && bm._preBossPlayerX != null) {
-            this.scene.cameras.main.flash(400, 255, 255, 255);
-            player.setPosition(bm._preBossPlayerX, bm._preBossPlayerY);
-          }
-
-          // Restore world background, unfreeze enemies, restore hidden objects
-          this.scene.bg?.setVisible?.(true);
-          this.scene._freezeEnemies = false;
-          if (bm._hiddenWorldObjects) {
-            bm._hiddenWorldObjects.forEach(obj => {
-              if (obj._wasVisible !== false) obj.setVisible(true);
-              if (obj.body) obj.body.enable = true;
-            });
-            bm._hiddenWorldObjects = null;
-          }
-          // Restore enemies that were hidden when the arena was set up
-          if (bm._hiddenEnemies) {
-            bm._hiddenEnemies.forEach(e => {
-              if (e?.scene) {
-                e.setActive(true).setVisible(true);
-                if (e.body) e.body.enable = true;
-              }
-            });
-            bm._hiddenEnemies = null;
-          }
-
-          bm._activeAreaBoss = null;
-          bm.active = false;
-          this.scene.areaBoss = null;
-        }
-        this.scene.boss?._zoomRestore?.();
-        this.scene.boss?._restoreWorldCamera?.();
-        this.scene.boss?._logBossDefeat?.('boss_01');
-        this.scene.boss?._cleanupWarning?.();
+        // Boss-defeat logging happens BEFORE teardown (teardown clears state
+        // that _logBossDefeat may reference and also nulls _figgyArena).
+        bm?._logBossDefeat?.('boss_01');
         this.scene.waveManager?.onBossDefeated?.();
-
-        // LAST: release world suspension — shouldSuspendWorldSystems() reads this.
-        // All zoom/camera/bg/freeze restore has completed above; safe to resume.
-        if (this.scene.boss) this.scene.boss._figgyArena = null;
+        // Centralised teardown — see BossManager._teardownFiggyArena.
+        // This handles arena cleanup, player teleport, world restore, camera,
+        // AND flips shouldSuspendWorldSystems() false as the final step.
+        bm?._teardownFiggyArena?.();
       };
 
       if (this.scene.narrative) {
@@ -1891,6 +1848,6 @@ export class FiggyKunBoss {
       } else {
         resumeAfterDefeat();
       }
-    }, 3500);
+    });
   }
 }
