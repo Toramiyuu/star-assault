@@ -1,6 +1,7 @@
 // FiggyKunBoss coordinates are camera.worldView-relative (Phase 22).
 // GAME import removed — all positioning uses camera.worldView read fresh each frame.
 import { applyEnemyBulletGlow } from '../utils/CombatUtils.js';
+import { DebugLogger } from '../systems/DebugLogger.js';
 
 const BOSS_BULLET_SPEED = 450;
 const ENEMY_BULLET_SCALE = 0.15;
@@ -26,9 +27,12 @@ const ENEMY_BULLET_SCALE = 0.15;
 // ────────────────────────────────────────────────────────────────────────────
 
 export class FiggyKunBoss {
-  constructor(scene) {
+  constructor(scene, arenaCenterX, arenaCenterY) {
     this.scene = scene;
     this.type = 'boss_01';
+    // Fixed arena position (world coords) — no more camera-relative jank
+    this._arenaCX = arenaCenterX ?? scene.cameras.main.worldView.centerX;
+    this._arenaCY = arenaCenterY ?? scene.cameras.main.worldView.centerY;
     this._isDead = false;
     this._entering = true;
     this.cutsceneActive = false;
@@ -38,7 +42,7 @@ export class FiggyKunBoss {
     this.animFrame = 0;
     this._animSet = 'flight';
     this._prefix = 'boss01';
-    this._frameCount = { flight: 8, atk1: 8, atk2: 8, atk3: 8, atk4: 8, idle1: 8, idle2: 8, death: 8 };
+    this._frameCount = { flight: 10, atk1: 10, atk2: 10, atk3: 10, atk4: 10, idle1: 10, idle2: 10, death: 10 };
 
     // HP / phases
     this.maxHP = 1400;
@@ -79,11 +83,13 @@ export class FiggyKunBoss {
     this._p3TeleportTimer = 0;
     this._staggerTimer = 0; // >0 means boss is staggered (punish window)
 
-    // Movement
+    // Movement — orbit system (circles around player, always facing them)
     this._weaveInterval = null;
     this._swoopState = 'idle';
-    // _homeY is a getter — always viewport-relative so boss stays on screen
-    // regardless of where in the world the player triggered the fight.
+    this._orbitAngle = -Math.PI / 2; // start above player
+    this._orbitRadius = 800; // distance from player — large gap to read patterns
+    this._orbitSpeed = 0.25; // radians per second — slower, more deliberate
+    this._orbitActive = false;
 
     // Telegraph graphics
     this._telegraphGfx = null;
@@ -91,14 +97,14 @@ export class FiggyKunBoss {
     this._looseTimers = []; // stores setInterval IDs from _repeatEvent for cleanup
     this._activeTweens = []; // update-loop-driven tween queue (replaces setInterval tweens)
 
-    // ── Create sprite above camera viewport in world space ─────────────────
-    const wv = scene.cameras.main.worldView;
-    this.sprite = scene.physics.add.image(wv.x + wv.width / 2, wv.y - 220, 'boss01_flight_0');
-    this.sprite.setScale(0.45).setDepth(12);
+    // ── Create sprite above arena center ────────────────────────────────────
+    // Start above visible area — camera top ≈ arenaCY - 190, so -400 is well off-screen
+    this.sprite = scene.physics.add.image(this._arenaCX, this._arenaCY - 400, 'boss01_flight_0');
+    this.sprite.setScale(0.22).setDepth(12); // 808x1683 * 0.22 ≈ 178x370 — imposing but fits below HP bar
     this.sprite.setActive(true).setVisible(true);
     this.sprite.body.enable = false;
     this.sprite.body.immovable = true;
-    this.sprite.body.setSize(this.sprite.width * 0.85, this.sprite.height * 0.85);
+    this.sprite.body.setSize(this.sprite.width * 0.95, this.sprite.height * 0.92);
     this.sprite.setData('isBoss', true);
     this.sprite.setData('bossRef', this);
 
@@ -127,10 +133,77 @@ export class FiggyKunBoss {
     });
   }
 
-  // ── Viewport-relative home position ────────────────────────────────────
-  /** Upper-third of the current camera viewport — always correct even deep in the world. */
+  // ── Arena-relative home position (fixed world coords) ──────────────────
   get _homeY() {
-    return this.scene.cameras.main.worldView.y + 200;
+    // Player is at arenaCY + 350, camera centers on player
+    // Camera top ≈ arenaCY - 190. HP bar takes ~80px. Boss center should be ~250px below camera top.
+    return this._arenaCY + 60;
+  }
+
+  get _homeX() {
+    return this._arenaCX;
+  }
+
+  _ensureOnScreen(forceCenter = false) {
+    if (!this.sprite?.active) return;
+    // Use fixed arena bounds for clamping (portal-transport arena)
+    const margin = 150;
+    const bm = this.scene.boss;
+    const arena = bm?._figgyArena;
+    if (arena) {
+      const minX = arena.cx - arena.halfW + margin;
+      const maxX = arena.cx + arena.halfW - margin;
+      const minY = arena.cy - arena.halfH + margin;
+      const maxY = arena.cy + arena.halfH - margin;
+      this.sprite.x = forceCenter ? arena.cx : Phaser.Math.Clamp(this.sprite.x, minX, maxX);
+      this.sprite.y = forceCenter ? arena.cy - 100 : Phaser.Math.Clamp(this.sprite.y, minY, maxY);
+      return;
+    }
+    // Fallback: camera worldView
+    const wv = this.scene.cameras.main.worldView;
+    this.sprite.x = forceCenter
+      ? this._homeX
+      : Phaser.Math.Clamp(this.sprite.x, wv.x + margin, wv.x + wv.width - margin);
+    this.sprite.y = Phaser.Math.Clamp(this.sprite.y, wv.y + margin, wv.y + wv.height - margin);
+  }
+
+  _getHurtZones() {
+    if (!this.sprite?.active) return [];
+    const w = this.sprite.displayWidth || 220;
+    const h = this.sprite.displayHeight || 160;
+    const x = this.sprite.x;
+    const y = this.sprite.y;
+
+    // Generous hurt zones — wings extend well beyond core to match visual wingspan
+    return [
+      { x, y: y - h * 0.05, r: Math.max(45, w * 0.22) },                  // core (larger)
+      { x: x - w * 0.32, y: y - h * 0.02, r: Math.max(40, w * 0.20) },    // left wing (wider + further out)
+      { x: x + w * 0.32, y: y - h * 0.02, r: Math.max(40, w * 0.20) },    // right wing (wider + further out)
+      { x, y: y + h * 0.18, r: Math.max(35, w * 0.17) },                  // lower hull
+    ];
+  }
+
+  isPointInsideHurtZone(px, py, extraRadius = 0) {
+    const zones = this._getHurtZones();
+    for (const zone of zones) {
+      const dx = zone.x - px;
+      const dy = zone.y - py;
+      const r = zone.r + extraRadius;
+      if (dx * dx + dy * dy <= r * r) return true;
+    }
+    return false;
+  }
+
+  isWithinHurtRadius(px, py, radius) {
+    const zones = this._getHurtZones();
+    const combined = radius * radius;
+    for (const zone of zones) {
+      const dx = zone.x - px;
+      const dy = zone.y - py;
+      const r = zone.r + radius;
+      if (dx * dx + dy * dy <= r * r) return true;
+    }
+    return false;
   }
 
   // ── Timer/Tween helpers (bypass broken Phaser 4 RC6 timers) ────────────
@@ -217,12 +290,14 @@ export class FiggyKunBoss {
       this.scene.narrative.onBossIntro(this.type, () => {
         this.cutsceneActive = false;
         this.scene.cutscenePlaying = false;
+        this.scene.controlsLocked = false;
         callback?.();
       });
     } else {
       this._delay(1000, () => {
         this.cutsceneActive = false;
         this.scene.cutscenePlaying = false;
+        this.scene.controlsLocked = false;
         callback?.();
       });
     }
@@ -234,24 +309,33 @@ export class FiggyKunBoss {
 
   update(time, delta) {
     if (this._isDead) return;
+    if (this.sprite?.active) {
+      this.sprite.setVisible(true).setAlpha(1);
+    }
 
     // Always process tweens (entry fly-in, phase transitions, etc.)
     this._updateTweens(delta);
     this._updateWeave(delta);
 
     if (this._entering) {
+      if (this.sprite?.active) this.sprite.x = this._homeX;
       this._enteringTimer = (this._enteringTimer || 0) + delta;
       if (this._enteringTimer > 15000) {
         console.error('[FiggyKun] _entering STUCK for 15s — force-clearing');
         this._entering = false;
         this.cutsceneActive = false;
         this.scene.cutscenePlaying = false;
+        this.scene.controlsLocked = false;
         if (this.sprite?.body) this.sprite.body.enable = true;
+        this._ensureOnScreen(true);
         this._startPhase1();
       }
       return;
     }
-    if (this.cutsceneActive) return;
+    if (this.cutsceneActive) {
+      this._ensureOnScreen(true);
+      return;
+    }
 
     // Sprite visibility watchdog
     if (this.sprite && !this.sprite.active) {
@@ -274,6 +358,8 @@ export class FiggyKunBoss {
     if (this._phase === 1) this._updatePhase1(time, delta);
     else if (this._phase === 2) this._updatePhase2(time, delta);
     else if (this._phase === 3) this._updatePhase3(time, delta);
+
+    this._ensureOnScreen(false);
   }
 
   _checkBulletProximity() {
@@ -282,7 +368,6 @@ export class FiggyKunBoss {
     if (this._bossImmune) return;
     const bx = this.sprite.x;
     const by = this.sprite.y;
-    const hitRadius = this.sprite.displayWidth * 0.4;
     const pools = [this.scene.playerBullets, this.scene.weaponManager?.weaponBullets];
     for (const pool of pools) {
       if (!pool) continue;
@@ -292,9 +377,7 @@ export class FiggyKunBoss {
         if (!b.active) continue;
         // Skip bullets that already hit this boss (prevent multi-frame damage)
         if (b.getData('_hitBoss')) continue;
-        const dx = b.x - bx;
-        const dy = b.y - by;
-        if (dx * dx + dy * dy < hitRadius * hitRadius) {
+        if (this.isPointInsideHurtZone(b.x, b.y, 8)) {
           b.setData('_hitBoss', true);
           const dmg = b.getData('damage') || this.scene.playerDamage || 10;
           this.takeDamage(dmg);
@@ -346,6 +429,7 @@ export class FiggyKunBoss {
   // ══════════════════════════════════════════════════════════════════════════
 
   _startPhase1() {
+    DebugLogger.instance?.log('GAME', `[FiggyKun] Phase 1 STARTED hp=${this.hp}/${this.maxHP} body.enable=${this.sprite?.body?.enable}`);
     this._phase = 1;
     this._attackState = 'idle';
     this._attackTimer = 500;
@@ -447,8 +531,14 @@ export class FiggyKunBoss {
       // Follow-up: homing missile pair + second spread
       this._delay(300, () => {
         if (this._isDead || this.cutsceneActive) return;
-        this._spawnHomingMissile(this.sprite.x - 40, this.sprite.y + 60);
-        this._spawnHomingMissile(this.sprite.x + 40, this.sprite.y + 60);
+        // Spawn missiles from boss flanks relative to facing direction
+        const mAngle = this.sprite.rotation - Math.PI / 2; // facing direction
+        const perpX = Math.cos(mAngle + Math.PI / 2) * 40;
+        const perpY = Math.sin(mAngle + Math.PI / 2) * 40;
+        const fwdX = Math.cos(mAngle) * 60;
+        const fwdY = Math.sin(mAngle) * 60;
+        this._spawnHomingMissile(this.sprite.x - perpX + fwdX, this.sprite.y - perpY + fwdY);
+        this._spawnHomingMissile(this.sprite.x + perpX + fwdX, this.sprite.y + perpY + fwdY);
       });
       this._delay(500, () => {
         if (this._isDead || this.cutsceneActive) return;
@@ -507,30 +597,34 @@ export class FiggyKunBoss {
 
     this._stopWeave();
 
-    const swv = this.scene.cameras.main.worldView;
-    const margin = 80;
-    const sCenterX = swv.x + swv.width / 2;
-    const targetX = this.sprite.x < sCenterX
-      ? swv.x + swv.width - margin
-      : swv.x + margin;
-    const dist = Math.abs(targetX - this.sprite.x);
-    const speed = 700; // faster strafe
+    // Strafe perpendicular to player direction within arena bounds
+    const player = this.scene.player;
+    const perpAngle = this._angleToPlayer() + Math.PI / 2;
+    const strafeDist = 600;
+    const targetX = this.sprite.x + Math.cos(perpAngle) * strafeDist;
+    const targetY = this.sprite.y + Math.sin(perpAngle) * strafeDist;
+    const dist = strafeDist;
+    const speed = 700;
     const duration = (dist / speed) * 1000;
 
-    // Fire aimed bullets every 180ms + scatter bullets downward
+    // Fire aimed bullets every 180ms + scatter bullets toward player
     const fireCount = Math.floor(duration / 180);
     let fireIdx = 0;
     this._repeatEvent(180, fireCount, () => {
       if (this._isDead || !this.sprite?.active) return;
       fireIdx++;
-      this._spawnAimedBullet(this.sprite.x, this.sprite.y + 60);
-      // Every 3rd shot, also drop a straight-down bullet
+      const sp = this._getFrontSpawnPoint(60);
+      this._spawnAimedBullet(sp.x, sp.y);
+      // Every 3rd shot, fire a fast bullet toward player
       if (fireIdx % 3 === 0) {
-        this._spawnBullet(this.sprite.x, this.sprite.y + 60, 0, BOSS_BULLET_SPEED * 0.7);
+        const a = this._angleToPlayer();
+        this._spawnBullet(sp.x, sp.y,
+          Math.cos(a) * BOSS_BULLET_SPEED * 0.7,
+          Math.sin(a) * BOSS_BULLET_SPEED * 0.7);
       }
     });
 
-    this._manualTween(this.sprite, { x: targetX }, duration, 'linear', () => {
+    this._manualTween(this.sprite, { x: targetX, y: targetY }, duration, 'linear', () => {
       this._restartWeave();
       this._maybeChainOrRecover(1500);
     });
@@ -549,12 +643,12 @@ export class FiggyKunBoss {
       shotsFired++;
       const player = this.scene.player;
       if (player?.active) {
-        const angle = Math.atan2(player.y - this.sprite.y - 60, player.x - this.sprite.x);
-        // Add slight spread: ±8° from aimed direction
+        const sp = this._getFrontSpawnPoint(60);
+        const angle = Math.atan2(player.y - sp.y, player.x - sp.x);
         const spreadRad = (Math.random() - 0.5) * 16 * (Math.PI / 180);
         const finalAngle = angle + spreadRad;
         this._spawnBullet(
-          this.sprite.x, this.sprite.y + 60,
+          sp.x, sp.y,
           Math.cos(finalAngle) * BOSS_BULLET_SPEED,
           Math.sin(finalAngle) * BOSS_BULLET_SPEED,
         );
@@ -576,11 +670,10 @@ export class FiggyKunBoss {
 
     this._stopWeave();
 
-    // Dive toward the player's current X position, going to bottom of viewport
+    // Dive toward the player's position
     const player = this.scene.player;
-    const dbWv = this.scene.cameras.main.worldView;
-    const targetX = player?.active ? player.x : dbWv.x + dbWv.width / 2;
-    const targetY = dbWv.y + dbWv.height - 100; // near bottom of camera viewport
+    const targetX = player?.active ? player.x : this._arenaCX;
+    const targetY = player?.active ? player.y : this._arenaCY;
 
     // Fire a ring of bullets at the bottom of the dive
     this._manualTween(this.sprite, { x: targetX, y: targetY }, 800, 'easeIn', () => {
@@ -600,10 +693,15 @@ export class FiggyKunBoss {
       this._spawnHomingMissile(this.sprite.x + 30, this.sprite.y);
       this.scene.cameras.main.shake(300, 0.015);
 
-      // Return to home position
+      // Pull back away from player after dive
       this._delay(200, () => {
         if (this._isDead) return;
-        this._manualTween(this.sprite, { y: this._homeY }, 600, 'easeOut', () => {
+        // Move away from player to orbit distance
+        const retreatAngle = this._angleToPlayer() + Math.PI; // opposite direction
+        const retreatX = this.sprite.x + Math.cos(retreatAngle) * this._orbitRadius * 0.6;
+        const retreatY = this.sprite.y + Math.sin(retreatAngle) * this._orbitRadius * 0.6;
+        this._orbitAngle = retreatAngle; // sync orbit to new position
+        this._manualTween(this.sprite, { x: retreatX, y: retreatY }, 600, 'easeOut', () => {
           this._restartWeave();
           this._maybeChainOrRecover(1200);
         });
@@ -617,7 +715,7 @@ export class FiggyKunBoss {
     this._playAnim('atk4');
     this.scene.audio?.playBossBombardment?.();
 
-    // Downward-biased spiral: 3 arms, 2 rotations, only fires in lower hemisphere
+    // Spiral burst: 3 arms, 2 rotations — fires in all directions (no downward bias)
     const totalShots = 30;
     const rotations = 2;
     let fired = 0;
@@ -626,19 +724,14 @@ export class FiggyKunBoss {
       fired++;
       const t = fired / totalShots;
       const baseAngle = t * rotations * Math.PI * 2;
-      // 3-arm spiral, all biased downward
       for (let arm = 0; arm < 3; arm++) {
         const angle = baseAngle + arm * (Math.PI * 2 / 3);
-        // Bias toward downward: remap angle so bullets go toward player area
-        const vy = Math.sin(angle);
-        const biasedVy = Math.abs(vy) * 0.5 + 0.5; // always has downward component
         this._spawnBullet(
           this.sprite.x, this.sprite.y,
           Math.cos(angle) * BOSS_BULLET_SPEED * 0.6,
-          biasedVy * BOSS_BULLET_SPEED * 0.6,
+          Math.sin(angle) * BOSS_BULLET_SPEED * 0.6,
         );
       }
-      this.sprite.angle = (t * rotations * 360) % 360;
 
       if (fired >= totalShots) {
         this.sprite.angle = 0;
@@ -795,11 +888,18 @@ export class FiggyKunBoss {
     this._repeatEvent(150, fireCount, () => {
       if (!this._isDead && this.sprite?.active) {
         fIdx++;
-        this._spawnAimedBullet(this.sprite.x, this.sprite.y + 60);
-        // Every other shot, add a downward scatter
+        const sp2 = this._getFrontSpawnPoint(60);
+        this._spawnAimedBullet(sp2.x, sp2.y);
+        // Every other shot, add scatter toward player
         if (fIdx % 2 === 0) {
-          const spread = (Math.random() - 0.5) * 200;
-          this._spawnBullet(this.sprite.x + spread, this.sprite.y + 60, spread * 0.3, BOSS_BULLET_SPEED * 0.6);
+          const a = this._angleToPlayer();
+          const perpSpread = (Math.random() - 0.5) * 200;
+          const perpA = a + Math.PI / 2;
+          this._spawnBullet(
+            sp2.x + Math.cos(perpA) * perpSpread,
+            sp2.y + Math.sin(perpA) * perpSpread,
+            Math.cos(a) * BOSS_BULLET_SPEED * 0.6,
+            Math.sin(a) * BOSS_BULLET_SPEED * 0.6);
         }
       }
     });
@@ -822,12 +922,14 @@ export class FiggyKunBoss {
     this._delay(800, () => {
       if (this._isDead) return;
       this._clearTelegraph();
-      // 3 slow homing missiles (destructible)
+      // 3 slow homing missiles (destructible) — spawn in front of boss
       for (let i = 0; i < 3; i++) {
+        const msp = this._getFrontSpawnPoint(60 + i * 20);
+        const perpA = this._angleToPlayer() + Math.PI / 2;
         const offsetX = (i - 1) * 60;
         this._spawnHomingMissile(
-          this.sprite.x + offsetX,
-          this.sprite.y + 60,
+          msp.x + Math.cos(perpA) * offsetX,
+          msp.y + Math.sin(perpA) * offsetX,
         );
       }
       this._delay(400, () => {
@@ -845,12 +947,13 @@ export class FiggyKunBoss {
     this._manualTween(this.sprite, { angle: 360 }, 400, 'linear', () => {
       if (this._isDead) return;
       this.sprite.angle = 0;
-      // 20 bullets biased downward toward player area
+      // 20 bullets in full radial burst — biased toward player hemisphere
       const count = 20;
+      const toPlayerAngle = this._angleToPlayer();
       for (let i = 0; i < count; i++) {
-        // Spread across lower 240° (not firing uselessly upward)
+        // 240° arc centered on player direction
         const frac = i / (count - 1);
-        const angle = (30 + frac * 300) * (Math.PI / 180); // 30° to 330° (mostly downward)
+        const angle = toPlayerAngle - (120 * Math.PI / 180) + frac * (240 * Math.PI / 180);
         const speed = BOSS_BULLET_SPEED * 0.8;
         this._spawnBullet(
           this.sprite.x, this.sprite.y,
@@ -858,11 +961,12 @@ export class FiggyKunBoss {
           Math.sin(angle) * speed,
         );
       }
-      // Plus 3 homing missiles
+      // Plus 3 homing missiles from front
       for (let i = 0; i < 3; i++) {
         this._delay(i * 150, () => {
           if (!this._isDead && this.sprite?.active) {
-            this._spawnHomingMissile(this.sprite.x + (i - 1) * 50, this.sprite.y + 60);
+            const psp = this._getFrontSpawnPoint(60);
+            this._spawnHomingMissile(psp.x, psp.y);
           }
         });
       }
@@ -935,9 +1039,18 @@ export class FiggyKunBoss {
 
   _teleportToRandom() {
     if (!this.sprite?.active || this._isDead) return;
-    const tpWv = this.scene.cameras.main.worldView;
-    const newX = tpWv.x + 150 + Math.random() * (tpWv.width - 300);
-    const newY = tpWv.y + 180 + Math.random() * 200;
+    // Teleport to random position around the player within arena bounds
+    const player = this.scene.player;
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 250 + Math.random() * 150;
+    const cx = player?.active ? player.x : this._arenaCX;
+    const cy = player?.active ? player.y : this._arenaCY;
+    const newX = cx + Math.cos(angle) * dist;
+    const newY = cy + Math.sin(angle) * dist;
+    // Update orbit angle to match new position
+    if (player?.active) {
+      this._orbitAngle = Math.atan2(newY - player.y, newX - player.x);
+    }
 
     // Fade out
     this._manualTween(this.sprite, { alpha: 0 }, 250, 'linear', () => {
@@ -1152,6 +1265,7 @@ export class FiggyKunBoss {
   }
 
   _triggerTransition(newPhase, callback) {
+    DebugLogger.instance?.log('GAME', `[FiggyKun] Phase transition → ${newPhase} hp=${this.hp}/${this.maxHP}`);
     this.cutsceneActive = true;
     this.scene.cutscenePlaying = true;
 
@@ -1201,7 +1315,7 @@ export class FiggyKunBoss {
     this._delay(600, () => {
       if (this.scene.dialogueOverlay) {
         this.scene.dialogueOverlay.show({
-          portrait: 'boss01_flight_0',
+          portrait: 'figgykun_helmettalking1',
           name: 'FiGGY-KUN',
           lines: dialogueLines,
           onDismiss,
@@ -1236,9 +1350,9 @@ export class FiggyKunBoss {
   // ══════════════════════════════════════════════════════════════════════════
 
   takeDamage(amount) {
-    if (this._isDead) { console.log('[FiggyKun] takeDamage rejected: dead'); return; }
-    if (this._entering) { console.log('[FiggyKun] takeDamage rejected: entering'); return; }
-    if (this.cutsceneActive) { console.log('[FiggyKun] takeDamage rejected: cutscene'); return; }
+    if (this._isDead) { DebugLogger.instance?.log('BOSS', '[FiggyKun] takeDamage rejected: dead'); return; }
+    if (this._entering) { DebugLogger.instance?.log('BOSS', '[FiggyKun] takeDamage rejected: entering'); return; }
+    if (this.cutsceneActive) { DebugLogger.instance?.log('BOSS', '[FiggyKun] takeDamage rejected: cutscene'); return; }
 
     // Phase 3 drone immunity — show "BLOCKED" text
     if (this._bossImmune) {
@@ -1264,7 +1378,7 @@ export class FiggyKunBoss {
       );
     }
 
-    console.log(`[FiggyKun] HIT: ${effectiveDmg} dmg (raw ${amount}, ${Math.round(this._damageReduction * 100)}% resist) | HP: ${this.hp}/${this.maxHP} | phase=${this._phase}`);
+    DebugLogger.instance?.log('BOSS', `[FiggyKun] HIT: ${effectiveDmg} dmg (raw ${amount}, ${Math.round(this._damageReduction * 100)}% resist) | HP: ${this.hp}/${this.maxHP} | phase=${this._phase}`);
 
     // Hit flash
     this.sprite?.setTintFill(0xffffff);
@@ -1281,9 +1395,10 @@ export class FiggyKunBoss {
     if (this._burstDamageAccum >= 80 && this._counterCooldown <= 0 && !this._isDead) {
       this._burstDamageAccum = 0;
       this._counterCooldown = 2500; // 2.5s cooldown between counter-attacks
-      // Quick retaliation shot
+      // Quick retaliation shot toward player
       if (this.sprite?.active) {
-        this._spawnAimedBullet(this.sprite.x, this.sprite.y + 60);
+        const csp = this._getFrontSpawnPoint(60);
+        this._spawnAimedBullet(csp.x, csp.y);
         this.scene.showFloatingText?.(this.sprite.x, this.sprite.y - 60, 'COUNTER!', '#ff6600');
       }
     }
@@ -1320,13 +1435,23 @@ export class FiggyKunBoss {
     this._playAnim('atk1');
     this.scene.audio?.playBossJawCannon?.();
 
+    // Fire toward player from current position (works from any orbit angle)
+    const player = this.scene.player;
+    const baseAngle = player?.active
+      ? Math.atan2(player.y - this.sprite.y, player.x - this.sprite.x)
+      : Math.PI / 2; // fallback: downward
+
     for (let i = 0; i < count; i++) {
       const frac = i / (count - 1);
       const deg = -spreadDeg / 2 + frac * spreadDeg;
-      const rad = (90 + deg) * (Math.PI / 180);
+      const rad = baseAngle + deg * (Math.PI / 180);
       const vx = Math.cos(rad) * BOSS_BULLET_SPEED;
       const vy = Math.sin(rad) * BOSS_BULLET_SPEED;
-      this._spawnBullet(this.sprite.x, this.sprite.y + 80, vx, vy);
+      // Spawn bullet slightly toward the player from boss center
+      const spawnDist = 80;
+      const sx = this.sprite.x + Math.cos(baseAngle) * spawnDist;
+      const sy = this.sprite.y + Math.sin(baseAngle) * spawnDist;
+      this._spawnBullet(sx, sy, vx, vy);
     }
 
     this._delay(500, () => {
@@ -1485,46 +1610,49 @@ export class FiggyKunBoss {
 
   _startWeave(duration) {
     this._stopWeave();
-    this._weaveDuration = duration || 3500;
-    // Tight weave range — boss stays near center, not ping-ponging across screen
-    // Phase 1: ±150px from center. Phase 2+: ±200px from center.
-    const halfRange = this._phase >= 2 ? 200 : 150;
-    const wvCenter = this.scene.cameras.main.worldView;
-    const wxCenter = wvCenter.x + wvCenter.width / 2;
-    this._weaveMinX = wxCenter - halfRange;
-    this._weaveMaxX = wxCenter + halfRange;
-    const curX = this.sprite?.x ?? wxCenter;
-    const goRight = curX < (this._weaveMinX + this._weaveMaxX) / 2;
-
-    // First half: tween from current position to one end, then start sine weave
-    const firstTarget = goRight ? this._weaveMaxX : this._weaveMinX;
-    const firstDist = Math.abs(firstTarget - curX);
-    const fullRange = this._weaveMaxX - this._weaveMinX;
-    const firstDuration = (firstDist / fullRange) * (this._weaveDuration / 2);
-
-    this._weaveActive = false;
-    this._manualTween(this.sprite, { x: firstTarget }, Math.max(firstDuration, 100), 'easeInOut', () => {
-      if (this._isDead) return;
-      this._weaveActive = true;
-      this._weaveElapsed = 0;
-      this._weaveGoRight = goRight;
-    });
+    // Activate orbit around player instead of lateral weave
+    this._orbitActive = true;
+    // Orbit speed increases with phase: P1=0.4, P2=0.55, P3=0.7 rad/s
+    // Orbit speed increases with phase but stays readable
+    this._orbitSpeed = this._phase === 1 ? 0.25 : this._phase === 2 ? 0.35 : 0.45;
+    // Orbit radius tightens with phase but always keeps enough distance to read patterns
+    this._orbitRadius = this._phase === 1 ? 800 : this._phase === 2 ? 650 : 520;
+    // Compute initial angle from current position relative to player
+    const player = this.scene.player;
+    if (player?.active && this.sprite?.active) {
+      this._orbitAngle = Math.atan2(
+        this.sprite.y - player.y,
+        this.sprite.x - player.x,
+      );
+    }
+    this._weaveDuration = duration; // kept for compatibility with _restartWeave
   }
 
   _updateWeave(delta) {
-    if (!this._weaveActive || !this.sprite?.active) return;
-    this._weaveElapsed += delta;
-    const halfDur = this._weaveDuration / 2;
-    const phase = (this._weaveElapsed / halfDur) * Math.PI;
-    const centerX = (this._weaveMinX + this._weaveMaxX) / 2;
-    const amplitude = (this._weaveMaxX - this._weaveMinX) / 2;
-    const offset = this._weaveGoRight ? -1 : 1;
-    this.sprite.x = centerX + offset * amplitude * Math.cos(phase);
+    if (!this._orbitActive || !this.sprite?.active) return;
+    const player = this.scene.player;
+    if (!player?.active) return;
+
+    // Advance orbit angle
+    this._orbitAngle += this._orbitSpeed * (delta / 1000);
+
+    // Target position orbiting the player
+    const targetX = player.x + Math.cos(this._orbitAngle) * this._orbitRadius;
+    const targetY = player.y + Math.sin(this._orbitAngle) * this._orbitRadius;
+
+    // Smooth interpolation toward orbit target (not instant snap)
+    const lerp = Math.min(1, delta * 0.004);
+    this.sprite.x += (targetX - this.sprite.x) * lerp;
+    this.sprite.y += (targetY - this.sprite.y) * lerp;
+
+    // Face toward player — sprite default is "nose down" so offset by -PI/2
+    const angleToPlayer = Math.atan2(player.y - this.sprite.y, player.x - this.sprite.x);
+    this.sprite.rotation = angleToPlayer - Math.PI / 2;
   }
 
   _stopWeave() {
-    this._weaveActive = false;
-    // Cancel any pending weave-start tween targeting sprite.x (but not other sprite tweens like y, alpha, angle)
+    this._orbitActive = false;
+    // Cancel any pending weave-start tween targeting sprite.x
     for (let i = this._activeTweens.length - 1; i >= 0; i--) {
       const tw = this._activeTweens[i];
       if (tw.target === this.sprite && 'x' in tw.props && !('y' in tw.props)) {
@@ -1542,6 +1670,24 @@ export class FiggyKunBoss {
   //  BULLET HELPERS
   // ══════════════════════════════════════════════════════════════════════════
 
+  /** Get spawn point in front of the boss (toward player) */
+  _getFrontSpawnPoint(dist = 60) {
+    const player = this.scene.player;
+    if (!player?.active) return { x: this.sprite.x, y: this.sprite.y + dist };
+    const angle = Math.atan2(player.y - this.sprite.y, player.x - this.sprite.x);
+    return {
+      x: this.sprite.x + Math.cos(angle) * dist,
+      y: this.sprite.y + Math.sin(angle) * dist,
+    };
+  }
+
+  /** Get angle from boss to player in radians */
+  _angleToPlayer() {
+    const player = this.scene.player;
+    if (!player?.active) return Math.PI / 2; // fallback: downward
+    return Math.atan2(player.y - this.sprite.y, player.x - this.sprite.x);
+  }
+
   _spawnAimedBullet(x, y) {
     const player = this.scene.player;
     if (!player?.active) return;
@@ -1558,7 +1704,7 @@ export class FiggyKunBoss {
     // Use Ludo animated bullet or CraftPix shot sprites
     const useLudo = this.scene.textures.exists('vfx_boss_laser');
     if (useLudo) {
-      b.setTexture('vfx_boss_laser', 0).clearTint().setScale(0.10);
+      b.setTexture('vfx_boss_laser', 0).setTint(0xffaa44).setScale(0.12);
       b.setBlendMode(Phaser.BlendModes.ADD);
       b._ludoBullet = true;
       b._bulletFrame = 0;
@@ -1566,7 +1712,8 @@ export class FiggyKunBoss {
       const shotFrame = Math.floor(Math.random() * 8);
       const shotKey = `boss01_shot_${shotFrame}`;
       if (this.scene.textures.exists(shotKey)) {
-        b.setTexture(shotKey).clearTint().setScale(0.18);
+        b.setTexture(shotKey).setTint(0xffaa44).setScale(0.22);
+        b.setBlendMode(Phaser.BlendModes.ADD);
       } else {
         b.setScale(ENEMY_BULLET_SCALE).setTintFill(0xFFAA00);
       }
@@ -1605,13 +1752,12 @@ export class FiggyKunBoss {
 
   _die() {
     if (this._isDead) return;
-    console.log(`[FiggyKun] _die() | HP: ${this.hp}`);
+    DebugLogger.instance?.log('GAME', `[FiggyKun] DEATH hp=${this.hp} phase=${this._phase}`);
     this._isDead = true;
     this.cutsceneActive = false;
     this.scene.cutscenePlaying = false;
 
-    // Phase 29: dissolve arena immediately on death — collapses during death animation
-    this.scene.bossArena?.dissolve();
+    // Arena cleanup handled by resumeAfterDefeat — no red arena to dissolve
 
     // Disable body immediately to stop all physics overlaps from firing
     if (this.sprite?.body) this.sprite.body.enable = false;
@@ -1685,15 +1831,59 @@ export class FiggyKunBoss {
       const resumeAfterDefeat = () => {
         const bm = this.scene.boss;
         if (bm) {
+          // Clean up arena background, fill, border, and debris
+          if (bm._arenaFill) { bm._arenaFill.destroy(); bm._arenaFill = null; }
+          if (bm._arenaBgTile) { bm._arenaBgTile.destroy(); bm._arenaBgTile = null; }
+          if (bm._arenaBg) { bm._arenaBg.destroy(); bm._arenaBg = null; }
+          if (bm._arenaBorder) { bm._arenaBorder.destroy(); bm._arenaBorder = null; }
+          if (bm._arenaDebris) {
+            bm._arenaDebris.forEach(d => { this.scene.tweens.killTweensOf(d); d.destroy(); });
+            bm._arenaDebris = null;
+          }
+          // NOTE: bm._figgyArena is cleared LAST (below) so shouldSuspendWorldSystems()
+          // stays true across zoom/camera/bg restore. See boss audit F6.
+
+          // Teleport player back to pre-boss position
+          const player = this.scene.player;
+          if (player?.active && bm._preBossPlayerX != null) {
+            this.scene.cameras.main.flash(400, 255, 255, 255);
+            player.setPosition(bm._preBossPlayerX, bm._preBossPlayerY);
+          }
+
+          // Restore world background, unfreeze enemies, restore hidden objects
+          this.scene.bg?.setVisible?.(true);
+          this.scene._freezeEnemies = false;
+          if (bm._hiddenWorldObjects) {
+            bm._hiddenWorldObjects.forEach(obj => {
+              if (obj._wasVisible !== false) obj.setVisible(true);
+              if (obj.body) obj.body.enable = true;
+            });
+            bm._hiddenWorldObjects = null;
+          }
+          // Restore enemies that were hidden when the arena was set up
+          if (bm._hiddenEnemies) {
+            bm._hiddenEnemies.forEach(e => {
+              if (e?.scene) {
+                e.setActive(true).setVisible(true);
+                if (e.body) e.body.enable = true;
+              }
+            });
+            bm._hiddenEnemies = null;
+          }
+
           bm._activeAreaBoss = null;
           bm.active = false;
           this.scene.areaBoss = null;
         }
-        // Restore camera zoom and log boss defeat via BossManager
-        this.scene.bossManager?._zoomRestore?.();
-        this.scene.bossManager?._logBossDefeat?.('boss_01');
-        this.scene.bossManager?._cleanupWarning?.();
+        this.scene.boss?._zoomRestore?.();
+        this.scene.boss?._restoreWorldCamera?.();
+        this.scene.boss?._logBossDefeat?.('boss_01');
+        this.scene.boss?._cleanupWarning?.();
         this.scene.waveManager?.onBossDefeated?.();
+
+        // LAST: release world suspension — shouldSuspendWorldSystems() reads this.
+        // All zoom/camera/bg/freeze restore has completed above; safe to resume.
+        if (this.scene.boss) this.scene.boss._figgyArena = null;
       };
 
       if (this.scene.narrative) {
@@ -1701,6 +1891,6 @@ export class FiggyKunBoss {
       } else {
         resumeAfterDefeat();
       }
-    }, 1500);
+    }, 3500);
   }
 }

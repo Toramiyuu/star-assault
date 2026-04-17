@@ -132,7 +132,7 @@ export const WAVE_CONFIGS = [
   {
     waveNum: 4,
     boss: 'boss_01',
-    bossHP: 800,
+    bossHP: 1400, // matches FiggyKunBoss.maxHP — entity value is authoritative; this field is informational
     bossCredit: 200,
     enemies: [],
   },
