@@ -7,7 +7,7 @@ import {
   WAVE_COUNT,
   BOSS_WAVES,
 } from "../config/waves.js";
-import { EVOLUTION_TRIGGERS } from "../config/shipEvolution.js";
+import { EVOLUTION_TRIGGERS, SHIP_LEVELS } from "../config/shipEvolution.js";
 import {
   fireAimedBullet,
   fireFormationLeaderBurst,
@@ -45,9 +45,10 @@ const ENEMY_SCALES = {
 const DEFAULT_ENEMY_SCALE = 0.06;
 
 // Separation force constants — prevents enemy overlap (Survivor.io readability)
-const SEP_RADIUS = 55;
+// Bumped from 78/90 to reduce enemy clumping — wider repulsion zone + stronger push
+const SEP_RADIUS = 110;
 const SEP_RADIUS_SQ = SEP_RADIUS * SEP_RADIUS;
-const MAX_SEP_FORCE = 90;
+const MAX_SEP_FORCE = 140;
 
 // Elite spawn chance (seeded) — bumped from 0.08 to ensure enough shooting threats
 // since only elites fire (Survivor.io horde-rush style)
@@ -100,6 +101,10 @@ export class WaveManager {
   startNextWave() {
     this.currentWave++;
     this.waveDamageTaken = false;
+    this.scene.statLogger?.logWaveEvent(this.currentWave, 'start', {
+      isBoss: BOSS_WAVES.includes(this.currentWave),
+      credits: this.scene.credits || 0,
+    });
 
     DebugLogger.instance?.log('GAME', `Wave ${this.currentWave} STARTING — credits=${this.scene.credits} isBoss=${BOSS_WAVES.includes(this.currentWave)}`);
 
@@ -204,17 +209,7 @@ export class WaveManager {
     const config = WAVE_CONFIGS[this.currentWave - 1];
     if (config?.bossCredit) {
       this.scene.credits = (this.scene.credits || 0) + config.bossCredit;
-    }
-
-    if (this.currentWave === 4) {
-      // Unlock Boost
-      this.scene.events.emit('ability_unlocked', 'boost');
-    } else if (this.currentWave === 8) {
-      // Unlock Drift
-      this.scene.events.emit('ability_unlocked', 'drift');
-    } else if (this.currentWave === 10) {
-      // Unlock Blink
-      this.scene.events.emit('ability_unlocked', 'blink');
+      this.scene.statLogger?.logCredits(config.bossCredit, `boss_wave_${this.currentWave}`);
     }
 
     this._enterClear();
@@ -284,6 +279,10 @@ export class WaveManager {
     this._clearingScreen = false;
 
     DebugLogger.instance?.log('GAME', `Wave ${this.currentWave} CLEARED — credits=${this.scene.credits} damage=${this.waveDamageTaken}`);
+    this.scene.statLogger?.logWaveEvent(this.currentWave, 'clear', {
+      credits: this.scene.credits || 0,
+      damageTaken: this.waveDamageTaken,
+    });
 
     // Wave-clear score bonus (500 × wave number)
     this.scene.scoreManager?.addWaveClear?.(this.currentWave);
@@ -311,6 +310,12 @@ export class WaveManager {
     const isBoss = BOSS_WAVES.includes(this.currentWave);
     if (isBoss) {
       this._showClearText('BOSS DEFEATED!');
+      // Breathing room — let the player celebrate before scrapyard/next wave
+      this.scene.time.delayedCall(3500, () => {
+        if (!this.scene || this.scene.sys?.isDestroyed?.()) return;
+        this._doPostWaveFlow();
+      });
+      return;
     }
 
     // Kick off the callback chain: merchant (if eligible) → evolution (if triggered) → next wave
@@ -485,8 +490,8 @@ export class WaveManager {
 
     if (roll < 0.25) {
       // +100 XP
-      this.scene.xpManager?.addXP(100);
-      this.scene.showFloatingText?.(px, py - 80, '+100 XP', '#44ffcc');
+      this.scene.xpManager?.addXP(60, 'treasureChest');
+      this.scene.showFloatingText?.(px, py - 80, '+60 XP', '#44ffcc');
     } else if (roll < 0.45) {
       // Full HP heal
       const maxHP = this.scene.playerMaxHP || 100;
@@ -515,8 +520,8 @@ export class WaveManager {
         this.scene.showFloatingText?.(px, py - 80, '+1 BEACON!', '#00ccff');
       } else {
         // Fallback: +50 XP
-        this.scene.xpManager?.addXP(50);
-        this.scene.showFloatingText?.(px, py - 80, '+50 XP', '#44ffcc');
+        this.scene.xpManager?.addXP(30, 'treasureChest');
+        this.scene.showFloatingText?.(px, py - 80, '+30 XP', '#44ffcc');
       }
     }
 
@@ -564,14 +569,18 @@ export class WaveManager {
    */
   _doPostWaveFlow() {
     const scene = this.scene;
-    const hasCredits = (scene.credits || 0) >= 20;
+    const hasCredits = (scene.credits || 0) >= 400;
     const scrapyard = scene.scrapyard;
-    // Arden only visits on evolution waves (2, 4, 6, 8, 10) — not every wave
-    const isEvolutionWave = !!EVOLUTION_TRIGGERS[this.currentWave];
+    const targetLevel = EVOLUTION_TRIGGERS[this.currentWave];
+    const currentLevel = targetLevel ? targetLevel - 1 : null;
+    const prevConfig = currentLevel ? SHIP_LEVELS.find((level) => level.level === currentLevel) : null;
+    const nextConfig = targetLevel ? SHIP_LEVELS.find((level) => level.level === targetLevel) : null;
+    const isEvolutionWave = !!targetLevel;
+    const isSlotEvolutionWave = !!(prevConfig && nextConfig && nextConfig.weaponSlots > prevConfig.weaponSlots);
     const isBossAbilityUnlockWave = [4, 8, 10].includes(this.currentWave);
-    const merchantAvailable = (hasCredits && scrapyard && !scrapyard.active && isEvolutionWave) || isBossAbilityUnlockWave;
+    const merchantAvailable = ((this.currentWave >= 7) && hasCredits && scrapyard && !scrapyard.active && isSlotEvolutionWave) || isBossAbilityUnlockWave;
 
-    DebugLogger.instance?.log('GAME', `PostWaveFlow wave=${this.currentWave} credits=${scene.credits} hasCredits=${hasCredits} isEvolutionWave=${isEvolutionWave} scrapyardActive=${scrapyard?.active} merchantAvailable=${merchantAvailable} merchantShipActive=${this._merchantShip?._active}`);
+    DebugLogger.instance?.log('GAME', `PostWaveFlow wave=${this.currentWave} credits=${scene.credits} hasCredits=${hasCredits} isEvolutionWave=${isEvolutionWave} isSlotEvolutionWave=${isSlotEvolutionWave} scrapyardActive=${scrapyard?.active} merchantAvailable=${merchantAvailable} merchantShipActive=${this._merchantShip?._active}`);
 
     if (merchantAvailable) {
       // Lazy-create the merchant ship (persists across waves)
@@ -664,8 +673,11 @@ export class WaveManager {
     this.scene.voice?.fireChatter?.('boss_entry');
 
     // Phase 22: choose random boss approach direction
+    const config = WAVE_CONFIGS[this.currentWave - 1];
     const directions = ['top', 'bottom', 'left', 'right'];
-    const direction = directions[Math.floor(this.random() * directions.length)];
+    const direction = config?.boss === 'boss_01'
+      ? 'top'
+      : directions[Math.floor(this.random() * directions.length)];
 
     // Boss incoming announcement
     this._showAnnounceText('BOSS INCOMING', true);
@@ -676,7 +688,6 @@ export class WaveManager {
     this.scene.boss?._showWarningIndicator?.(direction);
 
     // Spawn boss after delay — pass direction for world-space positioning
-    const config = WAVE_CONFIGS[this.currentWave - 1];
     this.scene.time.delayedCall(1500, () => {
       if (!this.scene.isGameOver) {
         console.log(`[WaveManager] Spawning boss: ${config.boss} (HP: ${config.bossHP || 'N/A'})`);
@@ -1379,9 +1390,11 @@ export class WaveManager {
       enemy.y > wv.y - 40 &&
       enemy.y < wv.y + wv.height + 40;
 
-    // Survivor.io style: only elite enemies shoot — regular mobs are horde rushers
-    // EMP pulse — all enemy weapons offline during active EMP
-    if (onScreen && enemy.getData('isElite') && !this.scene._empEnemyDisabled) {
+    // Pressure pass: elites still matter most, but late-run faction identities need
+    // more than pure body-blocking. Formation leaders and sentinels now fire even
+    // when not elite so waves gain readable ranged pressure.
+    const canFire = enemy.getData('isElite') || enemyType === 'formation_leader' || enemyType === 'sentinel' || enemyType === 'zigzagger';
+    if (onScreen && canFire && !this.scene._empEnemyDisabled) {
       const fireRate = enemy.getData('fireRate');
       const lastFire = enemy.getData('lastFireTime');
       // Phase 40: Time dilation doubles fire interval (50% fire rate) inside field
@@ -1399,8 +1412,9 @@ export class WaveManager {
       }
     }
 
-    // Safety cleanup: destroy enemies that wander far from the visible viewport.
-    // Uses camera.worldView so cleanup works regardless of player world position.
+    // Safety cleanup: return enemies that wander far from the visible viewport
+    // to the pool instead of destroying them (destroy() removes from the group
+    // permanently and prevents recycling — see code-quality audit F2).
     if (
       enemy.x < wv.x - 600 ||
       enemy.x > wv.x + wv.width + 600 ||
@@ -1409,7 +1423,9 @@ export class WaveManager {
     ) {
       const marginExh = enemy.getData('exhaustSprite');
       if (marginExh) marginExh.destroy();
-      enemy.destroy();
+      if (enemy.body) enemy.body.enable = false;
+      this.scene.enemies.killAndHide(enemy);
+      this.onEnemyRemoved();
     }
   }
 
@@ -1419,11 +1435,14 @@ export class WaveManager {
     const y = enemy.y;
     const radius = 180;
 
-    // Destroy the bomber — clean up exhaust sprite first
+    // Return the bomber to the pool — clean up exhaust sprite first.
+    // Using killAndHide (not destroy) to keep the sprite recyclable — see
+    // code-quality audit F2.
     const bomberExh = enemy.getData('exhaustSprite');
     if (bomberExh) { bomberExh.destroy(); enemy.setData('exhaustSprite', null); }
     scene.explosions.play(x, y, 'cp_enem_expl', 8, 0.15);
-    enemy.destroy();
+    if (enemy.body) enemy.body.enable = false;
+    scene.enemies.killAndHide(enemy);
     this.onEnemyRemoved();
 
     // Visual-only explosion (bomber detonation does NOT damage other enemies)

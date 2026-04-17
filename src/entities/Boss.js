@@ -131,10 +131,19 @@ export class AreaBoss {
     this.sprite.setData('isBoss', true);
     this.sprite.setData('bossRef', this);
 
-    // Trap accidental destroy — override destroy to log stack trace
+    // Trap accidental destroy — override destroy to log stack trace AND
+    // cancel any in-flight tweens targeting the sprite BEFORE destruction so
+    // Phaser's tween engine doesn't fire onUpdate/onComplete against a dead
+    // target on the next tick (code-quality audit F3).
     const origDestroy = this.sprite.destroy.bind(this.sprite);
     const bossRef = this;
     this.sprite.destroy = function (...args) {
+      try {
+        bossRef.scene?.tweens?.killTweensOf(this);
+        bossRef._strafeTween?.stop?.();
+        bossRef._weaveTween?.stop?.();
+      } catch (_e) { /* tween system may already be torn down */ }
+
       if (!bossRef._isDead) {
         console.error(`[AreaBoss] SPRITE DESTROYED WHILE ALIVE! HP: ${bossRef.hp}/${bossRef.maxHP} phase: ${bossRef._phase}`);
         console.trace('[AreaBoss] destroy() call stack');
