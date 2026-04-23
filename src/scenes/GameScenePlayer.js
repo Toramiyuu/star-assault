@@ -530,7 +530,11 @@ export function handleInput(scene, delta) {
     }
   }
 
-  scene.player.body.setMaxVelocity(Math.max(320, moveSpeed));
+  // Raised from 320 to 650 — gravity well orbit/slingshot adds velocity that was
+  // being clamped out by the old 320 cap. Slingshot exit multiplier targets
+  // baseSpeed * 2 = ~600, so 650 gives that system the headroom it needs.
+  // Normal input-driven movement still settles at moveSpeed via the lerp above.
+  scene.player.body.setMaxVelocity(Math.max(650, moveSpeed));
 
   // --- Visual & Gameplay Effects ---
   const px = scene.player.x;

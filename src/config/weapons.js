@@ -66,16 +66,19 @@ export const WEAPON_CONFIGS = {
 
 export const WEAPON_STATS = {
   W01: { name: 'Pulse Ring', levels: [
-    { dmg: 15, interval: 1.5, special: '4 bullets, 2 pierce, 400px limit' },
-    { dmg: 25, interval: 1.1, special: '6 bullets, 2 pierce, 400px limit' },
+    // L1 slight buff (15->18) + L2 nerf (25->18, 6->5 bullets, 1.1->1.3 interval)
+    // keeps starter viable without making L2 pickup instantly dominate (playtest 2026-04-23)
+    { dmg: 18, interval: 1.5, special: '4 bullets, 2 pierce, 400px limit' },
+    { dmg: 18, interval: 1.3, special: '5 bullets, 2 pierce, 400px limit' },
     { dmg: 40, interval: 0.8, special: '8 bullets, 2 pierce, 400px limit' },
     { dmg: 55, interval: 0.6, special: 'SUPERNOVA: 12 bullets, splash' },
   ]},
   W06: { name: 'Tracker Bolts', levels: [
-    { dmg: 4, interval: 0.45, special: '1 homing dart, rapid-fire' },
-    { dmg: 3, interval: 0.38, special: '2 homing darts' },
-    { dmg: 5, interval: 0.3, special: '3 homing darts' },
-    { dmg: 8, interval: 0.22, special: 'SWARM: 5 darts, split on kill' },
+    // L1: 2 darts (was 1) — single-target tracker felt too slow as starter (playtest 2026-04-23)
+    { dmg: 4, interval: 0.45, special: '2 homing darts, rapid-fire' },
+    { dmg: 4, interval: 0.38, special: '3 homing darts' },
+    { dmg: 5, interval: 0.3, special: '4 homing darts' },
+    { dmg: 8, interval: 0.22, special: 'SWARM: 6 darts, split on kill' },
   ]},
   W10: { name: 'Railgun', levels: [
     { dmg: 30, interval: 2.8, special: 'Lock-on & Pierce first hit' },

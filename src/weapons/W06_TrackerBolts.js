@@ -15,9 +15,9 @@ export class W06_TrackerBolts extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this.evolved = false;
-    this._intervals = [300, 250, 200, 150];
-    this._counts    = [1, 2, 3, 5];
-    this._damages   = [4, 6, 8, 12];
+    this._intervals = [950, 780, 620, 500];
+    this._counts    = [2, 3, 4, 6]; // L1 was 1 — starter felt too slow (playtest 2026-04-23)
+    this._damages   = [4, 5, 7, 9];
     this._speed     = 320;
   }
 
@@ -38,7 +38,7 @@ export class W06_TrackerBolts extends WeaponSubsystem {
 
     for (let i = 0; i < count; i++) {
       // Stagger multi-dart volleys so they don't all hit the same target simultaneously
-      const staggerDelay = i * 150; // 150ms between each dart
+      const staggerDelay = i * 110; // enough spread to reduce instant burst stacking
       const ox = count > 1 ? ((i / (count - 1)) - 0.5) * 20 : 0;
 
       const dmg = this._damages[(this.level - 1)] ?? 20;

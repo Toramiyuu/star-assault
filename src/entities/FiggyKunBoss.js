@@ -87,7 +87,10 @@ export class FiggyKunBoss {
     this._weaveInterval = null;
     this._swoopState = 'idle';
     this._orbitAngle = -Math.PI / 2; // start above player
-    this._orbitRadius = 800; // distance from player — large gap to read patterns
+    // Orbit radius reduced 800->550: at 0.85 boss-fight zoom the viewport half-width
+    // is ~1130 world-px. 800 put boss right at the edge; camera lerp + strafe attacks
+    // pushed it off-screen regularly (playtest 2026-04-23).
+    this._orbitRadius = 550;
     this._orbitSpeed = 0.25; // radians per second — slower, more deliberate
     this._orbitActive = false;
 
@@ -146,25 +149,26 @@ export class FiggyKunBoss {
 
   _ensureOnScreen(forceCenter = false) {
     if (!this.sprite?.active) return;
-    // Use fixed arena bounds for clamping (portal-transport arena)
+    // Camera worldView is the ACTUAL visible rect (accounts for zoom). Previously
+    // this method clamped to the 6000x4000 arena rect which is ~3x bigger than
+    // the viewport at 0.85 zoom — so the boss routinely drifted off-screen.
+    // (playtest 2026-04-23: "FiGGY disappears off the screen")
     const margin = 150;
-    const bm = this.scene.boss;
-    const arena = bm?._figgyArena;
-    if (arena) {
-      const minX = arena.cx - arena.halfW + margin;
-      const maxX = arena.cx + arena.halfW - margin;
-      const minY = arena.cy - arena.halfH + margin;
-      const maxY = arena.cy + arena.halfH - margin;
-      this.sprite.x = forceCenter ? arena.cx : Phaser.Math.Clamp(this.sprite.x, minX, maxX);
-      this.sprite.y = forceCenter ? arena.cy - 100 : Phaser.Math.Clamp(this.sprite.y, minY, maxY);
+    const wv = this.scene.cameras.main.worldView;
+    const minX = wv.x + margin;
+    const maxX = wv.x + wv.width - margin;
+    const minY = wv.y + margin;
+    const maxY = wv.y + wv.height - margin;
+
+    if (forceCenter) {
+      const bm = this.scene.boss;
+      const arena = bm?._figgyArena;
+      this.sprite.x = arena ? arena.cx : wv.centerX;
+      this.sprite.y = arena ? arena.cy - 100 : wv.centerY - 100;
       return;
     }
-    // Fallback: camera worldView
-    const wv = this.scene.cameras.main.worldView;
-    this.sprite.x = forceCenter
-      ? this._homeX
-      : Phaser.Math.Clamp(this.sprite.x, wv.x + margin, wv.x + wv.width - margin);
-    this.sprite.y = Phaser.Math.Clamp(this.sprite.y, wv.y + margin, wv.y + wv.height - margin);
+    this.sprite.x = Phaser.Math.Clamp(this.sprite.x, minX, maxX);
+    this.sprite.y = Phaser.Math.Clamp(this.sprite.y, minY, maxY);
   }
 
   _getHurtZones() {
@@ -472,7 +476,7 @@ export class FiggyKunBoss {
       if (this._attackTimer >= 400) {
         this._attackState = 'telegraph';
         this._attackTimer = 0;
-        this._damageReduction = 0.7;
+        this._damageReduction = 0.5; // was 0.7 — low-DPS starter weapons couldn't chip HP during attacks (playtest 2026-04-23)
 
         const attack = this._pickP1Attack();
         this._p1LastAttack = attack;
@@ -591,7 +595,7 @@ export class FiggyKunBoss {
 
   _executeStrafeRun() {
     this._attackState = 'attacking';
-    this._damageReduction = 0.7;
+    this._damageReduction = 0.5; // was 0.7 — low-DPS starter weapons couldn't chip HP during attacks (playtest 2026-04-23)
     this._playAnim('atk1');
     this.scene.audio?.playBossStrafe?.();
 
@@ -632,7 +636,7 @@ export class FiggyKunBoss {
 
   _executeAimedBurst() {
     this._attackState = 'attacking';
-    this._damageReduction = 0.7;
+    this._damageReduction = 0.5; // was 0.7 — low-DPS starter weapons couldn't chip HP during attacks (playtest 2026-04-23)
     this._playAnim('atk2');
     this.scene.audio?.playBossJawCannon?.();
 
@@ -664,7 +668,7 @@ export class FiggyKunBoss {
 
   _executeDiveBomb() {
     this._attackState = 'attacking';
-    this._damageReduction = 0.7;
+    this._damageReduction = 0.5; // was 0.7 — low-DPS starter weapons couldn't chip HP during attacks (playtest 2026-04-23)
     this._playAnim('atk1');
     this.scene.audio?.playBossStrafe?.();
 
@@ -711,7 +715,7 @@ export class FiggyKunBoss {
 
   _executeSpiralBurst() {
     this._attackState = 'attacking';
-    this._damageReduction = 0.7;
+    this._damageReduction = 0.5; // was 0.7 — low-DPS starter weapons couldn't chip HP during attacks (playtest 2026-04-23)
     this._playAnim('atk4');
     this.scene.audio?.playBossBombardment?.();
 
@@ -1476,7 +1480,7 @@ export class FiggyKunBoss {
     applyEnemyBulletGlow(b);
 
     b.body.enable = true;
-    b.setData('damage', 20);
+    b.setData('damage', 15); // was 20 — tuned down for wave 4 player HP curve (playtest 2026-04-23)
     b.setData('isDestructible', true);
     b.setData('missileHP', 20);
 
@@ -1645,6 +1649,10 @@ export class FiggyKunBoss {
     this.sprite.x += (targetX - this.sprite.x) * lerp;
     this.sprite.y += (targetY - this.sprite.y) * lerp;
 
+    // Hard clamp to camera viewport — prevents off-screen drift if camera lerps
+    // slower than orbit or if an attack pushed boss past the viewport edge.
+    this._ensureOnScreen(false);
+
     // Face toward player — sprite default is "nose down" so offset by -PI/2
     const angleToPlayer = Math.atan2(player.y - this.sprite.y, player.x - this.sprite.x);
     this.sprite.rotation = angleToPlayer - Math.PI / 2;
@@ -1721,7 +1729,7 @@ export class FiggyKunBoss {
     applyEnemyBulletGlow(b);
 
     b.body.enable = true;
-    b.setData('damage', 25);
+    b.setData('damage', 18); // was 25 — tuned down for wave 4 player HP curve (playtest 2026-04-23)
     b.setVelocity(vx, vy);
     b.setRotation(Math.atan2(vy, vx) + Math.PI / 2);
     b.body.setSize(b.width * 0.5, b.height * 0.5);

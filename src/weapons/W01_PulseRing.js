@@ -12,10 +12,12 @@ export class W01_PulseRing extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this.evolved = false;
-    this._intervals = [1500, 1100, 800, 600];
-    this._counts    = [4, 6, 8, 12];
+    // L2 nerfs (playtest 2026-04-23): "crazy OP" — reduced dmg 20->15, count 6->5, interval 1100->1300.
+    // L1 slight buff (12->15) for starter parity with W06 (now 2-dart starter).
+    this._intervals = [1500, 1300, 800, 600];
+    this._counts    = [4, 5, 8, 12];
     this._speeds    = [300, 330, 370, 420];
-    this._damages   = [12, 20, 32, 45];
+    this._damages   = [15, 15, 32, 45];
     this._pierce    = 0;
   }
 
