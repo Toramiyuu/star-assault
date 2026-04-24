@@ -25,7 +25,7 @@ const BOSS_BULLET_SPEED = 420; // Boss bullets faster than regular enemies (280)
 // ────────────────────────────────────────────────────────────────────────────
 
 export class AreaBoss {
-  constructor(scene, type) {
+  constructor(scene, type, hpOverride = null) {
     this.scene = scene;
     this.type = type; // 'boss_01', 'boss_02', or 'boss_03'
     this._isDead = false;
@@ -56,6 +56,19 @@ export class AreaBoss {
     this._phase = 1;
 
     const cfg = this._getConfig();
+    // hpOverride (from waves.js bossHP) wins over the hardcoded config-table maxHP.
+    // This makes waves.js the single source of truth for boss HP balance.
+    // Phase gates (phase2HP, phase3HP, orbitalPhaseHP) are defined as absolute HP values
+    // against the table's maxHP — we scale them proportionally so phase transitions still
+    // fire at the same relative HP fractions (~60%/25%, ~66%/33%, etc.).
+    if (hpOverride != null && hpOverride > 0 && hpOverride !== cfg.maxHP) {
+      const scale = hpOverride / cfg.maxHP;
+      if (cfg.phase2HP != null) cfg.phase2HP = Math.round(cfg.phase2HP * scale);
+      if (cfg.phase3HP != null) cfg.phase3HP = Math.round(cfg.phase3HP * scale);
+      if (cfg.orbitalPhaseHP != null) cfg.orbitalPhaseHP = Math.round(cfg.orbitalPhaseHP * scale);
+      if (cfg.hpFloor != null) cfg.hpFloor = Math.round(cfg.hpFloor * scale);
+      cfg.maxHP = hpOverride;
+    }
     this.maxHP = cfg.maxHP;
     this.hp = cfg.maxHP;
     this._hpFloor = cfg.hpFloor;

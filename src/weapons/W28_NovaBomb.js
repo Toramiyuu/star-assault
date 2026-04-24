@@ -13,15 +13,15 @@
 import { WeaponSubsystem } from './WeaponSubsystem.js';
 import { killEnemy } from '../utils/CombatUtils.js';
 
-const INTERVALS  = [6000, 5000, 4000, 3500];
-const RADII      = [80, 100, 130, 160];
-const TICK_DMGS  = [8, 14, 22, 32];
+const INTERVALS  = [2500, 4300, 3400, 3000];
+const RADII      = [90, 115, 145, 175];
+const TICK_DMGS  = [10, 18, 28, 40];
 const BOMB_COUNTS = [1, 1, 1, 2];
 const MAX_FIRE_ZONES = 3; // cap concurrent fire zones to prevent stacking abuse
 
 const THROW_DURATION = 600;  // ms projectile travels to target
 const FIRE_DURATIONS = [2500, 3000, 3500, 4000]; // ms fire zone persists per level
-const FIRE_TICK      = 400;  // ms between damage ticks (was 300)
+const FIRE_TICK      = 350;
 
 export class W28_NovaBomb extends WeaponSubsystem {
   constructor(scene, manager, id) {

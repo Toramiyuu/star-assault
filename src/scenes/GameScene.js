@@ -173,6 +173,13 @@ export class GameScene extends Scene {
     // All boss classes access this via this.scene.dialogueOverlay.show({ ... })
     this.dialogueOverlay = new DialogueOverlay(this);
     this.narrative = new NarrativeManager(this);
+    // Pre-warm wave-1 dialogue portrait atlases during countdown so the first
+    // DialogueBox._showLine() doesn't trigger a 30-60MB texImage2D upload on
+    // the same frame gameplay starts (playtest 2026-04-23: 11 FPS hitch for ~2s
+    // when dialogue first rendered). Atlases are loaded by PreloadScene but
+    // aren't uploaded to GPU until first referenced; forcing upload via an
+    // invisible off-screen sprite spreads the cost across the 3.2s countdown.
+    this._prewarmDialoguePortraits();
     this.boss = new BossManager(this, this.random);
     // Phase 29: boss containment arena (ARENA-01 through ARENA-05)
     this.bossArena = new BossArenaManager(this);
@@ -442,6 +449,24 @@ export class GameScene extends Scene {
       },
     });
     this._countdownText = txt;
+  }
+
+  _prewarmDialoguePortraits() {
+    const keys = ['figgykun_normal', 'figgykun_normal2', 'figgykun_blink'];
+    let i = 0;
+    const warmNext = () => {
+      if (this.sys?.isDestroyed?.() || i >= keys.length) return;
+      const key = keys[i++];
+      if (this.textures.exists(key)) {
+        const s = this.add.sprite(-9999, -9999, key, 0)
+          .setVisible(false)
+          .setActive(false)
+          .setDepth(-1000);
+        this.time.delayedCall(16, () => s.destroy());
+      }
+      requestAnimationFrame(warmNext);
+    };
+    requestAnimationFrame(warmNext);
   }
 
   _queueNonCriticalStartupWork() {
@@ -874,7 +899,9 @@ export class GameScene extends Scene {
   spawnBoss(bossKey, hp, instant, direction) {
     // Area bosses (boss_01, boss_02) use AreaBoss routing in BossManager
     if (bossKey === 'boss_01' || bossKey === 'boss_02' || bossKey === 'boss_03' || bossKey === 'void_walker') {
-      this.boss.spawnBoss(bossKey, direction);
+      // Pass hp through so waves.js bossHP becomes the source of truth
+      // (FiggyKun/boss_01 ignores it — its entity constructor doesn't accept an override yet)
+      this.boss.spawnBoss(bossKey, direction, hp);
       return;
     }
     this.boss.spawn(bossKey, hp, instant, direction);

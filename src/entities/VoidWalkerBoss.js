@@ -40,13 +40,16 @@ const ANIM = {
 };
 
 export class VoidWalkerBoss {
-  constructor(scene) {
+  constructor(scene, hpOverride = null) {
     this.scene = scene;
 
     // ── Public API (expected by BossManager) ──────────────────────────────────
     this.sprite      = null;    // Phaser physics sprite — BossManager wires collision on this
-    this.hp          = 2200;
-    this.maxHP       = 2200;
+    // hpOverride (from waves.js bossHP via BossManager) wins over the hardcoded default.
+    // Phase 2 gate uses maxHP * 0.5 so it scales automatically.
+    const effectiveMaxHP = (hpOverride != null && hpOverride > 0) ? hpOverride : 2200;
+    this.hp          = effectiveMaxHP;
+    this.maxHP       = effectiveMaxHP;
     this._isDead     = false;
     this._bossImmune = false;   // unused for now, kept for API compatibility
     this._entering   = true;    // invulnerable during entry tween

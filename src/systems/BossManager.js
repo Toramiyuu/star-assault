@@ -374,8 +374,8 @@ export class BossManager {
 
   // ── Area Boss routing (boss_01 / boss_02) ─────────────────────────────────
 
-  spawnBoss(bossType, direction) {
-    console.log('[DEBUG] BossManager.spawnBoss called with:', bossType, direction);
+  spawnBoss(bossType, direction, hpOverride = null) {
+    console.log('[DEBUG] BossManager.spawnBoss called with:', bossType, direction, 'hp=', hpOverride);
 
     this._logBossSpawn(bossType);
     const scene = this.scene;
@@ -411,7 +411,7 @@ export class BossManager {
     }
 
     if (bossType === 'void_walker') {
-      this._activeAreaBoss = new VoidWalkerBoss(this.scene);
+      this._activeAreaBoss = new VoidWalkerBoss(this.scene, hpOverride);
       this.scene.areaBoss = this._activeAreaBoss;
       this._wireBossCollision(this._activeAreaBoss);
       this.active = true;
@@ -419,7 +419,7 @@ export class BossManager {
     }
 
     if (bossType === 'boss_02' || bossType === 'boss_03') {
-      this._activeAreaBoss = new AreaBoss(this.scene, bossType);
+      this._activeAreaBoss = new AreaBoss(this.scene, bossType, hpOverride);
       this.scene.areaBoss = this._activeAreaBoss;
       this._wireBossCollision(this._activeAreaBoss);
       this.active = true;

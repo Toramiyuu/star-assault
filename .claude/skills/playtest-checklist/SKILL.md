@@ -57,8 +57,8 @@ Run each in order. Each has an explicit acceptance criterion — **one failure =
 
 ### 2. Menu navigation → Starter Select
 - **Steps:** click `Start` (or equivalent) → land on `StarterSelectScene`.
-- **Accept:** the 40 starter weapon tiles render with name + icon; hover/focus state is obvious; keyboard and mouse both navigate; selecting a weapon starts `GameScene` with the chosen `starterWeaponId`.
-- **Fail signals:** any tile shows a pink-checker fallback, icon overflow, tile without a hover cue, selection that doesn't start the run.
+- **Accept:** 3 randomly-drawn starter weapon cards render (seeded from the run seed) with name, animated icon, stat ratings, and description; hover/focus state is obvious; keyboard and mouse both navigate; selecting a card then clicking START RUN launches `GameScene` with the chosen `starterWeaponId`. (Pool is ~40 eligible weapons filtered by `starterEligible`; 3 are shuffled per run.)
+- **Fail signals:** any card shows a pink-checker fallback, icon overflow, card without a hover cue, selection that doesn't start the run.
 
 ### 3. Prologue / first dialogue
 - **Steps:** let the prologue or opening `DialogueOverlay` appear (`src/narrative/PrologueScene.js`, `src/ui/DialogueOverlay.js`).
