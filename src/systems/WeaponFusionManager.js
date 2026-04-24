@@ -54,6 +54,15 @@ export class WeaponFusionManager {
     if (this.scene.upgradePaused) return;
     if (this._fusionCount >= this._maxFusions) return;
 
+    // Defer when a boss encounter is imminent or active — the fusion modal
+    // would otherwise block the player just as they're about to engage a boss
+    // gate (playtest 2026-04-24: "I crashed here just before being able to
+    // enter the Jewelgate"). Re-checks every _checkInterval so fusion pops
+    // up naturally after the boss fight ends.
+    if (this.scene.boss?.active) return;
+    if (this.scene.boss?._figgyGate) return;
+    if (this.scene.boss?._figgyArena) return;
+
     this._checkForFusionCandidates();
   }
 
@@ -222,14 +231,18 @@ export class WeaponFusionManager {
     });
     container.add(this._fuseButton);
 
-    // SKIP button
-    const skipButton = this.scene.add.text(GAME.WIDTH - 120, GAME.HEIGHT - 80, 'SKIP', {
+    // SKIP button — prominently placed and clearly labeled so players who don't
+    // want to engage with fusion can dismiss it (playtest 2026-04-24: user didn't
+    // know what fusion was and felt blocked).
+    const skipButton = this.scene.add.text(GAME.WIDTH / 2, GAME.HEIGHT - 110, 'SKIP (Press Esc or click)', {
       fontFamily: 'Arial',
-      fontSize: '24px',
-      color: '#999999',
+      fontSize: '28px',
+      color: '#ffffff',
       fontStyle: 'bold',
-      backgroundColor: '#333333',
-      padding: { x: 20, y: 10 },
+      backgroundColor: '#552222',
+      padding: { x: 28, y: 14 },
+      stroke: '#000000',
+      strokeThickness: 3,
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     skipButton.on('pointerdown', () => {
       this._closePrompt();

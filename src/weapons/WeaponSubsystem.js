@@ -29,9 +29,39 @@ export class WeaponSubsystem {
     if (!this.active) return;
     const interval = this.getInterval();
     if (time - this.lastFireTime >= interval) {
+      // Skip firing when there are no enemies nearby — saves bullets + SFX in
+      // empty space (playtest 2026-04-24). Weapons that intentionally fire
+      // without targets (auras, zone-denial traps) can override
+      // _firesWithoutTarget() to return true.
+      if (!this._firesWithoutTarget() && !this._anyEnemyInViewport()) {
+        return;
+      }
       this.lastFireTime = time;
       this.fire(time);
     }
+  }
+
+  // Override to return true if this weapon should fire even with no enemies
+  // present (e.g. persistent aura-style weapons where the aura exists regardless).
+  _firesWithoutTarget() { return false; }
+
+  _anyEnemyInViewport(margin = 250) {
+    const cam = this.scene?.cameras?.main;
+    const enemies = this.scene?.enemies?.getChildren?.();
+    if (!cam || !enemies) return true; // fail-open — preserve current behavior
+    const wv = cam.worldView;
+    const minX = wv.x - margin, maxX = wv.x + wv.width + margin;
+    const minY = wv.y - margin, maxY = wv.y + wv.height + margin;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e.active) continue;
+      if (e.x >= minX && e.x <= maxX && e.y >= minY && e.y <= maxY) return true;
+    }
+    // Also count active bosses as valid targets even if they're partially off-screen
+    const boss = this.scene.boss;
+    if (boss?.aaxBoss?.sprite?.active) return true;
+    if (boss?._activeAreaBoss?.sprite?.active) return true;
+    return false;
   }
 
   fire(time) {

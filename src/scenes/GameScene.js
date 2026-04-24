@@ -173,13 +173,13 @@ export class GameScene extends Scene {
     // All boss classes access this via this.scene.dialogueOverlay.show({ ... })
     this.dialogueOverlay = new DialogueOverlay(this);
     this.narrative = new NarrativeManager(this);
-    // Pre-warm wave-1 dialogue portrait atlases during countdown so the first
-    // DialogueBox._showLine() doesn't trigger a 30-60MB texImage2D upload on
-    // the same frame gameplay starts (playtest 2026-04-23: 11 FPS hitch for ~2s
-    // when dialogue first rendered). Atlases are loaded by PreloadScene but
-    // aren't uploaded to GPU until first referenced; forcing upload via an
-    // invisible off-screen sprite spreads the cost across the 3.2s countdown.
-    this._prewarmDialoguePortraits();
+    // Pre-warm wave-1 dialogue portrait atlases 400ms AFTER create() settles so
+    // the 30-60MB texImage2D uploads don't stack on the same frame as scene
+    // construction. Spreads across the countdown window (playtest 2026-04-23/24).
+    this.time.delayedCall(400, () => {
+      if (this.sys?.isDestroyed?.()) return;
+      this._prewarmDialoguePortraits();
+    });
     this.boss = new BossManager(this, this.random);
     // Phase 29: boss containment arena (ARENA-01 through ARENA-05)
     this.bossArena = new BossArenaManager(this);

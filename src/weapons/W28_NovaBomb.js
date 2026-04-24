@@ -13,7 +13,9 @@
 import { WeaponSubsystem } from './WeaponSubsystem.js';
 import { killEnemy } from '../utils/CombatUtils.js';
 
-const INTERVALS  = [2500, 4300, 3400, 3000];
+// L1 3500 was a middle ground between the original 5200 (felt broken on wave 1)
+// and the 2500 overcorrection (decimated wave 1). L2-L4 unchanged — L4 still top-tier.
+const INTERVALS  = [3500, 4300, 3400, 3000];
 const RADII      = [90, 115, 145, 175];
 const TICK_DMGS  = [10, 18, 28, 40];
 const BOMB_COUNTS = [1, 1, 1, 2];

@@ -530,11 +530,12 @@ export function handleInput(scene, delta) {
     }
   }
 
-  // Raised from 320 to 650 — gravity well orbit/slingshot adds velocity that was
-  // being clamped out by the old 320 cap. Slingshot exit multiplier targets
-  // baseSpeed * 2 = ~600, so 650 gives that system the headroom it needs.
-  // Normal input-driven movement still settles at moveSpeed via the lerp above.
-  scene.player.body.setMaxVelocity(Math.max(650, moveSpeed));
+  // Gravity well orbit caps at baseSpeed * 1.15 (~345), slingshot briefly at ~450.
+  // 400 gives those systems enough headroom without making input-driven flight
+  // feel floaty — playtest feedback 2026-04-24: "ship feels super slow, jerky"
+  // at 650. When slingshot triggers we lift temporarily via slingshotDamageMultiplier.
+  const slingshotActive = scene.slingshotDamageMultiplier > 1.0;
+  scene.player.body.setMaxVelocity(Math.max(slingshotActive ? 650 : 400, moveSpeed));
 
   // --- Visual & Gameplay Effects ---
   const px = scene.player.x;
