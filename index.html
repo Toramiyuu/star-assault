@@ -2,9 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Star Assault</title>
-    <link rel="preload" href="assets/portraits/figgykunhelmetexplosion.mp4" as="video" type="video/mp4">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body {
@@ -14,11 +13,26 @@
             font-family: Arial, Helvetica, sans-serif;
         }
 
+        .sr-only {
+            position: absolute !important;
+            width: 1px !important; height: 1px !important;
+            padding: 0 !important; margin: -1px !important;
+            overflow: hidden !important;
+            clip: rect(0, 0, 0, 0) !important;
+            white-space: nowrap !important;
+            border: 0 !important;
+        }
+
+        button:focus-visible, input:focus-visible {
+            outline: 3px solid #66ddff;
+            outline-offset: 2px;
+        }
+
         /* ── Survivor.io-style HUD — clean top bar ── */
         #hud-top {
             position: fixed;
             background: rgba(0, 0, 0, 0.55);
-            display: flex;
+            display: none;
             flex-direction: column;
             z-index: 100;
             overflow: hidden;
@@ -29,18 +43,18 @@
         #hud-row1 {
             display: flex;
             align-items: center;
-            padding: 6px 14px 2px;
+            padding: 4px max(14px, env(safe-area-inset-right)) 2px max(14px, env(safe-area-inset-left));
             gap: 8px;
-            height: 34px;
+            height: 44px;
         }
 
         /* Row 2: full-width XP bar */
         #hud-row2 {
             display: flex;
             align-items: center;
-            padding: 2px 14px 8px;
+            padding: 2px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
             gap: 8px;
-            height: 28px;
+            height: 30px;
         }
 
         /* Pause button — minimal */
@@ -53,6 +67,8 @@
             padding: 2px 6px;
             cursor: pointer;
             flex-shrink: 0;
+            min-width: 44px;
+            min-height: 44px;
         }
         #pause-btn:active { opacity: 0.4; }
 
@@ -66,8 +82,37 @@
             padding: 2px 6px;
             cursor: pointer;
             flex-shrink: 0;
+            min-width: 44px;
+            min-height: 44px;
         }
         #fullscreen-btn:active { opacity: 0.4; }
+
+        #touch-actions {
+            position: fixed;
+            right: max(18px, env(safe-area-inset-right));
+            bottom: max(18px, env(safe-area-inset-bottom));
+            z-index: 180;
+            display: none;
+            grid-template-columns: repeat(2, minmax(64px, 76px));
+            gap: 12px;
+            pointer-events: auto;
+        }
+        .touch-action {
+            min-width: 64px;
+            min-height: 64px;
+            border: 2px solid rgba(110, 220, 255, 0.75);
+            border-radius: 50%;
+            background: rgba(5, 20, 40, 0.78);
+            color: #dff8ff;
+            font: 700 12px/1 Arial, sans-serif;
+            letter-spacing: 0.5px;
+            text-shadow: 0 1px 2px #000;
+            box-shadow: 0 0 14px rgba(60, 190, 255, 0.25);
+            touch-action: none;
+            user-select: none;
+        }
+        .touch-action[hidden] { display: none; }
+        .touch-action.is-held { background: rgba(30, 130, 190, 0.92); transform: scale(0.94); }
 
         /* Timer (center) — survivor.io style */
         #timer-text {
@@ -409,9 +454,161 @@
             line-height: 1.5;
         }
 
+        html[data-motion="reduced"] *,
+        html[data-motion="reduced"] *::before,
+        html[data-motion="reduced"] *::after {
+            scroll-behavior: auto !important;
+            animation-duration: 1ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 1ms !important;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                animation-duration: 1ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 1ms !important;
+            }
+        }
+
+        #choice-detail-panel {
+            position: fixed;
+            z-index: 9200;
+            top: max(8px, env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(680px, calc(100vw - 24px));
+            box-sizing: border-box;
+            padding: 8px 14px;
+            border: 1px solid rgba(102, 210, 255, 0.9);
+            border-radius: 10px;
+            background: rgba(5, 12, 30, 0.96);
+            box-shadow: 0 0 18px rgba(68, 170, 255, 0.35);
+            color: #eaf7ff;
+            font: 600 14px/1.3 Arial, Helvetica, sans-serif;
+            text-align: center;
+            pointer-events: none;
+        }
+        #choice-detail-panel strong {
+            color: #ffd75a;
+            font-family: "Arial Black", Arial, sans-serif;
+            margin-right: 6px;
+        }
+        #choice-detail-panel[hidden] { display: none; }
+        #choice-start-button {
+            position: fixed;
+            z-index: 9250;
+            left: 50%;
+            bottom: max(8px, env(safe-area-inset-bottom));
+            transform: translateX(-50%);
+            width: min(240px, calc(100vw - 24px));
+            min-height: 48px;
+            border: 2px solid #67ddff;
+            border-radius: 10px;
+            background: rgba(12, 58, 88, 0.96);
+            color: #fff;
+            font: 800 16px Arial, sans-serif;
+        }
+        #choice-start-button[hidden] { display: none; }
+        @media (min-width: 1001px) {
+            #choice-detail-panel, #choice-start-button { display: none !important; }
+        }
+        #dialogue-advance {
+            position: fixed;
+            z-index: 20000;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: transparent;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        #dialogue-advance[hidden] { display: none; }
+
+        .mobile-pause-dialog {
+            position: fixed;
+            z-index: 22000;
+            inset: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+                max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+            margin: auto;
+            width: min(620px, calc(100vw - 20px));
+            max-height: calc(100vh - 16px);
+            overflow: auto;
+            overscroll-behavior: contain;
+            box-sizing: border-box;
+            padding: 8px 14px;
+            border: 2px solid #5577bb;
+            border-radius: 14px;
+            background: rgba(12, 16, 38, 0.98);
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+            color: #eef6ff;
+            font: 14px/1.25 Arial, Helvetica, sans-serif;
+        }
+        .mobile-pause-dialog h2 { margin: 0 0 4px; color: #fff; text-align: center; font-size: 22px; }
+        .mobile-pause-dialog h3 { margin: 4px 0 2px; color: #a9b8df; text-align: center; font-size: 13px; }
+        .mobile-pause-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 18px; }
+        .mobile-pause-row { display: flex; justify-content: space-between; gap: 12px; }
+        .mobile-pause-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+        .mobile-pause-control { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; min-height: 44px; }
+        .mobile-pause-control input[type="range"] { width: 100%; min-height: 44px; }
+        .mobile-pause-motion { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .mobile-pause-motion input { width: 24px; height: 24px; }
+        .mobile-pause-weapons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; color: #fff; }
+        .mobile-pause-upgrades { color: #9fd8ff; text-align: center; font-size: 12px; }
+        .mobile-pause-resume {
+            display: block;
+            width: 100%;
+            min-height: 48px;
+            margin-top: 10px;
+            border: 2px solid #44ff88;
+            border-radius: 10px;
+            background: #163b2a;
+            color: #7dffae;
+            font: 800 18px Arial, sans-serif;
+        }
+        #mobile-results-panel {
+            position: fixed;
+            z-index: 21000;
+            left: 50%;
+            bottom: max(8px, env(safe-area-inset-bottom));
+            transform: translateX(-50%);
+            width: min(540px, calc(100vw - 24px));
+            padding: 8px;
+            border: 1px solid #88ccff;
+            border-radius: 12px;
+            background: rgba(5, 12, 30, 0.96);
+            color: #eef8ff;
+            font: 700 14px/1.25 Arial, sans-serif;
+            text-align: center;
+        }
+        #mobile-results-panel button {
+            width: 100%;
+            min-height: 48px;
+            margin-top: 6px;
+            border: 2px solid #ffd34f;
+            border-radius: 9px;
+            background: #40340f;
+            color: #ffe681;
+            font: 800 16px Arial, sans-serif;
+        }
+        #mobile-results-panel[hidden] { display: none; }
+        @media (min-width: 1001px) {
+            #mobile-results-panel { display: none !important; }
+        }
+
     </style>
 </head>
 <body>
+    <div id="game-live-region" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="choice-detail-panel" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+    <button id="choice-start-button" type="button" aria-label="Start run with selected weapon" hidden>START RUN</button>
+    <button id="dialogue-advance" type="button" aria-label="Continue dialogue" hidden>Continue dialogue</button>
+    <section id="mobile-results-panel" aria-label="Run results" hidden>
+        <div id="mobile-results-summary"></div>
+        <button id="mobile-results-return" type="button">RETURN TO MENU</button>
+    </section>
     <div id="rotate-overlay">
         <div class="rotate-content">
             <div class="rotate-icon">&#x1F504;</div>
@@ -421,14 +618,14 @@
 
     <div id="hud-top">
         <div id="hud-row1">
-            <button id="pause-btn" onclick="window.__pauseGame?.()">⏸</button>
+            <button id="pause-btn" type="button" aria-label="Pause game" title="Pause (P or Escape)" onclick="window.__pauseGame?.()">⏸</button>
             <div id="wave-text" style="font-size:13px;font-weight:bold;color:rgba(170,187,204,0.9);white-space:nowrap;flex-shrink:0;min-width:70px;"></div>
             <div id="timer-text">00:00</div>
             <div class="hud-right-group">
                 <div id="kills-text">0</div>
                 <div id="coins-text"></div>
             </div>
-            <button id="fullscreen-btn" onclick="window.__toggleFullscreen?.()">⛶</button>
+            <button id="fullscreen-btn" type="button" aria-label="Toggle fullscreen" title="Toggle fullscreen" onclick="window.__toggleFullscreen?.()">⛶</button>
         </div>
         <div id="hud-row2">
             <span id="xp-level">Lv.1</span>
@@ -436,6 +633,43 @@
         </div>
     </div>
 
+    <div id="touch-actions" aria-label="Touch abilities">
+        <button class="touch-action" type="button" data-action="boost" aria-label="Hold to boost" hidden>BOOST</button>
+        <button class="touch-action" type="button" data-action="drift" aria-label="Hold to drift" hidden>DRIFT</button>
+        <button class="touch-action" type="button" data-action="blink" aria-label="Blink forward" hidden>BLINK</button>
+        <button class="touch-action" type="button" data-action="beacon" aria-label="Place beacon" hidden>BEACON</button>
+    </div>
+
+    <script>
+        // Register before importing Phaser. Phaser may stop canvas/window event
+        // propagation during a narrative freeze, so dialogue input must own the
+        // earliest capture listener in the application.
+        (() => {
+            let lastPointerAt = 0;
+            const route = (event) => {
+                const advance = window.__SA_DIALOGUE_ADVANCE;
+                if (typeof advance !== 'function') return;
+                if (event.type === 'keydown') {
+                    if (!['Enter', 'Space'].includes(event.code) && event.key !== ' ') return;
+                } else {
+                    const canvas = window.__GAME__?.canvas;
+                    const dialogueButton = event.target?.id === 'dialogue-advance';
+                    if (event.target !== canvas && !dialogueButton) return;
+                    if (event.touches?.length > 1) return;
+                    const now = performance.now();
+                    if (now - lastPointerAt < 100) return;
+                    lastPointerAt = now;
+                }
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                advance();
+            };
+            window.addEventListener('keydown', route, true);
+            window.addEventListener('pointerdown', route, true);
+            window.addEventListener('touchstart', route, { capture: true, passive: false });
+            window.__SA_DIALOGUE_INPUT_ROUTED = true;
+        })();
+    </script>
     <script type="module" src="/src/main.js"></script>
 </body>
 </html>

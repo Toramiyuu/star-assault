@@ -1,4 +1,4 @@
-import { GAME } from '../config/constants.js';
+import { GAME, APP_VERSION } from '../config/constants.js';
 
 // ── DOM refs — grabbed once at module load ──────────────────────────────────
 const elTimer    = document.getElementById('timer-text');
@@ -37,6 +37,14 @@ export class HUD {
         this._shadowPlugin = scene.plugins.get('rexDropShadowPipeline') || null;
         // Track pipeline refs for cleanup
         this._shadowPipelines = [];
+
+        this._versionLabel = scene.add.text(GAME.WIDTH - 12, GAME.HEIGHT - 8, APP_VERSION, {
+            fontFamily: 'Arial',
+            fontSize: '12px',
+            color: '#7f8aa5',
+            stroke: '#000000',
+            strokeThickness: 2,
+        }).setOrigin(1, 1).setDepth(120).setScrollFactor(0).setAlpha(0.85);
     }
 
     /**
@@ -106,6 +114,7 @@ export class HUD {
      * Called from XPManager.onLevelUp() to make progression feel rewarding.
      */
     levelUpCelebration() {
+        if (this.scene?.reducedMotion) return;
         // 1. White flash on XP fill bar via CSS animation class
         if (elXpFill) {
             elXpFill.classList.remove('xp-levelup');
@@ -169,6 +178,26 @@ export class HUD {
     setScore(score) {}
     updateStreak(streak) {}
 
+    showControlsHint(isMobile = false) {
+        this._controlsHint?.destroy?.();
+        const message = isMobile
+            ? 'AUTO-FIRE ACTIVE  ·  MOVE: LEFT JOYSTICK  ·  ABILITIES: RIGHT BUTTONS'
+            : 'AUTO-FIRE ACTIVE  ·  MOVE: WASD / ARROWS  ·  PAUSE: P / ESC';
+        this._controlsHint = this.scene.add.text(GAME.WIDTH / 2, 190, message, {
+            fontFamily: 'Arial Black, Arial', fontSize: '22px', color: '#bfeeff',
+            stroke: '#001522', strokeThickness: 5,
+        }).setOrigin(0.5).setDepth(160).setScrollFactor(0);
+        const remove = () => {
+            this._controlsHint?.destroy?.();
+            this._controlsHint = null;
+        };
+        if (this.scene.reducedMotion) this.scene.resources?.timeout?.(remove, 3500, 'ui');
+        else this.scene.tweens.add({
+            targets: this._controlsHint, alpha: 0, y: 175,
+            delay: 2600, duration: 700, onComplete: remove,
+        });
+    }
+
     /**
      * Show persistent wave indicator in the DOM HUD bar (left of timer).
      * Called by WaveManager on every wave start.
@@ -178,8 +207,10 @@ export class HUD {
             elWave.textContent = `W${waveNum}/12`;
             // Brief flash on wave change
             elWave.style.color = '#ffffff';
-            clearTimeout(this._waveFlashTimer);
-            this._waveFlashTimer = setTimeout(() => {
+            if (!this.scene.resources?.cancel?.(this._waveFlashTimer)) clearTimeout(this._waveFlashTimer);
+            this._waveFlashTimer = this.scene.resources?.timeout?.(() => {
+                if (elWave) elWave.style.color = 'rgba(170,187,204,0.9)';
+            }, 800, 'ui') ?? setTimeout(() => {
                 if (elWave) elWave.style.color = 'rgba(170,187,204,0.9)';
             }, 800);
         }
@@ -437,9 +468,13 @@ export class HUD {
      * Clean up all tracked drop shadow pipelines to prevent leaks on scene restart.
      */
     destroy() {
+        if (!this.scene?.resources?.cancel?.(this._waveFlashTimer)) clearTimeout(this._waveFlashTimer);
+        this._waveFlashTimer = null;
         this._shadowPipelines = [];
         this._shadowPlugin = null;
         this.hideRiftMessage();
         this.hideAmplifierTimer();
+        if (this._versionLabel) { this._versionLabel.destroy(); this._versionLabel = null; }
+        if (this._controlsHint) { this._controlsHint.destroy(); this._controlsHint = null; }
     }
 }

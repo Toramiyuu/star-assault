@@ -13,6 +13,7 @@
 
 import { DEBRIS } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
+import { getRunStream } from './RunRngService.js';
 
 // ── Enemy type -> tint color mapping (exported for DroneManager) ─────────────
 export const ENEMY_TYPE_TINTS = {
@@ -31,6 +32,8 @@ export class DebrisManager {
    */
   constructor(scene) {
     this.scene = scene;
+    this.random = getRunStream(scene, 'drops/debris');
+    this.cosmeticRandom = getRunStream(scene, 'drops/debris/cosmetic');
 
     /** @type {Phaser.GameObjects.Image[]} Active debris fragments in the world */
     this.debris = [];
@@ -102,7 +105,7 @@ export class DebrisManager {
    * @param {string} enemyType — type of the killed enemy
    */
   trySpawnDebris(x, y, enemyType) {
-    if (Math.random() >= DEBRIS.SPAWN_CHANCE) return;
+    if (this.random() >= DEBRIS.SPAWN_CHANCE) return;
     this._spawnFragment(x, y, enemyType);
   }
 
@@ -142,7 +145,7 @@ export class DebrisManager {
     const fragment = scene.add.image(x, y, 'debris_fragment')
       .setDepth(15)  // below enemies (20), above background
       .setTint(ENEMY_TYPE_TINTS[enemyType] || DEFAULT_TINT)
-      .setRotation(Math.random() * Math.PI * 2); // random initial rotation
+      .setRotation(this.cosmeticRandom() * Math.PI * 2);
     if (useLudo) fragment.setDisplaySize(16, 16);
 
     // Store metadata for lifecycle management

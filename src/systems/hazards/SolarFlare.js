@@ -27,7 +27,7 @@ const PHASE_COMPLETE = 'COMPLETE';
 const DIRECTIONS = ['left_to_right', 'right_to_left', 'top_to_bottom', 'bottom_to_top'];
 
 // ── Wall thickness in pixels ─────────────────────────────────────────────────
-const WALL_THICKNESS = 200;
+const WALL_THICKNESS = 80;
 
 export class SolarFlare {
   /**
@@ -78,7 +78,7 @@ export class SolarFlare {
     const cam = scene.cameras.main;
 
     // Semi-transparent orange tint overlay on the incoming side
-    // Covers ~25% of screen from the approach direction
+    // Covers a narrow warning lane from the approach direction
     this._warningOverlay = scene.add.graphics().setScrollFactor(0).setDepth(199);
     this._updateWarningOverlay(0);
 
@@ -147,7 +147,7 @@ export class SolarFlare {
 
     const w = GAME.WIDTH;
     const h = GAME.HEIGHT;
-    const quarter = 0.25;
+    const quarter = 0.14;
 
     switch (this._direction) {
       case 'left_to_right':

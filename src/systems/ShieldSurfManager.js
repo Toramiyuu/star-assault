@@ -28,7 +28,7 @@
 
 import { SHIELD_SURF } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
-import { killEnemy } from '../utils/CombatUtils.js';
+import { registerPlayerAttack, resolvePlayerDamage } from './CombatResolver.js';
 import { CameraFXManager } from './CameraFXManager.js';
 import { LightningRenderer } from './LightningRenderer.js';
 
@@ -80,8 +80,6 @@ export class ShieldSurfManager {
     /** Shockwave cascade guard — one shockwave wave per frame max */
     this._shockwaveThisFrame = false;
 
-    // Clean up on scene shutdown
-    scene.events.on('shutdown', () => this.destroy());
   }
 
   // ── Public API ──────────────────────────────────────────────────────────────
@@ -404,13 +402,15 @@ export class ShieldSurfManager {
     const ramDamage = Math.round(baseDamage * SHIELD_SURF.RAM_DAMAGE_MULT * speedScaling);
 
     // Apply damage
-    const hp = enemy.getData('hp') ?? 10;
-    const newHp = hp - ramDamage;
-    enemy.setData('hp', newHp);
+    const attackId = registerPlayerAttack(scene, 'PLAYER_SHIELD_RAM');
+    const result = resolvePlayerDamage(scene, enemy, {
+      weaponId: 'PLAYER_SHIELD_RAM', source: 'player-ram', attackId,
+      finalDamage: ramDamage, critEligible: false, allowLifeSteal: false,
+    });
 
     // Track chain
     this.ramChainCount++;
-    this._ramTotalDamage += ramDamage;
+    this._ramTotalDamage += result.appliedDamage;
 
     // SFX: shield ram hit
     if (scene.sound?.get('shield_ram_hit')) {
@@ -434,9 +434,8 @@ export class ShieldSurfManager {
     // Ram impact particles
     scene.particles?.emitRamImpact?.(enemy.x, enemy.y);
 
-    if (newHp <= 0) {
+    if (result.killed) {
       // Enemy dies — use full kill pipeline (debris, XP, score)
-      killEnemy(scene, enemy);
 
       // L5 shockwave on kill
       if (this.level >= 5 && !this._shockwaveThisFrame) {
@@ -447,7 +446,7 @@ export class ShieldSurfManager {
 
     // Floating damage number
     if (scene.floatingText) {
-      scene.floatingText.spawn(enemy.x, enemy.y, ramDamage, 'normal');
+      scene.floatingText.spawn(enemy.x, enemy.y, result.appliedDamage, 'normal');
     }
   }
 
@@ -493,6 +492,7 @@ export class ShieldSurfManager {
     if (!enemies) return;
 
     let aoeCount = 0;
+    const attackId = registerPlayerAttack(scene, 'PLAYER_SHIELD_SHOCKWAVE');
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
       if (!e?.active) continue;
@@ -503,17 +503,17 @@ export class ShieldSurfManager {
       if (dx * dx + dy * dy > radius * radius) continue;
 
       // Deal AoE damage
-      const hp = e.getData('hp') ?? 10;
-      const newHp = hp - aoeDamage;
-      e.setData('hp', newHp);
+      const result = resolvePlayerDamage(scene, e, {
+        weaponId: 'PLAYER_SHIELD_SHOCKWAVE', source: 'player-ram-shockwave',
+        attackId, finalDamage: aoeDamage, critEligible: false, allowLifeSteal: false,
+      });
       aoeCount++;
 
       // Flash orange for shockwave hit
       e.setTintFill(0xff8800);
       scene.time.delayedCall(100, () => { if (e.active) e.clearTint(); });
 
-      if (newHp <= 0) {
-        killEnemy(scene, e);
+      if (result.killed) {
         // No recursive shockwave — cascade capped by _shockwaveThisFrame
       }
     }
@@ -679,9 +679,11 @@ export class ShieldSurfManager {
       this._contactCooldowns.set(enemy, time);
 
       // ── Deal contact damage ──
-      const hp = enemy.getData('hp') ?? 10;
-      const newHp = hp - contactDmg;
-      enemy.setData('hp', newHp);
+      const attackId = registerPlayerAttack(scene, 'PLAYER_SHIELD_CONTACT');
+      const result = resolvePlayerDamage(scene, enemy, {
+        weaponId: 'PLAYER_SHIELD_CONTACT', source: 'player-shield-contact',
+        attackId, finalDamage: contactDmg, critEligible: false, allowLifeSteal: false,
+      });
 
       // Flash white on contact hit (80ms, same pattern as GameSceneCollisions)
       enemy.setTintFill(0xffffff);
@@ -698,8 +700,7 @@ export class ShieldSurfManager {
       }
 
       // ── Check if enemy dies from contact ──
-      if (newHp <= 0) {
-        killEnemy(scene, enemy);
+      if (result.killed) {
 
         DebugLogger.instance?.log('GAME', 'SHIELD_CONTACT_KILL', {
           enemyType: enemy.getData('enemyType') || 'unknown',

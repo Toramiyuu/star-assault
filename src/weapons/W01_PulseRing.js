@@ -11,18 +11,10 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 export class W01_PulseRing extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
-    this.evolved = false;
-    // L2 nerfs (playtest 2026-04-23): "crazy OP" — reduced dmg 20->15, count 6->5, interval 1100->1300.
-    // L1 slight buff (12->15) for starter parity with W06 (now 2-dart starter).
-    this._intervals = [1500, 1300, 800, 600];
-    this._counts    = [4, 5, 8, 12];
-    this._speeds    = [300, 330, 370, 420];
-    this._damages   = [15, 15, 32, 45];
-    this._pierce    = 0;
   }
 
   getBaseInterval() {
-    return this._intervals[(this.level - 1)] ?? 1000;
+    return this.getEffectiveMechanics().intervalMs;
   }
 
   fire(time) {
@@ -30,9 +22,8 @@ export class W01_PulseRing extends WeaponSubsystem {
     if (!player?.active) return;
     this.scene.audio?.playWeaponPulseRing?.();
 
-    const count = this._counts[(this.level - 1)] ?? 5;
-    const speed = this._speeds[(this.level - 1)] ?? 340;
-    const dmg   = this._damages[(this.level - 1)] ?? 8;
+    const mechanics = this.getEffectiveMechanics();
+    const { count, speed, dmg, pierce, maxRange } = mechanics;
 
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2;
@@ -44,14 +35,14 @@ export class W01_PulseRing extends WeaponSubsystem {
         scale: this.level >= 4 ? 0.55 : 0.4,
         blendMode: Phaser.BlendModes.ADD,
         damage: dmg,
-        pierce: this._pierce,
+        pierce,
         hitElement: 'energy',
       });
 
       if (bullet) {
         const startX = player.x;
         const startY = player.y;
-        const maxDist = 400;
+        const maxDist = maxRange;
 
         // Bullet will self-destruct after animation completes
         bullet.setTint(this.level >= 4 ? 0xffdd22 : 0xffaa44);
@@ -84,25 +75,26 @@ export class W01_PulseRing extends WeaponSubsystem {
             }
           },
         });
+        bullet.setData('_w01AnimTimer', mTimer);
       }
 
       // L4: tag bullet for splash damage on hit
       if (bullet && this.level >= 4) {
         bullet.setData('splash', true);
-        bullet.setData('splashRadius', 60);
-        bullet.setData('splashDamage', Math.round(dmg * 0.5));
+        bullet.setData('splashRadius', mechanics.splashRadius);
+        bullet.setData('splashDamage', Math.round(dmg * mechanics.splashMultiplier));
       }
     }
 
     // Evolution: knockback nearby enemies on ring fire
-    if (this.evolved) {
-      const nearby = this.manager.getEnemiesInRadius(player.x, player.y, 80);
+    if (mechanics.knockback) {
+      const nearby = this.manager.getEnemiesInRadius(player.x, player.y, mechanics.knockbackRadius);
       for (const e of nearby) {
         if (!e.body) continue;
         const dx = e.x - player.x;
         const dy = e.y - player.y;
         const len = Math.sqrt(dx * dx + dy * dy) || 1;
-        const force = 200;
+        const force = mechanics.knockback;
         e.body.setVelocity(
           (e.body.velocity.x ?? 0) + (dx / len) * force,
           (e.body.velocity.y ?? 0) + (dy / len) * force
@@ -112,7 +104,6 @@ export class W01_PulseRing extends WeaponSubsystem {
   }
 
   onEvolution() {
-    this.evolved = true;
-    console.log('[W01_PulseRing] Evolved — knockback ring activated');
+    return super.onEvolution();
   }
 }

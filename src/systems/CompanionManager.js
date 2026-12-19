@@ -17,7 +17,9 @@
 
 import { DISTRESS } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
-import { killEnemy, flashEnemy } from '../utils/CombatUtils.js';
+import { flashEnemy } from '../utils/CombatUtils.js';
+import { registerPlayerAttack, resolvePlayerDamage } from './CombatResolver.js';
+import { getRunStream } from './RunRngService.js';
 
 // Weapon type -> tint color mapping for companion visual identity
 const WEAPON_TINTS = {
@@ -64,6 +66,9 @@ export class CompanionManager {
    */
   constructor(scene) {
     this.scene = scene;
+    this.random = getRunStream(scene, 'companions/rescued');
+    this.randomInt = this.random.int?.bind(this.random)
+      || ((min, max) => min + Math.floor(this.random() * (max - min + 1)));
 
     /** @type {Object[]} Active companion data objects */
     this.companions = [];
@@ -201,7 +206,7 @@ export class CompanionManager {
       weaponType,
       hp: COMPANION_MAX_HP,
       maxHP: COMPANION_MAX_HP,
-      fireInterval: Phaser.Math.Between(1000, 2000),
+      fireInterval: this.randomInt(1000, 2000),
       lastFireTime: 0,
       bulletCount: 0,
       formationIndex: this.companions.length,
@@ -594,6 +599,7 @@ export class CompanionManager {
       spawnTime: time,
       tint: comp.tint,
       sourceCompanion: comp,
+      attackId: registerPlayerAttack(this.scene, 'ALLY_COMPANION'),
     };
 
     comp.bulletCount++;
@@ -601,7 +607,7 @@ export class CompanionManager {
 
     // Randomize next fire interval for organic feel
     comp.lastFireTime = time;
-    comp.fireInterval = Phaser.Math.Between(1000, 2000);
+    comp.fireInterval = this.randomInt(1000, 2000);
   }
 
   // ── Bullet management ─────────────────────────────────────────────────────
@@ -648,13 +654,12 @@ export class CompanionManager {
 
         if (distSq < BULLET_HIT_RADIUS * BULLET_HIT_RADIUS) {
           // Apply damage
-          const hp = (enemy.getData('hp') ?? 0) - BULLET_DAMAGE;
-          enemy.setData('hp', hp);
-
-          // Kill enemy if HP depleted (delegate to killEnemy pipeline)
-          if (hp <= 0) {
-            killEnemy(this.scene, enemy);
-          } else {
+          const result = resolvePlayerDamage(this.scene, enemy, {
+            weaponId: 'ALLY_COMPANION', source: 'companion-projectile',
+            attackId: bullet.attackId, finalDamage: BULLET_DAMAGE,
+            critEligible: false, allowLifeSteal: false,
+          });
+          if (!result.killed) {
             flashEnemy(this.scene, enemy, bullet.tint, 50);
           }
 

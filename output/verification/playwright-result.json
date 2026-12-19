@@ -1,0 +1,56 @@
+{
+  "pass": true,
+  "finishedAt": "2026-07-13T02:46:40.335Z",
+  "records": [
+    {
+      "label": "Stage 4 lifecycle/pause/replay",
+      "file": "tests/browser/stage4-phaser-live.mjs",
+      "durationMs": 11966,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "Stage 5 feature/startup",
+      "file": "tests/browser/stage5-startup-live.mjs",
+      "durationMs": 10268,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "Stage 6 initial failure",
+      "file": "tests/browser/stage6-initial-failure-live.mjs",
+      "durationMs": 7569,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "Stage 6 run failure",
+      "file": "tests/browser/stage6-asset-failure-live.mjs",
+      "durationMs": 22252,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "Stage 6 automatic Canvas fallback",
+      "file": "tests/browser/stage6-auto-canvas-fallback-live.mjs",
+      "durationMs": 6952,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "Stage 7 complete mobile flow",
+      "file": "tests/browser/stage7-gameflow-live.mjs",
+      "durationMs": 48391,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "Stage 6 production WebGL delivery",
+      "file": "tests/browser/stage6-production-flow-live.mjs",
+      "durationMs": 438673,
+      "exitCode": 0,
+      "pass": true
+    }
+  ],
+  "fatal": null
+}

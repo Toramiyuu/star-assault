@@ -1,6 +1,6 @@
 // Star Assault — W01-W40 Weapon Sprite Generator
 // Uses Nano Banana (gemini-3.1-flash-image-preview)
-// Run: node .planning/phases/11-weapon-redesign/gen-sprites.cjs
+// Run: node --env-file=.env .planning/phases/11-weapon-redesign/gen-sprites.cjs
 
 const https  = require('https');
 const fs     = require('fs');
@@ -9,6 +9,10 @@ const path   = require('path');
 const API_KEY = process.env.GEMINI_API_KEY;
 const MODEL   = 'gemini-3.1-flash-image-preview';
 const OUT_DIR = path.join(__dirname, 'sprites');
+
+if (!API_KEY) {
+  throw new Error('GEMINI_API_KEY is required. Copy .env.example to .env and load it before running this script.');
+}
 
 if (!fs.existsSync(OUT_DIR)) fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -74,10 +78,11 @@ function generateImage(weapon) {
 
     const options = {
       hostname: 'generativelanguage.googleapis.com',
-      path: `/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`,
+      path: `/v1beta/models/${MODEL}:generateContent`,
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'x-goog-api-key': API_KEY,
         'Content-Length': Buffer.byteLength(body),
       },
     };

@@ -1,0 +1,31 @@
+{
+  "weaponIds": [
+    "W01",
+    "W06",
+    "W10",
+    "W14",
+    "W18",
+    "W20",
+    "W23",
+    "W28",
+    "W32",
+    "W34"
+  ],
+  "levelLabels": [
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+  ],
+  "selectedId": "W34",
+  "selectedName": "Inferno Trail",
+  "selectedIcon": "assets/weapons/W34_Inferno_Trail.png",
+  "state": {
+    "coordinateSystem": "world pixels; origin top-left; x right; y down",
+    "activeScenes": [
+      "Sandbox"
+    ],
+    "mode": "Sandbox"
+  },
+  "errors": []
+}

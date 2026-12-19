@@ -9,8 +9,17 @@ import {
   fireLaserSweep,
   updateAttackCycleP1,
   updateAttackCycleP2,
+  resetAAXPooledBullet,
+  trackAAXBulletAnimation,
+  cancelAAXBulletAnimation,
 } from "./AAXBossAttacks.js";
-import { triggerHornModeTransition, defeatBoss, cleanupAlexOrbitals } from "./AAXBossHornMode.js";
+import {
+  triggerHornModeTransition,
+  defeatBoss,
+  cleanupAlexOrbitals,
+  cleanupHornTransition,
+  cleanupHornDialogue,
+} from "./AAXBossHornMode.js";
 import { buildHUD, redrawHUDFill } from "./AAXBossHUD.js";
 import {
   updateAura,
@@ -18,7 +27,11 @@ import {
   announcePhase,
   startCombatTaunts,
   stopCombatTaunts,
+  cleanupPhaseAnnouncement,
+  cleanupPhaseTransformation,
 } from "./AAXBossEffects.js";
+import { resolvePlayerDamage } from "../systems/CombatResolver.js";
+import { getRunStream } from '../systems/RunRngService.js';
 
 const PHASE_FRAMES = [
   [3, 4, 5],
@@ -31,9 +44,11 @@ const PAIN_FRAME = 7;
 export class AAXBoss {
   constructor(scene, random, bossManager) {
     this.scene = scene;
-    this.random = random;
+    this.random = random || getRunStream(scene, 'boss/aax/gameplay');
+    this.cosmeticRandom = getRunStream(scene, 'boss/aax/cosmetic');
     this.bossManager = bossManager;
     this.active = false;
+    this._destroyed = false;
     this.sprite = null;
     this.aura = null;
     this.hp = 0;
@@ -133,6 +148,8 @@ export class AAXBoss {
       this.sprite.setScale(0.5);
     }
     this.sprite.setDepth(12);
+    this.sprite.setData?.('isBoss', true);
+    this.sprite.setData?.('bossRef', this);
 
     this.aura = scene.add.graphics().setDepth(11);
     buildHUD(this);
@@ -376,8 +393,8 @@ export class AAXBoss {
     switch (this.diveState) {
       case 'warning':
         if (this.sprite?.active) {
-          const shakeX = (this.random() - 0.5) * 8;
-          const shakeY = (this.random() - 0.5) * 8;
+          const shakeX = (this.cosmeticRandom() - 0.5) * 8;
+          const shakeY = (this.cosmeticRandom() - 0.5) * 8;
           this.sprite.setPosition(this.diveStartX + shakeX, this.diveStartY + shakeY);
           // Rapid alpha + tint flash: 80ms intervals for high-visibility telegraph
           const flashCycle = Math.floor(this.diveTimer / 80) % 2;
@@ -473,18 +490,15 @@ export class AAXBoss {
       const angle = Math.PI / 2 + ((i - 5.5) / 12) * (Math.PI * 0.7);
       const b = this.scene.enemyBullets.get(cx, cy);
       if (!b) continue;
+      resetAAXPooledBullet(b);
       b.setActive(true).setVisible(true);
       if (useMissile) {
         b.setTexture('cp_missile1_fly_0').clearTint().setScale(0.20).setTint(0xff6600);
         b.setRotation(angle + Math.PI / 2);
         let af = 0;
-        const afTimer = this.scene.time.addEvent({
-          delay: 60, loop: true,
-          callback: () => {
-            if (!b.active) { afTimer.remove(); return; }
-            af = (af + 1) % 10;
-            b.setTexture(`cp_missile1_fly_${af}`);
-          },
+        trackAAXBulletAnimation(this.scene, b, 60, () => {
+          af = (af + 1) % 10;
+          b.setTexture(`cp_missile1_fly_${af}`);
         });
       } else {
         b.setScale(0.35).setTintFill(0xff6600);
@@ -499,6 +513,7 @@ export class AAXBoss {
         if (this.y > dbWv.y + dbWv.height + 300 || this.y < dbWv.y - 300 || this.x < dbWv.x - 300 || this.x > dbWv.x + dbWv.width + 300) {
           this.setActive(false).setVisible(false);
           this.body.enable = false;
+          cancelAAXBulletAnimation(this);
         }
       };
     }
@@ -562,30 +577,26 @@ export class AAXBoss {
   }
 
   onBulletHit(bullet) {
-    if (!this.active) return;
-    this.scene.audio?.playBossHit?.();
+    if (!this.active || !bullet?.active || bullet.getData?.('_hitBoss')) return;
+    bullet.setData?.('_hitBoss', true);
     bullet.setActive(false).setVisible(false);
-    bullet.body.enable = false;
-    const pierce = bullet.getData('pierce') || 0;
-    const pierceCount = bullet.getData('pierceCount') || 0;
-    if (pierceCount < pierce) {
-      bullet.setData('pierceCount', pierceCount + 1);
-      bullet.setActive(true).setVisible(true);
-      bullet.body.enable = true;
-    }
-    this.scene.scoreManager.shotsHit++;
+    if (bullet.body) bullet.body.enable = false;
     const damage = bullet.getData('damage') || this.scene.playerDamage || 1;
     const isCrit = bullet.getData('isCrit') || false;
 
-    // Phase 12: Orbital HP floor — clamp at floor while Phase 1 orbitals are active
-    if (this._alexOrbitalFloorActive && this.hp - damage < this._alexOrbitalFloor) {
-      this.hp = this._alexOrbitalFloor;
-      this._redrawHUDFill();
-      this._checkPhase();
-      return;
-    }
+    // takeDamage owns the orbital floor, phase/fury transitions, HUD and defeat.
+    const weaponId = bullet.getData('weaponId') || 'mainGun';
+    const attackId = bullet.getData('shotId') || `${weaponId}:aax:${this.scene.time.now}`;
+    const result = resolvePlayerDamage(this.scene, this.sprite, {
+      weaponId,
+      source: 'projectile',
+      attackId,
+      hitId: `${attackId}:boss`,
+      finalDamage: damage,
+      isCrit,
+    });
+    if (result.appliedDamage <= 0) return;
 
-    this.hp -= damage;
     if (this.hp % 50 === 0) console.log("[BOSS] HP:", this.hp, "/", this.maxHP);
     this.sprite.setTint(0xff0000);
     this.painTimer = 700;
@@ -598,23 +609,9 @@ export class AAXBoss {
           this.sprite.setFrame(PAIN_FRAME);
       }
     });
-    if (isCrit) {
+    if (result.crit) {
       this.scene.showFloatingText(this.sprite.x, this.sprite.y - 80, 'CRIT!', '#ffcc00');
     }
-    this._checkPhase();
-    // Fury Mode: triggers when Horn Mode HP drops below 50% of maxHP
-    if (this.hornModeActive && !this._furyStarted && this.hp < this.maxHP * 0.5) {
-      this._startFury();
-      // Phase 12: spawn corrupted orbitals 1.5s after Fury triggers
-      if (!this._alexHornOrbitalSpawned) {
-        this._alexHornOrbitalSpawned = true;
-        this.scene.time.delayedCall(1500, () => {
-          if (this.active) this._spawnHornOrbitals(2);
-        });
-      }
-    }
-    redrawHUDFill(this);
-    if (this.hp <= 0) this.defeat();
   }
 
   _startFury() {
@@ -792,18 +789,15 @@ export class AAXBoss {
     const angle = Math.atan2(player.y - oy, player.x - ox);
     const b = this.scene.enemyBullets.get(ox, oy);
     if (!b) return;
+    resetAAXPooledBullet(b);
     b.setActive(true).setVisible(true);
     if (this.scene.textures.exists('cp_missile3_fly_0')) {
       b.setTexture('cp_missile3_fly_0').clearTint().setScale(0.18).setTint(0xcc66ff);
       b.setRotation(angle + Math.PI / 2);
       let af = 0;
-      const afTimer = this.scene.time.addEvent({
-        delay: 60, loop: true,
-        callback: () => {
-          if (!b.active) { afTimer.remove(); return; }
-          af = (af + 1) % 10;
-          b.setTexture(`cp_missile3_fly_${af}`);
-        },
+      trackAAXBulletAnimation(this.scene, b, 60, () => {
+        af = (af + 1) % 10;
+        b.setTexture(`cp_missile3_fly_${af}`);
       });
     } else {
       b.setScale(0.3).setTintFill(0xaa44ff);
@@ -818,6 +812,7 @@ export class AAXBoss {
       if (this.y > osWv.y + osWv.height + 300 || this.y < osWv.y - 300 || this.x < osWv.x - 300 || this.x > osWv.x + osWv.width + 300) {
         this.setActive(false).setVisible(false);
         this.body.enable = false;
+        cancelAAXBulletAnimation(this);
       }
     };
   }
@@ -918,5 +913,38 @@ export class AAXBoss {
 
   defeat() {
     defeatBoss(this);
+  }
+
+  destroy() {
+    if (this._destroyed) return;
+    this._destroyed = true;
+    this.active = false;
+    this._deathFrameTimer?.destroy?.();
+    this._deathFrameTimer = null;
+    this._defeatFinalizeTimer?.remove?.(false);
+    this._defeatFallbackTimer?.remove?.(false);
+    this._defeatQueueTimer?.remove?.(false);
+    this._defeatFinalizeTimer = null;
+    this._defeatFallbackTimer = null;
+    this._defeatQueueTimer = null;
+    stopCombatTaunts(this);
+    cleanupPhaseAnnouncement(this);
+    cleanupPhaseTransformation(this);
+    cleanupHornTransition(this);
+    cleanupHornDialogue(this);
+    cleanupAlexOrbitals(this, { preserveSceneCutscene: true });
+    this.scene?.enemyBullets?.getChildren?.().forEach((bullet) => {
+      if (!bullet?.getData?.('_aaxGeneration')) return;
+      resetAAXPooledBullet(bullet);
+    });
+    this.activeLasers?.forEach((laser) => laser.graphics?.destroy?.());
+    this.activeLasers = [];
+    [this.hudBg, this.hudFill, this.hudLabel, this.aura, this.sprite]
+      .forEach((object) => object?.destroy?.());
+    this.hudBg = this.hudFill = this.hudLabel = null;
+    this.aura = null;
+    this.sprite = null;
+    this.scene = null;
+    this.bossManager = null;
   }
 }

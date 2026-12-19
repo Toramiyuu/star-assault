@@ -16,6 +16,7 @@ import { GAME } from '../../config/constants.js';
 import { HAZARDS } from '../../config/constants.js';
 import { killEnemy } from '../../utils/CombatUtils.js';
 import { DebugLogger } from '../DebugLogger.js';
+import { getRunStream } from '../RunRngService.js';
 
 // ── State machine phases ─────────────────────────────────────────────────────
 const PHASE_WARNING  = 'WARNING';
@@ -39,6 +40,7 @@ export class AsteroidStorm {
   constructor(scene, random) {
     this.scene = scene;
     this.random = random;
+    this.cosmeticRandom = getRunStream(scene, 'hazards/asteroid/cosmetic');
     this.type = 'asteroid_storm';
 
     // State machine
@@ -150,21 +152,21 @@ export class AsteroidStorm {
     // Pick texture: prefer craftpix meteors (10 variants) over procedural fallback
     const useCraftpix = scene.textures.exists('cp_meteor_1');
     const textureKey = useCraftpix
-      ? `cp_meteor_${1 + Math.floor(this.random() * 10)}`
-      : `hazard_asteroid_${Math.floor(this.random() * 4)}`;
+      ? `cp_meteor_${1 + Math.floor(this.cosmeticRandom() * 10)}`
+      : `hazard_asteroid_${Math.floor(this.cosmeticRandom() * 4)}`;
 
     // Create physics sprite — craftpix meteors are large PNGs, scale to ~40-60px display
     const asteroid = scene.physics.add.sprite(x, y, textureKey)
       .setDepth(12)
-      .setAngularVelocity(50 + this.random() * 150); // 50-200 deg/s spin
+      .setAngularVelocity(50 + this.cosmeticRandom() * 150);
 
     if (useCraftpix) {
       // Scale craftpix meteor to 50-80px display (bigger = more visible threat)
-      const targetSize = 50 + this.random() * 30;
+      const targetSize = 50 + this.cosmeticRandom() * 30;
       const maxDim = Math.max(asteroid.width, asteroid.height) || 128;
       asteroid.setScale(targetSize / maxDim);
     } else {
-      asteroid.setScale(1.0 + this.random() * 0.8); // 1.0-1.8 for procedural
+      asteroid.setScale(1.0 + this.cosmeticRandom() * 0.8);
     }
 
     asteroid.setVelocity(vx, vy);
@@ -266,7 +268,7 @@ export class AsteroidStorm {
     if (scene.particles) {
       scene.particles.burst(x, y, {
         texture: 'particle_circle',
-        count: Phaser.Math.Between(4, 6),
+        count: 4 + Math.floor(this.cosmeticRandom() * 3),
         lifespan: { min: 200, max: 400 },
         speed: { min: 40, max: 120 },
         scale: { start: 0.3, end: 0 },

@@ -7,6 +7,7 @@ import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { STORY } from '../config/story.js';
 import { SceneTransitionManager } from '../systems/SceneTransitionManager.js';
+import { getReducedMotion } from '../systems/AccessibilitySettings.js';
 
 const LINE_DELAY = 800;  // ms between lines
 const LINE_FADE = 600;   // ms fade-in per line
@@ -19,6 +20,7 @@ export class PrologueScene extends Scene {
 
   create(data) {
     this._passthrough = data || {}; // forward to StarterSelectScene
+    this.reducedMotion = getReducedMotion();
     this.cameras.main.setBackgroundColor('#000000');
 
     const lines = STORY.prologue;
@@ -66,7 +68,7 @@ export class PrologueScene extends Scene {
       lineObjects.push(t);
       curY += t.height + GAP;
 
-      if (!seen) {
+      if (!seen && !this.reducedMotion) {
         this.tweens.add({
           targets: t,
           alpha: 1,
@@ -77,7 +79,7 @@ export class PrologueScene extends Scene {
     }
 
     // "PRESS ANY KEY" prompt — positioned below the last story line
-    const totalDelay = seen ? 500 : lines.length * LINE_DELAY + 500;
+    const totalDelay = this.reducedMotion ? 0 : (seen ? 500 : lines.length * LINE_DELAY + 500);
     const promptY = Math.min(curY + 40, GAME.HEIGHT - 60); // below last line, clamped to screen
     const prompt = this.add.text(GAME.WIDTH / 2, promptY, 'PRESS ANY KEY TO CONTINUE', {
       fontFamily: 'Arial Black, Arial',
@@ -87,7 +89,7 @@ export class PrologueScene extends Scene {
       strokeThickness: 3,
     }).setOrigin(0.5).setDepth(DEPTH).setAlpha(0);
 
-    if (seen) {
+    if (seen || this.reducedMotion) {
       // Show all lines immediately
       for (const t of lineObjects) t.setAlpha(0.6);
       this._allRevealed = true;
@@ -95,13 +97,15 @@ export class PrologueScene extends Scene {
 
     this.time.delayedCall(totalDelay, () => {
       prompt.setAlpha(1);
-      this.tweens.add({
-        targets: prompt,
-        alpha: 0.3,
-        duration: 800,
-        yoyo: true,
-        repeat: -1,
-      });
+      if (!this.reducedMotion) {
+        this.tweens.add({
+          targets: prompt,
+          alpha: 0.3,
+          duration: 800,
+          yoyo: true,
+          repeat: -1,
+        });
+      }
 
       // Enable skip input
       this._skipReady = true;
@@ -121,7 +125,7 @@ export class PrologueScene extends Scene {
     });
 
     this._skipped = false;
-    this._allRevealed = false;
+    this._allRevealed = seen || this.reducedMotion;
     this._lineObjects = lineObjects;
     this._prompt = prompt;
     this._totalDelay = totalDelay;
@@ -155,8 +159,8 @@ export class PrologueScene extends Scene {
   _advance() {
     if (this._skipped) return;
     this._skipped = true;
-    this.cameras.main.fadeOut(400, 0, 0, 0);
-    this.time.delayedCall(450, () => {
+    if (!this.reducedMotion) this.cameras.main.fadeOut(400, 0, 0, 0);
+    this.time.delayedCall(this.reducedMotion ? 0 : 450, () => {
       SceneTransitionManager.dissolveToScene(this, 'StarterSelectScene', this._passthrough);
     });
   }

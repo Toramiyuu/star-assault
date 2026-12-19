@@ -7,7 +7,7 @@ export class MainGun extends WeaponSubsystem {
   }
 
   getBaseInterval() {
-    const base = 1000 / (this.scene.playerFireRate || 1);
+    const base = 1000;
     if (this.manager.bulletStormActive) {
       return base / 10;
     }
@@ -49,7 +49,6 @@ export class MainGun extends WeaponSubsystem {
         Math.sin(angle) * speed,
         { useMainPool: true, glowColor: 0x88ccff }, // light blue MainGun glow (VFX-03)
       );
-      this.scene.scoreManager.shotsFired++;
     }
 
     this.scene.audio?.playWeaponMainGun();

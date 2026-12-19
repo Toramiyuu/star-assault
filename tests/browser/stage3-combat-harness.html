@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Star Assault — Stage 3 Combat Acceptance</title>
+  <style>
+    body { margin: 0; background: radial-gradient(circle at 50% 15%, #17254b, #050814 60%); color: #e8f3ff; font: 18px/1.45 system-ui; min-height: 100vh; }
+    main { width: min(1100px, 92vw); margin: 48px auto; }
+    h1 { color: #ffd166; margin-bottom: 4px; } .sub { color: #91a9ca; margin-top: 0; }
+    #status { padding: 14px 18px; border: 1px solid #3c557e; border-radius: 10px; background: #0b1328; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 18px; }
+    article { background: #0b1328dd; border: 1px solid #283c63; border-radius: 12px; padding: 16px; }
+    article.pass { border-color: #2da66f; } article strong { color: #78dcff; }
+    pre { background: #030711; padding: 14px; border-radius: 10px; overflow: auto; color: #a9f7d0; }
+  </style>
+</head>
+<body><main><h1>Stage 3 Combat Contract</h1><p class="sub">Live Chromium module acceptance — authoritative damage, attribution, score, stats, and feedback.</p><div id="status">Running…</div><section id="cards" class="grid"></section><pre id="summary"></pre></main><script type="module" src="./stage3-combat-harness.js"></script></body>
+</html>

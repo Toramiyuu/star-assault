@@ -11,12 +11,8 @@
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
-import { killEnemy, flashEnemy } from '../utils/CombatUtils.js';
+import { flashEnemy } from '../utils/CombatUtils.js';
 import { LightningRenderer } from '../systems/LightningRenderer.js';
-
-const INTERVALS = [1100, 850, 650, 500];
-const RADII     = [150, 175, 200, 230];
-const DAMAGES   = [22, 38, 60, 90];
 
 export class W14_PlasmaWhip extends WeaponSubsystem {
   constructor(scene, manager, id) {
@@ -25,7 +21,7 @@ export class W14_PlasmaWhip extends WeaponSubsystem {
   }
 
   getBaseInterval() {
-    return INTERVALS[this.level - 1] ?? 900;
+    return this.getEffectiveMechanics().intervalMs;
   }
 
   fire() {
@@ -42,12 +38,14 @@ export class W14_PlasmaWhip extends WeaponSubsystem {
       base = this.scene.facingAngle ?? -Math.PI / 2;
     }
     // L4 Storm Lash: hit both sides simultaneously
-    const sides = this.level >= 4 ? [1, -1] : [this._whipSide];
+    const mechanics = this.getEffectiveMechanics();
+    const sides = mechanics.sides > 1 ? [1, -1] : [this._whipSide];
     this._whipSide = -this._whipSide;
 
-    const radius = RADII[this.level - 1] ?? 150;
-    const dmg    = Math.round((DAMAGES[this.level - 1] ?? 22) * this.getDamageMultiplier());
+    const radius = mechanics.radius;
+    const dmg = Math.round(mechanics.dmg * this.getDamageMultiplier());
     const isL4   = this.level >= 4;
+    const attackId = this.beginAttack();
 
     for (const side of sides) {
       // Arc sweep: from base + side*0.1 to base + side*1.4 (about 75° arc)
@@ -120,50 +118,47 @@ export class W14_PlasmaWhip extends WeaponSubsystem {
         // Tip Bonus: outer 20% deals 2x damage
         const distToEnemy = Math.hypot(ex, ey);
         const isTip = distToEnemy > radius * 0.8;
-        let finalDmg = isTip ? dmg * 2 : dmg;
+        let finalDmg = isTip ? dmg * mechanics.tipMultiplier : dmg;
 
         // Shield Breaker: 3x damage to shields
         let shield = e.getData('shield') || 0;
         if (shield > 0) {
-          const shieldDmg = Math.min(shield, 3);
-          e.setData('shield', shield - shieldDmg);
+          const boostedShieldDmg = Math.round(finalDmg * mechanics.shieldMultiplier);
+          this.resolveDamage(e, {
+            weaponId: this.id, source: 'melee-shield', attackId,
+            hitId: this.createHitId(attackId, e, `shield-${side}`),
+            finalDamage: finalDmg, shieldDamage: boostedShieldDmg,
+            allowLifeSteal: false,
+          });
           flashEnemy(this.scene, e, 0x44ffff, 60);
           this.scene.showFloatingText?.(e.x, e.y - 50, 'SHIELD BREAK!', '#44ffff');
-          if (shieldDmg >= 3) continue;
+          if ((e.getData('shield') || 0) > 0) continue;
         }
 
         this.scene.audio?.playHitMelee?.();
         flashEnemy(this.scene, e, isL4 ? 0xff4444 : 0xcc88ff, 60);
         if (isTip) flashEnemy(this.scene, e, 0xffaa00, 80);
 
-        // Route boss sprites through their takeDamage() method
-        const boss = this.scene.boss;
-        if (boss?.aaxBoss?.sprite === e) {
-          boss.aaxBoss.takeDamage(finalDmg);
-          if (this.scene.floatingText) this.scene.floatingText.spawnHit(e.x, e.y - 20, finalDmg);
-          continue;
-        }
-        const areaBoss = boss?._activeAreaBoss;
-        if (areaBoss && areaBoss.sprite === e) {
-          areaBoss.takeDamage(finalDmg);
-          if (this.scene.floatingText) this.scene.floatingText.spawnHit(e.x, e.y - 20, finalDmg);
-          continue;
-        }
-
-        let hp = (e.getData('hp') || 0) - finalDmg;
-        e.setData('hp', hp);
-        if (hp <= 0) {
+        const kx = e.x, ky = e.y;
+        const result = this.resolveDamage(e, {
+          weaponId: this.id, source: 'melee-cast', attackId,
+          hitId: this.createHitId(attackId, e, `health-${side}`),
+          baseDamage: finalDmg, critEligible: true, ignoreShield: true, element: 'melee',
+        });
+        if (result.killed) {
           if (this.scene.floatingText) {
             const isElite = e.getData('isElite');
-            this.scene.floatingText.spawn(e.x, e.y, finalDmg, isElite ? 'elite' : 'kill');
+            this.scene.floatingText.spawn(e.x, e.y, result.appliedDamage, isElite ? 'elite' : 'kill');
           }
           // L4: kills explode (50px, 40% of whip damage)
           if (isL4) {
-            const kx = e.x, ky = e.y;
-            this.manager.damageEnemiesInRadius(kx, ky, 50, Math.round(finalDmg * 0.4));
+            this.manager.damageEnemiesInRadius(kx, ky, mechanics.killSplashRadius, Math.round(finalDmg * mechanics.killSplashMultiplier), {
+              weaponId: this.id, source: 'kill-splash', attackId,
+              tickId: `${attackId}:splash:${kx}:${ky}`, allowLifeSteal: false,
+            });
             // Lightning radial burst instead of filled circle
             const eg = this.scene.add.graphics().setDepth(17);
-            LightningRenderer.renderRadial(eg, kx, ky, 5, 50, {
+            LightningRenderer.renderRadial(eg, kx, ky, 5, mechanics.killSplashRadius, {
               color: 0xff4400,
               alpha: 0.7,
               thickness: 2,
@@ -172,9 +167,8 @@ export class W14_PlasmaWhip extends WeaponSubsystem {
             });
             this.scene.tweens.add({ targets: eg, alpha: 0, duration: 180, onComplete: () => eg.destroy() });
           }
-          killEnemy(this.scene, e);
         } else if (this.scene.floatingText) {
-          this.scene.floatingText.spawnHit(e.x, e.y - 20, finalDmg);
+          this.scene.floatingText.spawnHit(e.x, e.y - 20, result.appliedDamage);
         }
       }
     }

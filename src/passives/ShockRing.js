@@ -46,7 +46,9 @@ export class ShockRing extends PassiveCCBase {
       const progress = elapsed / RING_DURATION;
       if (!ring.damageDone && progress >= 0.8) {
         ring.damageDone = true;
-        this.manager.damageEnemiesInRadius(ring.x, ring.y, ring.maxRadius, this._cfg.damage);
+        this.manager.damageEnemiesInRadius(ring.x, ring.y, ring.maxRadius, this._cfg.damage, {
+          weaponId: this.id || 'SHOCK_RING', source: 'passive-ring',
+        });
       }
     }
 

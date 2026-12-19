@@ -38,7 +38,7 @@ export class XPManager {
     //   Level 5→6: 215 XP (~15s with mid-game AoE weapons)
     //   Level 15→16: 565 XP (~20s with late-game kill rate)
     //   Target: ~25-30 level-ups in 15 min (matches Survivor.io)
-    return 40 + this.level * 35;
+    return 55 + this.level * 45;
   }
 
   getXPForEnemy(enemyType) {
@@ -155,7 +155,7 @@ export class XPManager {
           });
         }
 
-        this.addXP(orb.xp);
+        this.addXP(orb.xp, 'xpOrb');
         if (orb.sprite?.scene) orb.sprite.destroy();
         this.orbs.splice(i, 1);
         continue;
@@ -201,21 +201,39 @@ export class XPManager {
     }
   }
 
-  addXP(amount) {
+  addXP(amount, source = 'direct') {
     // Totem reward: XP multiplier (set by TotemManager, default 1.0)
     const totemMult = this.scene._totemXPMultiplier || 1.0;
     // Phase 40: Time dilation field 2x XP multiplier (set by TimeDilationManager)
     const tdMult = this.scene._timeDilationXPMultiplier || 1.0;
-    this.xp += Math.round(amount * totemMult * tdMult);
-    const threshold = this.getThreshold();
-    if (this.xp >= threshold) {
-      this.xp -= threshold;
+    const finalAmount = Math.round(amount * totemMult * tdMult);
+    this.xp += finalAmount;
+    this.scene.statLogger?.logXP(finalAmount, source);
+    while (this.xp >= this.getThreshold()) {
+      this.xp -= this.getThreshold();
       this.level++;
       this.onLevelUp();
     }
   }
 
+  collectAllOrbs(source = 'magnetDrop') {
+    let total = 0;
+    for (const orb of this.orbs) {
+      if (orb.collected) continue;
+      total += Math.max(0, Number(orb.xp) || 0);
+      orb.collected = true;
+      if (orb.sprite?.scene) orb.sprite.destroy();
+    }
+    this.orbs = [];
+    if (total > 0) {
+      this.scene.audio?.playXPCollect?.();
+      this.addXP(total, source);
+    }
+    return total;
+  }
+
   onLevelUp() {
+    this.scene.statLogger?.logLevelUp(this.level);
     // Level-up SFX
     this.scene.audio?.playLevelUp();
 

@@ -2,6 +2,9 @@ import { WORLD, PLAYER } from "../config/constants.js";
 import { DebugLogger } from "../systems/DebugLogger.js";
 import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
 import { CameraFXManager } from "../systems/CameraFXManager.js";
+import { resetPooledWeaponBullet } from "../utils/WeaponBulletPool.js";
+import { createCombatId, registerPlayerAttack, resolvePlayerDamage } from "../systems/CombatResolver.js";
+import { getRunStream } from "../systems/RunRngService.js";
 
 const BULLET_SCALE = 0.08;
 
@@ -182,7 +185,7 @@ export function updateExhaust(scene, delta) {
         scene.player.y - (dy / speed) * exhOffset,
       );
       // Only set frequency if NOT boosting (boost logic in handleInput overrides this)
-      if (!scene.spaceKey?.isDown || (scene.playerBoostHeat || 0) >= 100) {
+      if (!scene.spaceKey?.isDown || (scene.playerBoostHeat || 0) >= (scene.playerBoostMax || 100)) {
         scene._thrustEmitter.setFrequency(20);
         scene._thrustEmitter.setQuantity(2);
       }
@@ -193,7 +196,7 @@ export function updateExhaust(scene, delta) {
         scene.player.y + Math.cos(rot) * exhOffset,
       );
       scene._thrustEmitter.setAngle({ min: 80, max: 100 });
-      if (!scene.spaceKey?.isDown || (scene.playerBoostHeat || 0) >= 100) {
+      if (!scene.spaceKey?.isDown || (scene.playerBoostHeat || 0) >= (scene.playerBoostMax || 100)) {
         scene._thrustEmitter.setFrequency(100);
         scene._thrustEmitter.setQuantity(1);
       }
@@ -399,6 +402,20 @@ export function updatePlayerDamageState(scene) {
   }
 }
 
+export function updateBoostHeat(scene, isBoosting, delta) {
+  const boostMax = Math.max(1, scene.playerBoostMax || 100);
+  const boostCooling = Math.max(0, scene.playerBoostCooling ?? 0.4);
+  const frameScale = Math.max(0, Number(delta) || 0) / (1000 / 60);
+  if (isBoosting) {
+    scene.playerBoostHeat = Math.min(boostMax, (scene.playerBoostHeat || 0) + 0.8 * frameScale);
+    if (scene.playerBoostHeat >= boostMax) scene.playerOverheated = true;
+  } else {
+    scene.playerBoostHeat = Math.max(0, (scene.playerBoostHeat || 0) - boostCooling * frameScale);
+    if (scene.playerOverheated && scene.playerBoostHeat === 0) scene.playerOverheated = false;
+  }
+  return { heat: scene.playerBoostHeat, overheated: !!scene.playerOverheated, boostMax, boostCooling };
+}
+
 export function handleInput(scene, delta) {
   if (scene.cutscenePlaying || scene.controlsLocked) {
     scene.player.setAcceleration(0, 0);
@@ -420,39 +437,27 @@ export function handleInput(scene, delta) {
   if (Phaser.Input.Keyboard.JustDown(scene.shiftKey)) {
     const lastPress = scene.lastShiftPress || 0;
     if (now - lastPress < 300) { // 300ms for double-tap
-      if (scene.blinkUnlocked && !scene.blinkOnCooldown) {
-        // Blink
-        scene.blinkOnCooldown = true;
-        scene.time.delayedCall(5000, () => { scene.blinkOnCooldown = false; });
-        const blinkDistance = 200;
-        const angle = scene.player.rotation - Math.PI / 2;
-        scene.player.x += Math.cos(angle) * blinkDistance;
-        scene.player.y += Math.sin(angle) * blinkDistance;
-        // TODO: Add blink sound and visual effect
-      }
+      triggerBlink(scene);
     }
     scene.lastShiftPress = now;
   }
   
   // --- Drift & Boost State ---
-  const isBoosting = scene.boostUnlocked && scene.spaceKey.isDown && (scene.playerBoostHeat || 0) < 100 && !scene.playerOverheated;
-  const isDrifting = scene.driftUnlocked && scene.shiftKey.isDown;
+  const boostMax = Math.max(1, scene.playerBoostMax || 100);
+  const isBoosting = scene.boostUnlocked && (scene.spaceKey.isDown || scene.touchBoostHeld)
+    && (scene.playerBoostHeat || 0) < boostMax && !scene.playerOverheated;
+  const isDrifting = scene.driftUnlocked && (scene.shiftKey.isDown || scene.touchDriftHeld);
 
   // --- Barrel Roll (Contextual) ---
   // REMOVED
   
   // Boost Heat Management
+  updateBoostHeat(scene, isBoosting, delta);
   if (isBoosting) {
-    scene.playerBoostHeat = (scene.playerBoostHeat || 0) + 0.8;
-    if (scene.playerBoostHeat >= 100) {
+    if (scene.playerOverheated) {
       scene.playerOverheated = true;
       scene.cameraFX?.shake(200, 0.005);
       scene.audio?.playOverheat?.();
-    }
-  } else {
-    scene.playerBoostHeat = Math.max(0, (scene.playerBoostHeat || 0) - 0.4);
-    if (scene.playerOverheated && scene.playerBoostHeat === 0) {
-      scene.playerOverheated = false;
     }
   }
 
@@ -547,10 +552,12 @@ export function handleInput(scene, delta) {
     const enemies = scene.weaponManager?.getEnemiesInRadius(px, py, wakeRadius) || [];
     enemies.forEach(e => {
       if (e.active && !e.getData('isElite') && !e.getData('isBoss')) {
-        let hp = (e.getData('hp') || 0) - 0.5; // continuous small tick damage
-        e.setData('hp', hp);
-        if (hp <= 0) killEnemy(scene, e);
-        else e.setTint(0x44ffff);
+        const attackId = registerPlayerAttack(scene, 'PLAYER_PLASMA_WAKE');
+        const result = resolvePlayerDamage(scene, e, {
+          weaponId: 'PLAYER_PLASMA_WAKE', source: 'player-boost-wake', attackId,
+          finalDamage: 0.5, critEligible: false, allowLifeSteal: false,
+        });
+        if (!result.killed) e.setTint(0x44ffff);
       }
     });
 
@@ -619,7 +626,8 @@ export function handleInput(scene, delta) {
   }
 
   if (scene.cameras.main.zoom !== targetZoom) {
-    scene.cameras.main.zoomTo(targetZoom, 300); // 300ms tween
+    if (scene.reducedMotion) scene.cameras.main.setZoom(targetZoom);
+    else scene.cameras.main.zoomTo(targetZoom, 300); // 300ms tween
   }
 
   // --- Audio ---
@@ -642,13 +650,21 @@ export function handleInput(scene, delta) {
   };
 }
 
+export function triggerBlink(scene) {
+  if (!scene?.blinkUnlocked || scene.blinkOnCooldown || scene.controlsLocked || scene.cutscenePlaying) return false;
+  scene.blinkOnCooldown = true;
+  scene.time.delayedCall(5000, () => { scene.blinkOnCooldown = false; });
+  const angle = scene.player.rotation - Math.PI / 2;
+  scene.player.x += Math.cos(angle) * 200;
+  scene.player.y += Math.sin(angle) * 200;
+  return true;
+}
+
 export function firePlayerBullet(scene) {
   // Always-on 3-shot fan spread + additional shots from playerSpread upgrade
   // playerSpread = 0 by default; upgrades add 1, 2, 3 additional shots beyond the 3-shot base
   const extraShots = Math.max(0, scene.playerSpread || 0);
   const totalShots = 3 + extraShots;
-
-  scene.scoreManager.shotsFired++; // once per salvo, NOT per bullet
 
   for (let i = 0; i < totalShots; i++) {
     // Fan spread: evenly distribute shots across a fixed arc
@@ -658,7 +674,8 @@ export function firePlayerBullet(scene) {
 
     const b = scene.playerBullets.get(scene.player.x + ox, scene.player.y - 50);
     if (!b) continue;
-    b.setActive(true).setVisible(true).setScale(BULLET_SCALE);
+    resetPooledWeaponBullet(scene, b);
+    b.setTexture('cp_ufo_shot_1').setScale(BULLET_SCALE);
     b.body.enable = true;
 
     b.setVelocity(vx, PLAYER.BULLET_SPEED);
@@ -676,14 +693,18 @@ export function firePlayerBullet(scene) {
     // Damage calculation — preserve crit/pierce logic
     const dmg = scene.playerDamage || 10;
     const critChance = scene.playerCrit || 0.05;
-    const isCrit = Math.random() < critChance;
+    const isCrit = getRunStream(scene, 'combat/crit')() < critChance;
     const pierce = scene.playerPierce || 0;
 
-    b.setData('damage', isCrit ? dmg * 2 : dmg);
+    b.setData('damage', isCrit ? Math.round(dmg * (scene.playerCritMult || 1.5)) : dmg);
     b.setData('isCrit', isCrit);
     b.setData('pierce', pierce);
     b.setData('pierceCount', 0);
     b.setData('weaponId', 'mainGun');
+    const shotId = createCombatId(scene, 'mainGun');
+    b.setData('shotId', shotId);
+    registerPlayerAttack(scene, 'mainGun', shotId);
+    b.setData('hitElement', null); // Main gun intentionally uses the generic impact SFX path.
     b.setData('_hitBoss', false);
 
     // Camera-relative cleanup — player bullets recycled when 200px beyond visible viewport
@@ -707,8 +728,8 @@ export function firePlayerBullet(scene) {
     if (target) {
       const m = scene.playerBullets.get(scene.player.x, scene.player.y - 40);
       if (m) {
-        m.setActive(true)
-          .setVisible(true)
+        resetPooledWeaponBullet(scene, m);
+        m.setTexture('cp_ufo_shot_1')
           .setScale(BULLET_SCALE * 0.8)
           .setTint(0xff4444);
         m.body.enable = true;
@@ -717,7 +738,22 @@ export function firePlayerBullet(scene) {
           target.x - scene.player.x,
         );
         m.setVelocity(Math.cos(angle) * 600, Math.sin(angle) * 600);
+        m.setRotation(angle + Math.PI / 2);
         m.body.setSize(m.width * 0.4, m.height * 0.6);
+        // Stable attribution for Stage 3 run statistics; missile damage remains the current non-crit player damage.
+        m.setData('damage', scene.playerDamage || 10);
+        m.setData('isCrit', false);
+        m.setData('pierce', 0);
+        m.setData('pierceCount', 0);
+        m.setData('weaponId', 'POWERUP_MISSILE');
+        const missileId = createCombatId(scene, 'POWERUP_MISSILE');
+        m.setData('shotId', missileId);
+        registerPlayerAttack(scene, 'POWERUP_MISSILE', missileId);
+        m.setData('hitElement', null);
+        m.setData('splash', false);
+        m.setData('splashRadius', 0);
+        m.setData('splashDamage', 0);
+        m.setData('_hitBoss', false);
         // Camera-relative cleanup — homing missiles recycled when 200px beyond viewport
         const _missileCam = scene.cameras.main;
         m.update = function () {
@@ -772,7 +808,10 @@ export function getClosestEnemy(scene) {
 }
 
 export function triggerVictory(scene) {
+  if (!scene || scene._victoryTransitionStarted) return false;
+  scene._victoryTransitionStarted = true;
   scene.isGameOver = true;
+  scene.pauseManager?.ensure?.('victory');
   scene.audio?.playVictoryStinger?.();
   scene.audio.stopMusic();
   scene.scoreManager.waveReached = scene.waveManager.currentWave;
@@ -780,16 +819,40 @@ export function triggerVictory(scene) {
   // Export debug metrics before scene transition (DIAG-04)
   DebugLogger.instance?.exportMetrics('victory');
 
-  scene.time.delayedCall(2000, () => {
+  // A short, non-blocking confirmation bridges the boss death/narrative into
+  // the epilogue. Phaser owns the tween and timer, so scene teardown cancels
+  // both automatically.
+  const cam = scene.cameras?.main;
+  const finaleText = scene.add?.text?.(
+    (cam?.width ?? GAME.WIDTH) / 2,
+    (cam?.height ?? GAME.HEIGHT) * 0.72,
+    'SECTOR SECURED',
+    {
+      fontFamily: 'Arial', fontSize: '42px', color: '#88eeff',
+      fontStyle: 'bold', stroke: '#001828', strokeThickness: 6,
+    },
+  )?.setOrigin?.(0.5)?.setDepth?.(450)?.setScrollFactor?.(0)?.setAlpha?.(0);
+  if (finaleText) {
+    scene.tweens?.add?.({
+      targets: finaleText, alpha: 1, y: finaleText.y - 20,
+      duration: 450, ease: 'Sine.easeOut',
+    });
+  }
+
+  scene._victoryTransitionTimer = scene.time.delayedCall(2000, () => {
+    if (scene._shutdownHandled) return;
     const resultsData = {
       breakdown: scene.scoreManager.getBreakdown(),
       seed: scene.registry.get("seed"),
       victory: true,
+      ranked: scene.rankedRun,
+      rankedAttemptId: scene.rankedAttemptId,
       loadout: scene.upgradeManager?.getLoadout?.() ?? null,
     };
     // Victory: dissolve to Epilogue scene before Results
     SceneTransitionManager.dissolveToScene(scene, "Epilogue", resultsData);
   });
+  return true;
 }
 
 export function playerDeath(scene) {
@@ -808,6 +871,7 @@ export function playerDeath(scene) {
   scene.cameraFX?.hitStop(CameraFXManager.HITSTOP.PLAYER_LETHAL);
 
   scene.isGameOver = true;
+  scene.pauseManager?.ensure?.('game-over');
   scene.statLogger?.dump();
 
   // Boss audit F2: if player died inside the FiGGY arena, tear it down now
@@ -894,6 +958,8 @@ export function playerDeath(scene) {
         SceneTransitionManager.dissolveToScene(scene, "Results", {
           breakdown,
           seed: scene.registry.get("seed"),
+          ranked: scene.rankedRun,
+          rankedAttemptId: scene.rankedAttemptId,
           loadout: scene.upgradeManager?.getLoadout?.() ?? null,
         });
       });

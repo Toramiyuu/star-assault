@@ -3,6 +3,14 @@ import { UPGRADES, RARITY_WEIGHTS } from '../config/upgrades.js';
 import { SYNERGIES } from '../config/synergies.js';
 import { UpgradeCardUI } from '../ui/UpgradeCardUI.js';
 import { WEAPON_CONFIGS } from '../config/weapons.js';
+import {
+  getEvolutionProgress,
+  getSynergyProgress,
+  getWeaponDefinition,
+  normalizeWeaponId,
+} from '../config/weaponCatalogue.js';
+import { PauseReason } from './PauseManager.js';
+import { getRunStream } from './RunRngService.js';
 
 const WEAPON_ROLE = {
   W01: 'kill', W06: 'kill', W10: 'kill', W14: 'kill', W18: 'kill', W28: 'kill', W34: 'kill',
@@ -11,11 +19,9 @@ const WEAPON_ROLE = {
 };
 
 const LUCK_MODIFIERS = {
-  GREEN:  0.5,
-  BLUE:   0.2,
-  PURPLE: 0.1,
-  RED:    0.03,
-  GOLD:   0.01,
+  common: 0.5,
+  rare: 0.2,
+  epic: 0.1,
 };
 
 // Post-max meta rewards — injected when upgrade pool has fewer than 3 available cards.
@@ -28,7 +34,7 @@ const META_REWARDS = [
     type: 'utility',
     description: 'Permanent +10% score multiplier on all future kills.',
     isMeta: true,
-    maxLevel: 1,
+    maxLevel: 1, repeatable: true,
     levels: [{ label: '×1.10 Score Multiplier', pros: ['+10% permanent score multiplier'], cons: [] }],
     _apply: (scene) => {
       scene.scoreManager?.addMultiplier?.(0.10);
@@ -41,7 +47,7 @@ const META_REWARDS = [
     type: 'defense',
     description: 'Instantly refills shields + permanently adds +25 Max Shield.',
     isMeta: true,
-    maxLevel: 1,
+    maxLevel: 1, repeatable: true,
     levels: [{ label: 'Full Shield + +25 Max', pros: ['Instantly refills all shields', '+25 Max Shield permanently'], cons: [] }],
     _apply: (scene) => {
       scene.playerStats?.addFlat?.('playerShield', 25);
@@ -55,7 +61,7 @@ const META_REWARDS = [
     type: 'defense',
     description: 'Restore +25 HP. Permanently increase max HP by 20.',
     isMeta: true,
-    maxLevel: 1,
+    maxLevel: 1, repeatable: true,
     levels: [{ label: '+25 HP + +20 Max HP', pros: ['+25 HP restored now', '+20 Max HP permanently'], cons: [] }],
     _apply: (scene) => {
       scene.playerStats?.addFlat?.('playerMaxHP', 20);
@@ -68,8 +74,11 @@ export class UpgradeManager {
   constructor(scene, random) {
     this.scene = scene;
     this.random = random;
+    this.critRandom = getRunStream(scene, 'combat/crit');
+    this.procRandom = getRunStream(scene, 'combat/procs');
     this.ownedUpgrades = new Map(); // id -> current level (1-based)
     this.activeSynergies = new Set();
+    this._progressionBanners = new Set();
     this.cardUI = new UpgradeCardUI(scene, this);
     this.undyingUsed = false;
     this.critChainCount = 0;
@@ -100,6 +109,14 @@ export class UpgradeManager {
     // Refresh uses per level-up (1 free reroll per card selection)
     this.refreshesLeft = 0;
 
+    // Selection requests can arrive while another modal is open (notably XP
+    // rewards bought in the Scrapyard) or while a previous choice is active.
+    // Keep every earned choice and present them one at a time.
+    this._pendingLevelUpSelections = 0;
+    this._pendingWeaponSelections = 0;
+    this._onPauseStateChanged = () => this.flushQueuedSelections();
+    scene.events?.on?.('pause-state-changed', this._onPauseStateChanged);
+
     // 10-weapon system: up to 10 unique weapons active, each stackable 3 times
     this.weaponSlots = new Map();
     // passiveSlots kept as empty stub for legacy backward-compat (no passives in this system)
@@ -119,20 +136,47 @@ export class UpgradeManager {
     // Queue the level-up instead and fire it once the cutscene ends.
     if (this.scene.cutscenePlaying) {
       this._queuedLevelUp = true;
-      return;
+      return false;
     }
 
-    const cards = this.drawCards(3);
-    if (cards.length === 0) return; // no upgrades available
+    this._pendingLevelUpSelections++;
+    return this.flushQueuedSelections();
+  }
 
-    // Pause game
-    this.scene.upgradePaused = true;
-    this.scene.physics.pause();
-    this.scene.time.paused = true;
+  _showCardSelection(weaponOnly = false) {
+    this._clearProgressionBanners();
+    const cards = this.drawCards(3, weaponOnly);
+    if (cards.length === 0) return true; // request is fulfilled; no eligible upgrades
+    this.scene.statLogger?.logUpgradeOffer(weaponOnly ? 'weapon_only' : 'level_up', cards.map((card) => ({
+      id: card.upgrade.id,
+      rarity: card.upgrade.rarity,
+      currentLevel: card.currentLevel,
+    })));
 
     // 1 free refresh per level-up
     this.refreshesLeft = 1;
-    this.cardUI.show(cards);
+    if (!this.cardUI.show(cards)) return false;
+    this._acquireUpgradePause();
+    this.cardUI.settleForPausedClock?.();
+    return true;
+  }
+
+  flushQueuedSelections() {
+    if (!this.scene || !this.cardUI || this.scene.cutscenePlaying || this.cardUI.active) return false;
+    if (this.scene.scrapyard?.active || this.scene.pauseManager?.has?.(PauseReason.MODAL)) return false;
+
+    const weaponOnly = this._pendingWeaponSelections > 0;
+    if (!weaponOnly && this._pendingLevelUpSelections <= 0) return false;
+
+    if (weaponOnly) this._pendingWeaponSelections--;
+    else this._pendingLevelUpSelections--;
+
+    if (this._showCardSelection(weaponOnly)) return true;
+
+    // A defensive UI guard rejected the open; restore the request intact.
+    if (weaponOnly) this._pendingWeaponSelections++;
+    else this._pendingLevelUpSelections++;
+    return false;
   }
 
   drawCards(count, weaponOnly = false) {
@@ -156,11 +200,14 @@ export class UpgradeManager {
 
       // Weapon slot cap — dynamic based on ship evolution level
       if (u.type === 'weapon') {
+        const definition = getWeaponDefinition(u.id);
+        if (!definition) return false;
         const maxSlots = this.scene.shipEvolution?.getWeaponSlots() ?? 4;
         const alreadyOwned = this.ownedUpgrades.get(u.id) || 0;
         if (alreadyOwned === 0 && this.weaponSlots.size >= maxSlots) return false;
         // Weapon max level cap — ship level gates how high weapons can go
-        const weaponMaxLv = this.scene.shipEvolution?.getWeaponMaxLevel() ?? 3;
+        const shipMaxLv = this.scene.shipEvolution?.getWeaponMaxLevel() ?? definition.maxLevel;
+        const weaponMaxLv = Math.min(definition.maxLevel, shipMaxLv);
         if (alreadyOwned >= weaponMaxLv) return false;
       }
 
@@ -185,8 +232,6 @@ export class UpgradeManager {
         }
       }
     }
-
-    if (pool.length === 0 && META_REWARDS.every(m => this._usedMetaIds.has(m.id))) return [];
 
     // Calculate effective weights per rarity
     const weights = { ...RARITY_WEIGHTS };
@@ -243,18 +288,20 @@ export class UpgradeManager {
         upgrade: picked,
         currentLevel,
         isLevelUp: currentLevel > 0,
+        progress: this.getUpgradeProgress(picked.id),
       });
     }
 
     // If pool was short of count, pad remaining slots with meta rewards
     if (drawn.length < count) {
-      const availableMeta = META_REWARDS.filter(m => !this._usedMetaIds.has(m.id));
+      const availableMeta = META_REWARDS.filter(m => m.repeatable || !this._usedMetaIds.has(m.id));
       let metaIdx = 0;
       while (drawn.length < count && metaIdx < availableMeta.length) {
         drawn.push({
           upgrade: availableMeta[metaIdx],
           currentLevel: 0,
           isLevelUp: false,
+          progress: null,
         });
         metaIdx++;
       }
@@ -263,12 +310,50 @@ export class UpgradeManager {
     return drawn;
   }
 
+  /** Pure card-facing progression data, previewing the offered weapon pick. */
+  getUpgradeProgress(id) {
+    const definition = getWeaponDefinition(id);
+    if (!definition) return null;
+    const canonicalId = definition.id;
+    const previewOwned = new Map(this.ownedUpgrades);
+    previewOwned.set(canonicalId, Math.min((previewOwned.get(canonicalId) || 0) + 1, definition.maxLevel));
+    const synergies = getSynergyProgress(previewOwned)
+      .filter((progress) => {
+        const recipe = SYNERGIES.find((entry) => entry.id === progress.id);
+        return recipe?.pair.some((ingredient) => ingredient === canonicalId || ingredient === `_ANY_${definition.rarity.toUpperCase()}`);
+      })
+      .map((progress) => ({
+        id: progress.id,
+        name: progress.name,
+        completed: progress.completed,
+        total: progress.total,
+        readyAfterPick: progress.ready,
+        missing: progress.ingredients.filter((item) => !item.complete).map((item) => item.label),
+      }))
+      .filter((progress) => !this.activeSynergies.has(progress.name));
+    const weapon = this.scene.weaponManager?.weapons?.get(canonicalId);
+    const evolution = getEvolutionProgress(canonicalId, previewOwned, weapon?.evolved);
+    const passiveName = this._nameFor(evolution?.passiveId);
+    const summaryLines = [];
+    const readySynergies = synergies.filter((entry) => entry.readyAfterPick);
+    const nearest = [...synergies].sort((a, b) => b.completed - a.completed)[0];
+    if (readySynergies.length > 1) summaryLines.push(`${readySynergies.length} SYNERGIES READY`);
+    else if (readySynergies.length === 1) summaryLines.push(`SYNERGY READY: ${readySynergies[0].name}`);
+    else if (nearest) summaryLines.push(`SYNERGY ${nearest.completed}/${nearest.total}: ${nearest.name}`);
+    if (evolution?.evolved) summaryLines.push('EVOLVED');
+    else if (evolution?.ready) summaryLines.push(`EVOLUTION READY: ${passiveName}`);
+    else if (evolution) summaryLines.push(`EVOLVE L${evolution.level}/${evolution.maxLevel} + ${passiveName}`);
+    return { weaponId: canonicalId, synergies, evolution, summaryLines };
+  }
+
   applyUpgrade(id) {
+    id = normalizeWeaponId(id);
     // Handle meta rewards (not in UPGRADES array)
     const metaReward = META_REWARDS.find(m => m.id === id);
     if (metaReward) {
       metaReward._apply?.(this.scene);
-      this._usedMetaIds.add(id);
+      if (!metaReward.repeatable) this._usedMetaIds.add(id);
+      this.scene.statLogger?.logUpgradePick(id, 1, 'meta');
       return;
     }
 
@@ -285,6 +370,7 @@ export class UpgradeManager {
         weapon._enhancedUntil = this.scene.time.now + 2000;
       }
       this.scene.events.emit('weaponLevelUp', id, newLv);
+      this.scene.statLogger?.logUpgradePick(id, newLv, 'fused');
       return;
     }
 
@@ -292,6 +378,7 @@ export class UpgradeManager {
     if (!upgrade) return;
 
     const currentLevel = this.ownedUpgrades.get(id) || 0;
+    if (currentLevel >= upgrade.maxLevel) return;
     const newLevel = currentLevel + 1;
 
     // Handle special utility: Hull Patch
@@ -299,6 +386,7 @@ export class UpgradeManager {
       this.scene.hp = Math.min(this.scene.hp + 25, this.scene.playerMaxHP);
       // Reset level so it can be offered again
       this.ownedUpgrades.set(id, 0);
+      this.scene.statLogger?.logUpgradePick(id, 0, upgrade.type);
       return;
     }
 
@@ -306,6 +394,7 @@ export class UpgradeManager {
     if (upgrade.type === 'cosmic') {
       this._applyCosmicUpgrade(upgrade);
       this.ownedUpgrades.set(id, 1);
+      this.scene.statLogger?.logUpgradePick(id, 1, upgrade.type);
       return;
     }
 
@@ -314,6 +403,7 @@ export class UpgradeManager {
       const nl = currentLevel + 1;
       this.scene.passiveCCManager?.addPassive(id, nl);
       this.ownedUpgrades.set(id, nl);
+      this.scene.statLogger?.logUpgradePick(id, nl, upgrade.type);
       return;
     }
 
@@ -322,30 +412,30 @@ export class UpgradeManager {
       const nl = currentLevel + 1;
       this.demoLevel = upgrade.levels[nl - 1]?.values?.demoLevel || 0;
       this.ownedUpgrades.set(id, nl);
+      this.scene.statLogger?.logUpgradePick(id, nl, upgrade.type);
       return;
     }
 
     // Handle W-series weapon cards
     if (upgrade.type === 'weapon') {
+      const weapon = this.scene.weaponManager?.addWeapon?.(id, newLevel);
+      if (!weapon || weapon.level !== newLevel) return false;
       this.weaponSlots.set(id, newLevel);
       this.ownedUpgrades.set(id, newLevel);
-      // Notify WeaponManager to activate/upgrade the weapon
-      this.scene.weaponManager?.addWeapon?.(id, newLevel);
 
       // POLISH-01: Weapon level-up feedback — emit event for HUD glow pulse
       // and set 2-second enhanced shot window on the weapon instance.
       this.scene.events.emit('weaponLevelUp', id, newLevel);
-      const weapon = this.scene.weaponManager?.weapons?.get(id);
-      if (weapon) {
-        weapon._enhancedUntil = this.scene.time.now + 2000;
-      }
+      weapon._enhancedUntil = this.scene.time.now + 2000;
 
       // Power Spike Celebration — milestone when reaching 3 or 5 unique weapons
       this._checkPowerSpike();
 
       this.scene.audio.playSFX('weapon_switch');
+      this.scene.statLogger?.logUpgradePick(id, newLevel, upgrade.type);
+      this.checkEvolution(id);
 
-      return;
+      return true;
     }
 
     // No passive type handling — passives are removed from this system
@@ -384,6 +474,8 @@ export class UpgradeManager {
     this._applySpecialPassive(upgrade, newLevelData, newLevel);
 
     this.ownedUpgrades.set(id, newLevel);
+    this._checkEvolutionForPassive(id);
+    this.scene.statLogger?.logUpgradePick(id, newLevel, upgrade.type);
   }
 
   // ── Phase 13: Support passive stat application ─────────────────────────────
@@ -462,34 +554,27 @@ export class UpgradeManager {
 
   /**
    * Check if a weapon is ready to evolve.
-   * Conditions: weapon at L5 + matching evolutionPassive acquired.
+   * Conditions: weapon is at its catalogue max + matching passive acquired.
    */
   checkEvolution(weaponId) {
-    // Must be at max level
-    if ((this.ownedUpgrades.get(weaponId) || 0) < 5) return;
-
-    const config = WEAPON_CONFIGS[weaponId];
-    if (!config) return;
-
-    const evolutionPassive = config.evolutionPassive;
-    if (!evolutionPassive) return; // evolution deferred for this weapon
-
-    // Check player owns the required support passive
-    if (!this.ownedUpgrades.has(evolutionPassive)) return;
+    weaponId = normalizeWeaponId(weaponId);
+    const config = getWeaponDefinition(weaponId);
+    if (!config) return false;
 
     // Get weapon from WeaponManager
     const weapon = this.scene.weaponManager?.weapons?.get(weaponId);
-    if (!weapon) return;
-    if (weapon.evolved) return; // already evolved
+    if (!weapon || weapon.evolved) return false;
+    const progress = getEvolutionProgress(weaponId, this.ownedUpgrades, weapon.evolved);
+    if (!progress?.ready) return false;
 
     // Trigger evolution
-    weapon.evolved = true;
-    weapon.onEvolution?.();
+    if (weapon.onEvolution?.() !== true) return false;
     this._showEvolutionBanner(config.name);
+    return true;
   }
 
   /**
-   * When a support passive is acquired/levelled, check if any owned L5 weapon
+   * When a support passive is acquired/levelled, check if any maxed weapon
    * now has its evolution unlocked.
    */
   _checkEvolutionForPassive(passiveId) {
@@ -520,13 +605,14 @@ export class UpgradeManager {
         strokeThickness: 6,
       }
     ).setOrigin(0.5).setDepth(300).setAlpha(1);
+    this._progressionBanners.add(banner);
 
     scene.tweens.add({
       targets: banner,
       alpha: 0,
       delay: 1700,
       duration: 300,
-      onComplete: () => banner.destroy(),
+      onComplete: () => { this._progressionBanners.delete(banner); banner.destroy(); },
     });
   }
 
@@ -608,8 +694,10 @@ export class UpgradeManager {
       case 'supernova':
         scene.isInvulnerable = true;
         stats.addPercent('playerDamage', 5.0);
-        scene.time.paused = false;
-        scene.time.delayedCall(20000, () => {
+        scene.resources?.delayedCall?.(20000, () => {
+          scene.isInvulnerable = false;
+          stats.removePercent('playerDamage', 5.0);
+        }, [], 'gameplay') ?? scene.time.delayedCall(20000, () => {
           scene.isInvulnerable = false;
           stats.removePercent('playerDamage', 5.0);
         });
@@ -637,49 +725,34 @@ export class UpgradeManager {
     }
   }
 
-  checkSynergies() {
+  checkSynergies({ silent = false } = {}) {
+    const progressById = new Map(getSynergyProgress(this.ownedUpgrades).map((item) => [item.id, item]));
     for (const synergy of SYNERGIES) {
       if (this.activeSynergies.has(synergy.name)) continue;
-
-      let matched = false;
-      if (synergy.pair[0] === '_ANY_RED' && synergy.pair[1] === '_ANY_GOLD') {
-        const hasRed = [...this.ownedUpgrades.keys()].some((id) => {
-          const u = UPGRADES.find((up) => up.id === id);
-          return u && u.rarity === 'RED';
-        });
-        const hasGold = [...this.ownedUpgrades.keys()].some((id) => {
-          const u = UPGRADES.find((up) => up.id === id);
-          return u && u.rarity === 'GOLD';
-        });
-        matched = hasRed && hasGold;
-      } else {
-        matched = this.ownedUpgrades.has(synergy.pair[0]) && this.ownedUpgrades.has(synergy.pair[1]);
-      }
-
-      if (matched) {
+      const progress = progressById.get(synergy.id);
+      if (progress?.ready && this._applySynergyBonus(synergy, progress)) {
         this.activeSynergies.add(synergy.name);
-        this._applySynergyBonus(synergy);
-        this._showSynergyBanner(synergy.name);
+        if (!silent) this._showSynergyBanner(synergy.name);
       }
     }
   }
 
-  _applySynergyBonus(synergy) {
-    const stats = this.scene.playerStats;
-    const bonus = synergy.bonus;
+  reconcileSynergies({ silent = true } = {}) {
+    for (const weapon of this.scene.weaponManager?.weapons?.values?.() || []) weapon.resetSynergyEffects?.();
+    this.activeSynergies.clear();
+    this.checkSynergies({ silent });
+    return new Set(this.activeSynergies);
+  }
 
-    if (bonus.playerSpread) {
-      stats.addFlat('playerSpread', bonus.playerSpread);
-    }
-    if (bonus.allStatsPercent) {
-      const pct = bonus.allStatsPercent;
-      stats.addPercent('playerDamage', pct);
-      stats.addPercent('playerFireRate', pct);
-      stats.addPercent('playerSpeed', pct);
-      stats.addPercent('playerMagnet', pct);
-      stats.addPercent('playerCrit', pct);
-      stats.addPercent('playerBlastArea', pct);
-    }
+  _applySynergyBonus(synergy, progress) {
+    const bindings = progress.ingredients.map((ingredient) => ingredient.ownedId);
+    if (bindings.some((id) => !id) || new Set(bindings).size !== bindings.length) return false;
+    const weapons = bindings.map((id) => this.scene.weaponManager?.weapons?.get(id));
+    if (weapons.some((weapon) => !weapon?.applySynergy)) return false;
+    weapons.forEach((weapon, index) => {
+      if (!weapon.hasSynergy?.(synergy.id)) weapon.applySynergy(synergy.id, synergy.effects[index]);
+    });
+    return weapons.every((weapon) => weapon.hasSynergy?.(synergy.id));
   }
 
   _showSynergyBanner(name) {
@@ -696,6 +769,7 @@ export class UpgradeManager {
         strokeThickness: 4,
       }
     ).setOrigin(0.5).setDepth(400).setScale(0);
+    this._progressionBanners.add(banner);
 
     scene.tweens.add({
       targets: banner,
@@ -709,10 +783,18 @@ export class UpgradeManager {
           alpha: 0,
           delay: 1700,
           duration: 300,
-          onComplete: () => banner.destroy(),
+          onComplete: () => { this._progressionBanners.delete(banner); banner.destroy(); },
         });
       },
     });
+  }
+
+  _clearProgressionBanners() {
+    for (const banner of this._progressionBanners) {
+      this.scene.tweens?.killTweensOf?.(banner);
+      banner?.destroy?.();
+    }
+    this._progressionBanners.clear();
   }
 
   /**
@@ -854,18 +936,11 @@ export class UpgradeManager {
   triggerWeaponOnlySelection() {
     if (this.scene.cutscenePlaying) {
       this._queuedWeaponSelection = true;
-      return;
+      return false;
     }
 
-    // Filter drawCards to only weapon type
-    const cards = this.drawCards(3, true);
-    if (cards.length === 0) return;
-
-    this.scene.upgradePaused = true;
-    this.scene.physics.pause();
-    this.scene.time.paused = true;
-    this.refreshesLeft = 1;
-    this.cardUI.show(cards);
+    this._pendingWeaponSelections++;
+    return this.flushQueuedSelections();
   }
 
   refreshCards() {
@@ -875,13 +950,11 @@ export class UpgradeManager {
     const cards = this.drawCards(3);
     if (cards.length === 0) return;
     this.cardUI.show(cards);
+    this.cardUI.settleForPausedClock?.();
   }
 
   onCardSelected() {
-    // Resume game
-    this.scene.upgradePaused = false;
-    this.scene.physics.resume();
-    this.scene.time.paused = false;
+    this._releaseUpgradePause();
 
     // 1s invulnerability
     this.scene.isInvulnerable = true;
@@ -900,6 +973,32 @@ export class UpgradeManager {
 
     // Check synergies
     this.checkSynergies();
+    this.flushQueuedSelections();
+  }
+
+  _acquireUpgradePause() {
+    if (this._upgradePauseToken && !this._upgradePauseToken.released) return this._upgradePauseToken;
+    this._upgradePauseToken = this.scene.pauseManager?.acquire(PauseReason.UPGRADE) ?? null;
+    return this._upgradePauseToken;
+  }
+
+  _releaseUpgradePause() {
+    if (this._upgradePauseToken) {
+      this._upgradePauseToken.release();
+      this._upgradePauseToken = null;
+      return;
+    }
+  }
+
+  destroy() {
+    this._releaseUpgradePause();
+    this.scene?.events?.off?.('pause-state-changed', this._onPauseStateChanged);
+    this._onPauseStateChanged = null;
+    this._pendingLevelUpSelections = 0;
+    this._pendingWeaponSelections = 0;
+    this.cardUI?._cleanup?.();
+    this.cardUI = null;
+    this.scene = null;
   }
 
   // Calculate final damage for a bullet
@@ -920,7 +1019,7 @@ export class UpgradeManager {
     let critChance = this.scene.playerCrit || 0.05;
     critChance += this.critChainCount * this.critCascadeBonus;
     critChance = Math.min(critChance, 1.0);
-    const isCrit = this.random() < critChance;
+    const isCrit = this.critRandom() < critChance;
 
     if (this.critCascadeBonus > 0) {
       if (isCrit) {
@@ -982,29 +1081,16 @@ export class UpgradeManager {
   // Death Nova check on enemy kill
   checkDeathNova(x, y) {
     if (this.deathNovaChance <= 0) return;
-    if (this.random() >= this.deathNovaChance) return;
+    if (this.procRandom() >= this.deathNovaChance) return;
 
     const damage = this.deathNovaDamage;
     const radius = 120 * (this.scene.playerBlastArea || 1.0);
 
     this.scene.explosions.play(x, y, 'cp_enem_expl', 8, 0.15);
-
-    this.scene.enemies.getChildren().forEach((e) => {
-      if (!e.active) return;
-      const dx = e.x - x;
-      const dy = e.y - y;
-      if (Math.sqrt(dx * dx + dy * dy) < radius) {
-        let hp = e.getData('hp') - damage;
-        e.setData('hp', hp);
-        if (hp <= 0) {
-          const exh = e.getData?.('exhaustSprite');
-          if (exh) exh.destroy();
-          this.scene.explosions.play(e.x, e.y, 'cp_enem_expl', 8, 0.12);
-          e.destroy();
-          this.scene.waveManager.onEnemyRemoved();
-          this.checkDeathNova(e.x, e.y);
-        }
-      }
+    const attackId = this.scene.weaponManager.beginAttack('UPGRADE_DEATH_NOVA');
+    this.scene.weaponManager.damageEnemiesInRadius(x, y, radius, damage, {
+      weaponId: 'UPGRADE_DEATH_NOVA', source: 'death-nova', attackId,
+      allowLifeSteal: false,
     });
   }
 

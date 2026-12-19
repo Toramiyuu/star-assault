@@ -1,5 +1,7 @@
 import { GAME } from '../config/constants.js';
-import { killEnemy } from '../utils/CombatUtils.js';
+import { createCombatId, resolvePlayerDamage } from './CombatResolver.js';
+import { getRunStream } from './RunRngService.js';
+import { activateDropFireRateBoost } from './RunBuffService.js';
 
 // Safe spawn area clamping removed — drops spawn at enemy death positions in world space
 // (Phase 18-02: old GAME-relative constants were invalid in open-world coordinates)
@@ -44,6 +46,7 @@ export class GroundDropManager {
   constructor(scene, random) {
     this.scene = scene;
     this.random = random;
+    this.cosmeticRandom = getRunStream(scene, 'drops/ground/cosmetic');
     this.drops = [];
   }
 
@@ -144,7 +147,7 @@ export class GroundDropManager {
       type,
       color: cfg.color,
       spawnTime: this.scene.time.now,
-      bobPhase: this.random() * Math.PI * 2, // random phase so drops don't sync
+      bobPhase: this.cosmeticRandom() * Math.PI * 2,
       sprite,
       collected: false,
       attracting: false,
@@ -283,6 +286,44 @@ export class GroundDropManager {
         const shHealed = scene.playerShieldCurrent - beforeSh;
         if (shHealed > 0) scene.statLogger?.logHealing(shHealed, 'shieldDrop');
         if (scene.hud) scene.hud.update(scene.score, scene.hp);
+        break;
+      }
+
+      case 'bomb': {
+        const attackId = createCombatId(scene, 'DROP_BOMB');
+        for (const enemy of scene.enemies?.getChildren?.() || []) {
+          if (!enemy?.active || enemy.getData?.('isBoss')) continue;
+          const hp = Math.max(0, Number(enemy.getData?.('hp')) || 0);
+          if (hp <= 0) continue;
+          resolvePlayerDamage(scene, enemy, {
+            weaponId: 'DROP_BOMB', source: 'bomb-drop', attackId,
+            finalDamage: hp, critEligible: false, allowLifeSteal: false,
+          });
+        }
+        scene.cameraFX?.flash?.(180, 255, 160, 40);
+        break;
+      }
+
+      case 'magnet': {
+        const collected = scene.xpManager?.collectAllOrbs?.('magnetDrop') || 0;
+        scene.showFloatingText?.(scene.player?.x || 0, (scene.player?.y || 0) - 70,
+          `MAGNET +${collected} XP`, '#66aaff');
+        break;
+      }
+
+      case 'boost': {
+        activateDropFireRateBoost(scene, { durationMs: 10000, multiplier: 1.3 });
+        scene.showFloatingText?.(scene.player?.x || 0, (scene.player?.y || 0) - 70,
+          'FIRE RATE +30% · 10s', '#ffff44');
+        break;
+      }
+
+      case 'elite_shard': {
+        scene.xpManager?.addXP?.(100, 'eliteShard');
+        scene.credits = (scene.credits || 0) + 100;
+        scene.hud?.updateCredits?.(scene.credits);
+        scene.showFloatingText?.(scene.player?.x || 0, (scene.player?.y || 0) - 70,
+          '+100 XP · +100 CR', '#ff66ff');
         break;
       }
     }

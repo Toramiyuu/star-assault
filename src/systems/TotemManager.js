@@ -1,4 +1,5 @@
 import { WORLD, TOTEM, TIME_DILATION } from '../config/constants.js';
+import { FEATURE_IDS } from '../config/featureCatalogue.js';
 import { WaveState } from './WaveManager.js';
 import { CameraFXManager } from './CameraFXManager.js';
 import { LightningRenderer } from './LightningRenderer.js';
@@ -52,12 +53,12 @@ const TOTEM_REWARDS = [
   },
   {
     type: 'xp_multiplier',
-    label: 'XP SURGE x2',
+    label: 'XP SURGE x1.5',
     color: '#66ff88',
     apply(scene) {
-      // Double XP collection for 30 seconds
-      scene._totemXPMultiplier = 2.0;
-      scene.time.delayedCall(30000, () => {
+      // Reduced to stop totems from swamping the base XP curve.
+      scene._totemXPMultiplier = 1.5;
+      scene.time.delayedCall(20000, () => {
         scene._totemXPMultiplier = 1.0;
       });
     },
@@ -218,6 +219,10 @@ export class TotemManager {
    * Shuffles a copy of indices and picks the first TOTEM_COUNT entries.
    */
   _designateTimeDilationTotems() {
+    // Feature-gated runs must not create an inert reward subtype. Scenes that
+    // predate FeatureGateService retain the original full-game behaviour.
+    if (this.scene.features && !this.scene.features.isEnabled(FEATURE_IDS.TIME_DILATION)) return;
+
     const count = Math.min(TIME_DILATION.TOTEM_COUNT, this.totems.length);
     if (count <= 0) return;
 
@@ -401,7 +406,7 @@ export class TotemManager {
     this._emitActivationLightning(totem);
 
     // Phase 40: Time dilation totems activate the field instead of granting a reward
-    if (totem._isTimeDilation) {
+    if (totem._isTimeDilation && this.scene.timeDilationManager) {
       this._grantTimeDilationReward(index);
     } else {
       this._grantReward(index);

@@ -12,6 +12,8 @@ import { GAME } from '../config/constants.js';
 import { WEAPON_CONFIGS } from '../config/weapons.js';
 import { FusedWeapon } from '../weapons/FusedWeapon.js';
 import { DebugLogger } from './DebugLogger.js';
+import { PauseReason } from './PauseManager.js';
+import { getRunStream } from './RunRngService.js';
 
 // Special effects map — each weapon category implies a default special
 const WEAPON_SPECIAL_MAP = {
@@ -30,6 +32,8 @@ const WEAPON_SPECIAL_MAP = {
 export class WeaponFusionManager {
   constructor(scene) {
     this.scene = scene;
+    this.random = getRunStream(scene, 'fusion/gameplay');
+    this.devRandom = getRunStream(scene, 'dev/fusion');
     this._fusionCount = 0;
     this._maxFusions = 2;
     this._fusionLog = [];
@@ -98,9 +102,11 @@ export class WeaponFusionManager {
     this._selectedWeapons = [];
 
     // Pause game (same pattern as UpgradeManager.triggerCardSelection)
-    this.scene.upgradePaused = true;
-    this.scene.physics.pause();
-    this.scene.time.paused = true;
+    this._pauseToken = this.scene.pauseManager?.acquire(PauseReason.MODAL) ?? null;
+    if (!this._pauseToken) {
+      this._promptActive = false;
+      return;
+    }
 
     const container = this.scene.add.container(0, 0).setDepth(500).setScrollFactor(0);
     this._promptContainer = container;
@@ -338,6 +344,7 @@ export class WeaponFusionManager {
       um.weaponSlots.delete(weaponIdB);
       um.ownedUpgrades.delete(weaponIdA);
       um.ownedUpgrades.delete(weaponIdB);
+      um.reconcileSynergies?.({ silent: true });
 
       // Register fused weapon in both maps
       um.weaponSlots.set(fusedId, 1);
@@ -433,7 +440,7 @@ export class WeaponFusionManager {
     const specialB = WEAPON_SPECIAL_MAP[idB] || null;
     let specialEffect;
     if (specialA && specialB) {
-      specialEffect = this.scene.random() < 0.5 ? specialA : specialB;
+      specialEffect = this.random() < 0.5 ? specialA : specialB;
     } else {
       specialEffect = specialA || specialB || 'pierce'; // default fallback
     }
@@ -591,11 +598,12 @@ export class WeaponFusionManager {
 
     // Hitstop 60ms
     if (scene.time) {
-      scene.time.paused = false;
       scene.time.timeScale = 0.01;
-      scene.time.delayedCall(60, () => {
+      const restoreTimeScale = () => {
         scene.time.timeScale = 1.0;
-      });
+      };
+      scene.resources?.timeout?.(restoreTimeScale, 60, 'ui')
+        ?? scene.time.delayedCall(60, restoreTimeScale);
     }
 
     // Particle burst at player position
@@ -662,9 +670,10 @@ export class WeaponFusionManager {
     this._fuseButton = null;
 
     // Resume game
-    this.scene.upgradePaused = false;
-    this.scene.physics.resume();
-    this.scene.time.paused = false;
+    if (this._pauseToken) {
+      this._pauseToken.release();
+      this._pauseToken = null;
+    }
     this._promptActive = false;
 
     // Grant 1s invulnerability (same pattern as UpgradeManager.onCardSelected)
@@ -732,7 +741,7 @@ export class WeaponFusionManager {
         !um.weaponSlots.has(id) && !owned.some(([oid]) => oid === id)
       );
       if (available.length === 0) break;
-      const randomId = available[Math.floor(Math.random() * available.length)];
+      const randomId = available[Math.floor(this.devRandom() * available.length)];
       wm.addWeapon(randomId, 1);
       um.weaponSlots.set(randomId, 1);
       um.ownedUpgrades.set(randomId, 1);
@@ -756,6 +765,8 @@ export class WeaponFusionManager {
   // ── Cleanup ────────────────────────────────────────────────────────────────
 
   destroy() {
+    this._pauseToken?.release?.();
+    this._pauseToken = null;
     if (this._promptContainer) {
       this._promptContainer.destroy();
       this._promptContainer = null;

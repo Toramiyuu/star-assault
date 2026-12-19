@@ -1,4 +1,4 @@
-import { GAME, POWERUPS, SCORING } from '../config/constants.js';
+import { GAME, POWERUPS } from '../config/constants.js';
 
 const POWERUP_SCALE = 0.4;
 const POWERUP_SPEED = 120;
@@ -59,7 +59,13 @@ export class PowerUpManager {
         const type = powerup.getData('type');
         powerup.destroy();
 
-        this.scene.score += SCORING.POWERUP_COLLECT;
+        const points = this.scene.scoreManager?.addPowerup?.() ?? 0;
+        if (this.scene.scoreManager) this.scene.score = this.scene.scoreManager.score;
+        this.scene.events?.emit?.('scoreAwarded', {
+            type: 'powerup', powerupType: type, points,
+            permanentMultiplier: this.scene.scoreManager?.scoreMultiplier ?? 1,
+            temporaryMultiplier: 1, streakMultiplier: 1,
+        });
         this.scene.audio.playPowerUp();
         this.scene.showFloatingText(
             this.scene.player.x, this.scene.player.y - 60,

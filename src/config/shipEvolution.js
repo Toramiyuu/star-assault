@@ -68,5 +68,5 @@ export const EVOLUTION_MESSAGES = {
   3: { title: 'NANOBOT UPGRADE', subtitle: 'Weapon Core Enhanced', detail: 'Weapon Lv.3 unlocked', nanobotText: 'Nanobots are upgrading your ship...' },
   4: { title: 'NANOBOT UPGRADE', subtitle: 'Full Arsenal', detail: '3 weapon slots unlocked', nanobotText: 'Nanobots are upgrading your ship...' },
   5: { title: 'CORE OVERCHARGE', subtitle: 'Weapons Overcharged', detail: 'Weapon Level 4 unlocked', nanobotText: 'Nanobots are overcharging your core...' },
-  6: { title: 'FINAL EVOLUTION', subtitle: 'Omega Protocol', detail: 'Maximum power achieved', nanobotText: 'Nanobots are initiating Omega Protocol...' },
+  6: { title: 'FINAL EVOLUTION', subtitle: 'Omega Protocol', detail: '4 weapon slots unlocked · Maximum weapon level 4', nanobotText: 'Nanobots are initiating Omega Protocol...' },
 };

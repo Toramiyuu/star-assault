@@ -9,7 +9,6 @@
 
 import { PassiveCCBase } from './PassiveCCBase.js';
 import { PASSIVE_CC_ABILITIES } from '../config/passiveCCAbilities.js';
-import { killEnemy } from '../utils/CombatUtils.js';
 
 const CONFIGS = PASSIVE_CC_ABILITIES.find(a => a.id === 'PA08').levels;
 const SPARK_TRAVEL_TIME = 400; // ms to reach target
@@ -55,12 +54,11 @@ export class ArcSentinels extends PassiveCCBase {
       if (progress >= 1.0) {
         spark.hit = true;
         if (spark.targetEnemy?.active) {
-          const hp = spark.targetEnemy.getData('hp') ?? 0;
-          const newHp = hp - spark.damage;
-          if (newHp <= 0) {
-            killEnemy(this.scene, spark.targetEnemy);
-          } else {
-            spark.targetEnemy.setData('hp', newHp);
+          const result = this.resolveDamage(spark.targetEnemy, {
+            source: 'arc-sentinel', attackId: spark.attackId,
+            finalDamage: spark.damage, allowLifeSteal: false,
+          });
+          if (!result.killed) {
             // Yellow flash for electrical hit
             spark.targetEnemy.setTint(0xffff44);
             this.scene.time.delayedCall(80, () => {
@@ -102,6 +100,7 @@ export class ArcSentinels extends PassiveCCBase {
         startTime: time,
         damage,
         hit: false,
+        attackId: this.beginAttack('arc-sentinel'),
       });
     }
   }

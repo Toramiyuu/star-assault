@@ -1,0 +1,61 @@
+{
+  "pass": true,
+  "results": [
+    {
+      "label": "Base bullet",
+      "appliedDamage": 10,
+      "killed": false,
+      "weaponId": "mainGun"
+    },
+    {
+      "label": "W projectile",
+      "appliedDamage": 18,
+      "killed": false,
+      "weaponId": "W06"
+    },
+    {
+      "label": "Direct chain",
+      "appliedDamage": 21,
+      "killed": false,
+      "weaponId": "W20"
+    },
+    {
+      "label": "Contact tick",
+      "appliedDamage": 12,
+      "killed": false,
+      "weaponId": "W23"
+    },
+    {
+      "label": "Persistent AOE",
+      "appliedDamage": 32,
+      "killed": false,
+      "weaponId": "W28"
+    },
+    {
+      "label": "Canonical kill",
+      "appliedDamage": 1,
+      "killed": true,
+      "weaponId": "W34"
+    }
+  ],
+  "summary": {
+    "shotsFired": 6,
+    "shotsHit": 6,
+    "totalHitEvents": 7,
+    "accuracy": 1,
+    "score": 300,
+    "hp": 79.39999999999998,
+    "kills": 1,
+    "killDispatches": 1,
+    "scoreEvents": 1,
+    "weapons": [
+      "mainGun",
+      "W06",
+      "W20",
+      "W23",
+      "W28",
+      "W34"
+    ]
+  },
+  "errors": []
+}

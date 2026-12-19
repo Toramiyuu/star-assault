@@ -15,18 +15,10 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 export class W10_Railgun extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
-    this.evolved = false;
-    // ~45% fire rate of TrackerBolts [1400,1000,700,500] → [3100,2200,1550,1100]
-    this._intervals  = [3100, 2200, 1550, 1100];
-    this._damages    = [50, 85, 130, 180];
-    this._pierces    = [2, 2, 3, 4];
-    this._beamCounts = [1, 1, 2, 2];
-    this._speed      = 320; // same projectile speed as TrackerBolts
-    this._turnRate   = 0.04; // radians per homing tick — slower than TrackerBolts for heavy feel
   }
 
   getBaseInterval() {
-    return this._intervals[(this.level - 1)] ?? 3100;
+    return this.getEffectiveMechanics().intervalMs;
   }
 
   fire() {
@@ -37,11 +29,11 @@ export class W10_Railgun extends WeaponSubsystem {
     const target = this.manager.getClosestEnemy();
     if (!target) return;
 
-    const dmg = this._damages[(this.level - 1)] ?? 50;
-    const effectiveDmg = this.evolved ? dmg * 2 : dmg;
-    const pierce = this._pierces[(this.level - 1)] ?? 2;
-    const beams = this._beamCounts[(this.level - 1)] ?? 1;
-    const speed = this._speed;
+    const mechanics = this.getEffectiveMechanics();
+    const effectiveDmg = mechanics.dmg;
+    const pierce = mechanics.pierce;
+    const beams = mechanics.count;
+    const speed = mechanics.speed;
 
     for (let b = 0; b < beams; b++) {
       // Offset for twin slugs at L3+
@@ -61,12 +53,12 @@ export class W10_Railgun extends WeaponSubsystem {
     }
 
     // L4 Orbital Strike: delayed 3rd heavy slug after 250ms
-    if (this.level >= 4) {
-      this.scene.time.delayedCall(250, () => {
+    if (mechanics.delayedCount) {
+      this.scene.time.delayedCall(320, () => {
         if (!player?.active) return;
         const t = this.manager.getClosestEnemy();
         if (!t) return;
-        this._fireSlug(player, t, 0, speed, Math.round(effectiveDmg * 1.3), pierce + 1, 0xff4444);
+        this._fireSlug(player, t, 0, speed, Math.round(effectiveDmg * 1.15), pierce, 0xff4444);
       });
     }
   }
@@ -98,7 +90,7 @@ export class W10_Railgun extends WeaponSubsystem {
     }
 
     // Homing: steer toward nearest enemy every 50ms (slower turn rate than TrackerBolts)
-    const turnRate = this._turnRate;
+    const turnRate = this.getEffectiveMechanics().turnRate;
     const homingTimer = this.scene.time.addEvent({
       delay: 50,
       loop: true,
@@ -137,6 +129,7 @@ export class W10_Railgun extends WeaponSubsystem {
         bullet.setRotation(newAngle + Math.PI / 2);
       },
     });
+    bullet.setData('_w10HomingTimer', homingTimer);
 
     // Animate sprite frames
     let mf = 0;
@@ -152,10 +145,10 @@ export class W10_Railgun extends WeaponSubsystem {
         if (tintOverride) bullet.setTint(tintOverride);
       },
     });
+    bullet.setData('_w10AnimTimer', animTimer);
   }
 
   onEvolution() {
-    this._damages = [100, 170, 260, 360];
-    this.evolved = true;
+    return super.onEvolution();
   }
 }

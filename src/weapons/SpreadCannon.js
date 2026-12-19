@@ -10,7 +10,7 @@ export class SpreadCannon extends WeaponSubsystem {
 
   getBaseInterval() {
     // Same timing as main gun (MainGun drives the firing)
-    return 1000 / (this.scene.playerFireRate || 1);
+    return 1000;
   }
 
   onLevelChanged(level) {
@@ -64,7 +64,6 @@ export class SpreadCannon extends WeaponSubsystem {
         Math.sin(angle) * speed,
         opts,
       );
-      this.scene.scoreManager.shotsFired++;
     }
 
     this.scene.audio.playShoot();

@@ -14,20 +14,8 @@
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
-import { flashEnemy, killEnemy } from '../utils/CombatUtils.js';
-
-const RADII         = [160, 200, 240, 300];
-const DAMAGES       = [5, 8, 14, 22];
-const SLOWS         = [0.30, 0.50, 0.50, 0.80];
-const SLOW_DUR      = [1500, 2000, 2000, 2500];
-const TICK_MS       = 500;
-const FREEZE_STACKS = 3;
-const FREEZE_DUR    = 2000;
-
-// Ranged frost bolt — ensures boss viability when the boss stays outside the aura.
-const BOLT_INTERVAL_MS = [1500, 1200, 1000, 800];
-const BOLT_DAMAGE      = [8, 14, 22, 32];
-const BOLT_SPEED       = 520;
+import { flashEnemy } from '../utils/CombatUtils.js';
+import { resetPooledWeaponBullet } from '../utils/WeaponBulletPool.js';
 
 export class W32_FrostCross extends WeaponSubsystem {
   constructor(scene, manager, id) {
@@ -50,9 +38,13 @@ export class W32_FrostCross extends WeaponSubsystem {
   }
 
   _buildAura() {
+    if (this._animTimer) {
+      this._animTimer.remove(false);
+      this._animTimer = null;
+    }
     if (this._auraSprite?.scene) this._auraSprite.destroy();
 
-    const radius = RADII[this.level - 1] ?? 160;
+    const radius = this.getEffectiveMechanics().radius;
     const hasSheet = this.scene.textures.exists('w32_frost_cross');
 
     if (hasSheet) {
@@ -84,13 +76,14 @@ export class W32_FrostCross extends WeaponSubsystem {
 
     // ── Ranged Frost Bolt — fires periodically at nearest target ────────────
     // Ensures boss viability; orbiting bosses stay outside aura radius.
-    const boltInterval = BOLT_INTERVAL_MS[this.level - 1] ?? 1500;
+    const mechanics = this.getEffectiveMechanics();
+    const boltInterval = mechanics.boltIntervalMs;
     if (time - this._lastBolt >= boltInterval) {
       this._lastBolt = time;
       this._fireFrostBolt(player);
     }
 
-    const radius = RADII[this.level - 1] ?? 160;
+    const radius = mechanics.radius;
 
     // Follow player
     if (this._auraSprite?.scene) {
@@ -107,15 +100,16 @@ export class W32_FrostCross extends WeaponSubsystem {
     }
 
     // Tick damage
-    if (time - this._lastTick < TICK_MS) return;
+    if (time - this._lastTick < mechanics.intervalMs) return;
     this._lastTick = time;
 
-    const dmg   = Math.round((DAMAGES[this.level - 1] ?? 6) * this.getDamageMultiplier());
-    const slow  = SLOWS[this.level - 1] ?? 0.30;
-    const dur   = SLOW_DUR[this.level - 1] ?? 1500;
-    const canFreeze     = this.level >= 3;
-    const instantFreeze = this.level >= 4;
+    const dmg = Math.round(mechanics.dmg * this.getDamageMultiplier());
+    const slow = mechanics.slow;
+    const dur = mechanics.slowDurationMs;
+    const canFreeze = mechanics.freezeStacks > 0;
+    const instantFreeze = mechanics.freezeStacks === 1;
     const radiusSq = radius * radius;
+    const attackId = this.beginAttack();
 
     const enemies = this.scene.enemies.getChildren();
     let hitAny = false;
@@ -131,19 +125,25 @@ export class W32_FrostCross extends WeaponSubsystem {
       // Shield absorb
       const shield = e.getData('shield') || 0;
       if (shield > 0) {
-        e.setData('shield', shield - 1);
+        this.resolveDamage(e, {
+          weaponId: this.id, source: 'frost-aura-shield', attackId,
+          finalDamage: dmg, shieldDamage: 1, allowLifeSteal: false, element: 'ice',
+        });
         flashEnemy(this.scene, e, 0x44ffff, 80);
         continue;
       }
 
-      let hp = e.getData('hp') - dmg;
-      e.setData('hp', hp);
+      const result = this.resolveDamage(e, {
+        weaponId: this.id, source: 'frost-aura', attackId,
+        hitId: `${attackId}:aura:${i}`, baseDamage: dmg, critEligible: true,
+        ignoreShield: true, element: 'ice', status: 'slow',
+      });
       flashEnemy(this.scene, e, 0x88ddff, 60);
 
-      if (hp <= 0) {
+      if (result.killed) {
         if (this.scene.floatingText) {
           const isElite = e.getData('isElite');
-          this.scene.floatingText.spawn(e.x, e.y, dmg, isElite ? 'elite' : 'kill');
+          this.scene.floatingText.spawn(e.x, e.y, result.appliedDamage, isElite ? 'elite' : 'kill');
         }
         if (instantFreeze && e.getData('_frozen')) {
           const shatterEnemies = this.scene.enemies.getChildren();
@@ -151,24 +151,23 @@ export class W32_FrostCross extends WeaponSubsystem {
             if (!se.active || se === e || se.getData('_frozen')) continue;
             const sdx = se.x - e.x;
             const sdy = se.y - e.y;
-            if (sdx * sdx + sdy * sdy <= 100 * 100) this._freezeEnemy(se);
+            if (sdx * sdx + sdy * sdy <= 100 * 100) this._freezeEnemy(se, attackId);
           }
         }
-        killEnemy(this.scene, e);
         continue;
       } else if (this.scene.floatingText) {
-        this.scene.floatingText.spawnHit(e.x, e.y - 20, dmg);
+        this.scene.floatingText.spawnHit(e.x, e.y - 20, result.appliedDamage);
       }
 
       if (instantFreeze && !e.getData('_frozen')) {
-        this._freezeEnemy(e);
+        this._freezeEnemy(e, attackId);
         continue;
       }
       if (canFreeze && !instantFreeze && !e.getData('_frozen')) {
         const stacks = (e.getData('_frostStacks') || 0) + 1;
         e.setData('_frostStacks', stacks);
-        if (stacks >= FREEZE_STACKS) {
-          this._freezeEnemy(e);
+        if (stacks >= mechanics.freezeStacks) {
+          this._freezeEnemy(e, attackId);
           e.setData('_frostStacks', 0);
           continue;
         }
@@ -189,8 +188,10 @@ export class W32_FrostCross extends WeaponSubsystem {
         const bdx = aax.sprite.x - player.x;
         const bdy = aax.sprite.y - player.y;
         if (bdx * bdx + bdy * bdy <= radiusSq) {
-          aax.takeDamage?.(dmg) ?? (aax.hp -= dmg);
-          if (aax.hp <= 0) aax.defeat();
+          this.resolveDamage(aax.sprite, {
+            weaponId: this.id, source: 'frost-aura', attackId,
+            hitId: `${attackId}:aax`, baseDamage: dmg, critEligible: true, element: 'ice',
+          });
         }
       }
       // Area Boss (boss_01/02/03) — only damage if body is enabled (not during entry)
@@ -200,7 +201,10 @@ export class W32_FrostCross extends WeaponSubsystem {
           ? areaBoss.isWithinHurtRadius(player.x, player.y, radius)
           : (((areaBoss.sprite.x - player.x) ** 2 + (areaBoss.sprite.y - player.y) ** 2) <= radiusSq);
         if (hitsBoss) {
-          areaBoss.takeDamage(dmg);
+          this.resolveDamage(areaBoss.sprite, {
+            weaponId: this.id, source: 'frost-aura', attackId,
+            hitId: `${attackId}:area-boss`, baseDamage: dmg, critEligible: true, element: 'ice',
+          });
         }
       }
     }
@@ -232,25 +236,27 @@ export class W32_FrostCross extends WeaponSubsystem {
     e.setData('_slowTimer', timer);
   }
 
-  _freezeEnemy(e) {
+  _freezeEnemy(e, attackId = this.beginAttack()) {
     e.setData('_frozen', true);
     e.setTint(0x88ddff);
     e.setData('ccTint', 0x88ddff);
     
     // Shatter Damage: ensure starter viability (10 dmg at L1)
     const shatterDmg = 10 + (this.level * 5);
-    let hp = (e.getData('hp') || 0) - shatterDmg;
-    e.setData('hp', hp);
+    const result = this.resolveDamage(e, {
+      weaponId: this.id, source: 'shatter', attackId,
+      hitId: `${attackId}:shatter:${e.x}:${e.y}`, finalDamage: shatterDmg,
+      element: 'ice', status: 'freeze',
+    });
     if (this.scene.floatingText) {
-      this.scene.floatingText.spawnHit(e.x, e.y - 20, shatterDmg);
+      this.scene.floatingText.spawnHit(e.x, e.y - 20, result.appliedDamage);
     }
 
-    if (hp <= 0) {
+    if (result.killed) {
       if (this.scene.floatingText) {
         const isElite = e.getData('isElite');
-        this.scene.floatingText.spawn(e.x, e.y, shatterDmg, isElite ? 'elite' : 'kill');
+        this.scene.floatingText.spawn(e.x, e.y, result.appliedDamage, isElite ? 'elite' : 'kill');
       }
-      killEnemy(this.scene, e);
       return;
     }
 
@@ -261,7 +267,7 @@ export class W32_FrostCross extends WeaponSubsystem {
     }
     this.scene.showFloatingText(e.x, e.y - 40, 'FROZEN', '#88ddff');
 
-    this.scene.time.delayedCall(FREEZE_DUR, () => {
+    this.scene.time.delayedCall(this.getEffectiveMechanics().freezeDurationMs, () => {
       if (e?.active) {
         e.setData('_frozen', false);
         e.setData('ccTint', null);
@@ -294,28 +300,35 @@ export class W32_FrostCross extends WeaponSubsystem {
       ? group.get(player.x, player.y, 'frost_bolt')
       : group.get(player.x, player.y, 'bullet'); // fallback
     if (!bullet) return;
-    bullet.setActive(true).setVisible(true);
+    resetPooledWeaponBullet(scene, bullet);
     bullet.setTint(0x88ddff);
     bullet.setScale(0.6);
     if (bullet.body) {
       bullet.body.enable = true;
-      bullet.body.setVelocity(Math.cos(angle) * BOLT_SPEED, Math.sin(angle) * BOLT_SPEED);
+      const mechanics = this.getEffectiveMechanics();
+      bullet.body.setVelocity(Math.cos(angle) * mechanics.boltSpeed, Math.sin(angle) * mechanics.boltSpeed);
     }
-    const dmg = Math.round((BOLT_DAMAGE[this.level - 1] ?? 8) * this.getDamageMultiplier());
+    const dmg = Math.round(this.getEffectiveMechanics().boltDamage * this.getDamageMultiplier());
     bullet.setData('damage', dmg);
     bullet.setData('pierce', 0); // boss rule consumes anyway; horde single-target by design
     bullet.setData('pierceCount', 0);
     bullet.setData('_hitBoss', false);
     bullet.setData('_frostBolt', true); // tag for collision to apply slow/freeze
+    bullet.setData('weaponId', this.id);
+    const shotId = this.beginAttack();
+    bullet.setData('shotId', shotId);
     bullet.setRotation(angle);
 
     // Lifetime — self-destroy after 2s if no hit
-    scene.time.delayedCall(2000, () => {
+    let lifetimeTimer;
+    lifetimeTimer = scene.time.delayedCall(2000, () => {
+      if (bullet.getData('_w32LifetimeTimer') !== lifetimeTimer) return;
       if (bullet?.active) {
         bullet.setActive(false).setVisible(false);
         if (bullet.body) bullet.body.enable = false;
       }
     });
+    bullet.setData('_w32LifetimeTimer', lifetimeTimer);
 
     scene.audio?.playWeaponFrostCross?.();
   }

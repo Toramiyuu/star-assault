@@ -62,7 +62,10 @@ export class NebulaRounds extends WeaponSubsystem {
       // Damage tick every 500ms
       if (time - cloud.lastDamageTick >= this.damageTickInterval) {
         cloud.lastDamageTick = time;
-        this.manager.damageEnemiesInRadius(cloud.x, cloud.y, radius, damagePerTick);
+        const attackId = this.beginAttack();
+        this.manager.damageEnemiesInRadius(cloud.x, cloud.y, radius, damagePerTick, {
+          weaponId: this.id, source: 'nebula-cloud-tick', attackId,
+        });
       }
     }
   }

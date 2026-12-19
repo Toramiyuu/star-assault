@@ -13,15 +13,11 @@
 import { WeaponSubsystem } from './WeaponSubsystem.js';
 // GAME import removed — wall bounce now uses camera.worldView (Phase 18-02)
 
-const INTERVALS  = [1500, 1200, 900, 700];
-const LIFETIMES  = [3000, 3500, 4200, 5000];
-const DAMAGES    = [20, 32, 48, 65];
-const BULLET_SPEED = 550;
 const WALL_MARGIN  = 20;
 
 export class W18_RicochetRound extends WeaponSubsystem {
   getBaseInterval() {
-    return INTERVALS[this.level - 1] ?? 1500;
+    return this.getEffectiveMechanics().intervalMs;
   }
 
   fire() {
@@ -29,9 +25,10 @@ export class W18_RicochetRound extends WeaponSubsystem {
     if (!player?.active) return;
     this.scene.audio?.playWeaponRicochet?.();
 
-    const lifetime = LIFETIMES[this.level - 1] ?? 3000;
-    const count    = this.level >= 4 ? 3 : (this.level >= 3 ? 2 : 1);
-    const baseAngle = Math.random() * Math.PI * 2;
+    const mechanics = this.getEffectiveMechanics();
+    const lifetime = mechanics.lifetimeMs;
+    const count = mechanics.count;
+    const baseAngle = this.random() * Math.PI * 2;
 
     for (let n = 0; n < count; n++) {
       const angle = baseAngle + (n * (Math.PI * 2 / count)); // evenly spread
@@ -40,9 +37,10 @@ export class W18_RicochetRound extends WeaponSubsystem {
   }
 
   _fireRound(player, angle, lifetime) {
-    const dmg = DAMAGES[this.level - 1] ?? 30;
-    const vx = Math.cos(angle) * BULLET_SPEED;
-    const vy = Math.sin(angle) * BULLET_SPEED;
+    const mechanics = this.getEffectiveMechanics();
+    const dmg = mechanics.dmg;
+    const vx = Math.cos(angle) * mechanics.speed;
+    const vy = Math.sin(angle) * mechanics.speed;
 
     const useLudo = this.scene.textures.exists('w18_ricochet');
     const bullet = this.spawnBullet(player.x, player.y, vx, vy, {
@@ -50,7 +48,7 @@ export class W18_RicochetRound extends WeaponSubsystem {
       frame: useLudo ? 0 : undefined,
       scale: useLudo ? 0.25 : 0.11,
       blendMode: Phaser.BlendModes.ADD,
-      pierce: 999,
+      pierce: mechanics.pierce,
       damage: dmg,
       angularVelocity: 240,
       hitElement: 'energy',
@@ -74,6 +72,7 @@ export class W18_RicochetRound extends WeaponSubsystem {
         }
       },
     });
+    bullet.setData('_w18AnimTimer', mTimer);
 
     // Bounce timer — velocity reflection on wall hit
     const bounceTimer = this.scene.time.addEvent({
@@ -103,7 +102,7 @@ export class W18_RicochetRound extends WeaponSubsystem {
         if (bounced) {
           // Momentum: +10% damage per bounce
           const currentDmg = bullet.getData('damage') || 10;
-          bullet.setData('damage', Math.round(currentDmg * 1.1));
+          bullet.setData('damage', Math.round(currentDmg * (1 + mechanics.bounceDamageGrowth)));
           // Visual feedback for bounce power-up
           if (bullet.preFX) {
             bullet.preFX.clear();
@@ -116,7 +115,7 @@ export class W18_RicochetRound extends WeaponSubsystem {
           bullet.setData('pierceCount', 0);
           // L4: spawn a small fragment on each wall bounce
           if (this.level >= 4) {
-            const fragAngle = Math.random() * Math.PI * 2;
+            const fragAngle = this.random() * Math.PI * 2;
             const fvx = Math.cos(fragAngle) * 400;
             const fvy = Math.sin(fragAngle) * 400;
             const frag = this.spawnBullet(bullet.x, bullet.y, fvx, fvy, {
@@ -125,7 +124,7 @@ export class W18_RicochetRound extends WeaponSubsystem {
               scale: useLudo ? 0.15 : 0.07,
               blendMode: Phaser.BlendModes.ADD,
               pierce: 2,
-              damage: Math.round(dmg * 0.3),
+              damage: Math.round(dmg * mechanics.fragmentDamageMultiplier),
               tint: 0xff6644,
             });
             if (frag) frag.setTint(0xff6644);
@@ -133,6 +132,7 @@ export class W18_RicochetRound extends WeaponSubsystem {
         }
       },
     });
+    bullet.setData('_w18BounceTimer', bounceTimer);
 
     // Override out-of-bounds destroy
     bullet.update = function () {
@@ -140,12 +140,13 @@ export class W18_RicochetRound extends WeaponSubsystem {
     };
 
     // Auto-destroy after lifetime
-    this.scene.time.delayedCall(lifetime, () => {
+    const lifetimeTimer = this.scene.time.delayedCall(lifetime, () => {
       bounceTimer.remove(false);
       if (bullet?.active) {
         bullet.setActive(false).setVisible(false);
         if (bullet.body) bullet.body.enable = false;
       }
     });
+    bullet.setData('_w18LifetimeTimer', lifetimeTimer);
   }
 }

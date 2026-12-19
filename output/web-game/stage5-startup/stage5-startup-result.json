@@ -1,0 +1,252 @@
+{
+  "result": {
+    "pass": true,
+    "runs": [
+      {
+        "run": 1,
+        "order": [
+          "beacons",
+          "debris",
+          "drones",
+          "background-ready"
+        ],
+        "disabledConstruction": 0,
+        "featureProfile": "focused",
+        "disabledHazards": true,
+        "beaconListeners": 1,
+        "startup": {
+          "mode": "scheduled",
+          "started": true,
+          "disposed": false,
+          "activeTiers": [
+            "interactive",
+            "background"
+          ],
+          "ready": false,
+          "settled": false,
+          "counts": {
+            "completed": 4,
+            "failed": 1,
+            "disabled": 1,
+            "pending": 1
+          },
+          "jobs": [
+            {
+              "id": "beacons",
+              "featureId": "world.beacons",
+              "tier": "interactive",
+              "priority": 10,
+              "delayMs": 0,
+              "dependsOn": [],
+              "status": "completed",
+              "attempts": 1,
+              "ready": true,
+              "error": null
+            },
+            {
+              "id": "debris",
+              "featureId": "world.debris",
+              "tier": "interactive",
+              "priority": 20,
+              "delayMs": 0,
+              "dependsOn": [],
+              "status": "completed",
+              "attempts": 1,
+              "ready": true,
+              "error": null
+            },
+            {
+              "id": "drones",
+              "featureId": "allies.drones",
+              "tier": "interactive",
+              "priority": 30,
+              "delayMs": 0,
+              "dependsOn": [
+                "debris"
+              ],
+              "status": "completed",
+              "attempts": 1,
+              "ready": true,
+              "error": null
+            },
+            {
+              "id": "contained-failure",
+              "featureId": null,
+              "tier": "interactive",
+              "priority": 40,
+              "delayMs": 0,
+              "dependsOn": [],
+              "status": "failed",
+              "attempts": 1,
+              "ready": false,
+              "error": {
+                "name": "Error",
+                "message": "browser-forced-optional-failure"
+              }
+            },
+            {
+              "id": "disabled-hazards",
+              "featureId": "world.hazards",
+              "tier": "interactive",
+              "priority": 100,
+              "delayMs": 0,
+              "dependsOn": [],
+              "status": "disabled",
+              "attempts": 0,
+              "ready": false,
+              "error": null
+            },
+            {
+              "id": "background-ready",
+              "featureId": null,
+              "tier": "background",
+              "priority": 10,
+              "delayMs": 80,
+              "dependsOn": [],
+              "status": "completed",
+              "attempts": 1,
+              "ready": true,
+              "error": null
+            },
+            {
+              "id": "cancel-on-restart",
+              "featureId": null,
+              "tier": "background",
+              "priority": 20,
+              "delayMs": 700,
+              "dependsOn": [],
+              "status": "pending",
+              "attempts": 0,
+              "ready": false,
+              "error": null
+            }
+          ]
+        }
+      },
+      {
+        "run": 2,
+        "order": [
+          "beacons",
+          "debris",
+          "drones",
+          "background-ready"
+        ],
+        "disabledConstruction": 0,
+        "featureProfile": "focused",
+        "disabledHazards": true,
+        "beaconListeners": 1,
+        "startup": {
+          "mode": "scheduled",
+          "started": true,
+          "disposed": false,
+          "activeTiers": [
+            "interactive",
+            "background"
+          ],
+          "ready": false,
+          "settled": false,
+          "counts": {
+            "completed": 4,
+            "failed": 1,
+            "disabled": 1,
+            "pending": 1
+          },
+          "jobs": [
+            {
+              "id": "beacons",
+              "featureId": "world.beacons",
+              "tier": "interactive",
+              "priority": 10,
+              "delayMs": 0,
+              "dependsOn": [],
+              "status": "completed",
+              "attempts": 1,
+              "ready": true,
+              "error": null
+            },
+            {
+              "id": "debris",
+              "featureId": "world.debris",
+              "tier": "interactive",
+              "priority": 20,
+              "delayMs": 0,
+              "dependsOn": [],
+              "status": "completed",
+              "attempts": 1,
+              "ready": true,
+              "error": null
+            },
+            {
+              "id": "drones",
+              "featureId": "allies.drones",
+              "tier": "interactive",
+              "priority": 30,
+              "delayMs": 0,
+              "dependsOn": [
+                "debris"
+              ],
+              "status": "completed",
+              "attempts": 1,
+              "ready": true,
+              "error": null
+            },
+            {
+              "id": "contained-failure",
+              "featureId": null,
+              "tier": "interactive",
+              "priority": 40,
+              "delayMs": 0,
+              "dependsOn": [],
+              "status": "failed",
+              "attempts": 1,
+              "ready": false,
+              "error": {
+                "name": "Error",
+                "message": "browser-forced-optional-failure"
+              }
+            },
+            {
+              "id": "disabled-hazards",
+              "featureId": "world.hazards",
+              "tier": "interactive",
+              "priority": 100,
+              "delayMs": 0,
+              "dependsOn": [],
+              "status": "disabled",
+              "attempts": 0,
+              "ready": false,
+              "error": null
+            },
+            {
+              "id": "background-ready",
+              "featureId": null,
+              "tier": "background",
+              "priority": 10,
+              "delayMs": 80,
+              "dependsOn": [],
+              "status": "completed",
+              "attempts": 1,
+              "ready": true,
+              "error": null
+            },
+            {
+              "id": "cancel-on-restart",
+              "featureId": null,
+              "tier": "background",
+              "priority": 20,
+              "delayMs": 3000,
+              "dependsOn": [],
+              "status": "pending",
+              "attempts": 0,
+              "ready": false,
+              "error": null
+            }
+          ]
+        }
+      }
+    ],
+    "firstCancelledStatus": "cancelled",
+    "staleExecutions": 0
+  },
+  "errors": []
+}

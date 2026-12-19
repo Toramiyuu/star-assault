@@ -1,13 +1,17 @@
 import { GAME, WORLD, SCORING, BEACON, TIME_DILATION } from "../config/constants.js";
 import { MerchantShip } from "../entities/MerchantShip.js";
+import { isScrapyardMerchantWave } from '../ui/ScrapyardPanel.js';
 import { DebugLogger } from "./DebugLogger.js";
+import { getRunStream } from './RunRngService.js';
+import { expireWaveScopedBuffs } from './RunBuffService.js';
+import { triggerVictory } from "../scenes/GameScenePlayer.js";
 import {
   WAVE_CONFIGS,
   ENEMY_TYPES,
   WAVE_COUNT,
   BOSS_WAVES,
 } from "../config/waves.js";
-import { EVOLUTION_TRIGGERS, SHIP_LEVELS } from "../config/shipEvolution.js";
+import { EVOLUTION_TRIGGERS } from "../config/shipEvolution.js";
 import {
   fireAimedBullet,
   fireFormationLeaderBurst,
@@ -20,6 +24,12 @@ import {
 // Survivor.io: seamless transitions — no pause, no wave text
 const CLEAR_PAUSE_MS = 0;
 const ANNOUNCE_DURATION_MS = 0;
+
+export function shouldOfferScrapyard({ wave, credits = 0, scrapyardAvailable = true, active = false } = {}) {
+  const bossAbilityStop = [4, 8, 10].includes(Number(wave));
+  return !!scrapyardAvailable && !active && isScrapyardMerchantWave(wave)
+    && (Number(credits) >= 400 || bossAbilityStop);
+}
 
 // ── State machine states ──────────────────────────────────────────────────────
 export const WaveState = {
@@ -58,6 +68,7 @@ export class WaveManager {
   constructor(scene, random) {
     this.scene = scene;
     this.random = random;
+    this.cosmeticRandom = getRunStream(scene, 'waves/cosmetic');
 
     // State machine
     this.state = WaveState.IDLE;
@@ -277,6 +288,8 @@ export class WaveManager {
     this.clearElapsed = 0;
     this.waveActive = false;
     this._clearingScreen = false;
+
+    expireWaveScopedBuffs(this.scene, this.currentWave);
 
     DebugLogger.instance?.log('GAME', `Wave ${this.currentWave} CLEARED — credits=${this.scene.credits} damage=${this.waveDamageTaken}`);
     this.scene.statLogger?.logWaveEvent(this.currentWave, 'clear', {
@@ -572,15 +585,15 @@ export class WaveManager {
     const hasCredits = (scene.credits || 0) >= 400;
     const scrapyard = scene.scrapyard;
     const targetLevel = EVOLUTION_TRIGGERS[this.currentWave];
-    const currentLevel = targetLevel ? targetLevel - 1 : null;
-    const prevConfig = currentLevel ? SHIP_LEVELS.find((level) => level.level === currentLevel) : null;
-    const nextConfig = targetLevel ? SHIP_LEVELS.find((level) => level.level === targetLevel) : null;
     const isEvolutionWave = !!targetLevel;
-    const isSlotEvolutionWave = !!(prevConfig && nextConfig && nextConfig.weaponSlots > prevConfig.weaponSlots);
-    const isBossAbilityUnlockWave = [4, 8, 10].includes(this.currentWave);
-    const merchantAvailable = ((this.currentWave >= 7) && hasCredits && scrapyard && !scrapyard.active && isSlotEvolutionWave) || isBossAbilityUnlockWave;
+    const merchantAvailable = shouldOfferScrapyard({
+      wave: this.currentWave,
+      credits: scene.credits,
+      scrapyardAvailable: !!scrapyard,
+      active: !!scrapyard?.active,
+    });
 
-    DebugLogger.instance?.log('GAME', `PostWaveFlow wave=${this.currentWave} credits=${scene.credits} hasCredits=${hasCredits} isEvolutionWave=${isEvolutionWave} isSlotEvolutionWave=${isSlotEvolutionWave} scrapyardActive=${scrapyard?.active} merchantAvailable=${merchantAvailable} merchantShipActive=${this._merchantShip?._active}`);
+    DebugLogger.instance?.log('GAME', `PostWaveFlow wave=${this.currentWave} credits=${scene.credits} hasCredits=${hasCredits} isEvolutionWave=${isEvolutionWave} scrapyardActive=${scrapyard?.active} merchantAvailable=${merchantAvailable} merchantShipActive=${this._merchantShip?._active}`);
 
     if (merchantAvailable) {
       // Lazy-create the merchant ship (persists across waves)
@@ -699,9 +712,22 @@ export class WaveManager {
   }
 
   _enterVictory() {
+    if (this.state === WaveState.VICTORY || this._victoryDispatched) return false;
+    this._victoryDispatched = true;
     this.state = WaveState.VICTORY;
     this.waveActive = false;
-    this.scene.triggerVictory?.();
+    triggerVictory(this.scene);
+    return true;
+  }
+
+  destroy() {
+    this._bossWaitTimer?.remove?.(false);
+    this._bossWaitTimer = null;
+    this._merchantShip?.destroy?.();
+    this._merchantShip = null;
+    this._spawnPool.length = 0;
+    this.waveActive = false;
+    this.scene = null;
   }
 
   // ── Wave timer (elapsed only — kill-count waves don't use time-based end) ──
@@ -847,7 +873,7 @@ export class WaveManager {
    */
   _spawnEnemyOfType(enemyTypeName, config, time) {
     // Beacon zone spawn reduction — probabilistic skip
-    if (this.scene.beaconSpawnReduction > 0 && this.scene.random() < this.scene.beaconSpawnReduction) {
+    if (this.scene.beaconSpawnReduction > 0 && this.random() < this.scene.beaconSpawnReduction) {
       // Skipped spawn: still consume the pool slot (enemy is "lost" to beacon suppression)
       return;
     }
@@ -880,7 +906,7 @@ export class WaveManager {
     let speed = typeDef.speed;
 
     // Contact rusher flag for grunt — EnemyBehaviors checks this flag
-    if (enemyTypeName === 'grunt' && Math.random() < (config.contactRusherRatio || 0)) {
+    if (enemyTypeName === 'grunt' && this.random() < (config.contactRusherRatio || 0)) {
       enemy.setData('contactRusher', true);
     }
 
@@ -940,7 +966,7 @@ export class WaveManager {
       if (enemyTypeName === 'grunt') {
         // Grunt variety: random warm tints so waves 1-2 aren't all identical teal
         const GRUNT_TINTS = [null, 0xff6666, 0x66ff66, 0xffaa44, 0xdd88ff, 0x66ddff, 0xffff66];
-        const tint = GRUNT_TINTS[Math.floor(Math.random() * GRUNT_TINTS.length)];
+        const tint = GRUNT_TINTS[Math.floor(this.cosmeticRandom() * GRUNT_TINTS.length)];
         if (tint) { enemy.setTint(tint); enemy.setData('baseTint', tint); }
       } else if (typeDef.tint) {
         enemy.setTint(typeDef.tint); enemy.setData('baseTint', typeDef.tint);
@@ -1313,8 +1339,8 @@ export class WaveManager {
           // Reappear after 600ms at random position near player
           this.scene.time.delayedCall(600, () => {
             if (!enemy.active) return;
-            const rAngle = Math.random() * Math.PI * 2;
-            const rDist = 200 + Math.random() * 200;
+            const rAngle = this.random() * Math.PI * 2;
+            const rDist = 200 + this.random() * 200;
             const px = this.scene.player?.x || WORLD.CENTER_X;
             const py = this.scene.player?.y || WORLD.CENTER_Y;
             enemy.setPosition(

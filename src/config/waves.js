@@ -238,7 +238,9 @@ export const WAVE_CONFIGS = [
   // ── Wave 12: FINAL BOSS ───────────────────────────────────────────────────
   {
     waveNum: 12,
-    boss: 'void_walker',
+    // Canonical story finale: Alex/AAX. Void Walker remains available through
+    // the warp-rift encounter and dev tools, but is not the campaign ending.
+    boss: 'boss_aax',
     bossHP: 25000, // was 2200 → TTK 9.1s; 25000 targets ~105s at ship lvl 6 avg 242 DPS (mid of 90-180s band)
     bossCredit: 1500, // final-boss economic peak
     enemies: [],

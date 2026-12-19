@@ -5,6 +5,7 @@ import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { STORY } from '../config/story.js';
 import { SceneTransitionManager } from '../systems/SceneTransitionManager.js';
+import { getReducedMotion } from '../systems/AccessibilitySettings.js';
 
 const LINE_DELAY = 1200;
 const LINE_FADE = 800;
@@ -16,6 +17,7 @@ export class EpilogueScene extends Scene {
 
   create(data) {
     this._passthrough = data || {};
+    this.reducedMotion = getReducedMotion();
     this.cameras.main.setBackgroundColor('#000000');
 
     // "EPILOGUE" header — percentage-based for landscape
@@ -41,15 +43,16 @@ export class EpilogueScene extends Scene {
         lineSpacing: 6,
       }).setOrigin(0.5, 0).setAlpha(0);
 
-      this.tweens.add({
-        targets: t,
-        alpha: 1,
-        duration: LINE_FADE,
-        delay: i * LINE_DELAY,
-      });
+      if (this.reducedMotion) t.setAlpha(1);
+      else this.tweens.add({
+          targets: t,
+          alpha: 1,
+          duration: LINE_FADE,
+          delay: i * LINE_DELAY,
+        });
     }
 
-    const totalDelay = lines.length * LINE_DELAY + 1000;
+    const totalDelay = this.reducedMotion ? 0 : lines.length * LINE_DELAY + 1000;
 
     // "YOUR FINAL SCORE" + tap prompt
     const prompt = this.add.text(GAME.WIDTH / 2, GAME.HEIGHT - 160, 'TAP TO SEE YOUR SCORE', {
@@ -60,13 +63,13 @@ export class EpilogueScene extends Scene {
 
     this.time.delayedCall(totalDelay, () => {
       prompt.setAlpha(1);
-      this.tweens.add({
-        targets: prompt,
-        alpha: 0.3,
-        duration: 800,
-        yoyo: true,
-        repeat: -1,
-      });
+      if (!this.reducedMotion) this.tweens.add({
+          targets: prompt,
+          alpha: 0.3,
+          duration: 800,
+          yoyo: true,
+          repeat: -1,
+        });
       this._ready = true;
     });
 
@@ -88,8 +91,8 @@ export class EpilogueScene extends Scene {
   _advance() {
     if (this._advanced) return;
     this._advanced = true;
-    this.cameras.main.fadeOut(400, 0, 0, 0);
-    this.time.delayedCall(450, () => {
+    if (!this.reducedMotion) this.cameras.main.fadeOut(400, 0, 0, 0);
+    this.time.delayedCall(this.reducedMotion ? 0 : 450, () => {
       SceneTransitionManager.dissolveToScene(this, 'Results', this._passthrough);
     });
   }

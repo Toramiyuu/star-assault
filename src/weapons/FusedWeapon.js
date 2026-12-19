@@ -246,7 +246,7 @@ export class FusedWeapon extends WeaponSubsystem {
    */
   _fireBounce(player, damage, count, speed) {
     for (let i = 0; i < count; i++) {
-      const angle = (this.scene.random?.() ?? Math.random()) * Math.PI * 2;
+      const angle = this.random() * Math.PI * 2;
       const vx = Math.cos(angle) * speed;
       const vy = Math.sin(angle) * speed;
       const b = this._spawnFusedBullet(player.x, player.y, vx, vy, damage, i);

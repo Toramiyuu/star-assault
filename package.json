@@ -4,9 +4,18 @@
   "description": "",
   "type": "module",
   "scripts": {
+    "test": "node scripts/verify.mjs --quick",
+    "verify:quick": "node scripts/verify.mjs --quick",
+    "verify": "node scripts/verify.mjs",
+    "verify:browser": "node scripts/verify-playwright.mjs",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prebuild": "npm run assets:prepare && npm run assets:manifest",
+    "assets:prepare": "node scripts/generate-runtime-images.mjs",
+    "assets:manifest": "node scripts/generate-runtime-asset-manifest.mjs",
+    "assets:verify": "node scripts/generate-runtime-asset-manifest.mjs --check",
+    "package:verify": "node scripts/verify-production-package.mjs"
   },
   "keywords": [],
   "author": "",

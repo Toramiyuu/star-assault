@@ -1,16 +1,8 @@
 import { BOSS_ARENA } from '../config/constants.js';
 
-// ────────────────────────────────────────────────────────────────────────────
-// BossArenaManager — Phase 29 ARENA-01 through ARENA-05
-//
-// Survivor.io-style containment ring that traps the player during boss fights.
-// Creates a visible energy wall with mine dots around the perimeter, pushes the
-// player back inside on contact, and applies damage on boundary touch.
-//
-// Lifecycle: activate() on boss spawn → update() each frame → dissolve() on boss death.
-// Graphics are in WORLD SPACE (no setScrollFactor) — the ring moves with the camera
-// like all game objects.
-// ────────────────────────────────────────────────────────────────────────────
+const RECT_WIDTH = 1800;
+const RECT_HEIGHT = 1012;
+const EDGE_MARGIN = 20;
 
 export class BossArenaManager {
   constructor(scene) {
@@ -18,116 +10,141 @@ export class BossArenaManager {
     this.active = false;
     this.centerX = 0;
     this.centerY = 0;
-    this.radius = 0;           // current animated radius (tweens from 0 to target)
-    this.targetRadius = 0;
-    this.gfx = null;           // Graphics object for ring
-    this._lastDamageTime = 0;  // damage cooldown tracker
+    this.progress = 0;
+    this.targetWidth = RECT_WIDTH;
+    this.targetHeight = RECT_HEIGHT;
+    this.gfx = null;
+    this._lastDamageTime = 0;
     this._dissolving = false;
   }
 
-  /**
-   * Activate the containment arena centered on (centerX, centerY).
-   * The ring expands from radius 0 to BOSS_ARENA.RADIUS over FORM_DURATION ms.
-   */
   activate(centerX, centerY) {
     this.centerX = centerX;
     this.centerY = centerY;
-    this.targetRadius = BOSS_ARENA.RADIUS;
-    this.radius = 0;
+    this.progress = 0;
     this.active = true;
     this._dissolving = false;
     this._lastDamageTime = 0;
 
-    // World-space Graphics — do NOT use setScrollFactor(0)
+    if (this.gfx?.active) this.gfx.destroy();
     this.gfx = this.scene.add.graphics();
     this.gfx.setDepth(BOSS_ARENA.DEPTH);
 
-    // Tween radius from 0 to target (ring expands into existence)
     this.scene.tweens.add({
       targets: this,
-      radius: this.targetRadius,
+      progress: 1,
       duration: BOSS_ARENA.FORM_DURATION,
       ease: 'Back.easeOut',
     });
   }
 
-  /**
-   * Per-frame update: redraw visuals and check player boundary collision.
-   * Called from GameScene.update() between boss update and HUD update.
-   */
   update(time, _delta) {
     if (!this.active || !this.gfx) return;
-
     this.gfx.clear();
-    this._drawRing(time);
+    this._drawFrame(time);
     this._drawMines(time);
     this._checkPlayerBoundary(time);
   }
 
-  // ── Visual drawing ──────────────────────────────────────────────────────
+  _currentHalfWidth() {
+    return (this.targetWidth * this.progress) / 2;
+  }
 
-  /** Draw dual-layer energy wall: outer glow + inner ring, both pulsing. */
-  _drawRing(time) {
+  _currentHalfHeight() {
+    return (this.targetHeight * this.progress) / 2;
+  }
+
+  _drawFrame(time) {
     const pulse = 0.5 + 0.5 * Math.sin(time * BOSS_ARENA.WALL_PULSE_SPEED);
+    const halfW = this._currentHalfWidth();
+    const halfH = this._currentHalfHeight();
+    const left = this.centerX - halfW;
+    const top = this.centerY - halfH;
+    const width = halfW * 2;
+    const height = halfH * 2;
 
-    // Outer glow ring (wider, more transparent)
+    this.gfx.fillStyle(0x070b16, 0.42 * this.progress);
+    this.gfx.fillRect(left, top, width, height);
+
+    this.gfx.lineStyle(1, 0x2b5f7e, 0.10 * this.progress);
+    const gridStep = 120;
+    for (let x = left + gridStep; x < left + width; x += gridStep) {
+      this.gfx.beginPath();
+      this.gfx.moveTo(x, top);
+      this.gfx.lineTo(x, top + height);
+      this.gfx.strokePath();
+    }
+    for (let y = top + gridStep; y < top + height; y += gridStep) {
+      this.gfx.beginPath();
+      this.gfx.moveTo(left, y);
+      this.gfx.lineTo(left + width, y);
+      this.gfx.strokePath();
+    }
+
     this.gfx.lineStyle(
       BOSS_ARENA.WALL_GLOW_THICKNESS,
       BOSS_ARENA.WALL_GLOW_COLOR,
       BOSS_ARENA.WALL_GLOW_ALPHA * (0.7 + 0.3 * pulse),
     );
-    this.gfx.strokeCircle(this.centerX, this.centerY, this.radius);
+    this.gfx.strokeRect(left, top, width, height);
 
-    // Inner energy wall ring (thinner, more opaque)
     this.gfx.lineStyle(
       BOSS_ARENA.WALL_THICKNESS,
       BOSS_ARENA.WALL_COLOR,
       BOSS_ARENA.WALL_ALPHA * (0.8 + 0.2 * pulse),
     );
-    this.gfx.strokeCircle(this.centerX, this.centerY, this.radius);
+    this.gfx.strokeRect(left, top, width, height);
   }
 
-  /** Draw small pulsing mine dots evenly spaced around the ring perimeter. */
   _drawMines(time) {
+    const halfW = this._currentHalfWidth();
+    const halfH = this._currentHalfHeight();
     const count = BOSS_ARENA.MINE_COUNT;
-    const mineR = BOSS_ARENA.MINE_RADIUS;
+    const perimeter = 2 * (halfW * 2 + halfH * 2);
 
     for (let i = 0; i < count; i++) {
-      // Slow rotation so mines orbit the perimeter visually
-      const angle = (i / count) * Math.PI * 2 + time * 0.0005;
-      const mx = this.centerX + Math.cos(angle) * this.radius;
-      const my = this.centerY + Math.sin(angle) * this.radius;
-      // Per-mine pulse offset for visual variety
-      const minePulse = 0.6 + 0.4 * Math.sin(time * 0.004 + i);
-      this.gfx.fillStyle(BOSS_ARENA.MINE_COLOR, minePulse);
-      this.gfx.fillCircle(mx, my, mineR);
+      const pulse = 0.6 + 0.4 * Math.sin(time * 0.004 + i);
+      const d = ((i / count) * perimeter + time * 0.12) % perimeter;
+      let x = this.centerX - halfW;
+      let y = this.centerY - halfH;
+
+      if (d < halfW * 2) {
+        x += d;
+      } else if (d < halfW * 2 + halfH * 2) {
+        x += halfW * 2;
+        y += d - halfW * 2;
+      } else if (d < halfW * 4 + halfH * 2) {
+        x += halfW * 2 - (d - (halfW * 2 + halfH * 2));
+        y += halfH * 2;
+      } else {
+        y += halfH * 2 - (d - (halfW * 4 + halfH * 2));
+      }
+
+      this.gfx.fillStyle(BOSS_ARENA.MINE_COLOR, pulse);
+      this.gfx.fillCircle(x, y, BOSS_ARENA.MINE_RADIUS);
     }
   }
 
-  // ── Boundary collision ──────────────────────────────────────────────────
-
-  /**
-   * Check if the player is at or beyond the arena boundary.
-   * If so, push them back inside and apply damage with cooldown.
-   */
   _checkPlayerBoundary(time) {
     if (this._dissolving) return;
     const player = this.scene.player;
     if (!player?.active) return;
 
-    const dx = player.x - this.centerX;
-    const dy = player.y - this.centerY;
-    const dist = Math.sqrt(dx * dx + dy * dy);
+    const halfW = this._currentHalfWidth() - 25;
+    const halfH = this._currentHalfHeight() - 25;
+    const minX = this.centerX - halfW;
+    const maxX = this.centerX + halfW;
+    const minY = this.centerY - halfH;
+    const maxY = this.centerY + halfH;
 
-    // Player is outside or touching the boundary (20px margin for soft containment)
-    if (dist >= this.radius - 20) {
-      // Push player back inside
-      const angle = Math.atan2(dy, dx);
-      const pushDist = this.radius - 25;
-      player.x = this.centerX + Math.cos(angle) * pushDist;
-      player.y = this.centerY + Math.sin(angle) * pushDist;
+    const clampedX = Phaser.Math.Clamp(player.x, minX, maxX);
+    const clampedY = Phaser.Math.Clamp(player.y, minY, maxY);
+    const outside = player.x < minX || player.x > maxX || player.y < minY || player.y > maxY;
 
-      // Apply damage with cooldown (ARENA-03: 15 DPS with 500ms ticks)
+    if (outside) {
+      player.x = clampedX;
+      player.y = clampedY;
+
       if (time - this._lastDamageTime >= BOSS_ARENA.DAMAGE_COOLDOWN) {
         this._lastDamageTime = time;
         const dmgPerTick = Math.ceil(
@@ -138,20 +155,13 @@ export class BossArenaManager {
     }
   }
 
-  // ── Lifecycle ───────────────────────────────────────────────────────────
-
-  /**
-   * Dissolve the arena ring (shrink to 0 over DISSOLVE_DURATION ms).
-   * Called on boss death — arena collapses while camera is still zoomed out
-   * for a dramatic visual.
-   */
   dissolve() {
     if (!this.active) return;
     this._dissolving = true;
 
     this.scene.tweens.add({
       targets: this,
-      radius: 0,
+      progress: 0,
       duration: BOSS_ARENA.DISSOLVE_DURATION,
       ease: 'Sine.easeIn',
       onComplete: () => {
@@ -164,7 +174,26 @@ export class BossArenaManager {
     });
   }
 
-  /** Hard cleanup — called on scene shutdown. */
+  getBounds() {
+    const halfW = this.targetWidth / 2;
+    const halfH = this.targetHeight / 2;
+    return {
+      left: this.centerX - halfW,
+      right: this.centerX + halfW,
+      top: this.centerY - halfH,
+      bottom: this.centerY + halfH,
+      width: this.targetWidth,
+      height: this.targetHeight,
+    };
+  }
+
+  clampSprite(sprite, marginX = EDGE_MARGIN, marginY = EDGE_MARGIN) {
+    if (!this.active || !sprite?.active) return;
+    const bounds = this.getBounds();
+    sprite.x = Phaser.Math.Clamp(sprite.x, bounds.left + marginX, bounds.right - marginX);
+    sprite.y = Phaser.Math.Clamp(sprite.y, bounds.top + marginY, bounds.bottom - marginY);
+  }
+
   destroy() {
     this.active = false;
     if (this.gfx) {

@@ -15,6 +15,8 @@
 
 import { DISTRESS, WORLD, GAME } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
+import { getRunStream } from './RunRngService.js';
+import { FEATURE_IDS } from '../config/featureCatalogue.js';
 
 // NPC enemy damage check radius — enemies within this distance hurt the NPC
 const NPC_DAMAGE_RADIUS = 50;
@@ -43,6 +45,7 @@ export class DistressManager {
   constructor(scene, random) {
     this.scene = scene;
     this.random = random;
+    this.cosmeticRandom = getRunStream(scene, 'events/distress/cosmetic');
 
     /** @type {Object[]} Event history for logging */
     this._events = [];
@@ -321,7 +324,7 @@ export class DistressManager {
       npcSprite.play('anim_npc_ship');
     } else if (availableLudoNpcs.length > 0) {
       // Static Ludo NPC texture (random type)
-      const npcTextureKey = availableLudoNpcs[Math.floor(this.random() * availableLudoNpcs.length)];
+      const npcTextureKey = availableLudoNpcs[Math.floor(this.cosmeticRandom() * availableLudoNpcs.length)];
       npcSprite = scene.add.image(x, y, npcTextureKey)
         .setDepth(12)
         .setTint(0xccff44)
@@ -481,7 +484,7 @@ export class DistressManager {
 
     // Short delay (500ms) before emitting rescue event so animation plays first
     this.scene.time.delayedCall(500, () => {
-      this.scene.events.emit('distressRescueComplete', {
+      this._completeRescueReward({
         weaponType: evt.weaponType,
         x: evt.x,
         y: evt.y,
@@ -509,6 +512,30 @@ export class DistressManager {
     // Transition to IDLE (NPC sprite will be managed by companion system or destroyed)
     this._activeEvent = null;
     this._state = STATE.IDLE;
+  }
+
+  /**
+   * Convert a completed rescue into a companion when that provider is ready.
+   * A distress-only profile (or contained CompanionManager startup failure)
+   * instead receives a useful payout and owns cleanup of the rescued NPC.
+   */
+  _completeRescueReward(data) {
+    const scene = this.scene;
+    const companionsAvailable = !scene.features || (
+      scene.features.isEnabled(FEATURE_IDS.COMPANIONS) && !!scene.companionManager
+    );
+    if (companionsAvailable) {
+      scene.events.emit('distressRescueComplete', data);
+      return 'companion';
+    }
+
+    if (data.npcSprite?.active) data.npcSprite.destroy();
+    scene.xpManager?.addXP?.(250, 'distressRescueFallback');
+    scene.credits = (scene.credits || 0) + 25;
+    scene.hud?.updateCredits?.(scene.credits);
+    DebugLogger.instance?.log('GAME',
+      'DISTRESS_RESCUE_FALLBACK: companion unavailable, granted 250 XP + 25 credits');
+    return 'fallback';
   }
 
   /**
@@ -762,8 +789,8 @@ export class DistressManager {
     // Small grey smoke particles using the scene's particle system
     const particles = this.scene.particles;
     if (particles?.burst) {
-      const ox = evt.x + (Math.random() - 0.5) * 16;
-      const oy = evt.y + (Math.random() - 0.5) * 16;
+      const ox = evt.x + (this.cosmeticRandom() - 0.5) * 16;
+      const oy = evt.y + (this.cosmeticRandom() - 0.5) * 16;
       particles.burst(ox, oy, {
         tint: 0x888888,
         count: 3,

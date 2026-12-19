@@ -1,0 +1,288 @@
+{
+  "info": {
+    "hasRenderGameToText": false,
+    "hasAdvanceTime": false,
+    "scenes": [
+      {
+        "key": "Boot",
+        "active": false,
+        "status": 8
+      },
+      {
+        "key": "Preload",
+        "active": false,
+        "status": 8
+      },
+      {
+        "key": "Menu",
+        "active": false,
+        "status": 8
+      },
+      {
+        "key": "StarterSelectScene",
+        "active": true,
+        "status": 5
+      },
+      {
+        "key": "Sandbox",
+        "active": false,
+        "status": 1
+      },
+      {
+        "key": "Prologue",
+        "active": false,
+        "status": 8
+      },
+      {
+        "key": "Game",
+        "active": false,
+        "status": 1
+      },
+      {
+        "key": "Epilogue",
+        "active": false,
+        "status": 1
+      },
+      {
+        "key": "Results",
+        "active": false,
+        "status": 1
+      }
+    ],
+    "activeGame": false,
+    "gameState": {
+      "player": null,
+      "fps": 13
+    },
+    "debugTail": [
+      {
+        "t": 4452,
+        "ts": "2026-04-15T08:12:40.835Z",
+        "cat": "PERF",
+        "msg": "fps=41 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 41,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 6320,
+        "ts": "2026-04-15T08:12:42.703Z",
+        "cat": "PERF",
+        "msg": "fps=35 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 35,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 8311,
+        "ts": "2026-04-15T08:12:44.694Z",
+        "cat": "PERF",
+        "msg": "fps=31 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 31,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 10209,
+        "ts": "2026-04-15T08:12:46.592Z",
+        "cat": "PERF",
+        "msg": "fps=34 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 34,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 12819,
+        "ts": "2026-04-15T08:12:49.202Z",
+        "cat": "PERF",
+        "msg": "fps=27 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 27,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 12819,
+        "ts": "2026-04-15T08:12:49.202Z",
+        "cat": "WARN",
+        "msg": "Low FPS detected: 27 (threshold: 30)",
+        "ctx": {
+          "fps": 27,
+          "snapshot": {
+            "note": "Game scene not active"
+          }
+        }
+      },
+      {
+        "t": 14224,
+        "ts": "2026-04-15T08:12:50.607Z",
+        "cat": "PERF",
+        "msg": "fps=24 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 24,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 16229,
+        "ts": "2026-04-15T08:12:52.612Z",
+        "cat": "PERF",
+        "msg": "fps=19 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 19,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 18204,
+        "ts": "2026-04-15T08:12:54.587Z",
+        "cat": "PERF",
+        "msg": "fps=18 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 18,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 20217,
+        "ts": "2026-04-15T08:12:56.600Z",
+        "cat": "PERF",
+        "msg": "fps=16 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 16,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 22260,
+        "ts": "2026-04-15T08:12:58.643Z",
+        "cat": "PERF",
+        "msg": "fps=18 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 18,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 24206,
+        "ts": "2026-04-15T08:13:00.589Z",
+        "cat": "PERF",
+        "msg": "fps=18 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 18,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 24206,
+        "ts": "2026-04-15T08:13:00.589Z",
+        "cat": "WARN",
+        "msg": "Low FPS detected: 18 (threshold: 30)",
+        "ctx": {
+          "fps": 18,
+          "snapshot": {
+            "note": "Game scene not active"
+          }
+        }
+      },
+      {
+        "t": 26224,
+        "ts": "2026-04-15T08:13:02.607Z",
+        "cat": "PERF",
+        "msg": "fps=13 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 13,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 28217,
+        "ts": "2026-04-15T08:13:04.600Z",
+        "cat": "PERF",
+        "msg": "fps=14 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 14,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 30208,
+        "ts": "2026-04-15T08:13:06.591Z",
+        "cat": "PERF",
+        "msg": "fps=14 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 14,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 32211,
+        "ts": "2026-04-15T08:13:08.594Z",
+        "cat": "PERF",
+        "msg": "fps=14 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 14,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 34209,
+        "ts": "2026-04-15T08:13:10.592Z",
+        "cat": "PERF",
+        "msg": "fps=14 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 14,
+          "note": "Game scene not active"
+        }
+      },
+      {
+        "t": 34209,
+        "ts": "2026-04-15T08:13:10.592Z",
+        "cat": "WARN",
+        "msg": "Low FPS detected: 14 (threshold: 30)",
+        "ctx": {
+          "fps": 14,
+          "snapshot": {
+            "note": "Game scene not active"
+          }
+        }
+      },
+      {
+        "t": 36244,
+        "ts": "2026-04-15T08:13:12.627Z",
+        "cat": "PERF",
+        "msg": "fps=13 enemies=? pBullets=? eBullets=?",
+        "ctx": {
+          "fps": 13,
+          "note": "Game scene not active"
+        }
+      }
+    ]
+  },
+  "messages": [
+    {
+      "type": "warning",
+      "text": "<link rel=preload> uses an unsupported `as` value"
+    },
+    {
+      "type": "debug",
+      "text": "[vite] connecting..."
+    },
+    {
+      "type": "debug",
+      "text": "[vite] connected."
+    },
+    {
+      "type": "log",
+      "text": "%c %c %c %c %c Phaser v3.90.0 (WebGL | Web Audio) %c https://phaser.io/v390 background: #ff0000 background: #ffff00 background: #00ff00 background: #00ffff color: #ffffff; background: #000000 background: transparent"
+    },
+    {
+      "type": "log",
+      "text": "[Phase14] VirtualJoystick smoke test PASSED. force: 0"
+    }
+  ]
+}

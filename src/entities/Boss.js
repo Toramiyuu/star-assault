@@ -2,6 +2,8 @@
 // GAME import removed — all positioning uses camera.worldView read fresh each frame.
 import { applyEnemyBulletGlow } from '../utils/CombatUtils.js';
 import { CameraFXManager } from '../systems/CameraFXManager.js';
+import { awardBossKill } from '../systems/CombatResolver.js';
+import { getRunStream } from '../systems/RunRngService.js';
 
 const ENEMY_BULLET_SCALE = 0.15;
 const BOSS_BULLET_SPEED = 420; // Boss bullets faster than regular enemies (280)
@@ -27,6 +29,8 @@ const BOSS_BULLET_SPEED = 420; // Boss bullets faster than regular enemies (280)
 export class AreaBoss {
   constructor(scene, type, hpOverride = null) {
     this.scene = scene;
+    this.random = getRunStream(scene, `boss/area/${type}/gameplay`);
+    this.cosmeticRandom = getRunStream(scene, `boss/area/${type}/cosmetic`);
     this.type = type; // 'boss_01', 'boss_02', or 'boss_03'
     this._isDead = false;
     this._atHpFloor = false;
@@ -1187,8 +1191,8 @@ export class AreaBoss {
 
     for (let row = 0; row < rows; row++) {
       // 1-2 random safe columns per row
-      const safeCol1 = Math.floor(Math.random() * columns);
-      const safeCol2 = (safeCol1 + 3 + Math.floor(Math.random() * 4)) % columns;
+      const safeCol1 = Math.floor(this.random() * columns);
+      const safeCol2 = (safeCol1 + 3 + Math.floor(this.random() * 4)) % columns;
 
       this.scene.time.delayedCall(row * 600, () => {
         if (this._isDead || !this.sprite?.active) return;
@@ -1359,8 +1363,8 @@ export class AreaBoss {
     const telegraphUpdate = (_, dt) => {
       telegraphTimer += (dt || 16);
       if (!this.sprite?.active) { this.scene.events.off('update', telegraphUpdate); return; }
-      const sx = (Math.random() - 0.5) * 10;
-      const sy = (Math.random() - 0.5) * 10;
+      const sx = (this.cosmeticRandom() - 0.5) * 10;
+      const sy = (this.cosmeticRandom() - 0.5) * 10;
       this.sprite.setPosition(origX + sx, origY + sy);
       this.sprite.setTint(Math.floor(telegraphTimer / 60) % 2 === 0 ? 0xff0000 : 0xffffff);
       if (telegraphTimer >= telegraphDur) {
@@ -1451,7 +1455,7 @@ export class AreaBoss {
           if (dist < reflectRadius) {
             // Reflect: reverse velocity, make it an enemy bullet visually
             b.body.velocity.y *= -1;
-            b.body.velocity.x = (Math.random() - 0.5) * 300;
+            b.body.velocity.x = (this.random() - 0.5) * 300;
             b.setTint(0xff4400);
             b.setData('damage', 15);
             b.setData('reflected', true);
@@ -2238,9 +2242,8 @@ export class AreaBoss {
     }
 
     // Score for boss kill
-    const pts = this.scene.scoreManager?.addBossKill?.(this.scene.waveManager?.currentWave);
+    const pts = awardBossKill(this.scene, this, this.type || 'area-boss');
     if (pts) {
-      this.scene.score = this.scene.scoreManager.score;
       this.scene.showFloatingText?.(
         this.sprite.x,
         this.sprite.y - 80,
@@ -2276,8 +2279,8 @@ export class AreaBoss {
     for (let i = 0; i < 3; i++) {
       this.scene.time.delayedCall(i * 250, () => {
         if (!this.sprite?.active) return;
-        const ox = (Math.random() - 0.5) * 100;
-        const oy = (Math.random() - 0.5) * 100;
+        const ox = (this.cosmeticRandom() - 0.5) * 100;
+        const oy = (this.cosmeticRandom() - 0.5) * 100;
         this.scene.explosions?.play?.(
           this.sprite.x + ox,
           this.sprite.y + oy,
@@ -2344,7 +2347,7 @@ export class AreaBoss {
       b._bulletFrame = 0;
     } else {
       // Use boss-specific shot sprites fallback (boss01_shot_1-8, boss02_shot_1-8, boss03_shot_1-8)
-      const shotFrame = 1 + Math.floor(Math.random() * 8);
+      const shotFrame = 1 + Math.floor(this.cosmeticRandom() * 8);
       const shotKey = `${this._prefix}_shot_${shotFrame}`;
       if (this.scene.textures.exists(shotKey)) {
         b.setTexture(shotKey).clearTint().setScale(0.18);

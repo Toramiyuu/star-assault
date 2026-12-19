@@ -1,0 +1,311 @@
+{
+  "result": {
+    "pass": true,
+    "runs": [
+      {
+        "run": 1,
+        "meta": {
+          "beforeListeners": {
+            "event": 0,
+            "input": 0,
+            "keyboard": 0
+          },
+          "afterListeners": {
+            "event": 1,
+            "input": 1,
+            "keyboard": 1
+          },
+          "firstDraw": 0.9360311997588724
+        },
+        "before": {
+          "timerTicks": 7,
+          "updateTicks": 12,
+          "weaponTicks": {
+            "W23": 0,
+            "W28": 7,
+            "W34": 7
+          },
+          "x": 135,
+          "y": 212,
+          "w23FrameSum": 24,
+          "uiClicks": 0,
+          "pause": {
+            "paused": false,
+            "freezeClock": false,
+            "reasons": [],
+            "reasonText": "Running",
+            "canUserResume": false,
+            "tokenCount": 0
+          },
+          "resources": {
+            "disposed": false,
+            "paused": false,
+            "total": 2,
+            "byScope": {
+              "gameplay": 2
+            }
+          },
+          "sceneClockPaused": false,
+          "physicsPaused": false
+        },
+        "frozen": {
+          "timerTicks": 7,
+          "updateTicks": 12,
+          "weaponTicks": {
+            "W23": 0,
+            "W28": 7,
+            "W34": 7
+          },
+          "x": 135,
+          "y": 212,
+          "w23FrameSum": 24,
+          "uiClicks": 1,
+          "pause": {
+            "paused": true,
+            "freezeClock": true,
+            "reasons": [
+              "user",
+              "upgrade"
+            ],
+            "reasonText": "Player pause + Choosing an upgrade",
+            "canUserResume": false,
+            "tokenCount": 2
+          },
+          "resources": {
+            "disposed": false,
+            "paused": true,
+            "total": 2,
+            "byScope": {
+              "gameplay": 2
+            }
+          },
+          "sceneClockPaused": true,
+          "physicsPaused": true
+        },
+        "nested": {
+          "timerTicks": 7,
+          "updateTicks": 12,
+          "weaponTicks": {
+            "W23": 0,
+            "W28": 7,
+            "W34": 7
+          },
+          "x": 135,
+          "y": 212,
+          "w23FrameSum": 24,
+          "uiClicks": 1,
+          "pause": {
+            "paused": true,
+            "freezeClock": true,
+            "reasons": [
+              "upgrade"
+            ],
+            "reasonText": "Choosing an upgrade",
+            "canUserResume": false,
+            "tokenCount": 1
+          },
+          "resources": {
+            "disposed": false,
+            "paused": true,
+            "total": 2,
+            "byScope": {
+              "gameplay": 2
+            }
+          },
+          "sceneClockPaused": true,
+          "physicsPaused": true
+        },
+        "resumed": {
+          "timerTicks": 15,
+          "updateTicks": 25,
+          "weaponTicks": {
+            "W23": 0,
+            "W28": 15,
+            "W34": 15
+          },
+          "x": 155,
+          "y": 259,
+          "w23FrameSum": 32,
+          "uiClicks": 1,
+          "pause": {
+            "paused": false,
+            "freezeClock": false,
+            "reasons": [],
+            "reasonText": "Running",
+            "canUserResume": false,
+            "tokenCount": 0
+          },
+          "resources": {
+            "disposed": false,
+            "paused": false,
+            "total": 2,
+            "byScope": {
+              "gameplay": 2
+            }
+          },
+          "sceneClockPaused": false,
+          "physicsPaused": false
+        },
+        "sandboxBefore": {
+          "timerTicks": 15,
+          "updateTicks": 25,
+          "weaponTicks": {
+            "W23": 0,
+            "W28": 15,
+            "W34": 15
+          },
+          "x": 155,
+          "y": 259,
+          "w23FrameSum": 32,
+          "uiClicks": 1,
+          "pause": {
+            "paused": true,
+            "freezeClock": true,
+            "reasons": [
+              "sandbox-freeze"
+            ],
+            "reasonText": "Sandbox freeze",
+            "canUserResume": false,
+            "tokenCount": 1
+          },
+          "resources": {
+            "disposed": false,
+            "paused": true,
+            "total": 2,
+            "byScope": {
+              "gameplay": 2
+            }
+          },
+          "sceneClockPaused": true,
+          "physicsPaused": true
+        },
+        "sandboxFrozen": {
+          "timerTicks": 15,
+          "updateTicks": 25,
+          "weaponTicks": {
+            "W23": 0,
+            "W28": 15,
+            "W34": 15
+          },
+          "x": 155,
+          "y": 259,
+          "w23FrameSum": 32,
+          "uiClicks": 1,
+          "pause": {
+            "paused": true,
+            "freezeClock": true,
+            "reasons": [
+              "sandbox-freeze"
+            ],
+            "reasonText": "Sandbox freeze",
+            "canUserResume": false,
+            "tokenCount": 1
+          },
+          "resources": {
+            "disposed": false,
+            "paused": true,
+            "total": 2,
+            "byScope": {
+              "gameplay": 2
+            }
+          },
+          "sceneClockPaused": true,
+          "physicsPaused": true
+        },
+        "sandboxResumed": {
+          "timerTicks": 21,
+          "updateTicks": 33,
+          "weaponTicks": {
+            "W23": 0,
+            "W28": 21,
+            "W34": 21
+          },
+          "x": 167,
+          "y": 287,
+          "w23FrameSum": 36,
+          "uiClicks": 1,
+          "pause": {
+            "paused": false,
+            "freezeClock": false,
+            "reasons": [],
+            "reasonText": "Running",
+            "canUserResume": false,
+            "tokenCount": 0
+          },
+          "resources": {
+            "disposed": false,
+            "paused": false,
+            "total": 2,
+            "byScope": {
+              "gameplay": 2
+            }
+          },
+          "sceneClockPaused": false,
+          "physicsPaused": false
+        }
+      },
+      {
+        "run": 2,
+        "meta": {
+          "beforeListeners": {
+            "event": 0,
+            "input": 0,
+            "keyboard": 0
+          },
+          "afterListeners": {
+            "event": 1,
+            "input": 1,
+            "keyboard": 1
+          },
+          "firstDraw": 0.9360311997588724,
+          "expectedDraw": 0.9360311997588724
+        },
+        "replay": {
+          "timerTicks": 4,
+          "updateTicks": 7,
+          "weaponTicks": {
+            "W23": 0,
+            "W28": 4,
+            "W34": 4
+          },
+          "x": 131,
+          "y": 194,
+          "w23FrameSum": 22,
+          "uiClicks": 0,
+          "pause": {
+            "paused": false,
+            "freezeClock": false,
+            "reasons": [],
+            "reasonText": "Running",
+            "canUserResume": false,
+            "tokenCount": 0
+          },
+          "resources": {
+            "disposed": false,
+            "paused": false,
+            "total": 2,
+            "byScope": {
+              "gameplay": 2
+            }
+          },
+          "sceneClockPaused": false,
+          "physicsPaused": false
+        },
+        "previousLateCount": 25
+      }
+    ],
+    "realFreeze": true,
+    "userReleaseStayedPaused": true,
+    "resumed": true,
+    "uiInteractive": true,
+    "sandboxCoexists": true,
+    "dialogueOverlay": true,
+    "dialogueBox": true,
+    "shipEvolution": true,
+    "aaxRegistryBounded": true,
+    "actualW23Loops": true,
+    "pausedTeardown": true,
+    "replayClean": true
+  },
+  "errors": []
+}

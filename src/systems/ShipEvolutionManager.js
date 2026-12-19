@@ -1,4 +1,6 @@
 import { GAME } from '../config/constants.js';
+import { DebugLogger } from './DebugLogger.js';
+import { PauseReason } from './PauseManager.js';
 import {
   SHIP_LEVELS,
   EVOLUTION_TRIGGERS,
@@ -20,10 +22,20 @@ import {
 const NANOBOT_COLLECT_DIST = 80;
 const NANOBOT_DEPTH = 15;
 const NANOBOT_ZONE_RADIUS = 500; // containment zone radius — player can't leave until collected
+export const SHIP_EVOLUTION_UI_DELAYS = Object.freeze({
+  OVERLAY_REVEAL: 400,
+  COLLECT_EMITTER_CLEANUP: 800,
+  WEAPON_CONTINUATION: 500,
+  PLAYER_EMITTER_CLEANUP: 1000,
+});
 
 export class ShipEvolutionManager {
   constructor(scene) {
     this.scene = scene;
+    this._destroyed = false;
+    this._lifecycleGeneration = 1;
+    this._uiContinuations = new Set();
+    this._uiRafs = new Set();
     this.currentLevel = 1;
     this._evolving = false;
     this._onEvolutionComplete = null;
@@ -338,13 +350,18 @@ export class ShipEvolutionManager {
     }
 
     // Pause gameplay and show evolution overlay
-    scene.upgradePaused = true;
-    scene.physics.pause();
+    this._evolutionPauseToken = scene.pauseManager?.acquire(PauseReason.MODAL) ?? null;
+    if (!this._evolutionPauseToken) {
+      this._evolving = false;
+      return;
+    }
 
     // Short delay for the burst effect to be visible
-    scene.time.delayedCall(400, () => {
+    this._overlayRevealTimer = this._setUiTimeout(() => {
+      this._overlayRevealTimer = null;
+      if (!this._evolving || !scene || scene.sys?.isDestroyed?.()) return;
       this._showEvolutionOverlay(this._pendingTargetLevel);
-    });
+    }, SHIP_EVOLUTION_UI_DELAYS.OVERLAY_REVEAL);
   }
 
   _spawnCollectBurst(x, y) {
@@ -367,7 +384,9 @@ export class ShipEvolutionManager {
     });
     emitter.setDepth(NANOBOT_DEPTH + 2);
     emitter.explode(20);
-    scene.time.delayedCall(800, () => emitter.destroy());
+    this._setUiTimeout(() => {
+      if (emitter?.scene) emitter.destroy();
+    }, SHIP_EVOLUTION_UI_DELAYS.COLLECT_EMITTER_CLEANUP);
   }
 
   // ── Evolution Overlay (DOM-based) ────────────────────────────────────────
@@ -426,9 +445,7 @@ export class ShipEvolutionManager {
     this._startNanobotOverlay();
 
     // Animate panel entrance
-    requestAnimationFrame(() => {
-      overlay.classList.add('evo-visible');
-    });
+    this._scheduleOverlayEntrance(overlay);
 
     // Play reveal SFX
     scene.audio?.playShipEvolve?.();
@@ -554,29 +571,60 @@ export class ShipEvolutionManager {
   }
 
   _playTransition(fromConfig, toConfig, targetLevel) {
-    // Play the 5s whirring transform sound for the full animation duration
+    if (this._destroyed) return;
+    const scene = this.scene;
     this.scene.audio?.playShipTransform?.();
+    const fromLevel = this.currentLevel;
+    this._transitionContext = { fromLevel, toLevel: targetLevel };
+    const transitionKey = this._getTransitionKey(fromLevel, targetLevel);
+    const canvas = document.getElementById('evo-ship-canvas');
+    const btn = document.getElementById('evo-upgrade-btn');
+    if (btn) btn.style.visibility = 'hidden';
 
-    // Directly complete evolution, as there is no transition animation
-    setTimeout(() => this._completeEvolution(targetLevel), 500);
+    const texExists = transitionKey ? scene.textures.exists(transitionKey) : false;
+    DebugLogger.instance?.log('GAME', `[Evolution] _playTransition from=${fromLevel} to=${targetLevel} key=${transitionKey} texExists=${texExists} canvas=${!!canvas}`);
+    if (!canvas || !transitionKey || !texExists) {
+      DebugLogger.instance?.log('WARN', `[Evolution] Transition texture MISSING — skipping animation key=${transitionKey}`);
+      this._setUiTimeout(() => {
+        if (!this.scene || this.scene.sys?.isDestroyed?.()) return;
+        this._completeEvolution(targetLevel, fromLevel);
+      }, 900);
+      return;
+    }
+
+    // Compute actual frame count from the spritesheet grid
+    const source = scene.textures.get(transitionKey).getSourceImage();
+    const grid = this._getTransitionGrid(transitionKey, source.width, source.height);
+    const totalFrames = grid.cols * grid.rows;
+    const durationMs = Math.max(1800, totalFrames * 30); // ~30ms per frame, min 1.8s
+    const start = performance.now();
+
+    const step = (now) => {
+      if (this._destroyed || !this.scene || this.scene.sys?.isDestroyed?.()) return;
+      const t = Math.min((now - start) / durationMs, 1);
+      const frameIndex = Math.min(totalFrames - 1, Math.floor(t * totalFrames));
+      this._drawTransitionFrame(transitionKey, frameIndex);
+      if (t < 1) {
+        this._transitionAnimId = requestAnimationFrame(step);
+      } else {
+        this._transitionAnimId = null;
+        this._completeEvolution(targetLevel, fromLevel);
+      }
+    };
+    this._transitionAnimId = requestAnimationFrame(step);
   }
 
-  _completeEvolution(targetLevel) {
+  _completeEvolution(targetLevel, fromLevel = Math.max(1, targetLevel - 1)) {
+    if (this._destroyed) return;
     const toConfig = SHIP_LEVELS[targetLevel - 1];
+    const prevConfig = SHIP_LEVELS[fromLevel - 1] ?? null;
     this.currentLevel = targetLevel;
 
     // Update player sprite
     const scene = this.scene;
     if (scene.player?.active) {
       scene.player.setTexture(toConfig.textureKey);
-      const oldScale = scene.player.scale;
-      scene.player.setScale(oldScale);
-      scene.tweens?.add({
-        targets: scene.player,
-        scale: toConfig.scale,
-        duration: 400,
-        ease: 'Back.easeOut',
-      });
+      scene.player.setScale(toConfig.scale);
       scene.player.body.setSize(
         scene.player.width * 0.6,
         scene.player.height * 0.7,
@@ -609,19 +657,15 @@ export class ShipEvolutionManager {
       nCtx.clearRect(0, 0, nanobotCanvas.width, nanobotCanvas.height);
     }
 
-    // Check if new weapon slots opened — if so, show weapon selection on same screen
-    const prevConfig = this.currentLevel > 1 ? SHIP_LEVELS[this.currentLevel - 2] : null;
+    // Check if new weapon slots opened — if so, move directly into weapon selection
     if (prevConfig && toConfig.weaponSlots > prevConfig.weaponSlots) {
-      // Update button to indicate weapon selection is next
       const btn = document.getElementById('evo-upgrade-btn');
       if (btn) {
         btn.innerHTML = '<span>CHOOSE WEAPON</span>';
         btn.classList.add('evo-btn-complete');
-        btn.disabled = false;
-        btn.addEventListener('click', () => {
-          this._dismissOverlayAndShowWeapons();
-        }, { once: true });
+        btn.disabled = true;
       }
+      this._setUiTimeout(() => this._dismissOverlayAndShowWeapons(), 450);
     } else {
       // No new weapon slot — just dismiss
       const btn = document.getElementById('evo-upgrade-btn');
@@ -635,17 +679,20 @@ export class ShipEvolutionManager {
       }
 
       // Auto-dismiss after 3s
-      this._autoDismissTimer = setTimeout(() => this._dismissOverlay(), 3000);
+      this._autoDismissTimer = this._setUiTimeout(() => this._dismissOverlay(), 3000);
     }
   }
 
   /** Dismiss overlay and immediately show weapon selection cards */
   _dismissOverlayAndShowWeapons() {
+    if (this._destroyed) return;
+    this._clearUiTimeout(this._autoDismissTimer);
+    this._autoDismissTimer = null;
     // Dismiss the DOM overlay
     if (this._overlay) {
       this._overlay.classList.remove('evo-visible');
       this._overlay.classList.add('evo-dismissing');
-      setTimeout(() => {
+      this._setUiTimeout(() => {
         this._overlay?.remove();
         this._overlay = null;
       }, 400);
@@ -659,15 +706,32 @@ export class ShipEvolutionManager {
 
     const scene = this.scene;
     // Resume physics/time briefly so Phaser can process the weapon card UI
-    scene.upgradePaused = false;
-    scene.physics.resume();
-    scene.time.paused = false;
+    scene.controlsLocked = true;
 
     // NanoByte particle burst around player
     this._spawnPlayerBurst();
 
-    // Trigger weapon selection after DOM overlay has faded
-    scene.time.delayedCall(500, () => {
+    const fromLevel = this._transitionContext?.fromLevel ?? Math.max(1, this.currentLevel - 1);
+    const previousConfig = SHIP_LEVELS[fromLevel - 1];
+    const nextConfig = SHIP_LEVELS[this._pendingTargetLevel - 1];
+    const grantsNewSlot = (nextConfig?.weaponSlots ?? previousConfig?.weaponSlots ?? 0) >
+      (previousConfig?.weaponSlots ?? 0);
+
+    // Trigger weapon selection after DOM overlay has faded only when a new slot opens.
+    // Weapon-cap-only evolutions still matter, but they should not also grant a free
+    // immediate weapon draft on top of the stronger cap.
+    this._setUiTimeout(() => {
+      if (!scene || scene.sys?.isDestroyed?.()) return;
+      if (!grantsNewSlot) {
+        scene.controlsLocked = false;
+        this._evolving = false;
+        this._releaseEvolutionPause();
+        const cb = this._onEvolutionComplete;
+        this._onEvolutionComplete = null;
+        cb?.();
+        return;
+      }
+
       // Hook into onCardSelected to mark evolution complete and advance wave
       const origOnCardSelected = scene.upgradeManager?.onCardSelected?.bind(scene.upgradeManager);
       if (scene.upgradeManager) {
@@ -677,6 +741,7 @@ export class ShipEvolutionManager {
           // Call original
           origOnCardSelected?.();
           // Mark evolution complete and fire wave-advance callback
+          scene.controlsLocked = false;
           this._evolving = false;
           const cb = this._onEvolutionComplete;
           this._onEvolutionComplete = null;
@@ -685,24 +750,28 @@ export class ShipEvolutionManager {
       }
 
       scene.upgradeManager?.triggerWeaponOnlySelection?.();
+      this._releaseEvolutionPause();
 
       // Safety: if no weapon cards available, don't soft-lock
       if (!scene.upgradeManager?.cardUI?.active) {
+        scene.controlsLocked = false;
         this._evolving = false;
         const cb = this._onEvolutionComplete;
         this._onEvolutionComplete = null;
         cb?.();
       }
-    });
+    }, SHIP_EVOLUTION_UI_DELAYS.WEAPON_CONTINUATION);
   }
 
   _dismissOverlay() {
-    clearTimeout(this._autoDismissTimer);
+    if (this._destroyed) return;
+    this._clearUiTimeout(this._autoDismissTimer);
+    this._autoDismissTimer = null;
 
     if (this._overlay) {
       this._overlay.classList.remove('evo-visible');
       this._overlay.classList.add('evo-dismissing');
-      setTimeout(() => {
+      this._setUiTimeout(() => {
         this._overlay?.remove();
         this._overlay = null;
       }, 400);
@@ -713,8 +782,7 @@ export class ShipEvolutionManager {
 
     // Resume gameplay
     const scene = this.scene;
-    scene.upgradePaused = false;
-    scene.physics.resume();
+    this._releaseEvolutionPause();
 
     // NanoByte particle burst around player
     this._spawnPlayerBurst();
@@ -726,6 +794,7 @@ export class ShipEvolutionManager {
   }
 
   _spawnPlayerBurst() {
+    if (this._destroyed) return;
     const scene = this.scene;
     if (!scene.player?.active) return;
 
@@ -744,11 +813,155 @@ export class ShipEvolutionManager {
     });
     emitter.setDepth(12);
     emitter.explode(30);
-    scene.time.delayedCall(1000, () => emitter.destroy());
+    this._setUiTimeout(() => {
+      if (emitter?.scene) emitter.destroy();
+    }, SHIP_EVOLUTION_UI_DELAYS.PLAYER_EMITTER_CLEANUP);
+  }
+
+  _setUiTimeout(callback, delay) {
+    if (this._destroyed) return null;
+    const generation = this._lifecycleGeneration;
+    let handle = null;
+    const wrapped = () => {
+      this._uiContinuations.delete(handle);
+      if (this._destroyed || generation !== this._lifecycleGeneration) return;
+      callback();
+    };
+    handle = this.scene?.resources?.timeout?.(wrapped, delay, 'ui') ?? setTimeout(wrapped, delay);
+    if (handle != null) this._uiContinuations.add(handle);
+    return handle;
+  }
+
+  _scheduleOverlayEntrance(overlay) {
+    this._overlayEntranceRaf = this._setUiRaf(() => {
+      this._overlayEntranceRaf = null;
+      if (this._overlay !== overlay) return;
+      overlay.classList.add('evo-visible');
+    });
+    return this._overlayEntranceRaf;
+  }
+
+  _setUiRaf(callback) {
+    if (this._destroyed) return null;
+    const generation = this._lifecycleGeneration;
+    let handle = null;
+    const wrapped = (time) => {
+      this._uiRafs.delete(handle);
+      if (this._destroyed || generation !== this._lifecycleGeneration) return;
+      callback(time);
+    };
+    handle = this.scene?.resources?.raf?.(wrapped, 'ui') ?? null;
+    if (!handle) {
+      const id = requestAnimationFrame(wrapped);
+      handle = { nativeRafId: id };
+    }
+    this._uiRafs.add(handle);
+    return handle;
+  }
+
+  _clearUiRaf(handle) {
+    if (!handle) return;
+    this._uiRafs.delete(handle);
+    if (this.scene?.resources?.cancel?.(handle)) return;
+    cancelAnimationFrame(handle.nativeRafId ?? handle);
+  }
+
+  _clearUiTimeout(handle) {
+    if (!handle) return;
+    this._uiContinuations.delete(handle);
+    if (!this.scene?.resources?.cancel?.(handle)) clearTimeout(handle);
+  }
+
+  _releaseEvolutionPause() {
+    this._evolutionPauseToken?.release?.();
+    this._evolutionPauseToken = null;
+  }
+
+  _getTransitionKey(fromLevel, toLevel) {
+    return `ship_trans_${fromLevel}_${toLevel}`;
+  }
+
+  _drawTransitionFrame(textureKey, frameIndex) {
+    const canvas = document.getElementById('evo-ship-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const tex = this.scene.textures.get(textureKey);
+    if (!tex || tex.key === '__MISSING') return;
+
+    const source = tex.getSourceImage();
+    const { cols, rows } = this._getTransitionGrid(textureKey, source.width, source.height);
+    const frameWidth = Math.floor(source.width / cols);
+    const frameHeight = Math.floor(source.height / rows);
+    const maxFrames = cols * rows;
+    const clampedFrame = Math.min(frameIndex, maxFrames - 1);
+    const sx = (clampedFrame % cols) * frameWidth;
+    const sy = Math.floor(clampedFrame / cols) * frameHeight;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const fitScale = Math.min(
+      (canvas.width * 0.82) / frameWidth,
+      (canvas.height * 0.82) / frameHeight,
+    );
+    const displayW = frameWidth * fitScale;
+    const displayH = frameHeight * fitScale;
+    const x = (canvas.width - displayW) / 2;
+    const y = (canvas.height - displayH) / 2;
+    ctx.drawImage(source, sx, sy, frameWidth, frameHeight, x, y, displayW, displayH);
+
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = imgData.data;
+    const thresh = 200;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > thresh && d[i + 1] > thresh && d[i + 2] > thresh) d[i + 3] = 0;
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  _getTransitionGrid(textureKey, width, height) {
+    const known = {
+      ship_trans_1_2: { cols: 6, rows: 6 },  // 3420×3840 → 570×640
+      ship_trans_2_3: { cols: 6, rows: 6 },  // 3840×3840 → 640×640
+      ship_trans_3_4: { cols: 6, rows: 6 },  // 3840×3048 → 640×508
+      ship_trans_4_5: { cols: 6, rows: 6 },  // 3840×3744 → 640×624
+      ship_trans_5_6: { cols: 6, rows: 6 },  // 2976×5184 → 496×864
+    };
+    if (known[textureKey]) return known[textureKey];
+
+    let best = { cols: 6, rows: 6, score: Number.POSITIVE_INFINITY };
+    for (let cols = 4; cols <= 16; cols++) {
+      if (width % cols !== 0) continue;
+      for (let rows = 4; rows <= 16; rows++) {
+        if (height % rows !== 0) continue;
+        const frameWidth = width / cols;
+        const frameHeight = height / rows;
+        if (frameWidth < 180 || frameWidth > 700 || frameHeight < 180 || frameHeight > 700) continue;
+        const frameDelta = Math.abs(frameWidth - frameHeight);
+        const gridDelta = Math.abs((cols * rows) - 96);
+        const score = frameDelta + gridDelta * 0.8;
+        if (score < best.score) best = { cols, rows, score };
+      }
+    }
+    return { cols: best.cols, rows: best.rows };
   }
 
   destroy() {
+    if (this._destroyed) return;
+    this._destroyed = true;
+    this._lifecycleGeneration++;
+    this._evolving = false;
+    for (const handle of [...this._uiContinuations]) this._clearUiTimeout(handle);
+    this._uiContinuations.clear();
+    for (const handle of [...this._uiRafs]) this._clearUiRaf(handle);
+    this._uiRafs.clear();
+    this._overlayEntranceRaf = null;
+    this._overlayRevealTimer = null;
+    this._autoDismissTimer = null;
+    this._releaseEvolutionPause();
     this._stopNanobotOverlay();
+    if (this._transitionAnimId) {
+      cancelAnimationFrame(this._transitionAnimId);
+      this._transitionAnimId = null;
+    }
     this._zoneActive = false;
     if (this._zoneRing) {
       this._zoneRing.destroy();

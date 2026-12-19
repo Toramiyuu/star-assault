@@ -17,11 +17,6 @@
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
 
-const DAMAGES        = [10, 18, 28, 40];
-const FIRE_DURATIONS = [3000, 4000, 5000, 6000];
-const FIRE_RADII     = [60, 70, 90, 110]; // L4: Wildfire — massive fire zones
-const TICK_MS        = 300;
-
 export class W34_InfernoTrail extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
@@ -42,7 +37,9 @@ export class W34_InfernoTrail extends WeaponSubsystem {
   }
 
   onDestroy() {
-    this.scene.events.off('enemyKilled', this._onKill, this);
+    this.scene?.events?.off?.('enemyKilled', this._onKill, this);
+    this._disposeOwnedResources();
+    this._activeZones = 0;
   }
 
   /**
@@ -58,13 +55,15 @@ export class W34_InfernoTrail extends WeaponSubsystem {
     const y = enemy?.y ?? 0;
     if (!x && !y) return;
     // Cap active zones to prevent runaway at L4
-    if (this._activeZones >= (this.level >= 4 ? 12 : 8)) return;
+    const mechanics = this.getEffectiveMechanics();
+    if (this._activeZones >= mechanics.maxZones) return;
     this._activeZones++;
     this.scene.audio?.playWeaponInfernoTrail?.();
 
-    const dmg      = Math.round((DAMAGES[this.level - 1] ?? 6) * this.getDamageMultiplier());
-    const duration = FIRE_DURATIONS[this.level - 1] ?? 3000;
-    const radius   = FIRE_RADII[this.level - 1] ?? 60;
+    const dmg = Math.round(mechanics.dmg * this.getDamageMultiplier());
+    const duration = mechanics.durationMs;
+    const radius = mechanics.radius;
+    const attackId = this.beginAttack();
 
     // Fire zone visual — Ludo animated sprite or fallback circle + CraftPix flames
     const useLudo = this.scene.textures.exists('w34_inferno');
@@ -74,6 +73,7 @@ export class W34_InfernoTrail extends WeaponSubsystem {
       const flameScale = (radius / 128) * 0.9; // 256px frame, so 128px half = 1.0 scale at radius=128
       circle = this.scene.add.sprite(x, y, 'w34_inferno', 0)
         .setScale(flameScale).setDepth(10).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.7);
+      this._trackObject(circle);
       let ff = 0;
       const flameTimer = this.scene.time.addEvent({
         delay: 60, loop: true,
@@ -81,26 +81,29 @@ export class W34_InfernoTrail extends WeaponSubsystem {
           if (!circle.active) { flameTimer.remove(); return; }
           ff = (ff + 1) % 16;
           circle.setFrame(ff);
-          circle.setAngle(Math.random() * 20 - 10); // subtle jitter
+          circle.setAngle(this.cosmeticRandom() * 20 - 10);
         },
       });
-      this.scene.time.delayedCall(duration, () => { flameTimer.remove(); });
+      this._trackTimer(flameTimer);
+      this._trackTimer(this.scene.time.delayedCall(duration, () => { flameTimer.remove(); }));
 
       // Oscillate alpha for flame flicker
-      this.scene.tweens.add({
+      this._trackTween(this.scene.tweens.add({
         targets: circle,
         alpha: { from: 0.7, to: 0.35 },
         yoyo: true,
         duration: 250,
         repeat: Math.floor(duration / 350),
-      });
+      }));
     } else {
       circle = this.scene.add.circle(x, y, radius, 0xff4400, 0.3).setDepth(10);
+      this._trackObject(circle);
 
       // CraftPix rocket-flame at zone center — alternate between 2 frames for flicker
       if (this.scene.textures.exists('cp_prop_rocket_eff_1')) {
         const flame = this.scene.add.image(x, y, 'cp_prop_rocket_eff_1')
           .setScale(0.30).setDepth(11).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.45);
+        this._trackObject(flame);
         let flameFrame = 1;
         const flameTimer2 = this.scene.time.addEvent({
           delay: 120, loop: true,
@@ -108,18 +111,20 @@ export class W34_InfernoTrail extends WeaponSubsystem {
             if (!flame.active) { flameTimer2.remove(); return; }
             flameFrame = flameFrame === 1 ? 2 : 1;
             flame.setTexture(`cp_prop_rocket_eff_${flameFrame}`);
-            flame.setScale(0.38 + Math.random() * 0.06);
-            flame.setAngle(Math.random() * 360);
+            flame.setScale(0.38 + this.cosmeticRandom() * 0.06);
+            flame.setAngle(this.cosmeticRandom() * 360);
           },
         });
-        this.scene.time.delayedCall(duration, () => {
+        this._trackTimer(flameTimer2);
+        this._trackTimer(this.scene.time.delayedCall(duration, () => {
           flameTimer2.remove();
           if (flame?.scene) flame.destroy();
-        });
+        }));
       }
       if (this.scene.textures.exists('cp_prop_rocket_eff_2')) {
         const flame2 = this.scene.add.image(x + 12, y - 12, 'cp_prop_rocket_eff_2')
           .setScale(0.25).setDepth(11).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.3);
+        this._trackObject(flame2);
         let flame2Frame = 2;
         const flame2Timer = this.scene.time.addEvent({
           delay: 150, loop: true,
@@ -127,32 +132,34 @@ export class W34_InfernoTrail extends WeaponSubsystem {
             if (!flame2.active) { flame2Timer.remove(); return; }
             flame2Frame = flame2Frame === 1 ? 2 : 1;
             flame2.setTexture(`cp_prop_rocket_eff_${flame2Frame}`);
-            flame2.setScale(0.32 + Math.random() * 0.06);
-            flame2.setAngle(Math.random() * 360);
+            flame2.setScale(0.32 + this.cosmeticRandom() * 0.06);
+            flame2.setAngle(this.cosmeticRandom() * 360);
           },
         });
-        this.scene.time.delayedCall(duration, () => {
+        this._trackTimer(flame2Timer);
+        this._trackTimer(this.scene.time.delayedCall(duration, () => {
           flame2Timer.remove();
           if (flame2?.scene) flame2.destroy();
-        });
+        }));
       }
 
       // Oscillate alpha to simulate flames
-      this.scene.tweens.add({
+      this._trackTween(this.scene.tweens.add({
         targets: circle,
         alpha: { from: 0.3, to: 0.12 },
         yoyo: true,
         duration: 300,
         repeat: Math.floor(duration / 400),
-      });
+      }));
     }
 
     // Periodic damage ticks
     let elapsed = 0;
     const ticker = this.scene.time.addEvent({
-      delay: TICK_MS,
+      delay: mechanics.tickMs,
       callback: () => {
-        elapsed += TICK_MS;
+        if (this._destroyed) return;
+        elapsed += mechanics.tickMs;
         if (elapsed >= duration) {
           ticker.remove();
           return;
@@ -161,16 +168,20 @@ export class W34_InfernoTrail extends WeaponSubsystem {
           ticker.remove();
           return;
         }
-        this.manager.damageEnemiesInRadius(x, y, radius, dmg);
+        this.manager.damageEnemiesInRadius(x, y, radius, dmg, {
+          weaponId: this.id, source: 'persistent-zone', attackId,
+          tickId: `${attackId}:tick:${elapsed}`, element: 'fire', status: 'burn',
+        });
       },
       loop: true,
     });
+    this._trackTimer(ticker);
 
     // Destroy after duration
-    this.scene.time.delayedCall(duration, () => {
+    this._trackTimer(this.scene.time.delayedCall(duration, () => {
       ticker.remove();
       if (circle.active) circle.destroy();
       this._activeZones = Math.max(0, this._activeZones - 1);
-    });
+    }));
   }
 }

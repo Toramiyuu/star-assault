@@ -1,0 +1,37 @@
+{
+  "pass": true,
+  "aborted": 3,
+  "expectedAsset": "assets/audio/boost.mp3",
+  "activeScenes": [
+    "RunLoad"
+  ],
+  "run": {
+    "status": "failed",
+    "queued": 865,
+    "loaded": 864,
+    "failed": [
+      {
+        "key": "boost_sound",
+        "url": "assets/audio/boost.mp3",
+        "type": "audio"
+      }
+    ],
+    "startedAt": 1783910293539,
+    "completedAt": 1783910301595,
+    "history": [
+      {
+        "status": "queued",
+        "at": 1783910293539
+      },
+      {
+        "status": "loading",
+        "at": 1783910293539
+      },
+      {
+        "status": "failed",
+        "at": 1783910293574
+      }
+    ]
+  },
+  "unexpectedErrors": []
+}

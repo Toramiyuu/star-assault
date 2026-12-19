@@ -71,9 +71,6 @@ export class HazardManager {
     // Generate placeholder textures once
     HazardManager.createTextures(scene);
 
-    // Cleanup on scene shutdown to prevent orphaned timers/sprites
-    scene.events.on('shutdown', () => this.destroy());
-
     DebugLogger.instance?.log('GAME', 'HazardManager initialized — pacing timeline active');
   }
 

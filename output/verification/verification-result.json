@@ -1,0 +1,79 @@
+{
+  "pass": true,
+  "mode": "quick",
+  "startedAt": "2026-07-13T05:50:27.721Z",
+  "finishedAt": "2026-07-13T05:50:32.489Z",
+  "checks": [
+    {
+      "label": "tests/smoke/combat-resolution.test.js",
+      "command": "C:\\Program Files\\nodejs\\node.exe tests/smoke/combat-resolution.test.js",
+      "durationMs": 230,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "tests/smoke/combat-active-paths.test.js",
+      "command": "C:\\Program Files\\nodejs\\node.exe tests/smoke/combat-active-paths.test.js",
+      "durationMs": 289,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "tests/smoke/weapon-catalogue.test.js",
+      "command": "C:\\Program Files\\nodejs\\node.exe tests/smoke/weapon-catalogue.test.js",
+      "durationMs": 257,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "tests/smoke/weapon-runtime-behavior.test.js",
+      "command": "C:\\Program Files\\nodejs\\node.exe tests/smoke/weapon-runtime-behavior.test.js",
+      "durationMs": 267,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "tests/smoke/lifecycle-finale.test.js",
+      "command": "C:\\Program Files\\nodejs\\node.exe tests/smoke/lifecycle-finale.test.js",
+      "durationMs": 252,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "tests/smoke/lifecycle-rng-stage4.test.js",
+      "command": "C:\\Program Files\\nodejs\\node.exe tests/smoke/lifecycle-rng-stage4.test.js",
+      "durationMs": 2609,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "tests/smoke/feature-startup-stage5.test.js",
+      "command": "C:\\Program Files\\nodejs\\node.exe tests/smoke/feature-startup-stage5.test.js",
+      "durationMs": 285,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "tests/smoke/runtime-asset-delivery-stage6.test.js",
+      "command": "C:\\Program Files\\nodejs\\node.exe tests/smoke/runtime-asset-delivery-stage6.test.js",
+      "durationMs": 173,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "tests/smoke/game-flow-stage7.test.js",
+      "command": "C:\\Program Files\\nodejs\\node.exe tests/smoke/game-flow-stage7.test.js",
+      "durationMs": 261,
+      "exitCode": 0,
+      "pass": true
+    },
+    {
+      "label": "tests/smoke/monkey-patch-removed.test.js",
+      "command": "C:\\Program Files\\nodejs\\node.exe tests/smoke/monkey-patch-removed.test.js",
+      "durationMs": 143,
+      "exitCode": 0,
+      "pass": true
+    }
+  ],
+  "fatal": null
+}

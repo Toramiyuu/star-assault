@@ -1,5 +1,9 @@
 import { GAME } from '../config/constants.js';
 import { WEAPON_STATS } from '../config/weapons.js';
+import { WEAPON_CATALOGUE, WEAPON_IDS } from '../config/weaponCatalogue.js';
+import {
+  announceGameStatus, hideChoiceDetail, isReducedMotion, motionDuration, showChoiceDetail,
+} from '../systems/AccessibilitySettings.js';
 
 // ── Card layout — 3 vertical cards, centred on 1920x1080 landscape ───────────
 const CARD_W   = 290;
@@ -8,18 +12,10 @@ const CARD_GAP = 22;
 const OVERLAY_ALPHA = 0.82;
 
 // Spritesheet lookup for weapon animations on cards
-const WEAPON_SPRITES = {
-  W01: { key: 'w01_pulse_ring',    frames: 36 },
-  W06: { key: 'w06_tracker_bolt',  frames: 16 },
-  W10: { key: 'w10_railgun',       frames: 16 },
-  W14: { key: 'w14_plasma_whip',   frames: 25 },
-  W18: { key: 'w18_ricochet',      frames: 16 },
-  W20: { key: 'w20_arc_node',      frames: 25 },
-  W23: { key: 'w23_orbital_drone', frames: 36 },
-  W28: { key: 'w28_nova_bomb',     frames: 16 },
-  W32: { key: 'w32_frost_cross',   frames: 36 },
-  W34: { key: 'w34_inferno',       frames: 16 },
-};
+const WEAPON_SPRITES = Object.freeze(Object.fromEntries(WEAPON_IDS.map((id) => [id, {
+  key: WEAPON_CATALOGUE[id].animationKey,
+  frames: WEAPON_CATALOGUE[id].animationFrames,
+}])));
 
 const TYPE_LABELS = { passive: 'P', defense: 'D', utility: 'U', cosmic: 'C', heal: '+' };
 
@@ -34,6 +30,9 @@ export class UpgradeCardUI {
   }
 
   show(cardData) {
+    // Never replace a live choice screen. Replacing _objects while active would
+    // orphan the previous cards and their hit zones, leaving stacked modals.
+    if (this.active) return false;
     this.active = true;
     this._objects = [];
 
@@ -76,10 +75,12 @@ export class UpgradeCardUI {
         .setScale(0.10).setDepth(350).setScrollFactor(0).setAlpha(0);
       this.scene.tweens.add({ targets: shipImg, alpha: 1, duration: 300 });
       // Gentle idle bob
-      this.scene.tweens.add({
-        targets: shipImg, y: shipImg.y - 4,
-        duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
-      });
+      if (!isReducedMotion(this.scene)) {
+        this.scene.tweens.add({
+          targets: shipImg, y: shipImg.y - 4,
+          duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+        });
+      }
       this._objects.push(shipImg);
     }
 
@@ -127,6 +128,60 @@ export class UpgradeCardUI {
 
     // ── Refresh button
     this._drawRefreshButton(cy);
+    this._bindKeyboard();
+    announceGameStatus(`Upgrade choice. ${this.cards.map((card, index) => `${index + 1}: ${card.data.isHeal ? 'Repair' : card.data.upgrade.name}`).join('. ')}. Press 1 to 3, or use arrows and Enter. R refreshes.`);
+    return true;
+  }
+
+  _bindKeyboard() {
+    this._focusedCard = 0;
+    this._focusCard(0);
+    this._onCardKeyDown = (event) => {
+      if (!this.active) return;
+      const digit = /^Digit([1-3])$/.exec(event.code)?.[1];
+      if (digit) return this._selectCardIndex(Number(digit) - 1);
+      if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
+        const direction = event.code === 'ArrowRight' ? 1 : -1;
+        this._focusCard((this._focusedCard + direction + this.cards.length) % this.cards.length);
+      } else if (event.code === 'Enter' || event.code === 'Space') {
+        this._selectCardIndex(this._focusedCard);
+      } else if (event.code === 'KeyR' && this.upgradeManager.refreshesLeft > 0) {
+        this.upgradeManager.refreshCards();
+      }
+    };
+    this.scene.input.keyboard.on('keydown', this._onCardKeyDown);
+  }
+
+  _focusCard(index) {
+    this._focusedCard = Math.max(0, Math.min(index, this.cards.length - 1));
+    this.cards.forEach(({ container, data }, cardIndex) => {
+      container.setScale(cardIndex === this._focusedCard ? 1.045 : 1);
+      if (cardIndex === this._focusedCard) {
+        this._showCardDetail(data);
+        announceGameStatus(`${data.isHeal ? 'Repair' : data.upgrade.name} focused. Press Enter to choose.`);
+      }
+    });
+  }
+
+  _showCardDetail(data) {
+    if (data.isHeal) {
+      showChoiceDetail('Repair', 'Restores health immediately.');
+      return;
+    }
+    const upgrade = data.upgrade;
+    const currentLevel = this.upgradeManager.getUpgradeLevel?.(upgrade.id) || 0;
+    const nextLevel = Math.min(currentLevel + 1, upgrade.maxLevel || upgrade.levels?.length || 1);
+    const levelStat = upgrade.levels?.[nextLevel - 1]?.stat;
+    const detail = [upgrade.description, levelStat, `Level ${currentLevel} → ${nextLevel}`]
+      .filter(Boolean).join(' · ');
+    showChoiceDetail(upgrade.name, detail);
+  }
+
+  _selectCardIndex(index) {
+    const card = this.cards[index];
+    if (!this.active || !card) return;
+    this.active = false;
+    this._onCardSelected(card.container, card.data);
   }
 
   // ── Inventory bar ───────────────────────────────────────────────────
@@ -301,7 +356,8 @@ export class UpgradeCardUI {
           });
         }
         const spr = this.scene.add.sprite(0, iconY, spriteInfo.key, 0)
-          .setDisplaySize(iconSize, iconSize).play(animKey);
+          .setDisplaySize(iconSize, iconSize);
+        if (!isReducedMotion(this.scene)) spr.play(animKey);
         container.add(spr);
         this.animSprites.push(spr);
       } else {
@@ -344,7 +400,7 @@ export class UpgradeCardUI {
 
         // DMG column
         container.add(this.scene.add.text(col1X, cy, 'DMG', {
-          fontFamily: 'Arial', fontSize: '10px', color: '#FF6644',
+          fontFamily: 'Arial', fontSize: '15px', color: '#FF6644',
           fontStyle: 'bold',
         }).setOrigin(0.5, 0));
         const dmgVal = lvCur ? `${lvCur.dmg}→${lvNext.dmg}` : `${lvNext.dmg}`;
@@ -356,7 +412,7 @@ export class UpgradeCardUI {
 
         // SPD column
         container.add(this.scene.add.text(col2X, cy, 'SPD', {
-          fontFamily: 'Arial', fontSize: '10px', color: '#44CC88',
+          fontFamily: 'Arial', fontSize: '15px', color: '#44CC88',
           fontStyle: 'bold',
         }).setOrigin(0.5, 0));
         const spdVal = lvNext.interval > 0
@@ -379,7 +435,7 @@ export class UpgradeCardUI {
             specialText = lvNext.special;
           }
           container.add(this.scene.add.text(0, cy, specialText, {
-            fontFamily: 'Arial', fontSize: '12px', color: '#BBCCEE',
+            fontFamily: 'Arial', fontSize: '16px', color: '#BBCCEE',
             fontStyle: 'bold', align: 'center',
             wordWrap: { width: CARD_W - 24 }, lineSpacing: 1,
           }).setOrigin(0.5, 0));
@@ -406,6 +462,19 @@ export class UpgradeCardUI {
     }
 
     // ── Star rating (CraftPix stars) ─────────────────────────────────
+    // Catalogue-derived synergy/evolution preview. It describes the state
+    // after taking this card, so new milestones are visible before selection.
+    const progressLines = data.progress?.summaryLines?.slice(0, 2) || [];
+    progressLines.forEach((line, lineIndex) => {
+      const ready = line.includes('READY');
+      container.add(this.scene.add.text(0, hh - 76 + lineIndex * 14, line, {
+        fontFamily: 'Arial Black, Arial', fontSize: '16px',
+        color: ready ? '#66FFAA' : '#88CCFF', fontStyle: 'bold', align: 'center',
+        stroke: '#000000', strokeThickness: 2,
+        wordWrap: { width: CARD_W - 24 },
+      }).setOrigin(0.5));
+    });
+
     const totalStars = Math.min(maxLevel, 5);
     const starSize = 22;
     const starGap = 5;
@@ -437,6 +506,7 @@ export class UpgradeCardUI {
       .setInteractive({ useHandCursor: true });
     hitZone.on('pointerover', () => {
       if (!this.active) return;
+      this._showCardDetail(data);
       this.scene.tweens.add({ targets: container, scaleX: 1.05, scaleY: 1.05, duration: 100 });
     });
     hitZone.on('pointerout', () => {
@@ -455,7 +525,7 @@ export class UpgradeCardUI {
       targets: container, y, duration: 350, delay: index * 120, ease: 'Back.easeOut',
     });
 
-    return { container, data };
+    return { container, data, targetY: y };
   }
 
   // ── Selection ───────────────────────────────────────────────────────
@@ -474,22 +544,25 @@ export class UpgradeCardUI {
       }
     });
 
-    scene.time.paused = false;
-    scene.time.delayedCall(300, () => {
-      if (data.upgrade?.isMeta && typeof data.upgrade._apply === 'function') {
-        data.upgrade._apply(scene);
-        if (this.upgradeManager._usedMetaIds) {
-          this.upgradeManager._usedMetaIds.add(data.upgrade.id);
-        }
-      } else {
-        this.upgradeManager.applyUpgrade(data.upgrade.id);
-      }
+    const finishSelection = () => {
+      this.upgradeManager.applyUpgrade(data.upgrade.id);
       this._cleanup();
       this.upgradeManager.onCardSelected();
-    });
+    };
+    const selectionDelay = motionDuration(scene, 300);
+    scene.resources?.timeout?.(finishSelection, selectionDelay, 'ui')
+      ?? scene.time.delayedCall(selectionDelay, finishSelection);
+  }
+
+  settleForPausedClock() {
+    for (const object of this._objects) object?.setAlpha?.(1);
+    for (const card of this.cards) card.container?.setY?.(card.targetY);
   }
 
   _cleanup() {
+    hideChoiceDetail();
+    if (this._onCardKeyDown) this.scene.input.keyboard?.off?.('keydown', this._onCardKeyDown);
+    this._onCardKeyDown = null;
     this.animSprites.forEach(spr => { if (spr?.anims) spr.stop(); });
     this.animSprites = [];
     this._objects.forEach(obj => { if (obj?.destroy) obj.destroy(); });

@@ -17,7 +17,8 @@
 
 import { BEACON, GAME } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
-import { flashEnemy, killEnemy } from '../utils/CombatUtils.js';
+import { flashEnemy } from '../utils/CombatUtils.js';
+import { registerPlayerAttack, resolvePlayerDamage } from './CombatResolver.js';
 
 // Turret bullet speed (px/s)
 const TURRET_BULLET_SPEED = 400;
@@ -502,7 +503,7 @@ export class BeaconManager {
       const deltaSec = delta / 1000;
 
       // Passive XP: TERRITORY_XP_RATE XP per second (1 XP/s)
-      this.scene.xpManager?.addXP(BEACON.TERRITORY_XP_RATE * deltaSec);
+      this.scene.xpManager?.addXP(BEACON.TERRITORY_XP_RATE * deltaSec, 'beaconTerritory');
 
       // HP regen: TERRITORY_HP_REGEN HP per second (1 HP / 3s = 0.333 HP/s)
       const maxHP = this.scene.playerMaxHP || 5;
@@ -572,6 +573,7 @@ export class BeaconManager {
           vy: Math.sin(angle) * TURRET_BULLET_SPEED,
           damage: BEACON.TURRET_DAMAGE,
           age: 0,
+          attackId: registerPlayerAttack(this.scene, 'ALLY_BEACON'),
         });
 
         territory.turretLastFired[i] = time;
@@ -605,12 +607,12 @@ export class BeaconManager {
         const dy = bullet.y - enemy.y;
         if (dx * dx + dy * dy < hitRadiusSq) {
           // Apply damage
-          const hp = (enemy.getData('hp') ?? 0) - bullet.damage;
-          enemy.setData('hp', hp);
-
-          if (hp <= 0) {
-            killEnemy(this.scene, enemy);
-          } else {
+          const result = resolvePlayerDamage(this.scene, enemy, {
+            weaponId: 'ALLY_BEACON', source: 'beacon-turret-projectile',
+            attackId: bullet.attackId, finalDamage: bullet.damage,
+            critEligible: false, allowLifeSteal: false,
+          });
+          if (!result.killed) {
             flashEnemy(this.scene, enemy, 0x00ccff, 50);
           }
 

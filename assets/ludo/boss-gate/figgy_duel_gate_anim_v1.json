@@ -1,0 +1,13 @@
+{
+  "generatedAt": "2026-04-02T15:52:44.156Z",
+  "requestId": "figgy-duel-gate-anim-v1",
+  "endpoint": "POST /assets/sprite/animate",
+  "input": "assets/ludo/boss-gate/figgy_duel_gate_v1.webp",
+  "output": "assets/ludo/boss-gate/figgy_duel_gate_anim_v1.webp",
+  "spritesheetUrl": "https://storage.googleapis.com/ludo-assets/api/46b4ebfd13f3ca72a14f6edd68fa5d08.webp",
+  "videoUrl": "https://storage.googleapis.com/ludo-assets/api/b5670ec714f46735a611b1be95d0f3b1.mp4",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "motionPrompt": "top-down sci-fi duel gate pulsing with jewel energy, subtle rectangular field flicker, ceremonial FiGGYZ challenge gate powering up, looping idle animation, stable silhouette, no camera motion"
+}

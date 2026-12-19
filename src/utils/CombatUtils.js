@@ -65,14 +65,15 @@ const FACTION_EXPL = {
  * @param {Phaser.Scene} scene
  * @param {Phaser.GameObjects.Sprite} enemy
  */
-export function killEnemy(scene, enemy) {
+export function killEnemy(scene, enemy, attribution = {}) {
   // 1. Double-call guard — prevent double-kill from TwinLaser lingering
-  if (!enemy.active) return;
+  if (!enemy.active || enemy.getData?.('_killResolved')) return 0;
   // Boss guard — NEVER destroy boss sprites via killEnemy; they use takeDamage/_die
   if (enemy.getData('isBoss')) return;
   const areaBoss = scene.boss?._activeAreaBoss;
   if (areaBoss && areaBoss.sprite === enemy) return;
   if (scene.boss?.aaxBoss?.sprite === enemy) return;
+  enemy.setData?.('_killResolved', true);
   enemy.setActive(false).setVisible(false);
 
   // 2. Capture position before deactivation
@@ -140,13 +141,25 @@ export function killEnemy(scene, enemy) {
   const killType = isElite ? 'elite' : 'basic';
   const streak = scene.killStreak || 0; // read BEFORE incrementing (step 8 below)
   const streakMult = scene.scoreManager.getStreakMultiplier(streak);
-  const pts = scene.scoreManager.addKill(killType, streakMult) * scene.powerups.getScoreMultiplier();
+  const temporaryMultiplier = scene.powerups?.getScoreMultiplier?.() ?? 1;
+  const pts = scene.scoreManager.addKill(killType, streakMult, temporaryMultiplier);
   scene.score = scene.scoreManager.score;
+  scene.events?.emit?.('scoreAwarded', {
+    type: 'kill', points: pts, baseType: killType,
+    permanentMultiplier: scene.scoreManager.scoreMultiplier,
+    temporaryMultiplier, streakMultiplier: streakMult,
+    weaponId: attribution.weaponId || 'unknown', attackId: attribution.attackId || null,
+  });
+  if (temporaryMultiplier > 1 || streakMult > 1) {
+    scene.showFloatingText?.(x, y - 55, `+${pts} SCORE`, '#ffd166');
+  }
 
   // 7b. Credits (Scrapyard currency)
   const CREDIT_TABLE = { grunt: 10, zigzagger: 20, diver: 25, formation_leader: 40, bomber: 80, crimson: 15, sentinel: 12 };
   const creditBase = CREDIT_TABLE[enemyType] || 10;
-  scene.credits = (scene.credits || 0) + (isElite ? 60 : creditBase);
+  const creditAward = isElite ? 60 : creditBase;
+  scene.credits = (scene.credits || 0) + creditAward;
+  scene.statLogger?.logCredits(creditAward, isElite ? `elite:${enemyType}` : `enemy:${enemyType}`);
 
   // 8. Kill streak + total kills + stat logging + milestone voice chatter every 5 kills
   scene.totalKills = (scene.totalKills || 0) + 1;
@@ -216,11 +229,12 @@ export function killEnemy(scene, enemy) {
 
   // 13. Emit kill event for weapon listeners (Counterbattery L3, SympatheticDetonator, etc.)
   // Must fire BEFORE destroy() so listeners can still access enemy.getData() and position
-  scene.events.emit('enemyKilled', enemy);
+  scene.events.emit('enemyKilled', enemy, attribution);
 
   // 14. Cleanup
   enemy.destroy();
   scene.waveManager.onEnemyRemoved();
+  return pts;
 }
 
 // ─── Private helpers (not exported) ────────────────────────────────────────

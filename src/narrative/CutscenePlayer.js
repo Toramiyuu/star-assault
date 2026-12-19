@@ -99,13 +99,23 @@ export class CutscenePlayer {
     this._lineQueue = [];
     this._onComplete = null;
     this._tapReady = false;
-    this._rafIds = []; // track requestAnimationFrame IDs for cleanup
   }
 
   // ── Timer/Tween helpers (bypass broken Phaser 4 RC6 timers) ────────────
 
   _delay(ms, fn) {
-    return this.scene.time.delayedCall(ms, fn);
+    return this.scene.resources?.delayedCall?.(ms, fn, [], 'ui')
+      ?? this.scene.time.delayedCall(ms, fn);
+  }
+
+  _raf(fn) {
+    return this.scene.resources?.raf?.(fn, 'ui') ?? requestAnimationFrame(fn);
+  }
+
+  _clearTypeTimer() {
+    if (!this._typeTimer) return;
+    if (!this.scene.resources?.cancel?.(this._typeTimer)) clearInterval(this._typeTimer);
+    this._typeTimer = null;
   }
 
   _manualTween(target, props, duration, ease, onComplete) {
@@ -131,12 +141,10 @@ export class CutscenePlayer {
         }
         onComplete?.();
       } else {
-        const id = requestAnimationFrame(tick);
-        this._rafIds.push(id);
+        this._raf(tick);
       }
     };
-    const id = requestAnimationFrame(tick);
-    this._rafIds.push(id);
+    const id = this._raf(tick);
     return id;
   }
 
@@ -156,11 +164,9 @@ export class CutscenePlayer {
       const phase = (elapsed / duration) * Math.PI;
       const t = (Math.sin(phase) + 1) / 2; // 0→1→0→1...
       target[prop] = minVal + (maxVal - minVal) * t;
-      const id = requestAnimationFrame(tick);
-      this._rafIds.push(id);
+      this._raf(tick);
     };
-    const id = requestAnimationFrame(tick);
-    this._rafIds.push(id);
+    const id = this._raf(tick);
     return id;
   }
 
@@ -378,10 +384,7 @@ export class CutscenePlayer {
     this._dialogueObjects = [];
     this._typingDone = false;
 
-    if (this._typeTimer) {
-      clearInterval(this._typeTimer);
-      this._typeTimer = null;
-    }
+    this._clearTypeTimer();
 
     const entry = this._lineQueue.shift();
     const scene = this.scene;
@@ -533,7 +536,7 @@ export class CutscenePlayer {
     this._objects.push(this._tapHint);
 
     // ── Typewriter effect ──
-    this._typeTimer = setInterval(() => {
+    const typeStep = () => {
       if (this._charIndex < this._fullText.length) {
         this._charIndex++;
         this._textObj?.setText(this._fullText.substring(0, this._charIndex));
@@ -541,11 +544,13 @@ export class CutscenePlayer {
           playTalkBlip(this._fullText[this._charIndex - 1]);
         }
       } else {
-        clearInterval(this._typeTimer);
+        if (!this.scene.resources?.cancel?.(this._typeTimer)) clearInterval(this._typeTimer);
         this._typeTimer = null;
         this._onDialogueTypingDone();
       }
-    }, TYPEWRITER_MS);
+    };
+    this._typeTimer = this.scene.resources?.interval?.(typeStep, TYPEWRITER_MS, 'ui')
+      ?? setInterval(typeStep, TYPEWRITER_MS);
 
     // ── Input (300ms grace) ──
     this._tapReady = false;
@@ -592,10 +597,7 @@ export class CutscenePlayer {
 
     if (!this._typingDone) {
       // Skip to full text
-      if (this._typeTimer) {
-        clearInterval(this._typeTimer);
-        this._typeTimer = null;
-      }
+      this._clearTypeTimer();
       this._charIndex = this._fullText.length;
       this._textObj?.setText(this._fullText);
       this._onDialogueTypingDone();
@@ -832,10 +834,7 @@ export class CutscenePlayer {
 
   _finish() {
     // Clean up typewriter timer
-    if (this._typeTimer) {
-      clearInterval(this._typeTimer);
-      this._typeTimer = null;
-    }
+    this._clearTypeTimer();
 
     // Fade out any remaining objects
     for (const obj of this._objects) {
@@ -899,13 +898,8 @@ export class CutscenePlayer {
 
   destroy() {
     this._removeInput();
-    if (this._typeTimer) {
-      clearInterval(this._typeTimer);
-      this._typeTimer = null;
-    }
+    this._clearTypeTimer();
     // scene.time.delayedCall auto-cleans on scene shutdown — no manual timer cleanup needed
-    this._rafIds.forEach(id => cancelAnimationFrame(id));
-    this._rafIds = [];
     for (const obj of this._objects) obj?.destroy?.();
     this._objects = [];
     this._currentDialogue = [];

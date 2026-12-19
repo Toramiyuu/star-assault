@@ -3,7 +3,7 @@ import { PLAYER } from '../config/constants.js';
 const DEFAULTS = {
   playerDamage: 10,
   playerFireRate: 1.0,
-  playerSpeed: 240,      // ~20% faster than basic enemies — can kite but not escape the horde
+  playerSpeed: 270,      // slightly snappier baseline so early movement does not feel sluggish
   playerShield: 50,      // Megabonk: 50 base shield, upgrades add more
   playerMaxHP: 100,      // Megabonk: 100 base HP
   playerHPRegen: 10,     // Megabonk: 10 HP per minute passive regen
@@ -27,7 +27,7 @@ const CAPS = {
   playerFireRate: 8.0,
   playerShield: 500,
   playerMaxHP: 500,
-  playerHPRegen: 120,    // 120 HP/min max
+  playerHPRegen: 360,    // allows run rewards to add their full advertised regen
   playerMagnet: 250,     // max upgrade ~250px — large but not screen-wide vacuum
   playerCrit: 0.80,
   playerCritMult: 4.0,
@@ -36,7 +36,7 @@ const CAPS = {
   playerBoostCooling: 2.0,
   playerBoostSpeed: 2.5,
   playerSpread: 7,
-  playerCooldown: 0.6,
+  playerCooldown: 0.85,
   playerBlastArea: 2.5,
   playerLifeSteal: 0.15,
   playerLuck: 10,
@@ -103,16 +103,24 @@ export class PlayerStats {
   }
 
   _apply() {
+    const values = {};
     for (const [key, base] of Object.entries(this.defaults)) {
       const flat = this.flatMods[key] || 0;
       const pct = this.percentMods[key] || 0;
-      let val = base * (1 + pct) + flat;
+      let val = key === 'playerCooldown' ? flat + pct : base * (1 + pct) + flat;
       // Apply stat caps (fire rate, speed, shield, etc. — NOT damage, cap removed in Phase 10)
       if (CAPS[key] !== undefined) {
         val = Math.min(val, CAPS[key]);
       }
-      this.scene[key] = val;
+      values[key] = val;
     }
+    const legacyRate = Math.max(0.1, values.playerFireRate || 1);
+    const fromLegacyRate = Math.max(0, 1 - (1 / legacyRate));
+    const cooldown = Math.min(CAPS.playerCooldown, Math.max(0,
+      1 - ((1 - Math.max(0, values.playerCooldown || 0)) * (1 - fromLegacyRate))));
+    values.playerCooldown = cooldown;
+    values.playerFireRate = 1 / Math.max(0.15, 1 - cooldown);
+    Object.assign(this.scene, values);
   }
 
   getDefault(stat) {

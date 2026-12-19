@@ -10,8 +10,9 @@
 //  5. apply-radio-filter.js handles missing voice directory gracefully
 
 import { execSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -118,13 +119,19 @@ assert(!hasUnhandledGen, 'no unhandled exception — clean exit');
 
 // ── Test 5: apply-radio-filter.js handles missing voice directory ─────────────
 console.log('\nTest 5: apply-radio-filter.js handles missing voice directory gracefully');
-const radioMissing = run('node scripts/apply-radio-filter.js');
+const radioTestRoot = mkdtempSync(join(tmpdir(), 'star-assault-audio-sfx-'));
+const missingVoiceDir = resolve(radioTestRoot, 'missing-voice');
+try {
+const radioMissing = run(`node scripts/apply-radio-filter.js --voice-dir "${missingVoiceDir}"`);
 // Script may exit 0 or 1 — what matters is no unhandled crash
 const radioOut = (radioMissing.stdout || '') + (radioMissing.stderr || '');
 const hasUnhandledRadio = radioOut.includes('UnhandledPromiseRejection') || radioOut.toLowerCase().includes('typeerror');
 assert(!hasUnhandledRadio, 'apply-radio-filter.js does not throw unhandled exception');
 // Should print something meaningful (not just blank)
 assert(radioOut.length > 0, 'apply-radio-filter.js prints some output');
+} finally {
+  rmSync(radioTestRoot, { recursive: true, force: true });
+}
 
 // ── Summary ───────────────────────────────────────────────────────────────────
 console.log(`\n${passed + failed} checks total — ${passed} passed, ${failed} failed`);

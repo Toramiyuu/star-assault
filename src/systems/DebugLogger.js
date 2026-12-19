@@ -19,9 +19,10 @@ const CATEGORIES = ['ERROR', 'WARN', 'PERF', 'GAME', 'SPAWN', 'PHYSICS', 'FX'];
 const MAX_ENTRIES = 500;           // FIFO cap — oldest dropped when exceeded
 const FPS_WARN_COOLDOWN = 10000;   // ms between FPS < 30 warnings
 const PERF_INTERVAL = 2000;        // ms between performance samples
+const HEARTBEAT_INTERVAL = 5000;   // ms between live disk updates during active runs
 
 // Dev server log endpoint — only active when running under Vite (port 5181)
-const LOG_ENDPOINT = 'http://localhost:5181/api/log-dump';
+const LOG_ENDPOINT = '/api/log-dump';
 
 class DebugLogger {
   static _instance = null;
@@ -49,6 +50,7 @@ class DebugLogger {
     this._isCapturing = false;       // recursion guard for console monkey-patching
     this._lastFpsWarnTime = 0;
     this._perfInterval = null;
+    this._lastHeartbeatTime = 0;
 
     // Store originals BEFORE patching — used by dumpToConsole() and error handlers
     this._originalLog = console.log.bind(console);
@@ -212,14 +214,25 @@ class DebugLogger {
         playerPos: scene.player
           ? { x: Math.round(scene.player.x), y: Math.round(scene.player.y) }
           : null,
+        playerVelocity: scene.player?.body
+          ? {
+              x: Math.round(scene.player.body.velocity.x),
+              y: Math.round(scene.player.body.velocity.y),
+            }
+          : null,
         runElapsed: Math.round((scene.runElapsed ?? 0) / 1000),
         isGameOver: scene.isGameOver,
         godMode: scene.godMode,
         particleCount: scene.particles?.getParticleCount() ?? 0,
-        isDrifting: !!scene.shiftKey?.isDown,
-        isBoosting: !!scene.spaceKey?.isDown,
+        boostUnlocked: !!scene.boostUnlocked,
+        driftUnlocked: !!scene.driftUnlocked,
+        isDrifting: !!scene._debugMovementState?.isDrifting,
+        isBoosting: !!scene._debugMovementState?.isBoosting,
+        usingTouchTarget: !!scene._debugMovementState?.usingTouchTarget,
+        moveSpeed: scene._debugMovementState?.speed ?? 0,
         heat: Math.round(scene.playerBoostHeat || 0),
         isRolling: !!scene._isRolling,
+        gravityState: scene.gravityWellManager?._slingshotState ?? 'IDLE',
       };
     } catch (e) {
       return { note: 'snapshot failed', error: e.message };
@@ -252,6 +265,18 @@ class DebugLogger {
           this.log('WARN', `Low FPS detected: ${fps} (threshold: 30)`, { fps, snapshot });
           this._lastFpsWarnTime = now;
         }
+      }
+
+      try {
+        const scene = this._game?.scene?.getScene('Game');
+        const runActive = !!(scene && scene.scene?.isActive?.() && scene.gameStarted && !scene.isGameOver);
+        const now = Date.now();
+        if (runActive && (now - this._lastHeartbeatTime) > HEARTBEAT_INTERVAL) {
+          this._lastHeartbeatTime = now;
+          this._postToDevServer('heartbeat');
+        }
+      } catch (_) {
+        // Heartbeat should never interfere with the game loop
       }
     }, PERF_INTERVAL);
   }
@@ -381,6 +406,10 @@ class DebugLogger {
    */
   _postToDevServer(trigger = 'unknown', useBeacon = false) {
     try {
+      // The endpoint exists only on the configured Vite development server.
+      // Avoid a guaranteed network error in production previews/deployments.
+      if (!['localhost', '127.0.0.1'].includes(window.location.hostname)
+          || window.location.port !== '5181') return;
       const metrics = {
         version: '1.0',
         exportedAt: new Date().toISOString(),

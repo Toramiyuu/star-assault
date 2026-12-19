@@ -55,11 +55,15 @@ export class AudioManager {
     this._currentTrack = null;
     this._currentMusicKey = null;
     this._twinLaserHum = null; // single persistent looping instance
+    this._engineHum = null;
+    this._musicTweens = new Set();
+    this._outgoingTracks = new Set();
+    this._musicGeneration = 0;
   }
 
   /**
    * Call from GameScene.create() — pass `this` (the scene).
-   * Loads stored volume prefs and starts music immediately.
+   * Loads stored volume prefs and binds scene shutdown cleanup.
    */
   init(scene) {
     this._scene = scene;
@@ -79,11 +83,11 @@ export class AudioManager {
     // Clean up when scene shuts down
     scene.events.once('shutdown', () => {
       this.stopAllMusic();
-      if (this._twinLaserHum?.isPlaying) this._twinLaserHum.stop();
+      this.stopTwinLaserHum();
+      this.stopEngineHum();
+      if (this._scene === scene) this._scene = null;
     });
 
-    // Start music immediately — playMusic() guards against missing cache keys
-    this.startMusic();
   }
 
   /**
@@ -152,7 +156,11 @@ export class AudioManager {
    */
   startTwinLaserHum() {
     if (!this._scene) return;
-    if (this._twinLaserHum?.isPlaying) return;
+    if (this._twinLaserHum) {
+      if (this._isSoundUsable(this._twinLaserHum) && this._twinLaserHum.isPlaying) return;
+      this._disposeSound(this._twinLaserHum);
+      this._twinLaserHum = null;
+    }
     if (!this._scene.cache.audio.exists('weapon_twin_laser')) return;
     this._twinLaserHum = this._scene.sound.add('weapon_twin_laser', {
       loop: true,
@@ -165,7 +173,8 @@ export class AudioManager {
    * Stop TwinLaser hum loop.
    */
   stopTwinLaserHum() {
-    if (this._twinLaserHum?.isPlaying) this._twinLaserHum.stop();
+    this._disposeSound(this._twinLaserHum);
+    this._twinLaserHum = null;
   }
 
   // ── Phase 14 Weapon SFX ──────────────────────────────────────────────────────
@@ -560,7 +569,11 @@ export class AudioManager {
 
   playEngineHum() {
     // Continuous ambient loop — call once, manages itself
-    if (this._engineHum?.isPlaying) return;
+    if (this._engineHum) {
+      if (this._isSoundUsable(this._engineHum) && this._engineHum.isPlaying) return;
+      this._disposeSound(this._engineHum);
+      this._engineHum = null;
+    }
     const s = this._scene;
     if (!s?.cache?.audio?.exists('engine_hum')) return;
     this._engineHum = s.sound.add('engine_hum', { loop: true, volume: 0.15 * this._sfxVolume });
@@ -568,9 +581,7 @@ export class AudioManager {
   }
 
   stopEngineHum() {
-    if (this._engineHum?.isPlaying) {
-      this._engineHum.stop();
-    }
+    this._disposeSound(this._engineHum);
     this._engineHum = null;
   }
 
@@ -709,16 +720,29 @@ export class AudioManager {
     // Already playing this track — don't restart it mid-song
     if (this._currentMusicKey === key) return;
 
+    // A new crossfade supersedes every earlier fade/duck callback.
+    this._musicGeneration++;
+    const generation = this._musicGeneration;
+    this._stopMusicTweens();
+
     // Fade out old track
     if (this._currentTrack) {
       const old = this._currentTrack;
+      this._outgoingTracks.add(old);
       const outProxy = { vol: old.volume };
-      this._scene.tweens.add({
+      this._trackMusicTween({
         targets: outProxy,
         vol: 0,
         duration: fadeMs,
-        onUpdate: () => old.setVolume(outProxy.vol),
-        onComplete: () => { old.stop(); old.destroy(); },
+        onUpdate: () => {
+          if (generation !== this._musicGeneration) return;
+          if (!this._outgoingTracks.has(old) || !this._isSoundUsable(old)) return;
+          old.setVolume(outProxy.vol);
+        },
+        onComplete: () => {
+          if (!this._outgoingTracks.delete(old)) return;
+          this._disposeSound(old);
+        },
       });
     }
 
@@ -726,15 +750,18 @@ export class AudioManager {
     const track = this._scene.sound.add(key, { loop: true, volume: 0 });
     track.play();
     const inProxy = { vol: 0 };
-    this._scene.tweens.add({
+    this._currentTrack = track;
+    this._currentMusicKey = key;
+    this._trackMusicTween({
       targets: inProxy,
       vol: this._musicVolume,
       duration: fadeMs,
-      onUpdate: () => track.setVolume(inProxy.vol),
+      onUpdate: () => {
+        if (generation !== this._musicGeneration || this._currentTrack !== track) return;
+        if (!this._isSoundUsable(track)) return;
+        track.setVolume(inProxy.vol);
+      },
     });
-
-    this._currentTrack = track;
-    this._currentMusicKey = key;
   }
 
   /**
@@ -746,11 +773,15 @@ export class AudioManager {
     if (!this._currentTrack) return;
     const track = this._currentTrack;
     const proxy = { vol: track.volume };
-    this._scene.tweens.add({
+    const generation = this._musicGeneration;
+    this._trackMusicTween({
       targets: proxy,
       vol: duckTo * this._musicVolume,
       duration: durationMs,
-      onUpdate: () => track.setVolume(proxy.vol),
+      onUpdate: () => {
+        if (generation !== this._musicGeneration || this._currentTrack !== track) return;
+        if (this._isSoundUsable(track)) track.setVolume(proxy.vol);
+      },
     });
   }
 
@@ -762,11 +793,15 @@ export class AudioManager {
     if (!this._currentTrack) return;
     const track = this._currentTrack;
     const proxy = { vol: track.volume };
-    this._scene.tweens.add({
+    const generation = this._musicGeneration;
+    this._trackMusicTween({
       targets: proxy,
       vol: this._musicVolume,
       duration: durationMs,
-      onUpdate: () => track.setVolume(proxy.vol),
+      onUpdate: () => {
+        if (generation !== this._musicGeneration || this._currentTrack !== track) return;
+        if (this._isSoundUsable(track)) track.setVolume(proxy.vol);
+      },
     });
   }
 
@@ -774,12 +809,53 @@ export class AudioManager {
    * Stop and destroy the current music track.
    */
   stopAllMusic() {
+    this._musicGeneration++;
+    this._stopMusicTweens();
     if (this._currentTrack) {
-      this._currentTrack.stop();
-      this._currentTrack.destroy();
+      this._disposeSound(this._currentTrack);
       this._currentTrack = null;
       this._currentMusicKey = null;
     }
+  }
+
+  _isSoundUsable(sound) {
+    if (!sound || typeof sound.setVolume !== 'function') return false;
+    if (sound.pendingRemove || sound.destroyed || sound._destroyed) return false;
+    if ('manager' in sound && sound.manager == null) return false;
+    return true;
+  }
+
+  _disposeSound(sound) {
+    if (!sound) return;
+    if (this._isSoundUsable(sound)) {
+      sound.stop?.();
+      sound.destroy?.();
+    }
+  }
+
+  _trackMusicTween(config) {
+    if (!this._scene?.tweens) return null;
+    const onComplete = config.onComplete;
+    let tween = null;
+    tween = this._scene.tweens.add({
+      ...config,
+      onComplete: () => {
+        this._musicTweens.delete(tween);
+        onComplete?.();
+      },
+    });
+    if (tween) this._musicTweens.add(tween);
+    return tween;
+  }
+
+  _stopMusicTweens() {
+    for (const tween of this._musicTweens) {
+      tween?.stop?.();
+      tween?.remove?.();
+    }
+    this._musicTweens.clear();
+    for (const sound of this._outgoingTracks) this._disposeSound(sound);
+    this._outgoingTracks.clear();
   }
 
   // ── Volume setters (called by PauseMenu — Plan 04) ───────────────────────────
@@ -790,7 +866,7 @@ export class AudioManager {
 
   setMusicVolume(v) {
     this._musicVolume = v;
-    if (this._currentTrack) this._currentTrack.setVolume(v);
+    if (this._isSoundUsable(this._currentTrack)) this._currentTrack.setVolume(v);
   }
 
   setVoiceVolume(v) {

@@ -1,0 +1,64 @@
+{
+  "fired": {
+    "equipped": {
+      "id": "W28",
+      "level": 1
+    },
+    "before": {
+      "dmg": 10,
+      "interval": 3.5,
+      "intervalMs": 3500,
+      "radius": 90,
+      "durationMs": 2500,
+      "tickMs": 350,
+      "count": 1,
+      "maxZones": 3,
+      "throwDurationMs": 600,
+      "stat": "10 DMG/tick, 90px zone, 2.5s burn, 3.5s",
+      "special": "90px zone, 2.5s burn"
+    }
+  },
+  "w28": {
+    "landed": true,
+    "tickCalls": 1,
+    "snapshot": {
+      "dmg": 10,
+      "interval": 3.5,
+      "intervalMs": 3500,
+      "radius": 90,
+      "durationMs": 2500,
+      "tickMs": 350,
+      "count": 1,
+      "maxZones": 3,
+      "throwDurationMs": 600,
+      "stat": "10 DMG/tick, 90px zone, 2.5s burn, 3.5s",
+      "special": "90px zone, 2.5s burn"
+    },
+    "currentLevel": 4,
+    "evolved": true,
+    "activeZones": 1
+  },
+  "upgradeUI": {
+    "cards": [
+      {
+        "id": "W10",
+        "progress": [
+          "2 SYNERGIES READY",
+          "EVOLUTION READY: +Damage"
+        ]
+      },
+      {
+        "id": "META-SCORE",
+        "progress": []
+      },
+      {
+        "id": "META-SHIELD",
+        "progress": []
+      }
+    ],
+    "activeScenes": [
+      "Sandbox"
+    ]
+  },
+  "errors": []
+}

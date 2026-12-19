@@ -45,6 +45,7 @@ export class ParallaxBackground {
    */
   constructor(scene) {
     this._scene = scene;
+    this._suppressed = false;
 
     // Detect whether Ludo background textures are available
     this._useLudoBg = scene.textures.exists('ludo_bg_far');
@@ -359,6 +360,7 @@ export class ParallaxBackground {
       nebula.setData('driftX', (Math.random() - 0.5) * 4);
       nebula.setData('driftY', (Math.random() - 0.5) * 3);
       nebula.setData('rotSpeed', (Math.random() - 0.5) * 0.0005);
+      nebula.setData('baseAlpha', nebula.alpha);
       this._nebulae.push(nebula);
     }
   }
@@ -404,6 +406,7 @@ export class ParallaxBackground {
         .setScrollFactor(SCROLL_FACTOR)
         .setBlendMode(Phaser.BlendModes.NORMAL);
 
+      planet.setData('baseAlpha', alpha);
       this._planetScenes.push(planet);
     }
   }
@@ -451,6 +454,7 @@ export class ParallaxBackground {
 
       // Slow rotation drift (radians per frame update)
       meteor.setData('rotSpeed', (Math.random() - 0.5) * 0.001);
+      meteor.setData('baseAlpha', alpha);
       this._floatingMeteors.push(meteor);
     }
   }
@@ -477,6 +481,7 @@ export class ParallaxBackground {
       piece.setData('driftX', (Math.random() - 0.5) * 8);
       piece.setData('driftY', (Math.random() - 0.5) * 6);
       piece.setData('rotSpeed', (Math.random() - 0.5) * 0.002);
+      piece.setData('baseAlpha', piece.alpha);
       this._debris.push(piece);
     }
   }
@@ -515,6 +520,7 @@ export class ParallaxBackground {
 
       ship.setData('driftAngle', angle);
       ship.setData('driftSpeed', speed);
+      ship.setData('baseAlpha', ship.alpha);
 
       this._ambientShips.push(ship);
     }
@@ -537,6 +543,13 @@ export class ParallaxBackground {
 
     this._near.tilePositionX = cam.scrollX * PARALLAX.NEAR;
     this._near.tilePositionY = cam.scrollY * PARALLAX.NEAR;
+
+    if (this._suppressed) {
+      if (this._nebulaShader) {
+        this._nebulaShader.update(cam);
+      }
+      return;
+    }
 
     // Ambient drift animation — approximate frame delta in seconds
     const dt = 1 / 60;
@@ -837,6 +850,23 @@ export class ParallaxBackground {
 
   /** @param {number|string} _areaKey — ignored, kept for WaveManager compat */
   setTheme(_areaKey) { /* no-op */ }
+
+  setSuppressed(suppressed) {
+    if (this._suppressed === suppressed) return;
+    this._suppressed = suppressed;
+    const farAlpha = suppressed ? 0.35 : 1.0;
+    const midAlpha = suppressed ? 0.22 : 0.8;
+    const nearAlpha = suppressed ? 0.12 : 0.5;
+    this._far?.setAlpha(farAlpha);
+    this._mid?.setAlpha(midAlpha);
+    this._near?.setAlpha(nearAlpha);
+    for (const neb of this._nebulae || []) neb.setAlpha(suppressed ? 0.05 : (neb.getData('baseAlpha') ?? neb.alpha));
+    for (const p of this._planetScenes || []) p.setAlpha(suppressed ? 0.04 : (p.getData('baseAlpha') ?? p.alpha));
+    for (const m of this._floatingMeteors || []) m.setAlpha(suppressed ? 0.08 : (m.getData('baseAlpha') ?? m.alpha));
+    for (const d of this._debris || []) d.setAlpha(suppressed ? 0.05 : (d.getData('baseAlpha') ?? d.alpha));
+    for (const s of this._ambientShips || []) s.setAlpha(suppressed ? 0.03 : (s.getData('baseAlpha') ?? 0.15));
+    for (const a of this._auroras || []) a.setAlpha(suppressed ? 0.02 : (a.getData?.('baseAlpha') || 0.08));
+  }
 
   /** @param {number|string} _areaKey — ignored, kept for WaveManager compat */
   setArea(_areaKey) { /* no-op */ }

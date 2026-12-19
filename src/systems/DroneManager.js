@@ -14,7 +14,9 @@
 import { DEBRIS } from '../config/constants.js';
 import { ENEMY_TYPE_TINTS } from './DebrisManager.js';
 import { DebugLogger } from './DebugLogger.js';
-import { flashEnemy, killEnemy } from '../utils/CombatUtils.js';
+import { flashEnemy } from '../utils/CombatUtils.js';
+import { registerPlayerAttack, resolvePlayerDamage } from './CombatResolver.js';
+import { getRunStream } from './RunRngService.js';
 
 const DEFAULT_TINT = 0xcccccc;
 
@@ -42,6 +44,9 @@ export class DroneManager {
    */
   constructor(scene) {
     this.scene = scene;
+    this.random = getRunStream(scene, 'companions/drones');
+    this.randomInt = this.random.int?.bind(this.random)
+      || ((min, max) => min + Math.floor(this.random() * (max - min + 1)));
 
     /** @type {Object[]} Active drone companion objects */
     this.drones = [];
@@ -173,7 +178,7 @@ export class DroneManager {
       orbitSpeed: 1.5, // radians/sec
       spawnTime: scene.time.now,
       lastFireTime: 0,
-      fireInterval: Phaser.Math.Between(DEBRIS.DRONE_FIRE_INTERVAL_MIN, DEBRIS.DRONE_FIRE_INTERVAL_MAX),
+      fireInterval: this.randomInt(DEBRIS.DRONE_FIRE_INTERVAL_MIN, DEBRIS.DRONE_FIRE_INTERVAL_MAX),
       bulletCount: 0, // track active bullets for this drone
     };
 
@@ -355,13 +360,12 @@ export class DroneManager {
         if (distSq < BULLET_HIT_RADIUS * BULLET_HIT_RADIUS) {
           // Apply damage
           const damage = DRONE_DAMAGE_BY_TYPE[bullet.droneType] || DEFAULT_DRONE_DAMAGE;
-          const hp = (enemy.getData('hp') ?? 0) - damage;
-          enemy.setData('hp', hp);
-
-          // Kill enemy if HP depleted (delegate to existing kill pipeline)
-          if (hp <= 0) {
-            killEnemy(this.scene, enemy);
-          } else {
+          const weaponId = `ALLY_DRONE_${bullet.droneType || 'UNKNOWN'}`;
+          const result = resolvePlayerDamage(this.scene, enemy, {
+            weaponId, source: 'drone-projectile', attackId: bullet.attackId,
+            finalDamage: damage, critEligible: false, allowLifeSteal: false,
+          });
+          if (!result.killed) {
             // Only flash if still alive (killEnemy handles its own death VFX)
             flashEnemy(this.scene, enemy, bullet.tint, 50);
           }
@@ -446,6 +450,7 @@ export class DroneManager {
       droneType: drone.type,
       tint,
       sourceDrone: drone,
+      attackId: registerPlayerAttack(this.scene, `ALLY_DRONE_${drone.type || 'UNKNOWN'}`),
     };
 
     drone.bulletCount++;
@@ -453,7 +458,7 @@ export class DroneManager {
 
     // Update fire timing (randomize next interval for organic feel)
     drone.lastFireTime = time;
-    drone.fireInterval = Phaser.Math.Between(
+    drone.fireInterval = this.randomInt(
       DEBRIS.DRONE_FIRE_INTERVAL_MIN,
       DEBRIS.DRONE_FIRE_INTERVAL_MAX
     );
@@ -606,7 +611,7 @@ export class DroneManager {
       orbitSpeed: 1.5,
       spawnTime: adjustedSpawn,
       lastFireTime: 0,
-      fireInterval: Phaser.Math.Between(
+      fireInterval: this.randomInt(
         DEBRIS.DRONE_FIRE_INTERVAL_MIN,
         DEBRIS.DRONE_FIRE_INTERVAL_MAX,
       ),

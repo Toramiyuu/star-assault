@@ -105,7 +105,10 @@ export class BlackHole extends WeaponSubsystem {
       // L3: deal damage over time
       if (this.level >= 3 && time - vortex.lastDamageTick >= this.damageTick) {
         vortex.lastDamageTick = time;
-        this.manager.damageEnemiesInRadius(vortex.x, vortex.y, vortex.radius, this.damagePerTick);
+        const attackId = this.beginAttack();
+        this.manager.damageEnemiesInRadius(vortex.x, vortex.y, vortex.radius, this.damagePerTick, {
+          weaponId: this.id, source: 'black-hole-tick', attackId,
+        });
       }
     }
 

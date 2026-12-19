@@ -9,7 +9,6 @@
 
 import { PassiveCCBase } from './PassiveCCBase.js';
 import { PASSIVE_CC_ABILITIES } from '../config/passiveCCAbilities.js';
-import { killEnemy } from '../utils/CombatUtils.js';
 
 const CONFIGS = PASSIVE_CC_ABILITIES.find(a => a.id === 'PA06').levels;
 const PULL_DURATION = 1500; // ms of active pull per activation
@@ -69,15 +68,13 @@ export class GravityWell extends PassiveCCBase {
         if (time - this._activePull.lastTick >= TICK_RATE) {
           this._activePull.lastTick = time;
           const dmgPerTick = this._cfg.dps * (TICK_RATE / 1000);
+          const attackId = this.beginAttack('gravity-well');
           for (const e of enemies) {
             if (!e.active) continue;
-            const hp = e.getData('hp') ?? 0;
-            const newHp = hp - dmgPerTick;
-            if (newHp <= 0) {
-              killEnemy(this.scene, e);
-            } else {
-              e.setData('hp', Math.max(0, newHp));
-            }
+            this.resolveDamage(e, {
+              source: 'gravity-well-tick', attackId, finalDamage: dmgPerTick,
+              allowLifeSteal: false,
+            });
           }
         }
       }

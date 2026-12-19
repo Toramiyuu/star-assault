@@ -12,41 +12,35 @@
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
-import { killEnemy, flashEnemy } from '../utils/CombatUtils.js';
+import { flashEnemy } from '../utils/CombatUtils.js';
 import { LightningRenderer } from '../systems/LightningRenderer.js';
-
-const INTERVALS    = [2000, 1600, 1200, 900];
-const CHAIN_COUNTS = [3, 4, 5, 6];
-const DAMAGES      = [8, 15, 22, 30];
-const CHAIN_RANGE  = 234; // +30% (was 180)
 
 export class W20_ArcDischarge extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
-    this._evolved = false;
   }
 
   getBaseInterval() {
-    return INTERVALS[this.level - 1] ?? 3000;
+    return this.getEffectiveMechanics().intervalMs;
   }
 
   onEvolution() {
-    this._evolved = true;
+    return super.onEvolution();
   }
 
   fire() {
     const player = this.scene.player;
     if (!player?.active) return;
 
-    const chainCount = this._evolved
-      ? [5, 8, 10][this.level - 1] ?? 5
-      : CHAIN_COUNTS[this.level - 1] ?? 2;
-    const baseDmg = DAMAGES[this.level - 1] ?? 8;
+    const mechanics = this.getEffectiveMechanics();
+    const chainCount = mechanics.chains;
+    const baseDmg = mechanics.dmg;
     const dmg = Math.round(baseDmg * this.getDamageMultiplier());
 
     // Start from nearest enemy to player — no sound if nothing in range
     const first = this._getClosestEnemyTo(player.x, player.y, null);
     if (!first) return;
+    const attackId = this.beginAttack();
 
     // Only play sound when we actually have a target to chain to
     this.scene.audio?.playWeaponArcDischarge?.();
@@ -65,26 +59,19 @@ export class W20_ArcDischarge extends WeaponSubsystem {
       this.scene.audio?.playHitElectric?.();
       flashEnemy(this.scene, current, 0xffff00, 80);
 
-      // Route boss damage through takeDamage()
-      const bossRef = current.getData('bossRef');
-      if (bossRef && typeof bossRef.takeDamage === 'function') {
-        bossRef.takeDamage(dmg);
-        if (this.scene.floatingText) this.scene.floatingText.spawnHit(current.x, current.y - 20, dmg);
-        prev = { x: current.x, y: current.y };
-        current = this._getClosestEnemyTo(current.x, current.y, visited);
-        continue;
-      }
-
-      let hp = (current.getData('hp') || 0) - dmg;
-      current.setData('hp', hp);
+      const result = this.resolveDamage(current, {
+        weaponId: this.id, source: 'chain', attackId,
+        hitId: `${attackId}:forward:${i}`, baseDamage: dmg, critEligible: true,
+        element: 'electric', status: mechanics.stunMs > 0 ? 'stun' : null,
+      });
 
       // L3+ stun: freeze enemy briefly (L3: 0.8s, L4: 1.2s)
-      if (this.level >= 3 && !current.getData('_frozen')) {
+      if (mechanics.stunMs > 0 && !current.getData('_frozen')) {
         current.setData('_frozen', true);
         current.setTint(0xffff88);
         if (current.body) current.body.setVelocity(0, 0);
         const stunTarget = current;
-        const stunDur = this.level >= 4 ? 1200 : 800;
+        const stunDur = mechanics.stunMs;
         this.scene.time.delayedCall(stunDur, () => {
           if (stunTarget?.active) {
             stunTarget.setData('_frozen', false);
@@ -96,21 +83,18 @@ export class W20_ArcDischarge extends WeaponSubsystem {
           }
         });
       }
-      if (hp <= 0 && current.active) {
+      if (result.killed) {
         if (this.scene.floatingText) {
           const isElite = current.getData('isElite');
-          this.scene.floatingText.spawn(current.x, current.y, dmg, isElite ? 'elite' : 'kill');
+          this.scene.floatingText.spawn(current.x, current.y, result.appliedDamage, isElite ? 'elite' : 'kill');
         }
         // Kill — capture reference before it's destroyed
         const killed = current;
         current = this._getClosestEnemyTo(current.x, current.y, visited);
         prev    = { x: killed.x, y: killed.y };
-        this.scene.time.delayedCall(0, () => {
-          if (killed.active) killEnemy(this.scene, killed);
-        });
         continue;
       } else if (this.scene.floatingText) {
-        this.scene.floatingText.spawnHit(current.x, current.y - 20, dmg);
+        this.scene.floatingText.spawnHit(current.x, current.y - 20, result.appliedDamage);
       }
 
       // Next hop
@@ -120,21 +104,24 @@ export class W20_ArcDischarge extends WeaponSubsystem {
     }
 
     // L4 Tesla Overload: arcs back through visited enemies (50% damage return pass)
-    if (this.level >= 4 && chain.length > 1) {
-      const backDmg = Math.round(dmg * 0.5);
+    if (mechanics.arcsBack && chain.length > 1) {
+      const backDmg = Math.round(dmg * mechanics.backDamageMultiplier);
+      let backIndex = 0;
       for (const e of visited) {
         if (!e.active) continue;
-        let bhp = (e.getData('hp') || 0) - backDmg;
-        e.setData('hp', bhp);
+        const backResult = this.resolveDamage(e, {
+          weaponId: this.id, source: 'chain-return', attackId,
+          hitId: `${attackId}:return:${backIndex++}`, finalDamage: backDmg,
+          element: 'electric',
+        });
         flashEnemy(this.scene, e, 0x88ffff, 60);
-        if (bhp <= 0 && e.active) {
+        if (backResult.killed) {
           if (this.scene.floatingText) {
             const isElite = e.getData('isElite');
-            this.scene.floatingText.spawn(e.x, e.y, backDmg, isElite ? 'elite' : 'kill');
+            this.scene.floatingText.spawn(e.x, e.y, backResult.appliedDamage, isElite ? 'elite' : 'kill');
           }
-          this.scene.time.delayedCall(0, () => { if (e.active) killEnemy(this.scene, e); });
         } else if (this.scene.floatingText) {
-          this.scene.floatingText.spawnHit(e.x, e.y - 20, backDmg);
+          this.scene.floatingText.spawnHit(e.x, e.y - 20, backResult.appliedDamage);
         }
       }
       // Add return arcs to the chain visual (reversed)
@@ -158,7 +145,7 @@ export class W20_ArcDischarge extends WeaponSubsystem {
 
       if (hasLightning) {
         // Stretch lightning bolt sprite between hop points
-        const bolt = this.scene.add.sprite(mx, my, 'vfx_lightning_bolt', Math.floor(Math.random() * 9))
+        const bolt = this.scene.add.sprite(mx, my, 'vfx_lightning_bolt', Math.floor(this.cosmeticRandom() * 9))
           .setDepth(16).setAlpha(0.9).setBlendMode(Phaser.BlendModes.ADD)
           .setRotation(angle).setDisplaySize(dist, 30);
         boltSprites.push(bolt);
@@ -243,7 +230,7 @@ export class W20_ArcDischarge extends WeaponSubsystem {
    */
   _getClosestEnemyTo(cx, cy, visited) {
     let closest  = null;
-    let minDist  = CHAIN_RANGE;
+    let minDist = this.getEffectiveMechanics().chainRange;
 
     this.scene.enemies.getChildren().forEach((e) => {
       if (!e.active) return;

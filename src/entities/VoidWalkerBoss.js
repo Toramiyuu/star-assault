@@ -14,6 +14,8 @@
 //   Phase 2 (1100 →    0): faster patrol + shorter attack cooldown + red tint
 
 import { applyEnemyBulletGlow } from '../utils/CombatUtils.js';
+import { awardBossKill } from '../systems/CombatResolver.js';
+import { getRunStream } from '../systems/RunRngService.js';
 
 const BULLET_SPEED   = 380; // px/s — boss bullets
 const BOSS_DAMAGE    = 30;  // per bullet
@@ -42,6 +44,8 @@ const ANIM = {
 export class VoidWalkerBoss {
   constructor(scene, hpOverride = null) {
     this.scene = scene;
+    this.random = getRunStream(scene, 'boss/void-walker/gameplay');
+    this.cosmeticRandom = getRunStream(scene, 'boss/void-walker/cosmetic');
 
     // ── Public API (expected by BossManager) ──────────────────────────────────
     this.sprite      = null;    // Phaser physics sprite — BossManager wires collision on this
@@ -60,6 +64,7 @@ export class VoidWalkerBoss {
     this._attackTimer  = 0;   // counts up; fires when >= _attackCooldown
     this._attackCooldown = 2500; // ms between attacks (phase 1)
     this._isAttacking  = false;
+    this._destroyed    = false;
     this._patrolTime   = 0;   // used for sine-wave patrol oscillation
     this._looseTimers  = [];  // setTimeout IDs — cleared on death
 
@@ -202,7 +207,7 @@ export class VoidWalkerBoss {
 
   _launchRandomAttack() {
     // Weighted random: attack3 (lightning spray) twice as likely — it looks great
-    const roll = Math.random();
+    const roll = this.random();
     if (roll < 0.33) {
       this._doAttack1();
     } else if (roll < 0.58) {
@@ -218,7 +223,7 @@ export class VoidWalkerBoss {
     this.sprite.play(ANIM.attack1);
 
     // Fire the cannon spread mid-animation (~frame 12 of 36 at 12fps = 1000ms)
-    this._looseTimers.push(setTimeout(() => {
+    this._looseTimers.push(this._setTimer(() => {
       if (this._isDead) return;
       const player = this._getPlayerPos();
       if (!player) return;
@@ -251,7 +256,7 @@ export class VoidWalkerBoss {
     this.sprite.play(ANIM.attack2);
 
     // Fire the orb after charge animation builds up (~frame 18 = 1500ms)
-    this._looseTimers.push(setTimeout(() => {
+    this._looseTimers.push(this._setTimer(() => {
       if (this._isDead) return;
       const player = this._getPlayerPos();
       if (!player) return;
@@ -293,13 +298,13 @@ export class VoidWalkerBoss {
     // 8 shots staggered from 0.5s to 2.0s — feels like rapid electrical discharge
     const shotCount = 8;
     for (let i = 0; i < shotCount; i++) {
-      this._looseTimers.push(setTimeout(() => {
+      this._looseTimers.push(this._setTimer(() => {
         if (this._isDead) return;
         const p = this._getPlayerPos();
         if (!p) return;
 
         // Slight spread jitter for spray feel
-        const jitter = (Math.random() - 0.5) * 20;
+        const jitter = (this.random() - 0.5) * 20;
         const angle = Math.atan2(p.y - this.sprite.y, p.x - this.sprite.x);
         const a = angle + Phaser.Math.DegToRad(jitter);
         this._spawnBullet(
@@ -352,8 +357,7 @@ export class VoidWalkerBoss {
     console.log('[VoidWalker] _die() — boss defeated');
 
     // Clear all loose timers immediately
-    this._looseTimers.forEach(id => clearTimeout(id));
-    this._looseTimers = [];
+    this._clearTimers();
 
     // Disable physics body — stop all bullet overlap callbacks
     if (this.sprite?.body) this.sprite.body.enable = false;
@@ -365,9 +369,8 @@ export class VoidWalkerBoss {
     this.scene.voice?.fireChatter?.('boss_death');
 
     // Score
-    const pts = this.scene.scoreManager?.addBossKill?.(this.scene.waveManager?.currentWave);
+    const pts = awardBossKill(this.scene, this, 'void-walker');
     if (pts) {
-      this.scene.score = this.scene.scoreManager.score;
       this.scene.showFloatingText?.(this.sprite.x, this.sprite.y - 80, `+${pts}`, '#ffcc00');
     }
 
@@ -385,20 +388,21 @@ export class VoidWalkerBoss {
 
     // Staggered secondary explosions while death rattle plays
     for (let i = 0; i < 4; i++) {
-      setTimeout(() => {
-        if (!this.sprite?.active) return;
-        const ox = (Math.random() - 0.5) * 140;
-        const oy = (Math.random() - 0.5) * 140;
+      this._looseTimers.push(this._setTimer(() => {
+        if (this._destroyed || !this.scene || !this.sprite?.active) return;
+        const ox = (this.cosmeticRandom() - 0.5) * 140;
+        const oy = (this.cosmeticRandom() - 0.5) * 140;
         this.scene.explosions?.play?.(
           this.sprite.x + ox,
           this.sprite.y + oy,
           'cp_ufo_expl', 8, 0.20, 1,
         );
-      }, i * 300);
+      }, i * 300));
     }
 
     // After death rattle finishes (~1.8s) — final mega explosion then clean up
-    setTimeout(() => {
+    this._looseTimers.push(this._setTimer(() => {
+      if (this._destroyed || !this.scene) return;
       if (this.sprite?.active) {
         // Final shockwave + explosion cluster at centre
         this.scene.cameraFX?.triggerShockwave?.(this.sprite.x, this.sprite.y);
@@ -420,7 +424,18 @@ export class VoidWalkerBoss {
       this.scene.boss?._logBossDefeat?.('void_walker');
       this.scene.boss?._cleanupWarning?.();
       this.scene.waveManager?.onBossDefeated?.();
-    }, 1800);
+    }, 1800));
+  }
+
+  destroy() {
+    if (this._destroyed) return;
+    this._destroyed = true;
+    this._isDead = true;
+    this._clearTimers();
+    this.sprite?.removeAllListeners?.();
+    this.sprite?.destroy?.();
+    this.sprite = null;
+    this.scene = null;
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -492,6 +507,19 @@ export class VoidWalkerBoss {
         }
       }
     };
+  }
+
+  _setTimer(callback, delay) {
+    return this.scene?.resources?.timeout?.(() => {
+      if (!this._destroyed) callback();
+    }, delay, 'gameplay') ?? setTimeout(callback, delay);
+  }
+
+  _clearTimers() {
+    for (const handle of this._looseTimers) {
+      if (!this.scene?.resources?.cancel?.(handle)) clearTimeout(handle);
+    }
+    this._looseTimers = [];
   }
 
   /**

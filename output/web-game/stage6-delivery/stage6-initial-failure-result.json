@@ -1,0 +1,69 @@
+{
+  "pass": true,
+  "aborted": 3,
+  "expectedAsset": "assets/audio/music/menu.mp3",
+  "report": {
+    "initial": {
+      "status": "failed",
+      "queued": 21,
+      "loaded": 20,
+      "failed": [
+        {
+          "key": "music_menu",
+          "url": "assets/audio/music/menu.mp3",
+          "type": "audio"
+        }
+      ],
+      "startedAt": 1783910280020,
+      "completedAt": 1783910280340,
+      "history": [
+        {
+          "status": "registered",
+          "at": 1783910280020
+        },
+        {
+          "status": "loading",
+          "at": 1783910280020
+        },
+        {
+          "status": "failed",
+          "at": 1783910280339
+        }
+      ]
+    },
+    "run": {
+      "status": "registered",
+      "queued": 0,
+      "loaded": 0,
+      "failed": [],
+      "startedAt": null,
+      "completedAt": null,
+      "history": [
+        {
+          "status": "registered",
+          "at": 1783910280020
+        }
+      ]
+    },
+    "late": {
+      "status": "registered",
+      "queued": 0,
+      "loaded": 0,
+      "failed": [],
+      "startedAt": null,
+      "completedAt": null,
+      "history": [
+        {
+          "status": "registered",
+          "at": 1783910280020
+        }
+      ]
+    },
+    "deferredDefinitions": 869
+  },
+  "activeScenes": [
+    "Preload"
+  ],
+  "preloadComplete": false,
+  "unexpectedErrors": []
+}

@@ -1,0 +1,30 @@
+{
+  "setup": {
+    "equip": {
+      "id": "W34",
+      "level": 4
+    },
+    "evolved": true,
+    "evolutionImproved": true,
+    "heatDeath": true,
+    "offeredId": "W10",
+    "progress": [
+      "2 SYNERGIES READY",
+      "EVOLUTION READY: +Damage"
+    ]
+  },
+  "meta": {
+    "ids": [
+      "META-SCORE",
+      "META-SHIELD",
+      "META-HP"
+    ]
+  },
+  "result": {
+    "metaApplied": "META-SCORE",
+    "activeScenes": [
+      "Sandbox"
+    ]
+  },
+  "errors": []
+}

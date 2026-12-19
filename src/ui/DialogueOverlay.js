@@ -22,12 +22,14 @@ const DIALOGUE_SIZES = {
   figgykun_helmettalking1:  { w: 183, h: 320 },
   figgykun_helmettalking2:  { w: 183, h: 320 },
 };
+export const DIALOGUE_OVERLAY_UI_DELAYS = Object.freeze({ INPUT_GRACE: 800, AUTO_DISMISS: 60000 });
 
 export class DialogueOverlay {
   constructor(scene) {
     this.scene = scene;
     this._objects = [];
     this._visible = false;
+    this._ownerToken = null;
     this._dismissHandler = null;
   }
 
@@ -38,11 +40,14 @@ export class DialogueOverlay {
    * @param {string} opts.name - character name label
    * @param {string|string[]} opts.lines - dialogue line(s)
    * @param {function} [opts.onDismiss] - called after player dismisses
+   * @param {object|symbol} [opts.ownerToken] - identity for ownership-safe cancellation
    */
-  show({ portrait, name, lines, onDismiss } = {}) {
+  show({ portrait, name, lines, onDismiss, ownerToken } = {}) {
     if (this._visible) {
       this.dismiss();
     }
+    const identity = ownerToken ?? Symbol('dialogue-overlay');
+    this._ownerToken = identity;
     this._visible = true;
 
     // Layout constants
@@ -155,50 +160,55 @@ export class DialogueOverlay {
     this._objects.push(tapHint);
 
     // Pulse the hint so it's clearly interactive
-    scene.tweens.add({
-      targets: tapHint,
-      alpha: 0.3,
-      duration: 600,
-      yoyo: true,
-      repeat: -1,
-    });
+    tapHint.setAlpha?.(1);
 
     // ── Slide-in animation ────────────────────────────────────────────────────
     // Shift all objects down by 80px, then tween back up
-    for (const obj of this._objects) {
-      obj.y += 80;
-    }
-    for (const obj of this._objects) {
-      scene.tweens.add({
-        targets: obj,
-        y: obj.y - 80,
-        duration: 300,
-        ease: 'Back.easeOut',
-      });
-    }
 
     // ── Dismiss input (800ms grace period) ───────────────────────────────────
     // In a mobile shooter the player is often holding the screen, so we ONLY
     // listen for a fresh pointerdown (not pointerup — that fires immediately
-    // when the held finger lifts). scene.time.delayedCall auto-cleans on
-    // scene shutdown, preventing soft-locks from stale timers.
-    this._graceTimer = scene.time.delayedCall(800, () => {
-      if (!this._visible) return;
-      this._dismissHandler = () => this.dismiss(onDismiss);
+    // when the held finger lifts). The UI-scoped native timer stays live while
+    // Phaser scene time is frozen and remains registry-owned for shutdown.
+    this._graceTimer = this._setUiTimeout(() => {
+      if (!this._visible || this._ownerToken !== identity) return;
+      this._dismissHandler = () => this.dismissIfOwned(identity, onDismiss);
       scene.input.once('pointerdown', this._dismissHandler);
       // Keyboard dismiss — any key press
-      this._keyDismissHandler = () => this.dismiss(onDismiss);
+      this._keyDismissHandler = () => this.dismissIfOwned(identity, onDismiss);
       scene.input.keyboard.once('keydown', this._keyDismissHandler);
-    });
+    }, DIALOGUE_OVERLAY_UI_DELAYS.INPUT_GRACE);
 
     // ── Auto-dismiss safety net (60s) ────────────────────────────────────────
     // Very long fallback so the game can never be permanently soft-locked,
     // but the player always has time to read.
-    this._autoDismissTimer = scene.time.delayedCall(60000, () => {
-      if (this._visible) {
-        this.dismiss(onDismiss);
+    this._autoDismissTimer = this._setUiTimeout(() => {
+      if (this._visible && this._ownerToken === identity) {
+        this.dismissIfOwned(identity, onDismiss);
       }
-    });
+    }, DIALOGUE_OVERLAY_UI_DELAYS.AUTO_DISMISS);
+    return {
+      ownerToken: identity,
+      cancel: () => this.cancelIfOwned(identity),
+      isActive: () => this._visible && this._ownerToken === identity,
+    };
+  }
+
+  dismissIfOwned(ownerToken, onDismiss) {
+    if (!this._visible || this._ownerToken !== ownerToken) return false;
+    this.dismiss(onDismiss);
+    return true;
+  }
+
+  cancelIfOwned(ownerToken) {
+    return this.dismissIfOwned(ownerToken);
+  }
+
+  _setUiTimeout(callback, delay) {
+    const owned = this.scene?.resources?.timeout?.(callback, delay, 'ui');
+    if (owned) return owned;
+    const id = setTimeout(callback, delay);
+    return { remove: () => clearTimeout(id) };
   }
 
   /**
@@ -206,8 +216,9 @@ export class DialogueOverlay {
    * @param {function} [onDismiss]
    */
   dismiss(onDismiss) {
-    if (!this._visible) return;
+    const wasVisible = this._visible;
     this._visible = false;
+    this._ownerToken = null;
 
     // Safety cleanup for dismiss handlers
     if (this._dismissHandler) {
@@ -219,8 +230,8 @@ export class DialogueOverlay {
       this._keyDismissHandler = null;
     }
     // Cancel Phaser timers (remove(false) prevents callback from firing)
-    if (this._graceTimer) { this._graceTimer.remove(false); this._graceTimer = null; }
-    if (this._autoDismissTimer) { this._autoDismissTimer.remove(false); this._autoDismissTimer = null; }
+    if (this._graceTimer) { this._graceTimer.remove?.(false); this._graceTimer = null; }
+    if (this._autoDismissTimer) { this._autoDismissTimer.remove?.(false); this._autoDismissTimer = null; }
 
     // Destroy all overlay objects
     for (const obj of this._objects) {
@@ -229,9 +240,16 @@ export class DialogueOverlay {
     this._objects = [];
 
     // Fire callback
-    if (typeof onDismiss === 'function') {
+    if (wasVisible && typeof onDismiss === 'function') {
       onDismiss();
     }
+    return wasVisible;
+  }
+
+  destroy() {
+    this.dismiss();
+    this._objects = [];
+    this._ownerToken = null;
   }
 
   /**

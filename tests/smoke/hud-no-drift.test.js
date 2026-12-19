@@ -7,9 +7,10 @@ import puppeteer from 'puppeteer';
 
 const DEV_URL = 'http://localhost:5181/?dev=1';
 const TIMEOUT = 10000;
+const HUD_DEPTH_MIN = 500;
 
 /**
- * Verify that all Phaser display objects at HUD depth (>= 99) have
+ * Verify that all Phaser display objects at HUD/UI overlay depth have
  * scrollFactor 0 — meaning they stay pinned to the camera viewport
  * regardless of player world position.
  *
@@ -57,19 +58,20 @@ const TIMEOUT = 10000;
       // Let camera follow settle
       await new Promise(r => setTimeout(r, 600));
 
-      // Check all Phaser objects at HUD depth (>= 99) have scrollFactor 0
-      const result = await page.evaluate(() => {
+      // Check Phaser HUD/UI overlay objects have scrollFactor 0.
+      // World-space landmarks can intentionally use depths around 100-200.
+      const result = await page.evaluate((hudDepthMin) => {
         const game = window.__GAME__;
         if (!game) return { found: false, reason: 'window.__GAME__ not set' };
 
         const scene = game.scene.scenes.find(s => s.scene.key === 'Game');
         if (!scene || !scene.scene.isActive()) return { found: false, reason: 'Game scene not active' };
 
-        // Collect all display objects at HUD depth (>= 99)
+        // Collect all display objects at HUD/UI overlay depth.
         const drifting = [];
         const checked = [];
         scene.children.list.forEach(obj => {
-          if (obj.depth >= 99 && obj.active !== false) {
+          if (obj.depth >= hudDepthMin && obj.active !== false) {
             const sfx = obj.scrollFactorX ?? obj.scrollFactor?.x ?? null;
             const sfy = obj.scrollFactorY ?? obj.scrollFactor?.y ?? null;
             checked.push({ type: obj.type || obj.constructor.name, depth: obj.depth, sfx, sfy });
@@ -80,7 +82,7 @@ const TIMEOUT = 10000;
         });
 
         return { found: true, checked: checked.length, drifting };
-      });
+      }, HUD_DEPTH_MIN);
 
       if (!result.found) {
         console.log(`WARN: ${result.reason} — skipping HUD drift check at ${label}`);
@@ -88,7 +90,7 @@ const TIMEOUT = 10000;
       }
 
       if (result.drifting.length > 0) {
-        console.error(`FAIL [${label}]: ${result.drifting.length} HUD object(s) at depth >= 99 lack setScrollFactor(0):`);
+        console.error(`FAIL [${label}]: ${result.drifting.length} HUD object(s) at depth >= ${HUD_DEPTH_MIN} lack setScrollFactor(0):`);
         result.drifting.forEach(d => console.error(`  - ${d.type} depth=${d.depth} scrollFactor=(${d.sfx}, ${d.sfy})`));
         return false;
       }

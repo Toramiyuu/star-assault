@@ -2,9 +2,48 @@
 // GAME import removed — all positioning uses camera.worldView read fresh each frame.
 import { applyEnemyBulletGlow } from '../utils/CombatUtils.js';
 
+export function resetAAXPooledBullet(bullet) {
+  const oldTimer = bullet?.getData?.('_aaxAnimTimer');
+  const oldRegistry = bullet?.getData?.('_aaxAnimRegistry');
+  if (oldTimer && !oldRegistry?.cancel?.(oldTimer)) oldTimer.remove?.(false);
+  bullet?.setData?.('_aaxAnimTimer', null);
+  bullet?.setData?.('_aaxAnimRegistry', null);
+  const generation = (bullet?.getData?.('_aaxGeneration') || 0) + 1;
+  bullet?.setData?.('_aaxGeneration', generation);
+  return generation;
+}
+
+export function trackAAXBulletAnimation(scene, bullet, delay, step) {
+  const generation = bullet.getData?.('_aaxGeneration') || resetAAXPooledBullet(bullet);
+  let timer;
+  const callback = () => {
+    if (!bullet.active || bullet.getData?.('_aaxGeneration') !== generation || bullet.getData?.('_aaxAnimTimer') !== timer) {
+      cancelAAXBulletAnimation(bullet, timer);
+      return;
+    }
+    step();
+  };
+  timer = scene.resources?.addEvent?.({ delay, loop: true, callback }, 'gameplay')
+    ?? scene.time.addEvent({ delay, loop: true, callback });
+  bullet.setData?.('_aaxAnimTimer', timer);
+  bullet.setData?.('_aaxAnimRegistry', scene.resources ?? null);
+  return timer;
+}
+
+export function cancelAAXBulletAnimation(bullet, expectedTimer = null) {
+  const timer = bullet?.getData?.('_aaxAnimTimer');
+  if (!timer || (expectedTimer && timer !== expectedTimer)) return false;
+  const registry = bullet.getData?.('_aaxAnimRegistry');
+  if (!registry?.cancel?.(timer)) timer.remove?.(false);
+  bullet.setData?.('_aaxAnimTimer', null);
+  bullet.setData?.('_aaxAnimRegistry', null);
+  return true;
+}
+
 function spawnBullet(boss, x, y, angle, speed, scale, tint, animCfg) {
   const b = boss.scene.enemyBullets.get(x, y);
   if (!b) return;
+  resetAAXPooledBullet(b);
   b.setActive(true).setVisible(true).setScale(scale);
   // Ludo animated boss projectiles — prefer over CraftPix
   const useLudoMissile = boss.scene.textures.exists('vfx_boss_missile');
@@ -14,13 +53,9 @@ function spawnBullet(boss, x, y, angle, speed, scale, tint, animCfg) {
     b.setTexture('vfx_boss_missile', 0).clearTint().setScale(0.12);
     b.setRotation(angle + Math.PI / 2);
     let mf = 0;
-    const mfTimer = boss.scene.time.addEvent({
-      delay: 70, loop: true,
-      callback: () => {
-        if (!b.active) { mfTimer.remove(); return; }
-        mf = (mf + 1) % 36;
-        b.setFrame(mf);
-      },
+    trackAAXBulletAnimation(boss.scene, b, 70, () => {
+      mf = (mf + 1) % 36;
+      b.setFrame(mf);
     });
   } else if (!animCfg && useLudoLaser) {
     // Use laser sprite for non-animated (simple) boss bullets
@@ -28,13 +63,9 @@ function spawnBullet(boss, x, y, angle, speed, scale, tint, animCfg) {
     b.setBlendMode(Phaser.BlendModes.ADD);
     b.setRotation(angle + Math.PI / 2);
     let lf = 0;
-    const lfTimer = boss.scene.time.addEvent({
-      delay: 70, loop: true,
-      callback: () => {
-        if (!b.active) { lfTimer.remove(); return; }
-        lf = (lf + 1) % 36;
-        b.setFrame(lf);
-      },
+    trackAAXBulletAnimation(boss.scene, b, 70, () => {
+      lf = (lf + 1) % 36;
+      b.setFrame(lf);
     });
   } else if (animCfg && boss.scene.textures.exists(`${animCfg.prefix}_0`)) {
     // CraftPix animated missile sprite fallback — cycle through frames
@@ -42,13 +73,9 @@ function spawnBullet(boss, x, y, angle, speed, scale, tint, animCfg) {
     if (animCfg.tint) b.setTint(animCfg.tint);
     b.setRotation(angle + Math.PI / 2);
     let af = 0;
-    const afTimer = boss.scene.time.addEvent({
-      delay: 60, loop: true,
-      callback: () => {
-        if (!b.active) { afTimer.remove(); return; }
-        af = (af + 1) % animCfg.frames;
-        b.setTexture(`${animCfg.prefix}_${af}`);
-      },
+    trackAAXBulletAnimation(boss.scene, b, 60, () => {
+      af = (af + 1) % animCfg.frames;
+      b.setTexture(`${animCfg.prefix}_${af}`);
     });
   } else {
     b.setTintFill(tint);
@@ -70,6 +97,7 @@ function spawnBullet(boss, x, y, angle, speed, scale, tint, animCfg) {
     ) {
       this.setActive(false).setVisible(false);
       this.body.enable = false;
+      cancelAAXBulletAnimation(this);
     }
   };
 }
@@ -416,8 +444,8 @@ export function fireBulletCurtain(boss, rows = 2) {
   const speed = 280;
 
   for (let row = 0; row < rows; row++) {
-    const safeCol1 = Math.floor(Math.random() * columns);
-    const safeCol2 = (safeCol1 + 3 + Math.floor(Math.random() * 5)) % columns;
+    const safeCol1 = Math.floor(boss.random() * columns);
+    const safeCol2 = (safeCol1 + 3 + Math.floor(boss.random() * 5)) % columns;
 
     boss.scene.time.delayedCall(row * 500, () => {
       if (!boss.sprite?.active) return;

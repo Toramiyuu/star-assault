@@ -11,7 +11,11 @@
 
 import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
-import { createSeededRandom } from '../systems/SeededRandom.js';
+import { RunRngService } from '../systems/RunRngService.js';
+import { SceneResourceRegistry } from '../systems/SceneResourceRegistry.js';
+import { PauseManager } from '../systems/PauseManager.js';
+import { FeatureGateService } from '../systems/FeatureGateService.js';
+import { DeferredStartupOrchestrator } from '../systems/DeferredStartupOrchestrator.js';
 import { ParallaxBackground } from '../systems/ParallaxBackground.js';
 import { AudioManager } from '../systems/AudioManager.js';
 import { Explosions } from '../systems/Explosions.js';
@@ -25,6 +29,7 @@ import { FloatingTextManager } from '../ui/FloatingTextManager.js';
 import { SandboxPanel } from '../ui/SandboxPanel.js';
 import { SceneTransitionManager } from '../systems/SceneTransitionManager.js';
 import { UPGRADES } from '../config/upgrades.js';
+import { equipSandboxWeapon, removeSandboxWeapon, resetSandboxWeaponState } from './SandboxWeaponState.js';
 import {
   createPlayer,
   updateExhaust,
@@ -34,6 +39,9 @@ import {
 } from './GameScenePlayer.js';
 import { setupCollisions } from './GameSceneCollisions.js';
 import { ENEMY_TYPES } from '../config/waves.js';
+import { createRuntimeAssetWarmupTasks } from '../utils/runtimeAssetWarmup.js';
+import { FEATURE_IDS } from '../config/featureCatalogue.js';
+import { bindSceneLifecycle } from './GameSceneLifecycle.js';
 
 const ENEMY_SCALES = {
   grunt: 0.08,
@@ -49,7 +57,30 @@ export class SandboxScene extends Scene {
   }
 
   create(data) {
-    this.random = createSeededRandom(data?.seed || 12345);
+    this._shutdownHandled = false;
+    bindSceneLifecycle(this, this.shutdown);
+
+    this.runSeed = String(data?.seed ?? 12345);
+    this.rng = new RunRngService(this.runSeed);
+    this.random = this.rng.stream('legacy');
+    this.resources = new SceneResourceRegistry(this);
+    this.pauseManager = new PauseManager(this, this.resources);
+    this.features = new FeatureGateService({
+      profile: data?.featureProfile ?? 'sandbox',
+      overrides: { ...(data?.featureOverrides ?? {}) },
+    });
+    this.startup = new DeferredStartupOrchestrator({
+      resources: this.resources,
+      features: this.features,
+      mode: data?.startupMode === 'manual' ? 'manual' : 'scheduled',
+    });
+    window.__SA_ACTIVE_GAME_SCENE = this;
+    this._onVisibilityChange = () => {
+      if (document.hidden) this._visibilityPauseToken = this._visibilityPauseToken
+        || this.pauseManager?.acquire('scene-hidden');
+      else { this._visibilityPauseToken?.release?.(); this._visibilityPauseToken = null; }
+    };
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
     this.devMode = true;
 
     // ── Game state ───────────────────────────────────────────────────────────
@@ -79,7 +110,7 @@ export class SandboxScene extends Scene {
 
     // ── Core systems ─────────────────────────────────────────────────────────
     this.playerStats = new PlayerStats(this);
-    this.upgradeManager = new UpgradeManager(this, this.random);
+    this.upgradeManager = new UpgradeManager(this, this.rng.stream('upgrades'));
     this.upgradeManager.scene = this;
     this.weaponManager = new WeaponManager(this);
 
@@ -88,12 +119,22 @@ export class SandboxScene extends Scene {
     this.audio = new AudioManager();
     this.audio.init(this);
 
+    let priorWarmupJob = null;
+    for (const [index, task] of createRuntimeAssetWarmupTasks(this).entries()) {
+      const id = `runtime-warmup-${task.id}`;
+      this.startup.register({
+        id, featureId: FEATURE_IDS.RUNTIME_WARMUP, tier: 'background', priority: index,
+        dependsOn: priorWarmupJob ? [priorWarmupJob] : [], run: task.run,
+      });
+      priorWarmupJob = id;
+    }
+    this.startup.start({ tiers: ['interactive', 'background'] });
     this.bg = new ParallaxBackground(this);
     this.bg.setTheme?.(1); // no-op — ParallaxBackground uses procedural textures
 
     this.explosions = new Explosions(this);
     this.scoreManager = new ScoreManager();
-    this.powerups = new PowerUpManager(this, this.random);
+    this.powerups = new PowerUpManager(this, this.rng.stream('drops/powerups'));
     this.floatingText = new FloatingTextManager(this);
 
     // ── Physics groups ───────────────────────────────────────────────────────
@@ -109,7 +150,7 @@ export class SandboxScene extends Scene {
     this.weaponBullets = this.weaponManager.weaponBullets;
 
     // ── Wave manager (for enemy update logic only — never started) ───────────
-    this.waveManager = new WaveManager(this, this.random);
+    this.waveManager = new WaveManager(this, this.rng.stream('waves'));
 
     // ── Collisions ───────────────────────────────────────────────────────────
     setupCollisions(this);
@@ -158,6 +199,8 @@ export class SandboxScene extends Scene {
 
   setupInput() {
     this.cursors = this.input.keyboard.createCursorKeys();
+    this.shiftKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
+    this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
     this.wasd = this.input.keyboard.addKeys({
       up: 'W',
       down: 'S',
@@ -165,16 +208,19 @@ export class SandboxScene extends Scene {
       right: 'D',
     });
 
-    this.input.on('pointerdown', (p) => {
+    this._onSandboxPointerDown = (p) => {
       this.touchTarget = { x: p.x, y: p.y };
       this.audio.resume();
-    });
-    this.input.on('pointermove', (p) => {
+    };
+    this._onSandboxPointerMove = (p) => {
       if (p.isDown) this.touchTarget = { x: p.x, y: p.y };
-    });
-    this.input.on('pointerup', () => {
+    };
+    this._onSandboxPointerUp = () => {
       this.touchTarget = null;
-    });
+    };
+    this.input.on('pointerdown', this._onSandboxPointerDown);
+    this.input.on('pointermove', this._onSandboxPointerMove);
+    this.input.on('pointerup', this._onSandboxPointerUp);
 
     // Active weapon button (F key)
     this._devKeyState = {};
@@ -192,9 +238,10 @@ export class SandboxScene extends Scene {
     window.addEventListener('keyup', this._onDevKeyUp);
 
     // ESC → back to menu
-    this.input.keyboard.on('keydown-ESC', () => {
+    this._onSandboxEscape = () => {
       this._cleanupAndReturn();
-    });
+    };
+    this.input.keyboard.on('keydown-ESC', this._onSandboxEscape);
   }
 
   _cleanupAndReturn() {
@@ -212,17 +259,14 @@ export class SandboxScene extends Scene {
    * Removes any existing instance first so level changes take effect cleanly.
    */
   equipWeapon(id, level) {
-    this.weaponManager.removeWeapon(id); // idempotent — safe if not equipped
-    this.weaponManager.addWeapon(id, level);
-    this.upgradeManager?.weaponSlots?.set(id, level);
+    return equipSandboxWeapon(this, id, level);
   }
 
   /**
    * Remove a W-series weapon.
    */
   removeWeapon(id) {
-    this.weaponManager.removeWeapon(id);
-    this.upgradeManager?.weaponSlots?.delete(id);
+    return removeSandboxWeapon(this, id);
   }
 
   /**
@@ -365,17 +409,10 @@ export class SandboxScene extends Scene {
    * Reset player stats, clear all weapons and upgrades, and refill HP/shield.
    */
   resetPlayer() {
-    // Clear all W-series weapons
-    if (this.weaponManager.weapons) {
-      const ids = [...this.weaponManager.weapons.keys()];
-      ids.forEach(id => this.weaponManager.removeWeapon(id));
-    }
+    resetSandboxWeaponState(this);
 
     // Reset player stats and upgrade tracking
     this.playerStats.reset();
-    this.upgradeManager.ownedUpgrades = new Map();
-    this.upgradeManager.weaponSlots = new Map();
-    this.upgradeManager.passiveSlots = new Map();
     this.upgradeManager.dmgMultiplier = 1.0;
     this.upgradeManager.critDmgBonus = 0;
     this.upgradeManager.deathNovaChance = 0;
@@ -402,6 +439,9 @@ export class SandboxScene extends Scene {
 
   setFreezeEnemies(on) {
     this._freezeEnemies = on;
+    if (on) this._sandboxFreezeToken = this._sandboxFreezeToken
+      || this.pauseManager?.acquire('sandbox-freeze');
+    else { this._sandboxFreezeToken?.release?.(); this._sandboxFreezeToken = null; }
   }
 
   openUpgradeCards() {
@@ -617,15 +657,52 @@ export class SandboxScene extends Scene {
   }
 
   shutdown() {
+    if (this._shutdownHandled) return;
+    this._shutdownHandled = true;
+
+    if (this._onVisibilityChange) document.removeEventListener('visibilitychange', this._onVisibilityChange);
+    this._onVisibilityChange = null;
+    this._visibilityPauseToken = null;
+    this._sandboxFreezeToken = null;
+
     if (this._onDevKeyDown) {
       window.removeEventListener('keydown', this._onDevKeyDown);
       window.removeEventListener('keyup', this._onDevKeyUp);
     }
+    this.input?.off?.('pointerdown', this._onSandboxPointerDown);
+    this.input?.off?.('pointermove', this._onSandboxPointerMove);
+    this.input?.off?.('pointerup', this._onSandboxPointerUp);
+    this.input?.keyboard?.off?.('keydown-ESC', this._onSandboxEscape);
+    this._onSandboxPointerDown = null;
+    this._onSandboxPointerMove = null;
+    this._onSandboxPointerUp = null;
+    this._onSandboxEscape = null;
+    this.startup?.dispose?.();
+    // Invalidate tokens before token-owning panels/managers are destroyed.
+    this.pauseManager?.dispose?.();
     if (this.sandboxPanel) {
       this.sandboxPanel.destroy();
       this.sandboxPanel = null;
     }
+    this.weaponManager?.destroy?.();
+    this.weaponManager = null;
+    this.waveManager?.destroy?.();
+    this.waveManager = null;
+    this.audio?.stopAllMusic?.();
+    this.audio = null;
     if (this.floatingText) this.floatingText.reset?.();
+    this.upgradeManager?.destroy?.();
+    this.upgradeManager = null;
+    this.resources?.dispose?.();
+    this.rng?.dispose?.();
+    this.features?.dispose?.();
+    this.startup = null;
+    this.features = null;
+    this.pauseManager = null;
+    this.resources = null;
+    this.rng = null;
+    this.random = null;
+    if (window.__SA_ACTIVE_GAME_SCENE === this) window.__SA_ACTIVE_GAME_SCENE = null;
     // Restore time scale in case slow-mo was active
     this.time.timeScale = 1.0;
     if (this.physics?.world) this.physics.world.timeScale = 1.0;

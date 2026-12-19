@@ -32,7 +32,8 @@ export class VoidShroud extends PassiveCCBase {
     this.manager.damageEnemiesInRadius(
       player.x, player.y,
       this._cfg.retributionRadius,
-      this._cfg.retributionDamage
+      this._cfg.retributionDamage,
+      { weaponId: this.id || 'PA09', source: 'void-shroud-retribution' },
     );
     // Visual burst ring
     this._retributionRings.push({

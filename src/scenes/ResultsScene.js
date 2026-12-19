@@ -3,6 +3,7 @@ import { GAME } from '../config/constants.js';
 import { ArenaManager } from '../systems/ArenaManager.js';
 import { ScoreManager } from '../systems/ScoreManager.js';
 import { SceneTransitionManager } from '../systems/SceneTransitionManager.js';
+import { announceGameStatus, getReducedMotion } from '../systems/AccessibilitySettings.js';
 
 export class ResultsScene extends Scene {
     constructor() {
@@ -22,6 +23,8 @@ export class ResultsScene extends Scene {
         // ── Resolve data ─────────────────────────────────────────────────────
         const breakdown = data?.breakdown;
         const victory = data?.victory || false;
+        const ranked = data?.ranked === true;
+        this.reducedMotion = getReducedMotion();
 
         const finalScore = breakdown?.finalScore ?? data?.score ?? 0;
         const totalKills = breakdown?.totalKills ?? data?.kills ?? 0;
@@ -30,9 +33,13 @@ export class ResultsScene extends Scene {
         const accuracy = breakdown?.accuracy ?? 100;
 
         // ── Arena stats recording ────────────────────────────────────────────
-        if (breakdown) {
+        let arenaRecord = null;
+        if (breakdown && ranked) {
             const arena = new ArenaManager();
-            arena.recordAttempt(breakdown);
+            arenaRecord = arena.recordAttempt(breakdown, {
+                ranked: true,
+                attemptId: data?.rankedAttemptId || null,
+            });
         }
 
         // ── Letter grade ─────────────────────────────────────────────────────
@@ -82,12 +89,14 @@ export class ResultsScene extends Scene {
         }).setOrigin(0.5).setDepth(20);
 
         // Pulsing grade
-        this.tweens.add({
-            targets: gradeText,
-            scale: { from: 1, to: 1.05 },
-            yoyo: true, repeat: -1, duration: 800,
-            ease: 'Sine.easeInOut',
-        });
+        if (!this.reducedMotion) {
+            this.tweens.add({
+                targets: gradeText,
+                scale: { from: 1, to: 1.05 },
+                yoyo: true, repeat: -1, duration: 800,
+                ease: 'Sine.easeInOut',
+            });
+        }
 
         // ── Score breakdown ──────────────────────────────────────────────────
         const mins = Math.floor(survivalSeconds / 60);
@@ -160,7 +169,15 @@ export class ResultsScene extends Scene {
         // ── Action buttons ───────────────────────────────────────────────────
         const btnY = GAME.HEIGHT * 0.85;
 
-        // PLAY AGAIN button
+        if (ranked) {
+            this.add.text(GAME.WIDTH / 2, btnY - 46,
+                arenaRecord?.recorded ? 'DAILY SCORE RECORDED · PLAY AGAIN ANYTIME' : 'RUN SCORE ALREADY RECORDED', {
+                    fontFamily: 'Arial Black, Arial', fontSize: '18px', color: '#88CCEE',
+                    stroke: '#000000', strokeThickness: 2,
+                }).setOrigin(0.5).setDepth(20);
+        }
+
+        // Return button
         const retryBtn = this.add.text(GAME.WIDTH / 2, btnY, '[ PLAY AGAIN ]', {
             fontFamily: 'Arial Black, Arial',
             fontSize: '36px',
@@ -170,18 +187,37 @@ export class ResultsScene extends Scene {
             strokeThickness: 4,
         }).setOrigin(0.5).setDepth(20).setInteractive({ useHandCursor: true });
 
-        this.tweens.add({
-            targets: retryBtn,
-            alpha: { from: 1, to: 0.4 },
-            yoyo: true, repeat: -1, duration: 700,
-        });
+        retryBtn.setText('[ RETURN TO MENU ]');
+        if (!this.reducedMotion) {
+            this.tweens.add({
+                targets: retryBtn,
+                alpha: { from: 1, to: 0.4 },
+                yoyo: true, repeat: -1, duration: 700,
+            });
+        }
 
-        retryBtn.on('pointerdown', () => {
+        this._returnToMenu = () => {
+            if (this._returning) return;
+            this._returning = true;
             SceneTransitionManager.dissolveToScene(this, 'Menu');
-        });
+        };
+        retryBtn.on('pointerdown', this._returnToMenu);
+
+        const mobilePanel = document.getElementById('mobile-results-panel');
+        const mobileSummary = document.getElementById('mobile-results-summary');
+        const mobileReturn = document.getElementById('mobile-results-return');
+        if (mobilePanel && mobileSummary && mobileReturn) {
+            mobileSummary.textContent = `${titleText} · Score ${finalScore.toLocaleString()} · Grade ${grade} · Waves ${wavesCleared}/12`;
+            mobileReturn.textContent = 'RETURN TO MENU';
+            this._onMobileResultsReturn = this._returnToMenu;
+            mobileReturn.addEventListener('click', this._onMobileResultsReturn);
+            mobilePanel.hidden = false;
+            this._mobileResultsPanel = mobilePanel;
+            this._mobileResultsReturn = mobileReturn;
+        }
 
         // MENU text below
-        this.add.text(GAME.WIDTH / 2, btnY + 50, 'Tap anywhere to return to menu', {
+        this.add.text(GAME.WIDTH / 2, btnY + 50, 'Tap or press Enter to return to menu', {
             fontFamily: 'Arial',
             fontSize: '22px',
             color: '#666666',
@@ -190,14 +226,26 @@ export class ResultsScene extends Scene {
         }).setOrigin(0.5).setDepth(20);
 
         // Tap anywhere also returns to menu (after short delay to prevent accidental tap)
-        this.time.delayedCall(1500, () => {
-            this.input.on('pointerdown', () => {
-                SceneTransitionManager.dissolveToScene(this, 'Menu');
-            });
+        this.time.delayedCall(1500, () => this.input.once('pointerdown', this._returnToMenu));
+        this._onResultsKey = (event) => {
+            if (event.code === 'Enter' || event.code === 'Space' || event.code === 'Escape') this._returnToMenu();
+        };
+        this.input.keyboard.on('keydown', this._onResultsKey);
+        this.events.once('shutdown', () => {
+            this.input.keyboard?.off?.('keydown', this._onResultsKey);
+            if (this._mobileResultsReturn && this._onMobileResultsReturn) {
+                this._mobileResultsReturn.removeEventListener('click', this._onMobileResultsReturn);
+            }
+            if (this._mobileResultsPanel) this._mobileResultsPanel.hidden = true;
+            this._mobileResultsPanel = null;
+            this._mobileResultsReturn = null;
+            this._onMobileResultsReturn = null;
         });
+        announceGameStatus(`${victory ? 'Victory' : 'Game over'}. Score ${finalScore}. Grade ${grade}. ${ranked ? 'Daily score recorded. ' : ''}Press Enter to return to menu.`);
     }
 
     update() {
+        if (this.reducedMotion) return;
         // Drift background
         if (this._bgFar) {
             this._bgFar.tilePositionX += 0.1;

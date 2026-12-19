@@ -27,4 +27,13 @@ export class PassiveCCBase {
   onCreate() {}
 
   onDestroy() {}
+
+  beginAttack(source = 'passive') {
+    return this.manager.beginAttack(this.id || source);
+  }
+
+  resolveDamage(target, context = {}) {
+    const weaponId = context.weaponId || this.id || 'passive';
+    return this.manager.resolveDamage(target, { ...context, weaponId });
+  }
 }

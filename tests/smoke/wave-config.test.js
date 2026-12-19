@@ -125,14 +125,15 @@ check('No generateEscalationConfig in waves.js source', !hasEscalation,
 // ── Phase 10 Checks ───────────────────────────────────────────────────────────
 console.log('\n── Phase 10 Checks ──────────────────────────────────────────────────');
 
-// Check P10-A: AAXBoss bossHP: 3000 (0-HP bug fix)
-console.log('\nCheck P10-A: AAXBoss wave 12 has bossHP field');
+// Check P10-A: AAXBoss is the canonical final boss with positive HP
+console.log('\nCheck P10-A: AAXBoss is the wave 12 finale with positive bossHP');
 const w12 = WAVE_CONFIGS.find(w => w.waveNum === 12);
 if (!w12?.bossHP) {
-  check('aaxBoss wave-12 bossHP: 3000', 'warn',
+  check('aaxBoss wave-12 bossHP is positive', 'warn',
     'bossHP absent — boss spawns with 0 HP (will be fixed in Plan 10-01)');
 } else {
-  check('aaxBoss wave-12 bossHP: 3000', w12.bossHP === 3000, `bossHP = ${w12.bossHP}`);
+  check('wave-12 boss is boss_aax', w12.boss === 'boss_aax', `boss = ${w12.boss}`);
+  check('aaxBoss wave-12 bossHP is positive', w12.bossHP > 0, `bossHP = ${w12.bossHP}`);
 }
 
 // Check P10-B: Wave 11 grunt HP >= 60 (requires 4x hpMultiplier)

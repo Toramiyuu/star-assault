@@ -1,0 +1,671 @@
+{
+  "pass": true,
+  "timingsMs": {
+    "menu": 3457,
+    "runLoad": 15790,
+    "gameplay": 28353,
+    "total": 401775
+  },
+  "gameChunkBeforePlay": false,
+  "initialReport": {
+    "initial": {
+      "status": "loaded",
+      "queued": 21,
+      "loaded": 21,
+      "failed": [],
+      "startedAt": 1783910362545,
+      "completedAt": 1783910364954,
+      "history": [
+        {
+          "status": "registered",
+          "at": 1783910362545
+        },
+        {
+          "status": "loading",
+          "at": 1783910362545
+        },
+        {
+          "status": "loaded",
+          "at": 1783910364954
+        }
+      ]
+    },
+    "run": {
+      "status": "registered",
+      "queued": 0,
+      "loaded": 0,
+      "failed": [],
+      "startedAt": null,
+      "completedAt": null,
+      "history": [
+        {
+          "status": "registered",
+          "at": 1783910362545
+        }
+      ]
+    },
+    "late": {
+      "status": "registered",
+      "queued": 0,
+      "loaded": 0,
+      "failed": [],
+      "startedAt": null,
+      "completedAt": null,
+      "history": [
+        {
+          "status": "registered",
+          "at": 1783910362545
+        }
+      ]
+    },
+    "deferredDefinitions": 869
+  },
+  "runReport": {
+    "initial": {
+      "status": "loaded",
+      "queued": 21,
+      "loaded": 21,
+      "failed": [],
+      "startedAt": 1783910362545,
+      "completedAt": 1783910364954,
+      "history": [
+        {
+          "status": "registered",
+          "at": 1783910362545
+        },
+        {
+          "status": "loading",
+          "at": 1783910362545
+        },
+        {
+          "status": "loaded",
+          "at": 1783910364954
+        }
+      ]
+    },
+    "run": {
+      "status": "loaded",
+      "queued": 865,
+      "loaded": 865,
+      "failed": [],
+      "startedAt": 1783910381559,
+      "completedAt": 1783910395506,
+      "history": [
+        {
+          "status": "queued",
+          "at": 1783910381559
+        },
+        {
+          "status": "loading",
+          "at": 1783910381559
+        },
+        {
+          "status": "loaded",
+          "at": 1783910395506
+        }
+      ]
+    },
+    "late": {
+      "status": "registered",
+      "queued": 0,
+      "loaded": 0,
+      "failed": [],
+      "startedAt": null,
+      "completedAt": null,
+      "history": [
+        {
+          "status": "registered",
+          "at": 1783910362545
+        }
+      ]
+    },
+    "deferredDefinitions": 869
+  },
+  "finalReport": {
+    "initial": {
+      "status": "loaded",
+      "queued": 21,
+      "loaded": 21,
+      "failed": [],
+      "startedAt": 1783910362545,
+      "completedAt": 1783910364954,
+      "history": [
+        {
+          "status": "registered",
+          "at": 1783910362545
+        },
+        {
+          "status": "loading",
+          "at": 1783910362545
+        },
+        {
+          "status": "loaded",
+          "at": 1783910364954
+        }
+      ]
+    },
+    "run": {
+      "status": "loaded",
+      "queued": 865,
+      "loaded": 865,
+      "failed": [],
+      "startedAt": 1783910381559,
+      "completedAt": 1783910395506,
+      "history": [
+        {
+          "status": "queued",
+          "at": 1783910381559
+        },
+        {
+          "status": "loading",
+          "at": 1783910381559
+        },
+        {
+          "status": "loaded",
+          "at": 1783910395506
+        }
+      ]
+    },
+    "late": {
+      "status": "loaded",
+      "queued": 143,
+      "loaded": 143,
+      "failed": [],
+      "startedAt": 1783910533108,
+      "completedAt": 1783910762547,
+      "history": [
+        {
+          "status": "queued",
+          "at": 1783910533108
+        },
+        {
+          "status": "loading",
+          "at": 1783910533108
+        },
+        {
+          "status": "loaded",
+          "at": 1783910762547
+        }
+      ]
+    },
+    "deferredDefinitions": 869
+  },
+  "startupReport": {
+    "mode": "scheduled",
+    "started": true,
+    "disposed": false,
+    "activeTiers": [
+      "interactive",
+      "background"
+    ],
+    "ready": true,
+    "settled": true,
+    "counts": {
+      "completed": 32
+    },
+    "jobs": [
+      {
+        "id": "narrative",
+        "featureId": "story.narrative",
+        "tier": "interactive",
+        "priority": 10,
+        "delayMs": 0,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "totems",
+        "featureId": "world.totems",
+        "tier": "interactive",
+        "priority": 20,
+        "delayMs": 0,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "shrines",
+        "featureId": "world.shrines",
+        "tier": "interactive",
+        "priority": 30,
+        "delayMs": 0,
+        "dependsOn": [
+          "totems"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "gravity-wells",
+        "featureId": "world.gravity-wells",
+        "tier": "interactive",
+        "priority": 40,
+        "delayMs": 0,
+        "dependsOn": [
+          "totems"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "hazards",
+        "featureId": "world.hazards",
+        "tier": "interactive",
+        "priority": 50,
+        "delayMs": 0,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "debris",
+        "featureId": "world.debris",
+        "tier": "interactive",
+        "priority": 60,
+        "delayMs": 0,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "drones",
+        "featureId": "allies.drones",
+        "tier": "interactive",
+        "priority": 70,
+        "delayMs": 0,
+        "dependsOn": [
+          "debris"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "shield-surf",
+        "featureId": "combat.shield-surf",
+        "tier": "interactive",
+        "priority": 80,
+        "delayMs": 0,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "distress",
+        "featureId": "events.distress",
+        "tier": "interactive",
+        "priority": 90,
+        "delayMs": 0,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "companions",
+        "featureId": "allies.companions",
+        "tier": "interactive",
+        "priority": 100,
+        "delayMs": 0,
+        "dependsOn": [
+          "distress"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "beacons",
+        "featureId": "world.beacons",
+        "tier": "interactive",
+        "priority": 110,
+        "delayMs": 0,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "warp-rifts",
+        "featureId": "events.warp-rifts",
+        "tier": "interactive",
+        "priority": 120,
+        "delayMs": 0,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "blackboxes",
+        "featureId": "rewards.blackboxes",
+        "tier": "interactive",
+        "priority": 130,
+        "delayMs": 0,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "weapon-fusion",
+        "featureId": "progression.weapon-fusion",
+        "tier": "interactive",
+        "priority": 140,
+        "delayMs": 0,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "time-dilation",
+        "featureId": "world.time-dilation",
+        "tier": "interactive",
+        "priority": 150,
+        "delayMs": 0,
+        "dependsOn": [
+          "totems"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "portrait-warmup-1",
+        "featureId": "story.narrative",
+        "tier": "interactive",
+        "priority": 200,
+        "delayMs": 0,
+        "dependsOn": [
+          "narrative"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "portrait-warmup-2",
+        "featureId": "story.narrative",
+        "tier": "interactive",
+        "priority": 201,
+        "delayMs": 0,
+        "dependsOn": [
+          "narrative"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "portrait-warmup-3",
+        "featureId": "story.narrative",
+        "tier": "interactive",
+        "priority": 202,
+        "delayMs": 0,
+        "dependsOn": [
+          "narrative"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "gravity-lens",
+        "featureId": "visual.gravity-lens",
+        "tier": "background",
+        "priority": 10,
+        "delayMs": 150,
+        "dependsOn": [
+          "gravity-wells"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "shield-bubble",
+        "featureId": "visual.shield-bubble",
+        "tier": "background",
+        "priority": 20,
+        "delayMs": 0,
+        "dependsOn": [
+          "shield-surf"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "space-structures",
+        "featureId": "world.space-structures",
+        "tier": "background",
+        "priority": 30,
+        "delayMs": 350,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "runtime-warmup-particles",
+        "featureId": "delivery.runtime-warmup",
+        "tier": "background",
+        "priority": 40,
+        "delayMs": 5500,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "runtime-warmup-icons-01",
+        "featureId": "delivery.runtime-warmup",
+        "tier": "background",
+        "priority": 41,
+        "delayMs": 0,
+        "dependsOn": [
+          "runtime-warmup-particles"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "runtime-warmup-icons-02",
+        "featureId": "delivery.runtime-warmup",
+        "tier": "background",
+        "priority": 42,
+        "delayMs": 0,
+        "dependsOn": [
+          "runtime-warmup-icons-01"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "runtime-warmup-icons-03",
+        "featureId": "delivery.runtime-warmup",
+        "tier": "background",
+        "priority": 43,
+        "delayMs": 0,
+        "dependsOn": [
+          "runtime-warmup-icons-02"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "runtime-warmup-icons-04",
+        "featureId": "delivery.runtime-warmup",
+        "tier": "background",
+        "priority": 44,
+        "delayMs": 0,
+        "dependsOn": [
+          "runtime-warmup-icons-03"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "runtime-warmup-icons-05",
+        "featureId": "delivery.runtime-warmup",
+        "tier": "background",
+        "priority": 45,
+        "delayMs": 0,
+        "dependsOn": [
+          "runtime-warmup-icons-04"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "runtime-warmup-icons-06",
+        "featureId": "delivery.runtime-warmup",
+        "tier": "background",
+        "priority": 46,
+        "delayMs": 0,
+        "dependsOn": [
+          "runtime-warmup-icons-05"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "runtime-warmup-ambient",
+        "featureId": "delivery.runtime-warmup",
+        "tier": "background",
+        "priority": 47,
+        "delayMs": 0,
+        "dependsOn": [
+          "runtime-warmup-icons-06"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "runtime-warmup-totems",
+        "featureId": "delivery.runtime-warmup",
+        "tier": "background",
+        "priority": 48,
+        "delayMs": 0,
+        "dependsOn": [
+          "runtime-warmup-ambient"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "runtime-warmup-ludo-animations",
+        "featureId": "delivery.runtime-warmup",
+        "tier": "background",
+        "priority": 49,
+        "delayMs": 0,
+        "dependsOn": [
+          "runtime-warmup-totems"
+        ],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      },
+      {
+        "id": "late-assets",
+        "featureId": "delivery.late-assets",
+        "tier": "background",
+        "priority": 1000,
+        "delayMs": 6000,
+        "dependsOn": [],
+        "status": "completed",
+        "attempts": 1,
+        "ready": true,
+        "error": null
+      }
+    ]
+  },
+  "gameplayState": {
+    "activeScenes": [
+      "Game"
+    ],
+    "gameStarted": true,
+    "playerActive": true
+  },
+  "rendererHealth": {
+    "rendererType": 2,
+    "hasContext": true,
+    "contextLost": false,
+    "textures": {
+      "cp_player_lv1": {
+        "exists": true,
+        "gpuTexture": true
+      },
+      "ludo_bg_far": {
+        "exists": true,
+        "gpuTexture": true
+      },
+      "ludo_bg_mid": {
+        "exists": true,
+        "gpuTexture": true
+      }
+    }
+  },
+  "gameplayLuma": 53.631622640423565,
+  "runHistory": [
+    "queued",
+    "loading",
+    "loaded"
+  ],
+  "lateHistory": [
+    "queued",
+    "loading",
+    "loaded"
+  ],
+  "requestCount": 1818,
+  "missingWarnings": [],
+  "errors": []
+}

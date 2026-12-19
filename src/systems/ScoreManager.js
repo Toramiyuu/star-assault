@@ -1,4 +1,7 @@
 import { SCORING } from '../config/constants.js';
+import { BoundedIdSet } from '../utils/BoundedIdSet.js';
+
+export const TELEMETRY_DEDUP_LIMIT = 4096;
 
 export class ScoreManager {
     constructor() {
@@ -12,6 +15,11 @@ export class ScoreManager {
         this.waveReached = 0;
         this.scoreMultiplier = 1;
         this.wavesCleared = 0;
+        this.totalHitEvents = 0;
+        this._shotIds = new BoundedIdSet(TELEMETRY_DEDUP_LIMIT);
+        this._hitShotIds = new BoundedIdSet(TELEMETRY_DEDUP_LIMIT);
+        this.shotsByWeapon = {};
+        this.hitsByWeapon = {};
     }
 
     // ── Kill scoring ──────────────────────────────────────────────────────────
@@ -37,7 +45,7 @@ export class ScoreManager {
      *   getStreakMultiplier(scene.killStreak) at each call site.
      * @returns {number} Points earned this kill (after all multipliers).
      */
-    addKill(type = 'basic', streakMultiplier = 1.0) {
+    addKill(type = 'basic', streakMultiplier = 1.0, temporaryMultiplier = 1.0) {
         let points = 0;
         if (type === 'mine') {
             this.kills.mine++;
@@ -49,14 +57,30 @@ export class ScoreManager {
             this.kills.basic++;
             points = SCORING.BASIC_KILL;
         }
-        const earned = Math.round(points * this.scoreMultiplier * streakMultiplier);
+        const earned = Math.round(points * this.scoreMultiplier * temporaryMultiplier * streakMultiplier);
         this.score += earned;
         return earned;
     }
 
-    addBossKill(wave) {
+    recordShot(shotId, weaponId = 'unknown') {
+        if (!shotId || !this._shotIds.add(shotId)) return false;
+        this.shotsFired++;
+        this.shotsByWeapon[weaponId] = (this.shotsByWeapon[weaponId] || 0) + 1;
+        return true;
+    }
+
+    recordHit(shotId, weaponId = 'unknown') {
+        this.totalHitEvents++;
+        if (!shotId || !this._hitShotIds.add(shotId)) return false;
+        this.shotsHit++;
+        this.hitsByWeapon[weaponId] = (this.hitsByWeapon[weaponId] || 0) + 1;
+        return true;
+    }
+
+    addBossKill(wave, temporaryMultiplier = 1.0, streakMultiplier = 1.0) {
         this.kills.boss++;
-        const points = (SCORING.BOSS_KILL_BASE + wave * SCORING.BOSS_KILL_WAVE_BONUS) * this.scoreMultiplier;
+        const points = Math.round((SCORING.BOSS_KILL_BASE + wave * SCORING.BOSS_KILL_WAVE_BONUS)
+            * this.scoreMultiplier * temporaryMultiplier * streakMultiplier);
         this.score += points;
         return points;
     }
@@ -68,7 +92,9 @@ export class ScoreManager {
 
     addPowerup() {
         this.powerupsCollected++;
-        this.score += SCORING.POWERUP_COLLECT * this.scoreMultiplier;
+        const earned = Math.round(SCORING.POWERUP_COLLECT * this.scoreMultiplier);
+        this.score += earned;
+        return earned;
     }
 
     // ── Wave-clear bonus ──────────────────────────────────────────────────────
@@ -143,7 +169,7 @@ export class ScoreManager {
 
     getAccuracyRatio() {
         if (this.shotsFired === 0) return 1.0;
-        return this.shotsHit / this.shotsFired;
+        return Math.min(1, this.shotsHit / this.shotsFired);
     }
 
     getAccuracyMultiplier() {
@@ -168,6 +194,9 @@ export class ScoreManager {
             totalKills: this.kills.basic + this.kills.elite + this.kills.boss + this.kills.mine,
             shotsFired: this.shotsFired,
             shotsHit: this.shotsHit,
+            totalHitEvents: this.totalHitEvents,
+            shotsByWeapon: { ...this.shotsByWeapon },
+            hitsByWeapon: { ...this.hitsByWeapon },
             accuracy: Math.round(this.getAccuracyRatio() * 100),
             accuracyMultiplier: Math.round(accuracyMult * 100) / 100,
             survivalSeconds: this.getSurvivalSeconds(),

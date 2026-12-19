@@ -1,0 +1,311 @@
+{
+  "pass": true,
+  "menuState": {
+    "live": "Daily ranked arena ready for 2026-07-13 UTC. Unlimited attempts use today's shared seed. Press Enter or tap to play. Weapons fire automatically.",
+    "reduced": true,
+    "motionChecked": true,
+    "canvasRole": "application",
+    "canvasLabel": "Star Assault game canvas. Use WASD or arrow keys to move. Weapons fire automatically.",
+    "pauseLabel": "Pause game",
+    "fullscreenLabel": "Toggle fullscreen",
+    "settingsTargets": [
+      {
+        "x": 101,
+        "y": 207,
+        "width": 120,
+        "height": 44,
+        "top": 207,
+        "right": 221,
+        "bottom": 251,
+        "left": 101
+      },
+      {
+        "x": 101,
+        "y": 259,
+        "width": 120,
+        "height": 44,
+        "top": 259,
+        "right": 221,
+        "bottom": 303,
+        "left": 101
+      },
+      {
+        "x": 41,
+        "y": 311,
+        "width": 180,
+        "height": 44,
+        "top": 311,
+        "right": 221,
+        "bottom": 355,
+        "left": 41
+      }
+    ]
+  },
+  "reservation": {
+    "id": "2026-07-13:2026-07-13T05:55:17.082Z:1",
+    "date": "2026-07-13",
+    "day": 1,
+    "ranked": true,
+    "seed": "starassault-daily-2026-07-13",
+    "status": "started",
+    "score": 0,
+    "wave": 0,
+    "timestamp": "2026-07-13T05:55:17.082Z",
+    "breakdown": null
+  },
+  "starterState": {
+    "choices": [
+      "W06",
+      "W01",
+      "W20"
+    ],
+    "reduced": true,
+    "choiceDetail": "Tracker Bolts — Damage 4; fire interval 0.95s. Rapid-fire homing darts that seek the nearest enemy.",
+    "choiceDetailHidden": false,
+    "choiceDetailFontSize": "14px"
+  },
+  "starterStartBox": {
+    "x": 302,
+    "y": 334,
+    "width": 240,
+    "height": 48
+  },
+  "gameState": {
+    "isMobile": true,
+    "joystick": true,
+    "reduced": true,
+    "ranked": true,
+    "rankedAttemptId": "2026-07-13:2026-07-13T05:55:17.082Z:1",
+    "beaconCalls": 1,
+    "hud": {
+      "top": 0,
+      "bottom": 74,
+      "height": 74
+    },
+    "xp": {
+      "top": 48,
+      "bottom": 64
+    },
+    "canvas": {
+      "top": 0,
+      "bottom": 390,
+      "width": 693.328125,
+      "height": 390
+    },
+    "choiceDetailHidden": true,
+    "pauseBox": {
+      "x": 89,
+      "y": 1,
+      "width": 44,
+      "height": 44,
+      "top": 1,
+      "right": 133,
+      "bottom": 45,
+      "left": 89
+    },
+    "fullscreenBox": {
+      "x": 710,
+      "y": 1,
+      "width": 44,
+      "height": 44,
+      "top": 1,
+      "right": 754,
+      "bottom": 45,
+      "left": 710
+    }
+  },
+  "pauseState": {
+    "role": "dialog",
+    "modal": "true",
+    "text": "PAUSEDSFX100%Music100%Reduce motionPLAYER STATSHP100/100Shield50/50Damage10Speed270Crit5%HP Regen10/minWEAPONSPulse Ring · LV 4 · ●●●●Tracker Bolts · LV 4 · ●●●●Railgun · LV 4 · ●●●●Plasma Whip · LV 4 · ●●●●UPGRADES+Max HP LV 4 · +Damage LV 4 · +Speed LV 4 · +Shield LV 4 · +Crit Chance LV 4 · Life Steal LV 4RESUME",
+    "fourLevelFourWeapons": true,
+    "hasAllPassives": true,
+    "minControlHeight": 44,
+    "sfxLabel": "SFX volume",
+    "motionLabel": "Reduce motion",
+    "activeElement": "mobile-pause-resume",
+    "hudHidden": true,
+    "touchHidden": true,
+    "previousFocus": "pause-btn",
+    "reasons": [
+      "user"
+    ]
+  },
+  "focusWrappedForward": true,
+  "focusWrappedBackward": true,
+  "focusRestored": true,
+  "focusAfterResume": {
+    "id": "pause-btn",
+    "tag": "BUTTON"
+  },
+  "abilityBoxes": [
+    {
+      "x": 586.328125,
+      "y": 232,
+      "width": 76,
+      "height": 64
+    },
+    {
+      "x": 674.328125,
+      "y": 232,
+      "width": 76,
+      "height": 64
+    },
+    {
+      "x": 586.328125,
+      "y": 308,
+      "width": 76,
+      "height": 64
+    },
+    {
+      "x": 674.328125,
+      "y": 308,
+      "width": 76,
+      "height": 64
+    }
+  ],
+  "minAbilitySize": 64,
+  "boostHeld": true,
+  "beforeBlink": {
+    "x": 9600,
+    "y": 5400
+  },
+  "afterBlink": {
+    "x": 9600,
+    "y": 5200,
+    "cooldown": true
+  },
+  "reloadState": {
+    "attemptStatus": "started",
+    "live": "Daily ranked arena ready for 2026-07-13 UTC. Unlimited attempts use today's shared seed. Press Enter or tap to play. Weapons fire automatically.",
+    "game": null,
+    "menuCanPlay": true
+  },
+  "resultsState": {
+    "texts": [
+      "GAME OVER",
+      "F",
+      "SCORE",
+      "3,741",
+      "WAVES",
+      "0/12",
+      "KILLS",
+      "10",
+      "TIME",
+      "0:36",
+      "ACCURACY",
+      "100%",
+      "YOUR BUILD",
+      "DAILY SCORE RECORDED · PLAY AGAIN ANYTIME",
+      "[ RETURN TO MENU ]",
+      "Tap or press Enter to return to menu"
+    ],
+    "live": "Game over. Score 3741. Grade F. Daily score recorded. Press Enter to return to menu.",
+    "attempt": {
+      "id": "2026-07-13:2026-07-13T05:55:17.082Z:1",
+      "date": "2026-07-13",
+      "day": 1,
+      "ranked": true,
+      "seed": "starassault-daily-2026-07-13",
+      "status": "completed",
+      "score": 3741,
+      "wave": 1,
+      "timestamp": "2026-07-13T05:55:17.082Z",
+      "breakdown": {
+        "baseScore": 2134,
+        "kills": {
+          "basic": 10,
+          "elite": 0,
+          "boss": 0,
+          "mine": 0
+        },
+        "totalKills": 10,
+        "shotsFired": 36,
+        "shotsHit": 36,
+        "totalHitEvents": 36,
+        "shotsByWeapon": {
+          "W06": 32,
+          "PLAYER_CONTACT": 4
+        },
+        "hitsByWeapon": {
+          "W06": 32,
+          "PLAYER_CONTACT": 4
+        },
+        "accuracy": 100,
+        "accuracyMultiplier": 1.5,
+        "survivalSeconds": 36,
+        "survivalBonus": 360,
+        "perfectWaves": 0,
+        "powerupsCollected": 0,
+        "waveReached": 1,
+        "wavesCleared": 0,
+        "finalScore": 3741
+      },
+      "completedAt": "2026-07-13T05:55:59.116Z"
+    },
+    "activeScenes": [
+      "Results"
+    ],
+    "mobileSummary": "GAME OVER · Score 3,741 · Grade F · Waves 0/12",
+    "mobileReturnBox": {
+      "x": 161,
+      "y": 325,
+      "width": 522,
+      "height": 48,
+      "top": 325,
+      "right": 683,
+      "bottom": 373,
+      "left": 161
+    }
+  },
+  "finalMenuState": {
+    "live": "Daily ranked arena ready for 2026-07-13 UTC. Unlimited attempts use today's shared seed. Press Enter or tap to play. Weapons fire automatically.",
+    "canPlay": true,
+    "activeScenes": [
+      "Menu"
+    ],
+    "attempt": {
+      "id": "2026-07-13:2026-07-13T05:55:17.082Z:1",
+      "date": "2026-07-13",
+      "day": 1,
+      "ranked": true,
+      "seed": "starassault-daily-2026-07-13",
+      "status": "completed",
+      "score": 3741,
+      "wave": 1,
+      "timestamp": "2026-07-13T05:55:17.082Z",
+      "breakdown": {
+        "baseScore": 2134,
+        "kills": {
+          "basic": 10,
+          "elite": 0,
+          "boss": 0,
+          "mine": 0
+        },
+        "totalKills": 10,
+        "shotsFired": 36,
+        "shotsHit": 36,
+        "totalHitEvents": 36,
+        "shotsByWeapon": {
+          "W06": 32,
+          "PLAYER_CONTACT": 4
+        },
+        "hitsByWeapon": {
+          "W06": 32,
+          "PLAYER_CONTACT": 4
+        },
+        "accuracy": 100,
+        "accuracyMultiplier": 1.5,
+        "survivalSeconds": 36,
+        "survivalBonus": 360,
+        "perfectWaves": 0,
+        "powerupsCollected": 0,
+        "waveReached": 1,
+        "wavesCleared": 0,
+        "finalScore": 3741
+      },
+      "completedAt": "2026-07-13T05:55:59.116Z"
+    }
+  },
+  "errors": []
+}

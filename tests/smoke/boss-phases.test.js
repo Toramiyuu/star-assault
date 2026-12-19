@@ -4,7 +4,7 @@
 // Exits 1 only on explicit FAIL.
 //
 // Validates Phase 10 boss phase mechanics:
-//   1. AAXBoss bossHP: 3000 present in wave 12 config (0-HP bug fix)
+//   1. AAX is the wave 12 boss with positive campaign-scaled HP
 //   2. Boss_01 _getConfig() returns phase2HP: 400 (50% of 800)
 //   3. Boss_02 _getConfig() returns phase3HP: 500 (33% of 1500)
 //   4. Boss HP floors: boss_01 hpFloor=200, boss_02 hpFloor=300
@@ -49,7 +49,7 @@ try {
 }
 
 // ── Check 1: AAXBoss bossHP fix ───────────────────────────────────────────────
-console.log('Check 1: AAXBoss wave 12 bossHP field');
+console.log('Check 1: AAXBoss is the configured wave 12 finale');
 
 const wave12 = WAVE_CONFIGS?.find(w => w.waveNum === 12);
 if (!wave12) {
@@ -59,10 +59,11 @@ if (!wave12) {
 
   // Pre-implementation: bossHP field is absent → WARN (not FAIL)
   if (!wave12.bossHP) {
-    check('aaxBoss bossHP: 3000 defined', 'warn',
+    check('aaxBoss has positive bossHP', 'warn',
       'bossHP field absent — AAXBoss spawns with 0 HP (Phase 10 plan 01 will fix this)');
   } else {
-    check('aaxBoss bossHP: 3000 defined', wave12.bossHP === 3000,
+    check('wave 12 boss is boss_aax', wave12.boss === 'boss_aax', `boss = ${wave12.boss}`);
+    check('aaxBoss has positive bossHP', wave12.bossHP > 0,
       `bossHP = ${wave12.bossHP}`);
   }
 }

@@ -1,5 +1,20 @@
 import { GAME } from "../config/constants.js";
 import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
+import { FEATURE_IDS } from "../config/featureCatalogue.js";
+
+function _featureReady(scene, featureId, jobId, label) {
+  const camera = scene.cameras?.main;
+  const x = scene.player?.x ?? camera?.midPoint?.x ?? ((camera?.worldView?.x || 0) + (camera?.worldView?.width || GAME.WIDTH) / 2);
+  const y = scene.player?.y ?? camera?.midPoint?.y ?? ((camera?.worldView?.y || 0) + (camera?.worldView?.height || GAME.HEIGHT) / 2);
+  if (!scene.features?.isEnabled(featureId)) {
+    scene.showFloatingText?.(x, y, `${label} DISABLED (${scene.features?.reason(featureId) || 'profile'})`, '#888888');
+    return false;
+  }
+  if (scene.startup?.isReady(jobId)) return true;
+  const status = scene.startup?.status(jobId) || 'unavailable';
+  scene.showFloatingText?.(x, y, `${label} NOT READY (${status})`, '#ffaa44');
+  return false;
+}
 
 function _cancelCountdown(scene) {
   if (scene._countdownTimer) {
@@ -28,6 +43,7 @@ export function handleDevKey(scene, name, event) {
   // B key: skip-to-boss (plain), Shift+B: beacon status dump, Ctrl+B: force-earn beacon
   if (name === "B" && !scene.isGameOver) {
     if (event?.shiftKey && scene.devMode) {
+      if (!_featureReady(scene, FEATURE_IDS.BEACONS, 'beacons', 'BEACONS')) return;
       // Shift+B: dump beacon debug info to console (includes territory, turret, repair)
       const bm = scene.beaconManager;
       if (bm) {
@@ -54,6 +70,7 @@ export function handleDevKey(scene, name, event) {
           "#00ccff");
       }
     } else if (event?.ctrlKey && scene.devMode) {
+      if (!_featureReady(scene, FEATURE_IDS.BEACONS, 'beacons', 'BEACONS')) return;
       // Ctrl+B: force-damage nearest beacon by 100 HP (for testing destruction/repair)
       const bm = scene.beaconManager;
       const player = scene.player;
@@ -110,6 +127,7 @@ export function handleDevKey(scene, name, event) {
   }
   // ── Phase 31: Hazard dev tools ──────────────────────────────────────────────
   if (name === "H" && scene.devMode && !scene.isGameOver) {
+    if (!_featureReady(scene, FEATURE_IDS.HAZARDS, 'hazards', 'HAZARDS')) return;
     if (event?.shiftKey) {
       // Shift+H: dump hazard status to console
       const hm = scene.hazardManager;
@@ -134,6 +152,7 @@ export function handleDevKey(scene, name, event) {
   }
   // ── Phase 32: Gravity well dev tools ─────────────────────────────────────────
   if (name === "G" && scene.devMode && !scene.isGameOver) {
+    if (!_featureReady(scene, FEATURE_IDS.GRAVITY_WELLS, 'gravity-wells', 'GRAVITY WELLS')) return;
     if (event?.shiftKey) {
       // Shift+G: dump gravity well status to console
       const gwm = scene.gravityWellManager;
@@ -174,6 +193,7 @@ export function handleDevKey(scene, name, event) {
   }
   // ── Phase 33: Debris dev tools ───────────────────────────────────────────────
   if (name === "D" && scene.devMode && !scene.isGameOver) {
+    if (!_featureReady(scene, FEATURE_IDS.DEBRIS, 'debris', 'DEBRIS')) return;
     if (event?.shiftKey) {
       // Shift+D: dump debris + drone status to console
       const dm = scene.debrisManager;
@@ -222,6 +242,7 @@ export function handleDevKey(scene, name, event) {
   }
   // ── Phase 33 Plan 02: Drone dev tools ─────────────────────────────────────────
   if (name === "J" && scene.devMode && !scene.isGameOver) {
+    if (!_featureReady(scene, FEATURE_IDS.DRONES, 'drones', 'DRONES')) return;
     // J: force-assemble a drone (cycles through enemy types)
     const drm = scene.droneManager;
     if (drm) {
@@ -236,6 +257,7 @@ export function handleDevKey(scene, name, event) {
   }
   // ── Phase 35 Plan 02: Companion dev tools ──────────────────────────────────
   if (name === "C" && scene.devMode && !scene.isGameOver) {
+    if (!_featureReady(scene, FEATURE_IDS.COMPANIONS, 'companions', 'COMPANIONS')) return;
     // C: force-add a companion with random weapon type
     const cm = scene.companionManager;
     if (cm && scene.player?.active) {
@@ -252,6 +274,7 @@ export function handleDevKey(scene, name, event) {
   }
   // ── Phase 35: Distress signal dev tools ────────────────────────────────────
   if (name === "Y" && scene.devMode && !scene.isGameOver) {
+    if (!_featureReady(scene, FEATURE_IDS.DISTRESS, 'distress', 'DISTRESS')) return;
     // Y: force-trigger a distress event immediately
     const dm = scene.distressManager;
     if (dm) {
@@ -262,6 +285,7 @@ export function handleDevKey(scene, name, event) {
   }
   // ── Phase 37: Warp rift dev tools (R key — W conflicts with WASD movement) ─
   if (name === "R" && scene.devMode && !scene.isGameOver) {
+    if (!_featureReady(scene, FEATURE_IDS.WARP_RIFTS, 'warp-rifts', 'WARP RIFTS')) return;
     if (event?.ctrlKey) {
       // Ctrl+R: force-enter a pocket dimension directly (skip needing a rift)
       // Sets runElapsed to 1000000 to test mini-boss variant
@@ -278,7 +302,7 @@ export function handleDevKey(scene, name, event) {
           playerMaxHP: scene.playerMaxHP,
           playerShield: scene.playerShieldCurrent,
           playerMaxShield: scene.playerShield,
-          seed: scene.random?._seed || 'starassault-default',
+          seed: scene.rng?.seed || scene.runSeed || 'starassault-default',
           starterWeaponId: scene.weaponManager?._starterWeaponId,
           devMode: scene.devMode,
           currentWave: scene.waveManager?.currentWave ?? 1,
@@ -310,6 +334,7 @@ export function handleDevKey(scene, name, event) {
   }
   // ── Phase 40: Time dilation dev tools (T key) ────────────────────────────
   if (name === "T" && scene.devMode && !scene.isGameOver) {
+    if (!_featureReady(scene, FEATURE_IDS.TIME_DILATION, 'time-dilation', 'TIME DILATION')) return;
     if (event?.shiftKey) {
       // Shift+T: dump time dilation status to console (includes session stats)
       const tdm = scene.timeDilationManager;
@@ -344,6 +369,7 @@ export function handleDevKey(scene, name, event) {
   }
   // ── Phase 39: Weapon fusion dev tools (F key) ────────────────────────────
   if (name === "F" && scene.devMode && !scene.isGameOver) {
+    if (!_featureReady(scene, FEATURE_IDS.WEAPON_FUSION, 'weapon-fusion', 'WEAPON FUSION')) return;
     if (event?.shiftKey) {
       // Shift+F: dump fusion status to console with active weapon details and log
       const wfm = scene.weaponFusionManager;
@@ -374,6 +400,7 @@ export function handleDevKey(scene, name, event) {
   }
   // ── Phase 38: Blackbox bounty dev tools (X key) ──────────────────────────
   if (name === "X" && scene.devMode && !scene.isGameOver) {
+    if (!_featureReady(scene, FEATURE_IDS.BLACKBOXES, 'blackboxes', 'BLACKBOXES')) return;
     if (event?.shiftKey) {
       // Shift+X: dump blackbox status to console
       const bbm = scene.blackboxManager;

@@ -1,5 +1,6 @@
-import { killEnemy, flashEnemy, playVFX } from '../utils/CombatUtils.js';
+import { flashEnemy, playVFX } from '../utils/CombatUtils.js';
 import { CameraFXManager } from '../systems/CameraFXManager.js';
+import { createTargetHitId, registerPlayerAttack, resolvePlayerDamage } from '../systems/CombatResolver.js';
 
 function spawnImpactSpark(scene, x, y, isCrit, bulletTexKey = '') {
   // Animated missile impacts (W06 Tracker Bolts, W10 Railgun)
@@ -77,7 +78,7 @@ export function setupWeaponBulletCollisions(scene) {
   );
 }
 
-function onBulletHitEnemy(scene, bullet, enemy) {
+export function onBulletHitEnemy(scene, bullet, enemy) {
   if (!bullet.active || !enemy.active) return;
 
   // Read damage data from bullet, amplified by slingshot multiplier (Phase 32)
@@ -91,36 +92,21 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     const pierce = bullet.getData('pierce') || 0;
     const pierceCount = bullet.getData('pierceCount') || 0;
     const bulletTexKey = bullet.texture?.key ?? '';
+    const splitOnKill = bullet.getData('splitOnKill') || false;
+    const weaponId = bullet.getData('weaponId') || 'mainGun';
+    const shotId = bullet.getData('shotId') || `${weaponId}:legacy:${bullet.x}:${bullet.y}`;
+    const hitId = createTargetHitId(shotId, enemy);
 
-    // ... (rest of method)
-    const bossEnemy = enemy.getData('isBoss') || enemy.getData('bossRef');
-    if (bossEnemy && scene.boss && typeof scene.boss.takeDamage === 'function') {
-      // Determine which boss instance to target (main boss or area boss)
-      const targetBoss = scene.boss.aaxBoss?.sprite === enemy ? scene.boss.aaxBoss : scene.boss._activeAreaBoss;
-      if (targetBoss) {
-        targetBoss.takeDamage(damage);
-        scene.gravityWellManager?.trackSlingshotDamage(damage);
-        if (scene.floatingText) {
-          scene.floatingText.spawnHit(enemy.x, enemy.y - 20, damage);
-        }
-        // Boss hits do not deactivate the bullet by default
+    const applyPierceLifecycle = () => {
+      if (pierceCount < pierce) {
+        bullet.setData('pierceCount', pierceCount + 1);
+        // W10 Railgun: lock vector on its first resolved target.
+        if (weaponId === 'W10') bullet.setData('_locked', true);
         return;
       }
-    }
-
-    // Pierce: don't deactivate if can still pierce
-    if (pierceCount < pierce) {
-      bullet.setData('pierceCount', pierceCount + 1);
-      // W10 Railgun: Lock vector on first hit
-      if (bullet.getData('weaponId') === 'W10') {
-        bullet.setData('_locked', true);
-      }
-    } else {
-    bullet.setActive(false).setVisible(false);
-    bullet.body.enable = false;
-  }
-
-  scene.scoreManager.shotsHit++;
+      bullet.setActive(false).setVisible(false);
+      if (bullet.body) bullet.body.enable = false;
+    };
 
   // Weapon-specific hit sound based on bullet element tag
   const hitElement = bullet.getData('hitElement');
@@ -143,8 +129,12 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   // Check enemy shields first
   let shield = enemy.getData('shield') || 0;
   if (shield > 0) {
-    shield--;
-    enemy.setData('shield', shield);
+    const result = resolvePlayerDamage(scene, enemy, {
+      weaponId, source: 'projectile', attackId: shotId,
+      hitId, finalDamage: damage, isCrit,
+    });
+    if (result.targetState === 'invalid') return;
+    applyPierceLifecycle();
     // Cyan flash for shield hit (gated — won't stack at high fire rate)
     flashEnemy(scene, enemy, 0x44ffff, 60);
     // Shield pip break effect
@@ -204,33 +194,24 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   }
 
   // Apply damage to HP
-  let hp = enemy.getData("hp") - damage;
-  enemy.setData("hp", hp);
+  const result = resolvePlayerDamage(scene, enemy, {
+    weaponId, source: 'projectile', attackId: shotId,
+    hitId,
+    finalDamage: damage, isCrit, element: hitElement || null,
+  });
+  if (result.targetState === 'invalid') return;
+  applyPierceLifecycle();
+  const hp = enemy.getData('hp');
 
   // Phase 32: Track damage dealt during active slingshot for metrics logging
-  scene.gravityWellManager?.trackSlingshotDamage(damage);
+  scene.gravityWellManager?.trackSlingshotDamage(result.appliedDamage);
 
   // Notify weapon listeners (DebtCollector stacks, EchoChamber, SignalScramble, etc.) that this enemy was hit
-  const weaponId = bullet.getData('weaponId');
-  scene.events.emit('weaponHit', { enemy, damage, weaponId });
-
-  // Track damage for life steal — heals lifesteal% of accumulated damage per 100 dmg threshold (1.5s cooldown)
-  if (scene.playerLifeSteal > 0) {
-    scene.lifeStealDmgAccum = (scene.lifeStealDmgAccum || 0) + damage;
-    const now = scene.time.now;
-    const lastLifeStealTime = scene._lastLifeStealTime || 0;
-    if (scene.lifeStealDmgAccum >= 100 && (now - lastLifeStealTime) >= 1500) {
-      const healAmt = Math.max(1, Math.round(scene.lifeStealDmgAccum * scene.playerLifeSteal));
-      scene.lifeStealDmgAccum = 0;
-      scene._lastLifeStealTime = now;
-      if (scene.hp < scene.playerMaxHP) {
-        scene.hp = Math.min(scene.hp + healAmt, scene.playerMaxHP);
-        scene.statLogger?.logHealing(healAmt, 'lifeSteal');
-        scene.showFloatingText(scene.player.x, scene.player.y - 60, `+${healAmt}`, '#00ff88');
-      }
-    }
+  if (weaponId === 'W06') {
+    scene.weaponManager?.weapons?.get('W06')?.tryRicochet?.(bullet, enemy);
   }
 
+  // Track damage for life steal — heals lifesteal% of accumulated damage per 100 dmg threshold (1.5s cooldown)
   // Track rapid-fire hits for damage number scaling (500ms decay window)
   const now = scene.time.now;
   const lastHitTime = enemy.getData('lastHitTime') || 0;
@@ -239,58 +220,24 @@ function onBulletHitEnemy(scene, bullet, enemy) {
   enemy.setData('rapidHits', newRapidHits);
   enemy.setData('lastHitTime', now);
 
-  if (hp <= 0) {
+  if (result.killed) {
     // Kill: always show a damage number (white, yellow crit, or gold elite)
     if (scene.floatingText) {
       const isElite = enemy.getData('isElite');
       const type = isElite ? 'elite' : (isCrit ? 'crit' : 'kill');
-      scene.floatingText.spawn(enemy.x, enemy.y, damage, type);
+      scene.floatingText.spawn(enemy.x, enemy.y, result.appliedDamage, type);
     }
 
     // L4 W06 split-on-kill: spawn 2 new homing darts from kill position
-    if (bullet.getData('splitOnKill') && scene.weaponManager) {
+    if (splitOnKill && scene.weaponManager) {
       const w06 = scene.weaponManager.weapons.get('W06');
       if (w06) {
-        const killX = enemy.x;
-        const killY = enemy.y;
         const splitDmg = Math.round(damage * 0.6);
-        for (let si = 0; si < 2; si++) {
-          const newTarget = w06.getClosestEnemy();
-          if (!newTarget) break;
-          const sdx = newTarget.x - killX;
-          const sdy = newTarget.y - killY;
-          const slen = Math.sqrt(sdx * sdx + sdy * sdy) || 1;
-          const svx = (sdx / slen) * 320;
-          const svy = (sdy / slen) * 320;
-          const ox = (si === 0 ? -15 : 15);
-          const sb = w06.spawnBullet(killX + ox, killY, svx, svy, {
-            textureKey: 'cp_missile2_fly_0',
-            scale: 0.10,
-            blendMode: Phaser.BlendModes.ADD,
-            damage: splitDmg,
-          });
-          if (sb) {
-            sb.setTint(0x44ffaa);
-            // Homing on split dart
-            const sTarget = newTarget;
-            const sTimer = scene.time.addEvent({
-              delay: 50, loop: true,
-              callback: () => {
-                if (!sb.active) { sTimer.remove(); return; }
-                if (!sTarget.active) return;
-                const ex = sTarget.x - sb.x;
-                const ey = sTarget.y - sb.y;
-                const el = Math.sqrt(ex * ex + ey * ey) || 1;
-                sb.setVelocity((ex / el) * 320, (ey / el) * 320);
-                sb.setRotation(Math.atan2(ey, ex) + Math.PI / 2);
-              },
-            });
-          }
-        }
+        w06.spawnSplitDarts?.(enemy, { isCrit, hitElement }, splitDmg);
       }
     }
 
-    killEnemy(scene, enemy);
+    // The central resolver has already dispatched the guarded kill pipeline.
   } else {
     // Hit flash: white for normal, red for elite (signals tankier); crit gets orange follow-up
     if (enemy.getData('isElite')) {
@@ -315,9 +262,9 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     }
     // Non-kill crit: show yellow crit number; non-crit hits show soft green hit number
     if (scene.floatingText && isCrit) {
-      scene.floatingText.spawn(enemy.x, enemy.y, damage, 'crit', newRapidHits);
+      scene.floatingText.spawn(enemy.x, enemy.y, result.appliedDamage, 'crit', newRapidHits);
     } else if (scene.floatingText) {
-      scene.floatingText.spawnHit(enemy.x, enemy.y - 20, damage);
+      scene.floatingText.spawnHit(enemy.x, enemy.y - 20, result.appliedDamage);
     }
     // Re-apply ice tint after hit flash if enemy is slowed or frozen
     if (enemy.getData('_frozen') || (enemy.getData('slowFactor') ?? 1.0) < 1.0) {
@@ -359,7 +306,11 @@ function onBulletHitEnemy(scene, bullet, enemy) {
     const splashD = bullet.getData('splashDamage') || 10;
     const hx = enemy.x || bullet.x;
     const hy = enemy.y || bullet.y;
-    scene.weaponManager.damageEnemiesInRadius(hx, hy, splashR, splashD);
+    scene.weaponManager.damageEnemiesInRadius(hx, hy, splashR, splashD, {
+      weaponId: bullet.getData('weaponId') || 'mainGun', source: 'projectile-splash',
+      attackId: bullet.getData('shotId'), tickId: `${bullet.getData('shotId')}:splash`,
+      allowLifeSteal: false,
+    });
     // Visual: small orange burst at hit point
     const sg = scene.add.graphics().setDepth(18);
     sg.fillStyle(0xff8800, 0.3);
@@ -405,18 +356,18 @@ function onEnemyHitPlayer(scene, enemy) {
 
   // Deal 10 contact damage to the enemy (not instant-kill)
   const CONTACT_DMG = 10;
-  let hp = (enemy.getData('hp') || 0) - CONTACT_DMG;
-  enemy.setData('hp', hp);
+  const attackId = registerPlayerAttack(scene, 'PLAYER_CONTACT');
+  const result = resolvePlayerDamage(scene, enemy, {
+    weaponId: 'PLAYER_CONTACT', source: 'player-contact', attackId,
+    finalDamage: CONTACT_DMG, critEligible: false, allowLifeSteal: false,
+  });
 
   // Show damage number
   if (scene.floatingText) {
-    scene.floatingText.spawn(enemy.x, enemy.y, CONTACT_DMG, 'normal');
+    scene.floatingText.spawn(enemy.x, enemy.y, result.appliedDamage, 'normal');
   }
 
-  if (hp <= 0) {
-    // Enemy dies from the ram
-    killEnemy(scene, enemy);
-  } else {
+  if (!result.killed) {
     // Enemy survives — flash white to show it took damage
     enemy.setTintFill(0xffffff);
     scene.time.delayedCall(80, () => { if (enemy.active) enemy.clearTint(); });

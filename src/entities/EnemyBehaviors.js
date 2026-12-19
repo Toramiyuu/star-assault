@@ -1,11 +1,13 @@
 // GAME import removed — bullet cleanup now uses camera.worldView (Phase 18-02)
 import { applyEnemyBulletGlow } from '../utils/CombatUtils.js';
+import { getRunStream } from '../systems/RunRngService.js';
 
 /**
  * Diver dive-bomb spread fire — fires 3 bullets in a fan toward the player.
  * Called when a diver lunges.
  */
 export function fireDiveSpread(scene, enemy) {
+  const random = getRunStream(scene, 'enemy-ai/projectiles/cosmetic');
   const player = scene.player;
   if (!player?.active) return;
   const bx = enemy.x,
@@ -24,9 +26,9 @@ export function fireDiveSpread(scene, enemy) {
       b.setTexture('vfx_enemy_bullet', 0).clearTint().setScale(0.08);
       b.setBlendMode(Phaser.BlendModes.ADD);
       b._ludoBullet = true;
-      b._bulletFrame = Math.floor(Math.random() * 36);
+      b._bulletFrame = Math.floor(random() * 36);
     } else if (diveShotExists) {
-      const frame = 1 + Math.floor(Math.random() * 5);
+      const frame = 1 + Math.floor(random() * 5);
       b.setTexture(`cp_${diveFaction}_shot_${frame}`).clearTint().setScale(0.18);
     } else {
       b.setScale(0.15).setTintFill(0xFFAA00);
@@ -56,6 +58,7 @@ export function fireDiveSpread(scene, enemy) {
  * Zigzagger aimed bullet — fires a single bullet toward the player.
  */
 export function fireAimedBullet(scene, enemy) {
+  const random = getRunStream(scene, 'enemy-ai/projectiles/cosmetic');
   const player = scene.player;
   if (!player?.active) return;
   const b = scene.enemyBullets.get(enemy.x, enemy.y);
@@ -66,13 +69,13 @@ export function fireAimedBullet(scene, enemy) {
     b.setTexture('vfx_enemy_bullet', 0).clearTint().setScale(0.08);
     b.setBlendMode(Phaser.BlendModes.ADD);
     b._ludoBullet = true;
-    b._bulletFrame = Math.floor(Math.random() * 36);
+    b._bulletFrame = Math.floor(random() * 36);
   } else {
   // Faction-appropriate bullet texture for zigzaggers — random frame 1-5 (fallback)
   const rawAimFaction = enemy.getData('faction') || 'pirate';
   const aimFaction = rawAimFaction === 'red' ? 'enemy' : rawAimFaction === 'gold' ? 'pirate' : rawAimFaction;
   if (scene.textures.exists(`cp_${aimFaction}_shot_1`)) {
-    const frame = 1 + Math.floor(Math.random() * 5);
+    const frame = 1 + Math.floor(random() * 5);
     b.setTexture(`cp_${aimFaction}_shot_${frame}`).clearTint().setScale(0.18);
   } else {
     b.setScale(0.15).setTintFill(0xFFAA00);
@@ -99,17 +102,17 @@ export function fireAimedBullet(scene, enemy) {
 }
 
 /**
- * Skirmisher AI: maintains 300px distance from player, backs away if charged.
+ * Skirmisher AI: maintains pressure distance from player, backs away if charged.
  */
 export function applySkirmisherAI(scene, enemy, delta, player, speed, slowFactor, tdFactor) {
   const dx = player.x - enemy.x;
   const dy = player.y - enemy.y;
   const dist = Math.hypot(dx, dy) || 1;
-  const targetDist = 300;
-  
+  const targetDist = 200; // closer = more threatening
+
   let moveDir = 0; // 1 for forward, -1 for backward, 0 for stop
-  if (dist > targetDist + 50) moveDir = 1;
-  else if (dist < targetDist - 50) moveDir = -1;
+  if (dist > targetDist + 30) moveDir = 1;
+  else if (dist < targetDist - 30) moveDir = -1;
 
   const angle = Math.atan2(dy, dx);
   enemy.body.setVelocity(

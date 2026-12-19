@@ -29,7 +29,10 @@ export class PlasmaBurst extends WeaponSubsystem {
     const damage = baseDamage * 1.5;
 
     // Deal damage to all enemies in radius
-    this.manager.damageEnemiesInRadius(cx, cy, maxRadius, damage);
+    const attackId = this.beginAttack();
+    this.manager.damageEnemiesInRadius(cx, cy, maxRadius, damage, {
+      weaponId: this.id, source: 'plasma-burst', attackId,
+    });
 
     // Store burst data for visual effect
     this.activeBursts.push({

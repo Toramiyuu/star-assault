@@ -2,6 +2,8 @@
 // GAME import removed — all positioning uses camera.worldView read fresh each frame.
 import { applyEnemyBulletGlow } from '../utils/CombatUtils.js';
 import { DebugLogger } from '../systems/DebugLogger.js';
+import { awardBossKill } from '../systems/CombatResolver.js';
+import { getRunStream } from '../systems/RunRngService.js';
 
 const BOSS_BULLET_SPEED = 450;
 const ENEMY_BULLET_SCALE = 0.15;
@@ -29,6 +31,8 @@ const ENEMY_BULLET_SCALE = 0.15;
 export class FiggyKunBoss {
   constructor(scene, arenaCenterX, arenaCenterY) {
     this.scene = scene;
+    this.random = getRunStream(scene, 'boss/figgy-kun/gameplay');
+    this.cosmeticRandom = getRunStream(scene, 'boss/figgy-kun/cosmetic');
     this.type = 'boss_01';
     // Fixed arena position (world coords) — no more camera-relative jank
     this._arenaCX = arenaCenterX ?? scene.cameras.main.worldView.centerX;
@@ -274,12 +278,19 @@ export class FiggyKunBoss {
 
   _repeatEvent(delayMs, count, fn) {
     let fired = 0;
-    const iv = setInterval(() => {
-      if (this._isDead) { clearInterval(iv); return; }
+    const stop = () => {
+      if (!this.scene?.resources?.cancel?.(iv)) clearInterval(iv);
+      const index = this._looseTimers.indexOf(iv);
+      if (index >= 0) this._looseTimers.splice(index, 1);
+    };
+    const callback = () => {
+      if (this._isDead) { stop(); return; }
       fn();
       fired++;
-      if (fired >= count) clearInterval(iv);
-    }, delayMs);
+      if (fired >= count) stop();
+    };
+    const iv = this.scene.resources?.interval?.(callback, delayMs, 'gameplay')
+      ?? setInterval(callback, delayMs);
     this._looseTimers.push(iv);
     return iv;
   }
@@ -355,7 +366,6 @@ export class FiggyKunBoss {
 
     // Distance-based bullet hit fallback — catches bullets that pass through
     // the physics body due to texture swaps or body sync issues
-    this._checkBulletProximity();
 
     this._updateAnimation(delta);
 
@@ -367,39 +377,8 @@ export class FiggyKunBoss {
   }
 
   _checkBulletProximity() {
-    if (!this.sprite?.active) return;
-    // Don't consume bullets when immune — let them pass through to hit drones
-    if (this._bossImmune) return;
-    const bx = this.sprite.x;
-    const by = this.sprite.y;
-    const pools = [this.scene.playerBullets, this.scene.weaponManager?.weaponBullets];
-    for (const pool of pools) {
-      if (!pool) continue;
-      const children = pool.getChildren();
-      for (let i = children.length - 1; i >= 0; i--) {
-        const b = children[i];
-        if (!b.active) continue;
-        // Skip bullets that already hit this boss (prevent multi-frame damage)
-        if (b.getData('_hitBoss')) continue;
-        if (this.isPointInsideHurtZone(b.x, b.y, 8)) {
-          b.setData('_hitBoss', true);
-          const dmg = b.getData('damage') || this.scene.playerDamage || 10;
-          this.takeDamage(dmg);
-          if (this.scene.floatingText) {
-            this.scene.floatingText.spawnHit(bx, by - 20, dmg);
-          }
-          const pierce = b.getData('pierce') || 0;
-          const pierceCount = b.getData('pierceCount') || 0;
-          if (pierceCount < pierce) {
-            b.setData('pierceCount', pierceCount + 1);
-            // _hitBoss stays true — piercing bullets pass through but only damage boss once
-          } else {
-            b.setActive(false).setVisible(false);
-            if (b.body) b.body.enable = false;
-          }
-        }
-      }
-    }
+    // Intentionally disabled: BossManager._wireBossCollision is the sole
+    // player-projectile damage owner for FiGGY and every modern boss.
   }
 
   // ── Animation (manual texture swap, CraftPix PNGs) ─────────────────────
@@ -452,7 +431,7 @@ export class FiggyKunBoss {
     let filtered = attacks.filter(a => a !== this._p1LastAttack);
     let filteredW = weights.filter((_, i) => attacks[i] !== this._p1LastAttack);
     const totalW = filteredW.reduce((a, b) => a + b, 0);
-    let r = Math.random() * totalW;
+    let r = this.random() * totalW;
     for (let i = 0; i < filtered.length; i++) {
       r -= filteredW[i];
       if (r <= 0) return filtered[i];
@@ -512,7 +491,7 @@ export class FiggyKunBoss {
   _maybeChainOrRecover(baseRecovery) {
     this._p1AttacksBeforeRecovery++;
     // 40% chance to chain a second attack instead of recovering
-    if (this._p1AttacksBeforeRecovery < 2 && Math.random() < 0.4) {
+    if (this._p1AttacksBeforeRecovery < 2 && this.random() < 0.4) {
       // Short gap then attack again — no recovery window!
       this._attackState = 'idle';
       this._attackTimer = 200; // almost immediate next attack
@@ -649,7 +628,7 @@ export class FiggyKunBoss {
       if (player?.active) {
         const sp = this._getFrontSpawnPoint(60);
         const angle = Math.atan2(player.y - sp.y, player.x - sp.x);
-        const spreadRad = (Math.random() - 0.5) * 16 * (Math.PI / 180);
+        const spreadRad = (this.random() - 0.5) * 16 * (Math.PI / 180);
         const finalAngle = angle + spreadRad;
         this._spawnBullet(
           sp.x, sp.y,
@@ -897,7 +876,7 @@ export class FiggyKunBoss {
         // Every other shot, add scatter toward player
         if (fIdx % 2 === 0) {
           const a = this._angleToPlayer();
-          const perpSpread = (Math.random() - 0.5) * 200;
+          const perpSpread = (this.random() - 0.5) * 200;
           const perpA = a + Math.PI / 2;
           this._spawnBullet(
             sp2.x + Math.cos(perpA) * perpSpread,
@@ -1045,8 +1024,8 @@ export class FiggyKunBoss {
     if (!this.sprite?.active || this._isDead) return;
     // Teleport to random position around the player within arena bounds
     const player = this.scene.player;
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 250 + Math.random() * 150;
+    const angle = this.random() * Math.PI * 2;
+    const dist = 250 + this.random() * 150;
     const cx = player?.active ? player.x : this._arenaCX;
     const cy = player?.active ? player.y : this._arenaCY;
     const newX = cx + Math.cos(angle) * dist;
@@ -1361,7 +1340,7 @@ export class FiggyKunBoss {
     // Phase 3 drone immunity — show "BLOCKED" text
     if (this._bossImmune) {
       this.scene.showFloatingText?.(
-        this.sprite.x + (Math.random() - 0.5) * 60,
+        this.sprite.x + (this.cosmeticRandom() - 0.5) * 60,
         this.sprite.y - 40,
         'BLOCKED',
         '#00ffff',
@@ -1376,7 +1355,7 @@ export class FiggyKunBoss {
     // Show reduced damage indicator when resisting
     if (this._damageReduction > 0 && this.scene.floatingText) {
       this.scene.floatingText.spawnHit(
-        this.sprite.x + (Math.random() - 0.5) * 40,
+        this.sprite.x + (this.cosmeticRandom() - 0.5) * 40,
         this.sprite.y - 30,
         effectiveDmg,
       );
@@ -1485,7 +1464,7 @@ export class FiggyKunBoss {
     b.setData('missileHP', 20);
 
     // Launch upward first, then home
-    const launchAngle = Math.PI / 2 + (Math.random() - 0.5) * 0.5;
+    const launchAngle = Math.PI / 2 + (this.random() - 0.5) * 0.5;
     const speed = BOSS_BULLET_SPEED * 0.6;
     b.setVelocity(
       Math.cos(launchAngle) * speed * 0.3,
@@ -1717,7 +1696,7 @@ export class FiggyKunBoss {
       b._ludoBullet = true;
       b._bulletFrame = 0;
     } else {
-      const shotFrame = Math.floor(Math.random() * 8);
+      const shotFrame = Math.floor(this.cosmeticRandom() * 8);
       const shotKey = `boss01_shot_${shotFrame}`;
       if (this.scene.textures.exists(shotKey)) {
         b.setTexture(shotKey).setTint(0xffaa44).setScale(0.22);
@@ -1774,8 +1753,10 @@ export class FiggyKunBoss {
     this._stopWeave();
     this._activeTweens = [];
     this._looseTimers.forEach(id => {
-      clearTimeout(id);
-      clearInterval(id);
+      if (!this.scene?.resources?.cancel?.(id)) {
+        clearTimeout(id);
+        clearInterval(id);
+      }
     });
     this._looseTimers = [];
     this._looseGfx.forEach(g => g?.destroy());
@@ -1802,9 +1783,8 @@ export class FiggyKunBoss {
     this._playAnim('death');
 
     // Score
-    const pts = this.scene.scoreManager?.addBossKill?.(this.scene.waveManager?.currentWave);
+    const pts = awardBossKill(this.scene, this, 'figgy-kun');
     if (pts) {
-      this.scene.score = this.scene.scoreManager.score;
       this.scene.showFloatingText?.(this.sprite.x, this.sprite.y - 80, `+${pts}`, '#ffcc00');
     }
 
@@ -1827,8 +1807,8 @@ export class FiggyKunBoss {
     for (let i = 0; i < 3; i++) {
       this.scene.time.delayedCall(i * 250, () => {
         if (!this.sprite?.active) return;
-        const ox = (Math.random() - 0.5) * 100;
-        const oy = (Math.random() - 0.5) * 100;
+        const ox = (this.cosmeticRandom() - 0.5) * 100;
+        const oy = (this.cosmeticRandom() - 0.5) * 100;
         this.scene.explosions?.play?.(this.sprite.x + ox, this.sprite.y + oy, 'boss01_expl', 8, 0.15, 1);
       });
     }

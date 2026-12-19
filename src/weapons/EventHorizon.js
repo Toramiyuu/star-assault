@@ -59,7 +59,10 @@ export class EventHorizon extends WeaponSubsystem {
     if (this.level >= 3 && time - this.lastDamageTick >= this.damageTickInterval) {
       this.lastDamageTick = time;
       const damagePerTick = 50 * (this.damageTickInterval / 1000); // 50 DMG/s * 0.5s = 25 per tick
-      this.manager.damageEnemiesInRadius(this.vortexX, this.vortexY, radius, damagePerTick);
+      const attackId = this.beginAttack();
+      this.manager.damageEnemiesInRadius(this.vortexX, this.vortexY, radius, damagePerTick, {
+        weaponId: this.id, source: 'event-horizon-tick', attackId,
+      });
     }
   }
 

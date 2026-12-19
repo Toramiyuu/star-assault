@@ -2,7 +2,12 @@ import { Scene } from 'phaser';
 import { GAME } from '../config/constants.js';
 import { UPGRADES } from '../config/upgrades.js';
 import { WEAPON_CONFIGS, WEAPON_STATS, WEAPON_RATINGS } from '../config/weapons.js';
+import { WEAPON_CATALOGUE, WEAPON_IDS } from '../config/weaponCatalogue.js';
 import { SceneTransitionManager } from '../systems/SceneTransitionManager.js';
+import { hashString } from '../systems/SeededRandom.js';
+import {
+  announceGameStatus, getReducedMotion, hideChoiceDetail, motionDuration, showChoiceDetail,
+} from '../systems/AccessibilitySettings.js';
 
 // ── Card layout — 3 vertical cards, vertically centred on 1920x1080 landscape ─
 const CARD_W   = 310;
@@ -11,18 +16,10 @@ const CARD_GAP = 24;
 const STAR_DISPLAY = 34;   // display size for star images (scaled down for landscape)
 
 // Spritesheet lookup for weapon card animations
-const WEAPON_SPRITES = {
-  W01: { key: 'w01_pulse_ring',    frames: 36 },
-  W06: { key: 'w06_tracker_bolt',  frames: 16 },
-  W10: { key: 'w10_railgun',       frames: 16 },
-  W14: { key: 'w14_plasma_whip',   frames: 25 },
-  W18: { key: 'w18_ricochet',      frames: 16 },
-  W20: { key: 'w20_arc_node',      frames: 25 },
-  W23: { key: 'w23_orbital_drone', frames: 36 },
-  W28: { key: 'w28_nova_bomb',     frames: 16 },
-  W32: { key: 'w32_frost_cross',   frames: 36 },
-  W34: { key: 'w34_inferno',       frames: 16 },
-};
+const WEAPON_SPRITES = Object.freeze(Object.fromEntries(WEAPON_IDS.map((id) => [id, {
+  key: WEAPON_CATALOGUE[id].animationKey,
+  frames: WEAPON_CATALOGUE[id].animationFrames,
+}])));
 
 export class StarterSelectScene extends Scene {
   constructor() { super('StarterSelectScene'); }
@@ -30,12 +27,21 @@ export class StarterSelectScene extends Scene {
   create(data) {
     this._seed    = data?.seed || 'starassault-default';
     this._devMode = data?.dev  || false;
-    const dailySeed = Math.floor(Math.random() * 2147483647);
-    this._rng = mulberry32(dailySeed);
+    this._ranked = data?.ranked !== false && !this._devMode;
+    this._rankedAttemptId = data?.rankedAttemptId || null;
+    this.reducedMotion = getReducedMotion();
+    this._rng = mulberry32(hashString(`${this._seed}:starter-weapons`));
     this._selectedId  = null;
     this._cardObjects = [];
     this._animSprites = [];
     this._buildUI();
+    this._bindKeyboardInput();
+    this._domStartButton = document.getElementById('choice-start-button');
+    if (this._domStartButton) {
+      this._domStartButton.hidden = true;
+      this._onDomStart = () => this._onStartRun();
+      this._domStartButton.addEventListener('click', this._onDomStart);
+    }
   }
 
   _buildUI() {
@@ -74,10 +80,12 @@ export class StarterSelectScene extends Scene {
       const labelH = 30;
       const shipImg = this.add.image(GAME.WIDTH / 2, cy + labelH + (SHIP_H - labelH) / 2, shipKey)
         .setScale(0.12).setDepth(5);
-      this.tweens.add({
-        targets: shipImg, y: shipImg.y - 6,
-        duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
-      });
+      if (!this.reducedMotion) {
+        this.tweens.add({
+          targets: shipImg, y: shipImg.y - 6,
+          duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+        });
+      }
     }
     cy += SHIP_H + 16;
 
@@ -98,6 +106,7 @@ export class StarterSelectScene extends Scene {
       u.type === 'weapon' && !u.disabled && WEAPON_CONFIGS[u.id]?.starterEligible !== false
     );
     const chosen = shuffleSeeded(allWeapons, this._rng).slice(0, 3);
+    this._choiceIds = chosen.map((weapon) => weapon.id);
 
     const numCards = chosen.length;
     const totalW = numCards * CARD_W + (numCards - 1) * CARD_GAP;
@@ -107,10 +116,11 @@ export class StarterSelectScene extends Scene {
     chosen.forEach((weapon, idx) => {
       this._buildCard(startX + idx * (CARD_W + CARD_GAP), cardCY, weapon);
     });
+    if (chosen[0]) this._showWeaponDetail(chosen[0]);
     cy += CARD_H + 16;
 
     // ── "Select a weapon to learn" ───────────────────────────────────
-    this.add.text(GAME.WIDTH / 2, cy, 'Select a weapon to learn', {
+    this.add.text(GAME.WIDTH / 2, cy, 'Tap a card or press 1–3 · Enter starts the run', {
       fontFamily: 'Arial', fontSize: '20px', color: '#CCDDEE',
     }).setOrigin(0.5, 0);
     cy += HINT_H + 20;
@@ -140,12 +150,45 @@ export class StarterSelectScene extends Scene {
     cy += BTN_H + 16;
 
     // Sub hint
-    this.add.text(GAME.WIDTH / 2, cy, 'More weapons unlock as you level up', {
+    this.add.text(GAME.WIDTH / 2, cy, 'Weapons fire automatically · Move with WASD, arrows, or the touch joystick', {
       fontFamily: 'Arial', fontSize: '18px', color: '#AABBCC',
     }).setOrigin(0.5, 0);
   }
 
   // ── Card builder ────────────────────────────────────────────────────
+
+  _bindKeyboardInput() {
+    this._onStarterKeyDown = (event) => {
+      if (this._transitioning) return;
+      const digit = /^Digit([1-3])$/.exec(event.code)?.[1];
+      if (digit) {
+        const id = this._choiceIds?.[Number(digit) - 1];
+        if (id) this._selectCard(id);
+        return;
+      }
+      if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
+        const current = Math.max(0, this._choiceIds.indexOf(this._selectedId));
+        const direction = event.code === 'ArrowRight' ? 1 : -1;
+        const next = (current + direction + this._choiceIds.length) % this._choiceIds.length;
+        this._selectCard(this._choiceIds[next]);
+        return;
+      }
+      if (event.code === 'Enter' || event.code === 'Space') {
+        if (!this._selectedId) this._selectCard(this._choiceIds[0]);
+        else this._onStartRun();
+      }
+    };
+    this.input.keyboard.on('keydown', this._onStarterKeyDown);
+    this.events.once('shutdown', () => {
+      this.input.keyboard?.off?.('keydown', this._onStarterKeyDown);
+      if (this._domStartButton && this._onDomStart) {
+        this._domStartButton.removeEventListener('click', this._onDomStart);
+      }
+      if (this._domStartButton) this._domStartButton.hidden = true;
+      hideChoiceDetail();
+    });
+    announceGameStatus(`Choose a starting weapon. ${this._choiceIds.map((id, index) => `${index + 1}: ${WEAPON_CATALOGUE[id].name}`).join('. ')}. Weapons fire automatically.`);
+  }
 
   _buildCard(cx, cy, weapon) {
     const container = this.add.container(cx, cy);
@@ -203,7 +246,8 @@ export class StarterSelectScene extends Scene {
         });
       }
       const spr = this.add.sprite(0, iconY, spriteInfo.key, 0)
-        .setDisplaySize(iconSize, iconSize).play(animKey);
+        .setDisplaySize(iconSize, iconSize);
+      if (!this.reducedMotion) spr.play(animKey);
       container.add(spr);
       this._animSprites.push(spr);
     } else {
@@ -269,7 +313,7 @@ export class StarterSelectScene extends Scene {
         if (statValues[ri]) {
           const maxTextW = hw - numX - 4; // stay inside card border
           container.add(this.add.text(numX, ry, statValues[ri], {
-            fontFamily: 'Arial Black', fontSize: '11px', color: colorHex[ri],
+            fontFamily: 'Arial Black', fontSize: '14px', color: colorHex[ri],
             fontStyle: 'bold', maxLines: 1,
           }).setOrigin(0, 0.5).setCrop(0, 0, maxTextW, 26));
         }
@@ -308,6 +352,7 @@ export class StarterSelectScene extends Scene {
     const hitZone = this.add.rectangle(0, 0, CARD_W, CARD_H, 0x000000, 0)
       .setInteractive({ useHandCursor: true });
     hitZone.on('pointerover', () => {
+      this._showWeaponDetail(weapon);
       if (this._selectedId === weapon.id) return;
       this.tweens.add({ targets: container, scaleX: 1.04, scaleY: 1.04, duration: 100 });
     });
@@ -325,12 +370,14 @@ export class StarterSelectScene extends Scene {
 
   _selectCard(weaponId) {
     this._selectedId = weaponId;
+    const selectedWeapon = UPGRADES.find((upgrade) => upgrade.id === weaponId);
+    if (selectedWeapon) this._showWeaponDetail(selectedWeapon);
     this._cardObjects.forEach(({ container, weaponId: wid }) => {
       if (wid === weaponId) {
-        this.tweens.add({ targets: container, scaleX: 1.06, scaleY: 1.06, duration: 120 });
+        this.tweens.add({ targets: container, scaleX: 1.06, scaleY: 1.06, duration: motionDuration(this, 120) });
         container.setAlpha(1.0);
       } else {
-        this.tweens.add({ targets: container, scaleX: 1, scaleY: 1, duration: 120 });
+        this.tweens.add({ targets: container, scaleX: 1, scaleY: 1, duration: motionDuration(this, 120) });
         container.setAlpha(0.4);
       }
     });
@@ -340,22 +387,43 @@ export class StarterSelectScene extends Scene {
         targets: [this._startBtnGfx, this._startBtnLabel, this._startBtnHit],
         alpha: 1, duration: 220,
       });
-      this.tweens.add({
-        targets: this._startBtnLabel,
-        scaleX: { from: 1, to: 1.04 }, scaleY: { from: 1, to: 1.04 },
-        duration: 600, yoyo: true, repeat: -1, delay: 250,
-      });
+      if (!this.reducedMotion) {
+        this.tweens.add({
+          targets: this._startBtnLabel,
+          scaleX: { from: 1, to: 1.04 }, scaleY: { from: 1, to: 1.04 },
+          duration: 600, yoyo: true, repeat: -1, delay: 250,
+        });
+      }
     }
+    if (this._domStartButton) this._domStartButton.hidden = false;
+    announceGameStatus(`${WEAPON_CATALOGUE[weaponId]?.name || weaponId} selected. Press Enter or activate Start Run.`);
+  }
+
+  _showWeaponDetail(weapon) {
+    const lv1 = WEAPON_STATS[weapon.id]?.levels?.[0];
+    const stats = lv1 ? `Damage ${lv1.dmg}; fire interval ${lv1.interval}s. ` : '';
+    showChoiceDetail(weapon.name, `${stats}${weapon.description || ''}`);
   }
 
   _onStartRun() {
     if (!this._selectedId) return;
+    if (this._transitioning) return;
+    this._transitioning = true;
+    if (this._domStartButton) this._domStartButton.hidden = true;
+    hideChoiceDetail();
     this._animSprites.forEach(s => { if (s?.anims) s.stop(); });
     this.game.registry.get('menuMusic')?.stop();
     this.game.registry.remove('menuMusic');
     // Prologue already shown before weapon select — go directly to Game
-    SceneTransitionManager.dissolveToScene(this, 'Game', {
-      seed: this._seed, dev: this._devMode, starterWeaponId: this._selectedId,
+    SceneTransitionManager.dissolveToScene(this, 'RunLoad', {
+      targetScene: 'Game',
+      targetData: {
+        seed: this._seed, dev: this._devMode, starterWeaponId: this._selectedId,
+        ranked: this._ranked, rankedAttemptId: this._rankedAttemptId,
+        // This path begins a genuinely new run. Explicit defaults prevent a
+        // prior focused/test session from leaking through the restart registry.
+        featureProfile: 'full', featureOverrides: {},
+      },
     });
   }
 }

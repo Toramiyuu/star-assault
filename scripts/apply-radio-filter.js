@@ -9,6 +9,7 @@
  * Usage:
  *   node scripts/apply-radio-filter.js            # process assets/audio/voice/
  *   node scripts/apply-radio-filter.js --force    # re-process already-processed files
+ *   node scripts/apply-radio-filter.js --voice-dir <path> # process an explicit directory
  *
  * Requires ffmpeg in PATH.
  * Install: https://ffmpeg.org/download.html
@@ -33,7 +34,21 @@ const execAsync = promisify(exec);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
-const VOICE_DIR = resolve(ROOT, 'assets/audio/voice');
+
+function getArgValue(flag) {
+  const index = process.argv.indexOf(flag);
+  if (index === -1) return null;
+  const value = process.argv[index + 1];
+  if (!value || value.startsWith('--')) {
+    throw new Error(`${flag} requires a directory path`);
+  }
+  return value;
+}
+
+const configuredVoiceDir = getArgValue('--voice-dir') || process.env.STAR_ASSAULT_VOICE_DIR;
+const VOICE_DIR = configuredVoiceDir
+  ? resolve(configuredVoiceDir)
+  : resolve(ROOT, 'assets/audio/voice');
 
 // Radio filter chain (bandpass + harmonic exciter + volume)
 const RADIO_FILTER =

@@ -2,108 +2,24 @@
  * SandboxPanel.js — Dev testing panel for Phase 13 weapon testing.
  *
  * Focused on single-weapon testing workflow:
- *   1. Browse W01-W40 with prev/next
- *   2. Set weapon level (L1-L5)
+ *   1. Browse the ten catalogue-backed weapons with prev/next
+ *   2. Set weapon level (L1-L4)
  *   3. Equip weapon
  *   4. Spawn 10 or 50 enemies
  *   5. Observe behavior, clear, move on
  */
 
-import { WEAPON_CONFIGS } from '../config/weapons.js';
+import { WEAPON_CATALOGUE, WEAPON_IDS } from '../config/weaponCatalogue.js';
 
 const PANEL_WIDTH = 220;
 
-const W_WEAPONS = [
-  { id: 'W01', label: 'Pulse Ring' },
-  { id: 'W02', label: 'Plasma Aura' },
-  { id: 'W03', label: 'Ion Strike' },
-  { id: 'W04', label: 'Extinction Pulse' },
-  { id: 'W05', label: 'Repulsor' },
-  { id: 'W06', label: 'Tracker Bolts' },
-  { id: 'W07', label: 'Smart Rifle' },
-  { id: 'W08', label: 'Seeker Wand' },
-  { id: 'W09', label: 'Phantom Needles' },
-  { id: 'W10', label: 'Railgun' },
-  { id: 'W11', label: 'Spread Cannon' },
-  { id: 'W12', label: 'Laser Cross' },
-  { id: 'W13', label: 'Forward Beam' },
-  { id: 'W14', label: 'Plasma Whip' },
-  { id: 'W15', label: 'Plasma Torch' },
-  { id: 'W16', label: 'Plasma Orb' },
-  { id: 'W17', label: 'Seeking Disk' },
-  { id: 'W18', label: 'Ricochet Round' },
-  { id: 'W19', label: 'Beam Lancer' },
-  { id: 'W20', label: 'Arc Discharge' },
-  { id: 'W21', label: 'Shock Net' },
-  { id: 'W22', label: 'Explosive Chain' },
-  { id: 'W23', label: 'Orbital Drones' },
-  { id: 'W24', label: 'Shield Satellites' },
-  { id: 'W25', label: 'Gravity Well' },
-  { id: 'W26', label: 'Soul Ring' },
-  { id: 'W27', label: 'Drone Swarm' },
-  { id: 'W28', label: 'Nova Bomb' },
-  { id: 'W29', label: 'Space Mine' },
-  { id: 'W30', label: 'Rain Strike' },
-  { id: 'W31', label: 'Cryo Bolt' },
-  { id: 'W32', label: 'Frost Cross' },
-  { id: 'W33', label: 'Phase Trap' },
-  { id: 'W34', label: 'Inferno Trail' },
-  { id: 'W35', label: 'Chakram' },
-  { id: 'W36', label: 'EMP Burst' },
-  { id: 'W37', label: 'Poison Mist' },
-  { id: 'W38', label: 'Slipstream' },
-  { id: 'W39', label: 'Void Coil' },
-  { id: 'W40', label: 'Charged Bolt' },
-];
-
-// Brief weapon descriptions for the "What it does" panel
-const WEAPON_DESC = {
-  W01: 'Omnidirectional expanding ring pulse hits all nearby enemies.',
-  W02: 'Persistent aura field deals continuous damage around player.',
-  W03: 'Calls lightning strikes on random enemies.',
-  W04: 'Massive full-screen shockwave on a long cooldown.',
-  W05: 'Pushes all enemies away — no direct damage.',
-  W06: 'Smart-tracking bolts home toward nearest targets.',
-  W07: 'Precision single-shot auto-sniper; high damage, slow rate.',
-  W08: 'Wand fires seeking energy balls toward closest enemy.',
-  W09: 'Rapid burst of thin needles in a narrow cone forward.',
-  W10: 'Slow-fire railgun slug pierces through all enemies in a line.',
-  W11: '5-shot spread fan fires toward facing direction.',
-  W12: 'Fires 4 lasers in a + cross pattern outward.',
-  W13: 'Continuous narrow beam fires straight ahead (facing dir).',
-  W14: 'Plasma whip arc slashes in facing direction.',
-  W15: 'Short-range flame burst in facing direction.',
-  W16: 'Orbiting plasma orb floats around player and deals contact dmg.',
-  W17: 'Spinning disk projectile travels in facing direction + bounces.',
-  W18: 'Bullets bounce off screen edges up to 3 times.',
-  W19: 'Long-range narrow beam lance in facing direction.',
-  W20: 'Electric arc jumps between clustered enemies.',
-  W21: 'Net expands outward, slowing all enemies it catches.',
-  W22: 'Chain explosions — each kill triggers the next.',
-  W23: 'Three drones orbit player and attack nearest enemies.',
-  W24: 'Satellites orbit player and block incoming bullets.',
-  W25: 'Gravity vortex pulls nearby enemies toward a point.',
-  W26: 'Ring of soul energy orbits and deals damage on contact.',
-  W27: 'Spawns a burst of attack drones that scatter and attack.',
-  W28: 'Large slow bomb that detonates with massive AoE.',
-  W29: 'Drops proximity mines that explode when enemies step on them.',
-  W30: 'Rain of small lightning bolts descends on enemies.',
-  W31: 'Cryo bolt freezes hit enemies solid for 1.5s.',
-  W32: 'Ice cross fires in 4 directions, freezing all it hits.',
-  W33: 'Deploys phase traps that teleport enemies on contact.',
-  W34: 'Player leaves a fire trail while moving, igniting enemies.',
-  W35: 'Spinning chakram orbits then launches toward enemies.',
-  W36: 'EMP pulse disables enemy bullets (no direct damage).',
-  W37: 'Toxic cloud drifts outward, poisoning enemies over time.',
-  W38: 'Speed-boost slipstream: player moves faster while active.',
-  W39: 'Void coil snares nearby enemies, reducing their speed.',
-  W40: 'Charged bolt arcs between multiple enemies.',
-};
+const CATALOGUE_WEAPONS = WEAPON_IDS.map((id) => ({ id, label: WEAPON_CATALOGUE[id].name }));
+const CATALOGUE_DESCRIPTIONS = Object.fromEntries(WEAPON_IDS.map((id) => [id, WEAPON_CATALOGUE[id].description]));
 
 export class SandboxPanel {
   constructor(scene) {
     this.scene = scene;
-    this._currentIdx   = 0;   // index into W_WEAPONS
+    this._currentIdx   = 0;   // index into CATALOGUE_WEAPONS
     this._currentLevel = 1;
     this._equippedId   = null; // currently equipped weapon ID
     this._frozen  = false;
@@ -173,7 +89,7 @@ export class SandboxPanel {
       </div>
       <div id="sb-wdesc" style="font-size:10px;color:#aaa;line-height:1.4;min-height:32px;margin-bottom:6px;">—</div>
       <div style="display:flex;gap:3px;margin-bottom:6px;">
-        ${[1,2,3,4,5].map(l => `<button class="sb-lvl" data-l="${l}" style="flex:1;background:#222;color:#ccc;border:1px solid #555;border-radius:3px;cursor:pointer;padding:3px 0;font-size:10px;">L${l}</button>`).join('')}
+        ${[1,2,3,4].map(l => `<button class="sb-lvl" data-l="${l}" style="flex:1;background:#222;color:#ccc;border:1px solid #555;border-radius:3px;cursor:pointer;padding:3px 0;font-size:10px;">L${l}</button>`).join('')}
       </div>
       <button id="sb-equip" style="width:100%;background:#224422;color:#88ff88;border:1px solid #44aa44;border-radius:4px;cursor:pointer;padding:5px;font-size:11px;font-weight:bold;">EQUIP L1</button>
     `;
@@ -194,7 +110,7 @@ export class SandboxPanel {
 
     // ── All weapons quick grid ─────────────────────────────────────────────
     let grid = '<div style="display:flex;flex-wrap:wrap;gap:2px;">';
-    W_WEAPONS.forEach(w => {
+    CATALOGUE_WEAPONS.forEach(w => {
       grid += `<button class="sb-wgrid" data-id="${w.id}" title="${w.label}"
         style="background:#1a1a1a;color:#888;border:1px solid #333;border-radius:2px;cursor:pointer;padding:2px 3px;font-size:8px;"
       >${w.id.slice(1)}</button>`;
@@ -249,11 +165,11 @@ export class SandboxPanel {
 
     // Prev / next weapon navigation
     q('sb-prev').addEventListener('click', () => {
-      this._currentIdx = (this._currentIdx - 1 + W_WEAPONS.length) % W_WEAPONS.length;
+      this._currentIdx = (this._currentIdx - 1 + CATALOGUE_WEAPONS.length) % CATALOGUE_WEAPONS.length;
       this._refreshWeaponView();
     });
     q('sb-next').addEventListener('click', () => {
-      this._currentIdx = (this._currentIdx + 1) % W_WEAPONS.length;
+      this._currentIdx = (this._currentIdx + 1) % CATALOGUE_WEAPONS.length;
       this._refreshWeaponView();
     });
 
@@ -264,7 +180,7 @@ export class SandboxPanel {
         this._refreshLevelButtons();
         this._refreshEquipButton();
         // If currently equipped, re-equip at new level immediately
-        const w = W_WEAPONS[this._currentIdx];
+        const w = CATALOGUE_WEAPONS[this._currentIdx];
         if (this._equippedId === w.id) {
           this.scene.equipWeapon(w.id, this._currentLevel);
         }
@@ -273,7 +189,7 @@ export class SandboxPanel {
 
     // Equip / unequip
     q('sb-equip').addEventListener('click', () => {
-      const w = W_WEAPONS[this._currentIdx];
+      const w = CATALOGUE_WEAPONS[this._currentIdx];
       if (this._equippedId === w.id) {
         // Unequip
         this.scene.removeWeapon(w.id);
@@ -293,7 +209,7 @@ export class SandboxPanel {
     // Quick-select grid
     qa('.sb-wgrid').forEach(btn => {
       btn.addEventListener('click', () => {
-        const idx = W_WEAPONS.findIndex(w => w.id === btn.dataset.id);
+        const idx = CATALOGUE_WEAPONS.findIndex(w => w.id === btn.dataset.id);
         if (idx >= 0) {
           this._currentIdx = idx;
           this._refreshWeaponView();
@@ -358,15 +274,14 @@ export class SandboxPanel {
   // ── View refresh ──────────────────────────────────────────────────────────
 
   _refreshWeaponView() {
-    const w = W_WEAPONS[this._currentIdx];
+    const w = CATALOGUE_WEAPONS[this._currentIdx];
     const q = id => document.getElementById(id);
     if (q('sb-wid'))   q('sb-wid').textContent   = w.id;
     if (q('sb-wname')) q('sb-wname').textContent = w.label;
-    if (q('sb-wdesc')) q('sb-wdesc').textContent = WEAPON_DESC[w.id] || '—';
+    if (q('sb-wdesc')) q('sb-wdesc').textContent = CATALOGUE_DESCRIPTIONS[w.id] || '—';
     const icon = q('sb-wicon');
     if (icon) {
-      const filename = `${w.id}_${w.label.replace(/ /g, '_')}.png`;
-      icon.src = `assets/weapons/${filename}`;
+      icon.src = WEAPON_CATALOGUE[w.id].iconPath;
       icon.alt = w.label;
     }
     this._refreshLevelButtons();
@@ -385,7 +300,7 @@ export class SandboxPanel {
   }
 
   _refreshEquipButton() {
-    const w = W_WEAPONS[this._currentIdx];
+    const w = CATALOGUE_WEAPONS[this._currentIdx];
     const btn = document.getElementById('sb-equip');
     if (!btn) return;
     const isEquipped = this._equippedId === w.id;
@@ -398,7 +313,7 @@ export class SandboxPanel {
   _refreshGrid() {
     this._el?.querySelectorAll('.sb-wgrid').forEach(btn => {
       const isEquipped = btn.dataset.id === this._equippedId;
-      const isCurrent  = btn.dataset.id === W_WEAPONS[this._currentIdx].id;
+      const isCurrent  = btn.dataset.id === CATALOGUE_WEAPONS[this._currentIdx].id;
       btn.style.background  = isEquipped ? '#223322' : (isCurrent ? '#221a00' : '#1a1a1a');
       btn.style.color       = isEquipped ? '#88ff88' : (isCurrent ? '#ff8800' : '#888');
       btn.style.borderColor = isEquipped ? '#44aa44' : (isCurrent ? '#664400' : '#333');
@@ -408,7 +323,8 @@ export class SandboxPanel {
   // ── Stats polling ─────────────────────────────────────────────────────────
 
   _startStatsPolling() {
-    this._statsInterval = setInterval(() => this._updateStats(), 500);
+    this._statsInterval = this.scene.resources?.interval?.(() => this._updateStats(), 500, 'ui')
+      ?? setInterval(() => this._updateStats(), 500);
   }
 
   _updateStats() {
@@ -459,7 +375,7 @@ export class SandboxPanel {
   // ── Cleanup ───────────────────────────────────────────────────────────────
 
   destroy() {
-    clearInterval(this._statsInterval);
+    if (!this.scene?.resources?.cancel?.(this._statsInterval)) clearInterval(this._statsInterval);
     if (this._resizeFn) window.removeEventListener('resize', this._resizeFn);
     if (this._el) { this._el.remove(); this._el = null; }
   }

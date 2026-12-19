@@ -8,7 +8,6 @@
 
 import { PassiveCCBase } from './PassiveCCBase.js';
 import { PASSIVE_CC_ABILITIES } from '../config/passiveCCAbilities.js';
-import { killEnemy } from '../utils/CombatUtils.js';
 
 const CONFIGS = PASSIVE_CC_ABILITIES.find(a => a.id === 'PA02').levels;
 const ORBIT_SPEED_BASE = 1.8; // radians per second
@@ -66,12 +65,12 @@ export class CrystalOrbiters extends PassiveCCBase {
         if (time - lastHit < 400) continue;
         e.setData(hitKey, time);
 
-        const hp = e.getData('hp') ?? 0;
-        const newHp = hp - dmg;
-        if (newHp <= 0) {
-          killEnemy(this.scene, e);
-        } else {
-          e.setData('hp', newHp);
+        const attackId = this.beginAttack('crystal-orbiter');
+        const result = this.resolveDamage(e, {
+          source: 'crystal-orbiter-contact', attackId, finalDamage: dmg,
+          allowLifeSteal: false,
+        });
+        if (!result.killed) {
           this._flashEnemy(e);
         }
       }

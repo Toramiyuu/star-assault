@@ -1,0 +1,9 @@
+{
+  "generatedAt": "2026-04-02T15:33:36.034Z",
+  "requestId": "figgy-duel-gate-v1",
+  "endpoint": "POST /assets/image/style",
+  "styleSource": "assets/craftpix-981156-space-shooter-game-kit/Boss-spaceship-game-sprites/PNG/Boss_01/Boss_Sprites/Idle_01_000.png",
+  "output": "assets/ludo/boss-gate/figgy_duel_gate_v1.webp",
+  "remoteUrl": "https://storage.googleapis.com/ludo-assets/api/a7106326fd693ffac09022c374af51fd.webp",
+  "prompt": "Top-down directly-above game asset for a mandatory duel gate in a sci-fi arena shooter. A rectangular jewel gate / duel threshold that the player flies into to start the FiggyKun boss fight. Design language must match polished CraftPix-style space shooter art: crisp painted-metal forms, beveled cyan and gold emissive accents, readable silhouette, top-down gameplay clarity, strong central opening, symmetrical, premium boss-event feel. The gate should look like a FiGGYZ ceremonial challenge lock with a glowing jewel core, segmented frame struts, anchored corner pylons, subtle hazard strips, and a rectangular passage field sized for a ship to fly through. Transparent or dark background, no perspective tilt, no side view, no character, no text, no UI. Make it feel like an in-world top-down portal object for a 16:9 boss arena transition."
+}

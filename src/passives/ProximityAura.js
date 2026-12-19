@@ -8,7 +8,6 @@
 
 import { PassiveCCBase } from './PassiveCCBase.js';
 import { PASSIVE_CC_ABILITIES } from '../config/passiveCCAbilities.js';
-import { killEnemy } from '../utils/CombatUtils.js';
 
 const CONFIGS = PASSIVE_CC_ABILITIES.find(a => a.id === 'PA01').levels;
 
@@ -47,12 +46,12 @@ export class ProximityAura extends PassiveCCBase {
       if (this._damageAccumulator[idx] >= 1) {
         const dmg = Math.floor(this._damageAccumulator[idx]);
         this._damageAccumulator[idx] -= dmg;
-        const currentHp = e.getData('hp') ?? 0;
-        const newHp = currentHp - dmg;
-        if (newHp <= 0) {
-          killEnemy(this.scene, e);
-        } else {
-          e.setData('hp', newHp);
+        const attackId = this.beginAttack('proximity-aura');
+        const result = this.resolveDamage(e, {
+          source: 'proximity-aura-tick', attackId, finalDamage: dmg,
+          allowLifeSteal: false,
+        });
+        if (!result.killed) {
           this._flashEnemy(e);
         }
       }

@@ -67,6 +67,7 @@ export class PassiveCCManager {
       return;
     }
     const p = new Cls(this.scene, this);
+    p.id = id;
     p.setLevel(level);
     p.onCreate();
     this.passives.set(id, p);
@@ -104,9 +105,12 @@ export class PassiveCCManager {
   }
 
   // Proxy to WeaponManager radius damage (triggers kill streak, XP orbs, drops)
-  damageEnemiesInRadius(cx, cy, radius, dmg) {
-    return this.scene.weaponManager?.damageEnemiesInRadius(cx, cy, radius, dmg);
+  damageEnemiesInRadius(cx, cy, radius, dmg, context) {
+    return this.scene.weaponManager?.damageEnemiesInRadius(cx, cy, radius, dmg, context);
   }
+
+  beginAttack(weaponId, attackId) { return this.scene.weaponManager?.beginAttack(weaponId, attackId); }
+  resolveDamage(target, context) { return this.scene.weaponManager?.resolveDamage(target, context); }
 
   destroy() {
     for (const p of this.passives.values()) p.onDestroy();

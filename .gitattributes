@@ -1,0 +1,2 @@
+# The asset verifier compares generated JSON byte for byte on every platform.
+src/config/runtime-asset-manifest.json text eol=lf

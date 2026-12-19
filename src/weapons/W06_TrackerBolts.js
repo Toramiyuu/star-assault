@@ -14,15 +14,10 @@ import { WeaponSubsystem } from './WeaponSubsystem.js';
 export class W06_TrackerBolts extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
-    this.evolved = false;
-    this._intervals = [950, 780, 620, 500];
-    this._counts    = [2, 3, 4, 6]; // L1 was 1 — starter felt too slow (playtest 2026-04-23)
-    this._damages   = [4, 5, 7, 9];
-    this._speed     = 320;
   }
 
   getBaseInterval() {
-    return this._intervals[(this.level - 1)] ?? 1800;
+    return this.getEffectiveMechanics().intervalMs;
   }
 
   fire() {
@@ -30,23 +25,24 @@ export class W06_TrackerBolts extends WeaponSubsystem {
     if (!player?.active) return;
     this.scene.audio?.playWeaponTrackerBolts?.();
 
-    const count  = this._counts[(this.level - 1)] ?? 1;
-    const target = this.manager.getClosestEnemy();
+    const mechanics = this.getEffectiveMechanics();
+    const count = mechanics.count;
+    const target = this.getClosestEnemy(player);
     if (!target) return;
 
-    const speed = this._speed;
+    const speed = mechanics.speed;
 
     for (let i = 0; i < count; i++) {
       // Stagger multi-dart volleys so they don't all hit the same target simultaneously
       const staggerDelay = i * 110; // enough spread to reduce instant burst stacking
       const ox = count > 1 ? ((i / (count - 1)) - 0.5) * 20 : 0;
 
-      const dmg = this._damages[(this.level - 1)] ?? 20;
+      const dmg = mechanics.dmg;
 
       if (staggerDelay > 0) {
         this.scene.time.delayedCall(staggerDelay, () => {
           if (!player?.active) return;
-          const t = this.manager.getClosestEnemy();
+          const t = this.getClosestEnemy(player);
           if (!t) return;
           this._fireSingleBolt(player, t, ox, speed, dmg);
         });
@@ -69,6 +65,7 @@ export class W06_TrackerBolts extends WeaponSubsystem {
       });
 
       if (bullet) {
+        this._configurePrimaryBullet(bullet, target, mechanics);
         // Frame animation — Ludo spritesheet (16 frames) or CraftPix fallback (10 frames)
         let mf = 0;
         const maxFrames = useLudo ? 16 : 10;
@@ -81,31 +78,9 @@ export class W06_TrackerBolts extends WeaponSubsystem {
             else { bullet.setTexture(`cp_missile2_fly_${mf}`); }
           },
         });
+        bullet.setData('_w06AnimTimer', mTimer);
 
-        // Continuous homing — steer toward target every 50ms
-        const hTimer = this.scene.time.addEvent({
-          delay: 50, loop: true,
-          callback: () => {
-            if (!bullet.active) { hTimer.remove(); return; }
-            if (!target.active) return; // keep last heading if target dies
-            const ex = target.x - bullet.x;
-            const ey = target.y - bullet.y;
-            const el = Math.sqrt(ex * ex + ey * ey) || 1;
-            bullet.setVelocity((ex / el) * speed, (ey / el) * speed);
-            bullet.setRotation(Math.atan2(ey, ex) + Math.PI / 2);
-          },
-        });
-      }
-
-      // L4: tag bullet for split-on-kill (spawns 2 new homing darts when enemy dies)
-      if (bullet && this.level >= 4) {
-        bullet.setData('splitOnKill', true);
-        bullet.setData('splitWeaponId', 'W06');
-      }
-
-      if (this.evolved && bullet) {
-        bullet.setData('ricochet', true);
-        bullet.setData('ricochetTarget', target);
+        this._attachHoming(bullet, target, speed);
       }
     }
   }
@@ -127,6 +102,8 @@ export class W06_TrackerBolts extends WeaponSubsystem {
       hitElement: 'energy',
     });
     if (bullet) {
+      const mechanics = this.getEffectiveMechanics();
+      this._configurePrimaryBullet(bullet, target, mechanics);
       let mf = 0;
       const maxFrames = useLudo ? 16 : 10;
       const mTimer = this.scene.time.addEvent({
@@ -138,31 +115,154 @@ export class W06_TrackerBolts extends WeaponSubsystem {
           else bullet.setTexture(`cp_missile2_fly_${mf}`);
         },
       });
-      const hTimer = this.scene.time.addEvent({
-        delay: 50, loop: true,
-        callback: () => {
-          if (!bullet.active) { hTimer.remove(); return; }
-          if (!target.active) return;
-          const ex = target.x - bullet.x;
-          const ey = target.y - bullet.y;
-          const el = Math.sqrt(ex * ex + ey * ey) || 1;
-          bullet.setVelocity((ex / el) * speed, (ey / el) * speed);
-          bullet.setRotation(Math.atan2(ey, ex) + Math.PI / 2);
-        },
-      });
-      if (this.level >= 4) {
-        bullet.setData('splitOnKill', true);
-        bullet.setData('splitWeaponId', 'W06');
-      }
-      if (this.evolved) {
-        bullet.setData('ricochet', true);
-        bullet.setData('ricochetTarget', target);
-      }
+      bullet.setData('_w06AnimTimer', mTimer);
+      this._attachHoming(bullet, target, speed);
     }
   }
 
+  _configurePrimaryBullet(bullet, target, mechanics = this.getEffectiveMechanics()) {
+    bullet.setData('splitOnKill', Boolean(mechanics.splitOnKill));
+    bullet.setData('splitWeaponId', mechanics.splitOnKill ? 'W06' : null);
+    bullet.setData('ricochet', Boolean(mechanics.ricochet));
+    bullet.setData('ricochetTarget', mechanics.ricochet ? target : null);
+    bullet.setData('_w06RicochetUsed', false);
+    bullet.setData('_w06RicochetTarget', null);
+    bullet.setData('_w06SplitTarget', null);
+  }
+
+  _attachHoming(bullet, initialTarget, speed, excludedEnemies = []) {
+    const previousTimer = bullet.getData?.('_w06HomingTimer');
+    previousTimer?.remove?.(false);
+    bullet.setData('_w06HomingTimer', null);
+    bullet.setData('_w06HomingTarget', null);
+    let target = initialTarget;
+    const terminate = () => {
+      bullet.setActive?.(false);
+      bullet.setVisible?.(false);
+      if (bullet.body) {
+        bullet.body.enable = false;
+        bullet.body.setVelocity?.(0, 0);
+      }
+    };
+    const timer = this.scene.time.addEvent({
+      delay: 50,
+      loop: true,
+      callback: () => {
+        if (!bullet.active) { timer.remove(); return; }
+        const hp = target?.getData?.('hp');
+        if (!target?.active || (hp != null && hp <= 0)) {
+          target = this.getClosestEnemy(bullet, excludedEnemies);
+          if (!target) { terminate(); timer.remove(); return; }
+          bullet.setData('_w06HomingTarget', target);
+        }
+        let dx = target.x - bullet.x;
+        let dy = target.y - bullet.y;
+        let length = Math.hypot(dx, dy);
+        if (length < 0.001) {
+          target = this.getClosestEnemy(bullet, [...excludedEnemies, target]);
+          if (!target) { terminate(); timer.remove(); return; }
+          bullet.setData('_w06HomingTarget', target);
+          dx = target.x - bullet.x;
+          dy = target.y - bullet.y;
+          length = Math.hypot(dx, dy);
+          if (length < 0.001) { terminate(); timer.remove(); return; }
+        }
+        bullet.setVelocity((dx / length) * speed, (dy / length) * speed);
+        bullet.setRotation(Math.atan2(dy, dx) + Math.PI / 2);
+      },
+    });
+    bullet.setData('_w06HomingTarget', target);
+    bullet.setData('_w06HomingTimer', timer);
+    return timer;
+  }
+
+  spawnSplitDarts(killedEnemy, sourceMeta, damage) {
+    const mechanics = this.getEffectiveMechanics();
+    const speed = mechanics.speed || 320;
+    const sourceCrit = sourceMeta?.getData ? sourceMeta.getData('isCrit') : sourceMeta?.isCrit;
+    const sourceElement = sourceMeta?.getData ? sourceMeta.getData('hitElement') : sourceMeta?.hitElement;
+    const origin = { x: killedEnemy.x, y: killedEnemy.y };
+    const selected = [];
+    const children = [];
+    for (let index = 0; index < 2; index++) {
+      const target = this.getClosestEnemy(origin, [killedEnemy, ...selected]);
+      if (!target) break;
+      let dx = target.x - origin.x;
+      let dy = target.y - origin.y;
+      let length = Math.hypot(dx, dy);
+      if (length < 0.001) {
+        const fallbackAngle = index === 0 ? -Math.PI / 4 : Math.PI / 4;
+        dx = Math.cos(fallbackAngle);
+        dy = Math.sin(fallbackAngle);
+        length = 1;
+      }
+      const offset = index === 0 ? -15 : 15;
+      const child = this.spawnBullet(origin.x + offset, origin.y, (dx / length) * speed, (dy / length) * speed, {
+        textureKey: 'cp_missile2_fly_0',
+        scale: 0.10,
+        blendMode: Phaser.BlendModes.ADD,
+        damage,
+        isCrit: sourceCrit || false,
+        hitElement: sourceElement || 'energy',
+        weaponId: 'W06',
+      });
+      selected.push(target);
+      if (!child) continue;
+      child.setTint?.(0x44ffaa);
+      child.setData('damage', damage);
+      child.setData('weaponId', 'W06');
+      child.setData('isCrit', sourceCrit || false);
+      child.setData('splitOnKill', false);
+      child.setData('splitWeaponId', null);
+      child.setData('ricochet', false);
+      child.setData('_w06RicochetUsed', true);
+      child.setData('_w06SplitTarget', target);
+      this._attachHoming(child, target, speed, [killedEnemy]);
+      children.push(child);
+    }
+    return children;
+  }
+
+  tryRicochet(bullet, hitEnemy) {
+    const mechanics = this.getEffectiveMechanics();
+    if (!mechanics.ricochet || bullet.getData('_w06RicochetUsed')) return null;
+    const source = {
+      damage: bullet.getData('damage'),
+      isCrit: bullet.getData('isCrit') || false,
+      hitElement: bullet.getData('hitElement') || 'energy',
+      textureKey: bullet.texture?.key || 'cp_missile2_fly_0',
+      scale: bullet.scaleX || 0.27,
+    };
+    const target = this.getClosestEnemy(hitEnemy, [hitEnemy]);
+    const distance = target ? Math.hypot(target.x - hitEnemy.x, target.y - hitEnemy.y) : Infinity;
+    if (!target || distance <= 0 || distance > mechanics.ricochetRange) return null;
+    bullet.setData('_w06RicochetUsed', true);
+    const speed = mechanics.speed;
+    const dx = target.x - hitEnemy.x;
+    const dy = target.y - hitEnemy.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const ricochet = this.spawnBullet(hitEnemy.x, hitEnemy.y, (dx / length) * speed, (dy / length) * speed, {
+      textureKey: source.textureKey,
+      scale: source.scale,
+      damage: 1,
+      hitElement: source.hitElement,
+      noTrail: true,
+    });
+    if (!ricochet) return null;
+    ricochet.setData('damage', source.damage);
+    ricochet.setData('weaponId', 'W06');
+    ricochet.setData('isCrit', source.isCrit);
+    ricochet.setData('pierce', 0);
+    ricochet.setData('pierceCount', 0);
+    ricochet.setData('splitOnKill', false);
+    ricochet.setData('splitWeaponId', null);
+    ricochet.setData('ricochet', false);
+    ricochet.setData('_w06RicochetUsed', true);
+    ricochet.setData('_w06RicochetTarget', target);
+    return ricochet;
+  }
+
   onEvolution() {
-    this.evolved = true;
-    console.log('[W06_TrackerBolts] Evolved — ricochet on hit');
+    return super.onEvolution();
   }
 }

@@ -15,7 +15,10 @@
 
 import { BLACKBOX, WORLD, GAME } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
-import { killEnemy } from '../utils/CombatUtils.js';
+import { registerPlayerAttack, resolvePlayerDamage } from './CombatResolver.js';
+import { getRunStream } from './RunRngService.js';
+import { PauseReason } from './PauseManager.js';
+import { FEATURE_IDS } from '../config/featureCatalogue.js';
 
 // ── Reward pool for blackbox decode ────────────────────────────────────────
 // 12 rewards across 3 rarity tiers. Legendaries only available when decoding 3 stacked.
@@ -62,6 +65,18 @@ export class BlackboxManager {
    */
   constructor(scene) {
     this.scene = scene;
+    this.random = getRunStream(scene, 'drops/blackbox');
+    this.cosmeticRandom = getRunStream(scene, 'drops/blackbox/cosmetic');
+    this.randomPick = this.random.pick?.bind(this.random)
+      || ((items) => items[Math.floor(this.random() * items.length)]);
+    this.randomShuffle = this.random.shuffle?.bind(this.random) || ((items) => {
+      const result = [...items];
+      for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(this.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+      }
+      return result;
+    });
 
     /** @type {Array<Object>} Blackboxes sitting in the world (from boss/elite drops) */
     this._worldBlackboxes = [];
@@ -94,15 +109,13 @@ export class BlackboxManager {
 
     /** @type {Phaser.GameObjects.Container|null} Active reward selection UI container */
     this._rewardUI = null;
+    this._rewardPauseToken = null;
 
     /** @type {Function|null} Keyboard handler for reward selection (1-7 keys) */
     this._rewardKeyHandler = null;
 
     // Place scan stations at fixed quadrant positions
     this._createScanStations();
-
-    // Cleanup on scene shutdown
-    scene.events.on('shutdown', () => this.destroy());
 
     DebugLogger.instance?.log('BBOX', '[Blackbox] Manager initialized — 4 scan stations placed');
   }
@@ -225,7 +238,7 @@ export class BlackboxManager {
 
     const bb = {
       x, y, gfx, sprite,
-      _pulsePhase: Math.random() * Math.PI * 2,
+      _pulsePhase: this.cosmeticRandom() * Math.PI * 2,
       _rotAngle: 0,
     };
 
@@ -244,7 +257,7 @@ export class BlackboxManager {
    * @param {boolean} _isElite -- always true when called from killEnemy
    */
   tryDropBlackbox(x, y, _isElite) {
-    if (Math.random() < BLACKBOX.DROP_CHANCE_ELITE) {
+    if (this.random() < BLACKBOX.DROP_CHANCE_ELITE) {
       this.spawnBlackbox(x, y);
       DebugLogger.instance?.log('BBOX',
         `[Blackbox] Elite drop triggered (10% chance) at (${Math.round(x)}, ${Math.round(y)})`);
@@ -537,7 +550,7 @@ export class BlackboxManager {
       this._deathDrops.push({
         x, y, gfx: ddGfx, sprite: ddSprite,
         timer: BLACKBOX.DEATH_DROP_RECOLLECT,
-        _pulsePhase: Math.random() * Math.PI * 2,
+        _pulsePhase: this.cosmeticRandom() * Math.PI * 2,
       });
     }
 
@@ -692,9 +705,19 @@ export class BlackboxManager {
   _generateRewardOptions(count) {
     const numOptions = count === 1 ? 3 : count === 2 ? 5 : 7;
 
+    // A feature profile or a contained DroneManager startup failure must not
+    // leave the player choosing a reward that cannot be delivered. Legacy
+    // scenes without FeatureGateService keep the original reward catalogue.
+    const dronesAvailable = !this.scene.features || (
+      this.scene.features.isEnabled(FEATURE_IDS.DRONES) && !!this.scene.droneManager
+    );
+    const availableRewards = dronesAvailable
+      ? REWARD_POOL
+      : REWARD_POOL.filter((reward) => reward.type !== 'drone');
+
     // Separate pool by rarity
-    const nonLegendary = REWARD_POOL.filter(r => r.rarity !== 'legendary');
-    const legendaries = REWARD_POOL.filter(r => r.rarity === 'legendary');
+    const nonLegendary = availableRewards.filter(r => r.rarity !== 'legendary');
+    const legendaries = availableRewards.filter(r => r.rarity === 'legendary');
 
     const chosen = [];
     const usedIds = new Set();
@@ -703,7 +726,7 @@ export class BlackboxManager {
     const normalCount = count === 3 ? 6 : numOptions;
 
     // Pick unique non-legendary rewards
-    const shuffled = [...nonLegendary].sort(() => Math.random() - 0.5);
+    const shuffled = this.randomShuffle(nonLegendary);
     for (let i = 0; i < shuffled.length && chosen.length < normalCount; i++) {
       if (!usedIds.has(shuffled[i].id)) {
         chosen.push(shuffled[i]);
@@ -713,7 +736,7 @@ export class BlackboxManager {
 
     // Add guaranteed legendary for 3-stack
     if (count === 3 && legendaries.length > 0) {
-      const legendaryPick = legendaries[Math.floor(Math.random() * legendaries.length)];
+      const legendaryPick = this.randomPick(legendaries);
       chosen.push(legendaryPick);
     }
 
@@ -732,8 +755,11 @@ export class BlackboxManager {
     if (!scene?.add) return;
 
     // Pause game while selecting reward
-    scene.physics.pause();
-    scene.time.paused = true;
+    this._rewardPauseToken = scene.pauseManager?.acquire(PauseReason.MODAL) ?? null;
+    if (!this._rewardPauseToken) {
+      DebugLogger.instance?.log('WARN', 'Blackbox reward UI requires PauseManager');
+      return;
+    }
 
     // Container for easy cleanup of all UI elements
     const container = scene.add.container(0, 0).setDepth(UI_CARD_DEPTH).setScrollFactor(0);
@@ -797,7 +823,7 @@ export class BlackboxManager {
         this._selectReward(options[num - 1], count);
       }
     };
-    scene.input.keyboard.on('keydown', this._rewardKeyHandler);
+    scene.input.keyboard?.on('keydown', this._rewardKeyHandler);
   }
 
   /**
@@ -1027,11 +1053,11 @@ export class BlackboxManager {
       } else {
         // All weapons max — grant 500 bonus XP
         if (scene.xpManager) {
-          scene.xpManager.addXP(500);
+          scene.xpManager.addXP(250, 'blackbox');
           scene.showFloatingText?.(
             scene.player?.x ?? WORLD.CENTER_X,
             (scene.player?.y ?? WORLD.CENTER_Y) - 30,
-            '+500 BONUS XP', '#88ff88');
+            '+250 BONUS XP', '#88ff88');
           DebugLogger.instance?.log('BBOX',
             '[Blackbox] All weapons max — granted 500 bonus XP');
         }
@@ -1095,6 +1121,7 @@ export class BlackboxManager {
         const cam = scene.cameras?.main;
         const enemies = scene.enemies?.getChildren?.() || [];
         let nukeKills = 0;
+        const attackId = registerPlayerAttack(scene, 'BLACKBOX_NUKE');
 
         for (let i = enemies.length - 1; i >= 0; i--) {
           const e = enemies[i];
@@ -1111,8 +1138,12 @@ export class BlackboxManager {
             if (!inView) continue;
           }
 
-          killEnemy(scene, e);
-          nukeKills++;
+          const result = resolvePlayerDamage(scene, e, {
+            weaponId: 'BLACKBOX_NUKE', source: 'blackbox-nuke', attackId,
+            finalDamage: Math.max(1, e.getData('hp') || 1),
+            critEligible: false, allowLifeSteal: false,
+          });
+          if (result.killed) nukeKills++;
         }
 
         // Dramatic flash for the nuke
@@ -1162,7 +1193,7 @@ export class BlackboxManager {
 
     // Remove keyboard listener
     if (this._rewardKeyHandler) {
-      scene.input.keyboard.off('keydown', this._rewardKeyHandler);
+      scene.input.keyboard?.off('keydown', this._rewardKeyHandler);
       this._rewardKeyHandler = null;
     }
 
@@ -1179,8 +1210,8 @@ export class BlackboxManager {
     }
 
     // Resume game — guard against null physics during scene teardown
-    if (scene.physics?.world) scene.physics.resume();
-    if (scene.time && !scene.sys.isDestroyed?.()) scene.time.paused = false;
+    this._rewardPauseToken?.release?.();
+    this._rewardPauseToken = null;
   }
 
   // ── Public API ────────────────────────────────────────────────────────────

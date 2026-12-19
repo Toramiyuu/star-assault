@@ -1,6 +1,7 @@
 import { Scene } from "phaser";
 import { GAME } from "../config/constants.js";
 import { UPGRADES } from "../config/upgrades.js";
+import { RuntimeAssetDeliveryService } from '../systems/RuntimeAssetDeliveryService.js';
 
 export class PreloadScene extends Scene {
   constructor() {
@@ -9,6 +10,9 @@ export class PreloadScene extends Scene {
 
   preload() {
     this.load.maxParallelDownloads = 12;
+    const delivery = new RuntimeAssetDeliveryService();
+    this.registry.set('runtimeAssetDelivery', delivery);
+    const restoreInitialCapture = delivery.captureInitial(this.load);
 
     const barW = 600;
     const barH = 40;
@@ -39,8 +43,11 @@ export class PreloadScene extends Scene {
       progressBar.destroy();
       progressBox.destroy();
       loadingText.destroy();
-      window.__PRELOAD_COMPLETE__ = true;
+      delivery.markInitialLoaded();
+      window.__PRELOAD_SETTLED__ = true;
+      window.__PRELOAD_COMPLETE__ = delivery.initial.status === 'loaded';
     });
+    this.load.on('loaderror', (file) => delivery.markInitialFailed(file));
 
     this.load.audio('boost_sound', 'assets/audio/boost.mp3');
     this.load.audio('drift_sound', 'assets/audio/drift.mp3');
@@ -187,9 +194,9 @@ export class PreloadScene extends Scene {
 
     // Ship evolution transition spritesheets (6-col grids)
     const SHIP_SHEET = CP + 'Spaceship-2d-game-sprites/';
-    this.load.image('ship_trans_1_2', SHIP_SHEET + 'shiplv1-2.png');
-    this.load.image('ship_trans_2_3', SHIP_SHEET + 'shiplv2-3.png');
-    this.load.image('ship_trans_3_4', SHIP_SHEET + 'shiplv3-4.png');
+    this.load.image('ship_trans_1_2', 'assets/runtime/evolution/shiplv1-2.webp');
+    this.load.image('ship_trans_2_3', 'assets/runtime/evolution/shiplv2-3.webp');
+    this.load.image('ship_trans_3_4', 'assets/runtime/evolution/shiplv3-4.webp');
     // Deferred heavy late-game transition sheets: 4->5 and 5->6 load during gameplay.
 
     // Red faction ships (Ship_02) — 5 levels
@@ -349,14 +356,14 @@ export class PreloadScene extends Scene {
     });
 
     // === LUDO BULLET VFX SPRITESHEETS (6x6 grids, 36 frames, 640px per frame) ===
-    this.load.spritesheet('vfx_enemy_bullet', 'assets/vfx/enemy_bullet_spritesheet.png', {
-      frameWidth: 640, frameHeight: 640,
+    this.load.spritesheet('vfx_enemy_bullet', 'assets/runtime/vfx/enemy_bullet_spritesheet.webp', {
+      frameWidth: 320, frameHeight: 320,
     });
-    this.load.spritesheet('vfx_boss_missile', 'assets/vfx/boss_missile_spritesheet.png', {
-      frameWidth: 640, frameHeight: 640,
+    this.load.spritesheet('vfx_boss_missile', 'assets/runtime/vfx/boss_missile_spritesheet.webp', {
+      frameWidth: 320, frameHeight: 320,
     });
-    this.load.spritesheet('vfx_boss_laser', 'assets/vfx/boss_laser_spritesheet.png', {
-      frameWidth: 640, frameHeight: 640,
+    this.load.spritesheet('vfx_boss_laser', 'assets/runtime/vfx/boss_laser_spritesheet.webp', {
+      frameWidth: 320, frameHeight: 320,
     });
 
     // === CRAFTPIX PLAYER SHIP EXPLOSION (Ship_01) ===
@@ -535,7 +542,7 @@ export class PreloadScene extends Scene {
       const names = { W01:'Pulse_Ring', W06:'Tracker_Bolts', W10:'Railgun', W14:'Plasma_Whip',
         W18:'Ricochet_Round', W20:'Arc_Discharge', W23:'Orbital_Drones', W28:'Nova_Bomb',
         W32:'Frost_Cross', W34:'Inferno_Trail' };
-      this.load.image(`wicon_${wid}`, `assets/weapons/${wid}_${names[wid]}.png`);
+      this.load.image(`wicon_${wid}`, `assets/runtime/weapons/${wid}_${names[wid]}.webp`);
     }
 
     // Upgrade icons — loaded as _src, circle-clipped at runtime via runtimeAssetWarmup.processUpgradeIconBatch()
@@ -549,7 +556,7 @@ export class PreloadScene extends Scene {
       // Phase 11 Kill weapons — AI-generated concept sprites
       'K01','K02','K03','K04','K05','K06','K07','K08',
     ]) {
-      this.load.image(`upgrade_${id}_src`, `assets/upgrade-icons/${id}.png`);
+      this.load.image(`upgrade_${id}_src`, `assets/runtime/upgrade-icons/${id}.webp`);
     }
 
     // === PHASE 5 AUDIO ===
@@ -701,36 +708,37 @@ export class PreloadScene extends Scene {
     this.load.image("magnet_bonus", "assets/powerups/magnet_bonus.png");
 
     // ── Narrative portraits (animated spritesheets — webp for fast loading) ──
-    this.load.spritesheet('figgykun_nervous', 'assets/portraits/figgykun_nervous_spritesheet.webp', {
-      frameWidth: 256, frameHeight: 256,  // 1024/4 = 256
+    this.load.spritesheet('figgykun_nervous', 'assets/runtime/portraits/figgykun_nervous_spritesheet.webp', {
+      frameWidth: 128, frameHeight: 128,
     });
-    this.load.spritesheet('figgykun_normal', 'assets/portraits/figgykunnormal.webp', {
-      frameWidth: 362, frameHeight: 616,  // 2172/6=362, 3696/6=616, 6x6=36 frames
+    this.load.spritesheet('figgykun_normal', 'assets/runtime/portraits/figgykunnormal.webp', {
+      frameWidth: 181, frameHeight: 308,
     });
-    this.load.spritesheet('figgykun_normal2', 'assets/portraits/figgykunnormal2.webp', {
-      frameWidth: 366, frameHeight: 616,  // 2196/6=366, 3696/6=616, 6x6=36 frames
+    this.load.spritesheet('figgykun_normal2', 'assets/runtime/portraits/figgykunnormal2.webp', {
+      frameWidth: 183, frameHeight: 308,
     });
-    this.load.spritesheet('figgykun_blink', 'assets/portraits/figgykunblink.webp', {
-      frameWidth: 480, frameHeight: 836,  // 2880/6=480, 5016/6=836, 6x6=36 frames
+    this.load.spritesheet('figgykun_blink', 'assets/runtime/portraits/figgykunblink.webp', {
+      frameWidth: 240, frameHeight: 418,
     });
-    this.load.spritesheet('figgykun_scared', 'assets/portraits/figgykunscared.webp', {
-      frameWidth: 368, frameHeight: 658,  // 2208/6=368, 3948/6=658, 6x6=36 frames
+    this.load.spritesheet('figgykun_scared', 'assets/runtime/portraits/figgykunscared.webp', {
+      frameWidth: 184, frameHeight: 329,
     });
-    this.load.spritesheet('figgykun_beforehelmet', 'assets/portraits/figgykunbeforehelmet.webp', {
-      frameWidth: 368, frameHeight: 654,  // 2208/6=368, 3924/6=654, 6x6=36 frames
+    this.load.spritesheet('figgykun_beforehelmet', 'assets/runtime/portraits/figgykunbeforehelmet.webp', {
+      frameWidth: 184, frameHeight: 327,
     });
-    this.load.spritesheet('figgykun_helmeton', 'assets/portraits/figgykunhelmeton.webp', {
-      frameWidth: 362, frameHeight: 864,  // 2172/6=362, 5184/6=864, 6x6=36 frames
+    this.load.spritesheet('figgykun_helmeton', 'assets/runtime/portraits/figgykunhelmeton.webp', {
+      frameWidth: 181, frameHeight: 432,
     });
-    this.load.spritesheet('figgykun_helmettalking1', 'assets/portraits/figgykunhelmettalking1.webp', {
-      frameWidth: 496, frameHeight: 864,  // 2976/6=496, 5184/6=864, 6x6=36 frames
+    this.load.spritesheet('figgykun_helmettalking1', 'assets/runtime/portraits/figgykunhelmettalking1.webp', {
+      frameWidth: 248, frameHeight: 432,
     });
-    this.load.spritesheet('figgykun_helmettalking2', 'assets/portraits/figgykunhelmettalking2.webp', {
-      frameWidth: 496, frameHeight: 864,  // 2976/6=496, 5184/6=864, 6x6=36 frames
+    this.load.spritesheet('figgykun_helmettalking2', 'assets/runtime/portraits/figgykunhelmettalking2.webp', {
+      frameWidth: 248, frameHeight: 432,
     });
-    this.load.spritesheet('figgykun_brokenhelmettalk', 'assets/portraits/figgykunbrokenhelmettalk.webp', {
-      frameWidth: 496, frameHeight: 864,  // 3968/8=496, 6912/8=864, 8x8=64 frames
+    this.load.spritesheet('figgykun_brokenhelmettalk', 'assets/runtime/portraits/figgykunbrokenhelmettalk.webp', {
+      frameWidth: 248, frameHeight: 432,
     });
+    restoreInitialCapture();
     // FiGGY-KUN helmet explosion video — NOT preloaded into Phaser cache
     // (DOM <video> streams it directly to avoid memory bloat)
     // ── Jose portrait spritesheets ──────────────────────────────────────────
@@ -739,6 +747,20 @@ export class PreloadScene extends Scene {
   }
 
   create() {
+    const delivery = this.registry.get('runtimeAssetDelivery');
+    if (delivery?.initial?.status === 'failed') {
+      this.cameras.main.setBackgroundColor('#000000');
+      this.add.text(GAME.WIDTH / 2, GAME.HEIGHT / 2 - 45, 'INITIAL ASSET LOAD FAILED', {
+        fontFamily: 'Arial Black, Arial', fontSize: '34px', color: '#ff6666',
+      }).setOrigin(0.5);
+      this.add.text(GAME.WIDTH / 2, GAME.HEIGHT / 2 + 25, 'Tap or press Enter to retry', {
+        fontFamily: 'Arial', fontSize: '24px', color: '#ffffff',
+      }).setOrigin(0.5);
+      const retry = () => window.location.reload();
+      this.input.once('pointerdown', retry);
+      this.input.keyboard.once('keydown-ENTER', retry);
+      return;
+    }
     this._generatePortraitPlaceholders();
     this.scene.start("Menu");
   }

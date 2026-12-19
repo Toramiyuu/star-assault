@@ -1,5 +1,5 @@
 import { WeaponSubsystem } from './WeaponSubsystem.js';
-import { killEnemy, flashEnemy } from '../utils/CombatUtils.js';
+import { flashEnemy } from '../utils/CombatUtils.js';
 
 export class TwinLaser extends WeaponSubsystem {
   constructor(scene, manager, id) {
@@ -42,6 +42,7 @@ export class TwinLaser extends WeaponSubsystem {
 
     const baseDamage = (this.scene.playerDamage || 10) * this.damageMultiplier;
     const tickDamage = baseDamage * 0.5;
+    const attackId = this.beginAttack();
 
     const aimAngle = this.scene.aimAngle ?? -Math.PI / 2;
     const aimCos = Math.cos(aimAngle);
@@ -65,30 +66,23 @@ export class TwinLaser extends WeaponSubsystem {
       if (!e.active) return;
       if (this._inBeam(player.x, player.y, e.x, e.y, aimCos, aimSin, hitHalfW)) {
         anyHit = true;
-        let hp = e.getData('hp') - tickDamage;
-        e.setData('hp', hp);
+        const result = this.resolveDamage(e, {
+          source: 'twin-laser-tick', attackId, finalDamage: tickDamage,
+          critEligible: false,
+        });
 
         // Hit flash — cyan tint, timer-gated so rapid ticks don't stack
         flashEnemy(this.scene, e, 0x88eeff, 40);
 
-        if (hp <= 0) {
+        if (result.killed) {
           if (this.scene.floatingText) {
             const isElite = e.getData('isElite');
-            this.scene.floatingText.spawn(e.x, e.y, tickDamage, isElite ? 'elite' : 'kill');
+            this.scene.floatingText.spawn(e.x, e.y, result.appliedDamage, isElite ? 'elite' : 'kill');
           }
           // Kill linger: store position for ~100ms glow in drawEffects, then fire killEnemy
           this._lingerTarget = { x: e.x, y: e.y, endTime: this.scene.time.now + 100 };
-          const capturedE = e;
-          this.scene.time.delayedCall(100, () => {
-            killEnemy(this.scene, capturedE);
-            if (this._lingerTarget && this._lingerTarget.endTime <= this.scene.time.now + 10) {
-              this._lingerTarget = null;
-            }
-          });
-          // Mark HP 0 to prevent re-processing on next tick
-          e.setData('hp', 0);
         } else if (this.scene.floatingText) {
-          this.scene.floatingText.spawnHit(e.x, e.y - 20, tickDamage);
+          this.scene.floatingText.spawnHit(e.x, e.y - 20, result.appliedDamage);
         }
       }
     });
@@ -100,7 +94,24 @@ export class TwinLaser extends WeaponSubsystem {
       for (const o of beamOrigins) {
         if (this._inBeam(o.x, o.y, bs.x, bs.y, aimCos, aimSin, halfW + 40)) {
           anyHit = true;
-          boss.aaxBoss.takeDamage(tickDamage);
+          this.resolveDamage(bs, {
+            source: 'twin-laser-tick', attackId, finalDamage: tickDamage,
+            critEligible: false,
+          });
+          break;
+        }
+      }
+    }
+    const areaBoss = boss?._activeAreaBoss;
+    if (areaBoss?.sprite?.active && !areaBoss._isDead) {
+      const bs = areaBoss.sprite;
+      for (const o of beamOrigins) {
+        if (this._inBeam(o.x, o.y, bs.x, bs.y, aimCos, aimSin, halfW + 40)) {
+          anyHit = true;
+          this.resolveDamage(bs, {
+            source: 'twin-laser-tick', attackId, finalDamage: tickDamage,
+            critEligible: false,
+          });
           break;
         }
       }
@@ -156,8 +167,8 @@ export class TwinLaser extends WeaponSubsystem {
       this.scene.enemies.getChildren().forEach((e) => {
         if (!e.active) return;
         if (this._inBeam(o.x, o.y, e.x, e.y, aimCos, aimSin, halfW)) {
-          const sparkSize = 6 + 4 * Math.random();
-          graphics.fillStyle(0xffffff, 0.7 + 0.3 * Math.random());
+          const sparkSize = 6 + 4 * this.cosmeticRandom();
+          graphics.fillStyle(0xffffff, 0.7 + 0.3 * this.cosmeticRandom());
           graphics.fillCircle(e.x, e.y, sparkSize);
           graphics.fillStyle(0x00ccff, 0.4);
           graphics.fillCircle(e.x, e.y, sparkSize * 2);

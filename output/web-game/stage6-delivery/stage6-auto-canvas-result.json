@@ -1,0 +1,9 @@
+{
+  "pass": true,
+  "rendererType": 1,
+  "activeScenes": [
+    "Menu"
+  ],
+  "preload": "loaded",
+  "errors": []
+}

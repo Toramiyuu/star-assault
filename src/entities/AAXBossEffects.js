@@ -23,73 +23,122 @@ const COMBAT_TAUNTS = [
   "Running low on tricks, pilot?",
 ];
 
+function isBossSceneAlive(boss, scene) {
+  return !boss._destroyed && boss.scene === scene && !scene._shutdownHandled;
+}
+
 // Dark Souls-esque Phase 2 transformation sequence:
 // Dark overlay -> camera shake -> white flash -> TRANSFORMATION text -> aura shift
 export function triggerPhase2Transformation(boss, onComplete) {
+  cleanupPhaseTransformation(boss);
   const scene = boss.scene;
+  const state = { scene, objects: new Set(), timers: new Set(), tweens: new Set() };
+  boss._phaseTransformation = state;
+  const ownsSequence = () => boss._phaseTransformation === state && isBossSceneAlive(boss, scene);
+  const ownObject = (object) => { if (object) state.objects.add(object); return object; };
+  const destroyObject = (object) => { state.objects.delete(object); object?.destroy?.(); };
+  const ownTimer = (delay, callback) => {
+    let timer = null;
+    timer = scene.time.delayedCall(delay, () => {
+      state.timers.delete(timer);
+      if (ownsSequence()) callback();
+    });
+    state.timers.add(timer);
+    return timer;
+  };
+  const ownTween = (config) => {
+    const complete = config.onComplete;
+    let tween = null;
+    tween = scene.tweens.add({
+      ...config,
+      onComplete: () => {
+        state.tweens.delete(tween);
+        if (ownsSequence()) complete?.();
+      },
+    });
+    if (tween) state.tweens.add(tween);
+    return tween;
+  };
 
   // Step 1: Screen goes dark (500ms fade in) — screen-space overlay
   const cam = scene.cameras.main;
-  const overlay = scene.add.rectangle(cam.width / 2, cam.height / 2, cam.width, cam.height, 0x000000, 0)
-    .setDepth(200).setScrollFactor(0);
-  scene.tweens.add({ targets: overlay, alpha: 0.75, duration: 500 });
+  const overlay = ownObject(scene.add.rectangle(
+    cam.width / 2, cam.height / 2, cam.width, cam.height, 0x000000, 0,
+  ).setDepth(200).setScrollFactor(0));
+  ownTween({ targets: overlay, alpha: 0.75, duration: 500 });
 
   // Step 2: Camera shake immediately
   cam.shake(600, 0.025);
 
   // Step 3: White flash at 700ms
-  scene.time.delayedCall(700, () => {
-    const flash = scene.add.rectangle(cam.width / 2, cam.height / 2, cam.width, cam.height, 0xffffff, 0)
-      .setDepth(201).setScrollFactor(0);
-    scene.tweens.add({
+  ownTimer(700, () => {
+    const flash = ownObject(scene.add.rectangle(
+      cam.width / 2, cam.height / 2, cam.width, cam.height, 0xffffff, 0,
+    ).setDepth(201).setScrollFactor(0));
+    ownTween({
       targets: flash, alpha: 0.9, duration: 100,
       onComplete: () => {
-        scene.tweens.add({
+        ownTween({
           targets: flash, alpha: 0, duration: 200,
-          onComplete: () => flash.destroy(),
+          onComplete: () => destroyObject(flash),
         });
       },
     });
   });
 
   // Step 4: "TRANSFORMATION" text at 900ms
-  scene.time.delayedCall(900, () => {
-    const txt = scene.add.text(cam.width / 2, cam.height * 0.42, 'TRANSFORMATION', {
+  ownTimer(900, () => {
+    const txt = ownObject(scene.add.text(cam.width / 2, cam.height * 0.42, 'TRANSFORMATION', {
       fontFamily: 'Arial',
       fontSize: '72px',
       color: '#FF0000',
       fontStyle: 'bold',
       stroke: '#000000',
       strokeThickness: 6,
-    }).setOrigin(0.5).setDepth(202).setScrollFactor(0).setAlpha(0);
+    }).setOrigin(0.5).setDepth(202).setScrollFactor(0).setAlpha(0));
 
-    scene.tweens.add({
+    ownTween({
       targets: txt, alpha: 1, y: cam.height * 0.38, duration: 400, ease: 'Back.easeOut',
     });
-    scene.time.delayedCall(2000, () => {
-      scene.tweens.add({
+    ownTimer(2000, () => {
+      ownTween({
         targets: txt, alpha: 0, duration: 300,
-        onComplete: () => txt.destroy(),
+        onComplete: () => destroyObject(txt),
       });
     });
   });
 
   // Step 5: Aura color shift to red/purple at 700ms
-  scene.time.delayedCall(700, () => {
+  ownTimer(700, () => {
     boss._auraColor = 0xff0066;
     boss._auraIntensity = 1.5;
   });
 
   // Step 6: Fade overlay out at 1000ms, then call onComplete
-  scene.time.delayedCall(1000, () => {
-    scene.tweens.add({
+  ownTimer(1000, () => {
+    ownTween({
       targets: overlay, alpha: 0, duration: 800,
       onComplete: () => {
-        overlay.destroy();
+        destroyObject(overlay);
         if (onComplete) onComplete();
       },
     });
   });
+}
+
+export function cleanupPhaseTransformation(boss) {
+  const state = boss._phaseTransformation;
+  if (!state) return;
+  boss._phaseTransformation = null;
+  for (const timer of state.timers) timer?.remove?.(false);
+  for (const tween of state.tweens) {
+    tween?.stop?.();
+    tween?.remove?.();
+  }
+  for (const object of state.objects) object?.destroy?.();
+  state.timers.clear();
+  state.tweens.clear();
+  state.objects.clear();
 }
 
 export function updateAura(boss, time) {
@@ -147,9 +196,11 @@ export function updateLaserCollisions(boss) {
 }
 
 export function announcePhase(boss, n) {
+  cleanupPhaseAnnouncement(boss);
+  const scene = boss.scene;
   // Screen-space text — uses setScrollFactor(0)
-  const apCam = boss.scene.cameras.main;
-  const t = boss.scene.add
+  const apCam = scene.cameras.main;
+  const t = scene.add
     .text(apCam.width / 2, apCam.height / 2 - 80, PHASE_NAMES[n - 1], {
       fontFamily: "Arial",
       fontSize: "60px",
@@ -162,23 +213,45 @@ export function announcePhase(boss, n) {
     .setDepth(200)
     .setScrollFactor(0)
     .setScale(0);
-  boss.scene.tweens.add({
+  boss._phaseAnnouncementText = t;
+  boss._phaseAnnouncementTween = scene.tweens.add({
     targets: t,
     scaleX: 1,
     scaleY: 1,
     duration: 400,
     ease: "Back.easeOut",
     onComplete: () => {
-      boss.scene.time.delayedCall(1200, () => {
-        boss.scene.tweens.add({
+      boss._phaseAnnouncementTween = null;
+      if (!isBossSceneAlive(boss, scene)) return;
+      boss._phaseAnnouncementTimer = scene.time.delayedCall(1200, () => {
+        boss._phaseAnnouncementTimer = null;
+        if (!isBossSceneAlive(boss, scene)) return;
+        boss._phaseAnnouncementFadeTween = scene.tweens.add({
           targets: t,
           alpha: 0,
           duration: 300,
-          onComplete: () => t.destroy(),
+          onComplete: () => {
+            boss._phaseAnnouncementFadeTween = null;
+            if (boss._phaseAnnouncementText === t) boss._phaseAnnouncementText = null;
+            t.destroy();
+          },
         });
       });
     },
   });
+}
+
+export function cleanupPhaseAnnouncement(boss) {
+  boss._phaseAnnouncementTween?.stop?.();
+  boss._phaseAnnouncementTween?.remove?.();
+  boss._phaseAnnouncementFadeTween?.stop?.();
+  boss._phaseAnnouncementFadeTween?.remove?.();
+  boss._phaseAnnouncementTimer?.remove?.(false);
+  boss._phaseAnnouncementTween = null;
+  boss._phaseAnnouncementFadeTween = null;
+  boss._phaseAnnouncementTimer = null;
+  boss._phaseAnnouncementText?.destroy?.();
+  boss._phaseAnnouncementText = null;
 }
 
 /**

@@ -11,57 +11,51 @@
  */
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
-import { killEnemy } from '../utils/CombatUtils.js';
 
 // L1 3500 was a middle ground between the original 5200 (felt broken on wave 1)
 // and the 2500 overcorrection (decimated wave 1). L2-L4 unchanged — L4 still top-tier.
-const INTERVALS  = [3500, 4300, 3400, 3000];
-const RADII      = [90, 115, 145, 175];
-const TICK_DMGS  = [10, 18, 28, 40];
-const BOMB_COUNTS = [1, 1, 1, 2];
-const MAX_FIRE_ZONES = 3; // cap concurrent fire zones to prevent stacking abuse
-
-const THROW_DURATION = 600;  // ms projectile travels to target
-const FIRE_DURATIONS = [2500, 3000, 3500, 4000]; // ms fire zone persists per level
-const FIRE_TICK      = 350;
-
 export class W28_NovaBomb extends WeaponSubsystem {
   constructor(scene, manager, id) {
     super(scene, manager, id);
     this._activeZones = 0; // track concurrent fire zones
+    this._pendingZones = 0;
   }
 
   getBaseInterval() {
-    return INTERVALS[this.level - 1] ?? 5000;
+    return this.getEffectiveMechanics().intervalMs;
   }
 
   fire() {
     const player = this.scene.player;
     if (!player?.active) return;
-    if (this._activeZones >= MAX_FIRE_ZONES) return; // cap concurrent zones
+    const mechanics = Object.freeze({
+      ...this.getEffectiveMechanics(),
+      dmg: Math.round(this.getEffectiveMechanics().dmg * this.getDamageMultiplier()),
+    });
+    const availableZones = Math.max(0, mechanics.maxZones - this._activeZones - this._pendingZones);
+    if (availableZones === 0) return;
     this.scene.audio?.playWeaponNovaBomb?.();
 
-    const radius = RADII[this.level - 1] ?? 100;
-    const dmg    = Math.round((TICK_DMGS[this.level - 1] ?? 12) * this.getDamageMultiplier());
-    const bombCount = BOMB_COUNTS[this.level - 1] ?? 1;
+    const bombCount = Math.min(mechanics.count, availableZones);
 
     for (let bi = 0; bi < bombCount; bi++) {
-      this._throwBomb(player, radius, dmg, bi, bombCount);
+      this._pendingZones++;
+      this._throwBomb(player, mechanics, bi, bombCount, this.beginAttack());
     }
   }
 
-  _throwBomb(player, radius, dmg, bombIndex, totalBombs) {
+  _throwBomb(player, mechanics, bombIndex, totalBombs, attackId) {
     // Target: closest enemy, or random fallback if none active
     const target = this.getClosestEnemy();
     let tx, ty;
     if (target) {
       // Spread multiple bombs around the target
       const spread = totalBombs > 1 ? 80 : 30;
-      tx = target.x + (Math.random() - 0.5) * spread * 2;
-      ty = target.y + (Math.random() - 0.5) * spread * 2;
+      tx = target.x + (this.random() - 0.5) * spread * 2;
+      ty = target.y + (this.random() - 0.5) * spread * 2;
     } else {
-      const angle  = Math.random() * Math.PI * 2;
-      const dist   = 200 + Math.random() * 200;
+      const angle  = this.random() * Math.PI * 2;
+      const dist   = 200 + this.random() * 200;
       tx = player.x + Math.cos(angle) * dist;
       ty = player.y + Math.sin(angle) * dist;
     }
@@ -80,11 +74,13 @@ export class W28_NovaBomb extends WeaponSubsystem {
       bomb = this.scene.add.circle(player.x, player.y, 10, 0xff4400).setDepth(22);
       bombGlow = this.scene.add.circle(player.x, player.y, 16, 0xff8800, 0.4).setDepth(21);
     }
+    this._trackObject(bomb);
+    if (bombGlow) this._trackObject(bombGlow);
 
     if (hasBombSprite) {
-      this.scene.tweens.add({ targets: bomb, rotation: Math.PI * 4, duration: THROW_DURATION });
+      this._trackTween(this.scene.tweens.add({ targets: bomb, rotation: Math.PI * 4, duration: mechanics.throwDurationMs }));
       let bf = 0;
-      const bTimer = this.scene.time.addEvent({
+      const bTimer = this._trackTimer(this.scene.time.addEvent({
         delay: 50, loop: true,
         callback: () => {
           if (!bomb?.scene) { bTimer.remove(); return; }
@@ -92,27 +88,29 @@ export class W28_NovaBomb extends WeaponSubsystem {
           if (useLudo) { bomb.setFrame(bf); }
           else { bomb.setTexture(`cp_bomb2_idle_${bf}`); }
         },
-      });
+      }));
     }
 
-    this.scene.tweens.add({
+    this._trackTween(this.scene.tweens.add({
       targets: bombGlow ? [bomb, bombGlow] : bomb,
       x: tx, y: ty,
-      duration: THROW_DURATION,
+      duration: mechanics.throwDurationMs,
       ease: 'Quad.easeIn',
       onComplete: () => {
         if (bomb?.scene) bomb.destroy();
         if (bombGlow?.scene) bombGlow.destroy();
-        const fireDur = FIRE_DURATIONS[this.level - 1] ?? 3000;
-        this._spawnFireZone(tx, ty, radius, dmg, fireDur);
+        this._pendingZones = Math.max(0, this._pendingZones - 1);
+        if (this._destroyed) return;
+        this._spawnFireZone(tx, ty, mechanics, attackId);
       },
-    });
+    }));
   }
 
-  _spawnFireZone(cx, cy, radius, dmg, duration = 3000) {
+  _spawnFireZone(cx, cy, mechanics, attackId) {
+    const { radius, dmg, durationMs: duration, tickMs } = mechanics;
     this._activeZones++;
     // Auto-decrement when zone expires
-    this.scene.time.delayedCall(duration, () => { this._activeZones = Math.max(0, this._activeZones - 1); });
+    this._trackTimer(this.scene.time.delayedCall(duration, () => { this._activeZones = Math.max(0, this._activeZones - 1); }));
 
     // Animated explosion burst on landing
     const explKey = this.scene.textures.exists('cp_bomb2_expl_0') ? 'cp_bomb2_expl'
@@ -120,8 +118,9 @@ export class W28_NovaBomb extends WeaponSubsystem {
     if (explKey) {
       const expl = this.scene.add.image(cx, cy, `${explKey}_0`)
         .setScale(0.45).setDepth(24).setBlendMode(Phaser.BlendModes.ADD);
+      this._trackObject(expl);
       let ef = 0;
-      this.scene.time.addEvent({
+      this._trackTimer(this.scene.time.addEvent({
         delay: 40, repeat: 8,
         callback: () => {
           ef++;
@@ -129,7 +128,7 @@ export class W28_NovaBomb extends WeaponSubsystem {
           if (ef > 8) { expl.destroy(); return; }
           expl.setTexture(`${explKey}_${ef}`);
         },
-      });
+      }));
     }
 
     // Persistent fire zone visual — Ludo sprite or Graphics fallback
@@ -140,41 +139,43 @@ export class W28_NovaBomb extends WeaponSubsystem {
       const zoneScale = (radius / 128) * 0.85;
       zoneGfx = this.scene.add.sprite(cx, cy, 'vfx_fire_zone', 0)
         .setScale(zoneScale).setDepth(6).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.8);
+      this._trackObject(zoneGfx);
       let zf = 0;
-      const zt = this.scene.time.addEvent({
+      const zt = this._trackTimer(this.scene.time.addEvent({
         delay: 70, loop: true,
         callback: () => {
           if (!zoneGfx?.active) { zt.remove(); return; }
           zf = (zf + 1) % 16;
           zoneGfx.setFrame(zf);
-          zoneGfx.setAngle(Math.random() * 10 - 5); // subtle jitter
+          zoneGfx.setAngle(this.cosmeticRandom() * 10 - 5);
         },
-      });
+      }));
 
       // Pulse alpha
-      this.scene.tweens.add({
+      this._trackTween(this.scene.tweens.add({
         targets: zoneGfx,
         alpha: { from: 0.8, to: 0.4 },
         duration: 600,
         yoyo: true,
         repeat: -1,
         ease: 'Sine.easeInOut',
-      });
+      }));
 
       // Fade out over last 800ms
-      this.scene.time.delayedCall(duration - 800, () => {
+      this._trackTimer(this.scene.time.delayedCall(Math.max(0, duration - 800), () => {
         if (!zoneGfx?.scene) return;
         this.scene.tweens.killTweensOf(zoneGfx);
         zt.remove();
-        this.scene.tweens.add({
+        this._trackTween(this.scene.tweens.add({
           targets: zoneGfx,
           alpha: 0,
           duration: 800,
           onComplete: () => { if (zoneGfx?.scene) zoneGfx.destroy(); },
-        });
-      });
+        }));
+      }));
     } else {
       zoneGfx = this.scene.add.graphics().setDepth(6);
+      this._trackObject(zoneGfx);
       const drawZone = (alpha) => {
         zoneGfx.clear();
         zoneGfx.lineStyle(2, 0xff6600, alpha * 0.5);
@@ -187,7 +188,7 @@ export class W28_NovaBomb extends WeaponSubsystem {
       drawZone(1);
 
       const pulseObj = { alpha: 1 };
-      const pulseTween = this.scene.tweens.add({
+      const pulseTween = this._trackTween(this.scene.tweens.add({
         targets: pulseObj,
         alpha: 0.4,
         duration: 600,
@@ -195,57 +196,46 @@ export class W28_NovaBomb extends WeaponSubsystem {
         repeat: -1,
         ease: 'Sine.easeInOut',
         onUpdate: () => { if (zoneGfx?.scene) drawZone(pulseObj.alpha); },
-      });
+      }));
 
-      this.scene.time.delayedCall(duration - 800, () => {
+      this._trackTimer(this.scene.time.delayedCall(Math.max(0, duration - 800), () => {
         if (!zoneGfx?.scene) return;
         pulseTween.stop();
-        this.scene.tweens.add({
+        this._trackTween(this.scene.tweens.add({
           targets: zoneGfx,
           alpha: 0,
           duration: 800,
           onComplete: () => { if (zoneGfx?.scene) zoneGfx.destroy(); },
-        });
-      });
+        }));
+      }));
     }
 
     let elapsed = 0;
-    const tickTimer = this.scene.time.addEvent({
-      delay: FIRE_TICK,
-      repeat: Math.floor(duration / FIRE_TICK) - 1,
+    const tickTimer = this._trackTimer(this.scene.time.addEvent({
+      delay: tickMs,
+      repeat: Math.floor(duration / tickMs) - 1,
       callback: () => {
-        if (!this.scene) return;
-        elapsed += FIRE_TICK;
+        if (this._destroyed || !this.scene) return;
+        elapsed += tickMs;
 
         // Damage enemies in zone
         const enemies = this.getEnemiesInRadius(cx, cy, radius);
-        const boss = this.scene.boss;
-        for (const e of enemies) {
-          // Route boss sprites through takeDamage()
-          if (boss?.aaxBoss?.sprite === e) {
-            boss.aaxBoss.takeDamage(dmg);
-            if (this.scene.floatingText) this.scene.floatingText.spawnHit(e.x, e.y - 20, dmg);
-            continue;
-          }
-          const areaBoss = boss?._activeAreaBoss;
-          if (areaBoss && areaBoss.sprite === e) {
-            areaBoss.takeDamage(dmg);
-            if (this.scene.floatingText) this.scene.floatingText.spawnHit(e.x, e.y - 20, dmg);
-            continue;
-          }
-
-          let hp = (e.getData('hp') || 0) - dmg;
-          e.setData('hp', hp);
+        for (let enemyIndex = 0; enemyIndex < enemies.length; enemyIndex++) {
+          const e = enemies[enemyIndex];
+          const result = this.resolveDamage(e, {
+            weaponId: this.id, source: 'persistent-zone', attackId,
+            hitId: `${attackId}:tick:${elapsed}:target:${enemyIndex}`,
+            baseDamage: dmg, critEligible: true, element: 'fire', status: 'burn',
+          });
           e.setTint(0xff4400);
-          this.scene.time.delayedCall(100, () => { if (e.active) e.clearTint(); });
-          if (hp <= 0 && e.active) {
+          this._trackTimer(this.scene.time.delayedCall(100, () => { if (e.active) e.clearTint(); }));
+          if (result.killed) {
             if (this.scene.floatingText) {
               const isElite = e.getData('isElite');
-              this.scene.floatingText.spawn(e.x, e.y, dmg, isElite ? 'elite' : 'kill');
+              this.scene.floatingText.spawn(e.x, e.y, result.appliedDamage, isElite ? 'elite' : 'kill');
             }
-            this.scene.time.delayedCall(0, () => { if (e.active) killEnemy(this.scene, e); });
           } else if (this.scene.floatingText) {
-            this.scene.floatingText.spawnHit(e.x, e.y - 20, dmg);
+            this.scene.floatingText.spawnHit(e.x, e.y - 20, result.appliedDamage);
           }
         }
 
@@ -253,10 +243,12 @@ export class W28_NovaBomb extends WeaponSubsystem {
           tickTimer.remove();
         }
       },
-    });
+    }));
   }
 
   onDestroy() {
-    // Individual fire zones clean themselves up via timers
+    this._disposeOwnedResources();
+    this._activeZones = 0;
+    this._pendingZones = 0;
   }
 }

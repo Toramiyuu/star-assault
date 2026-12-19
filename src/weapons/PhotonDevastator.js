@@ -1,5 +1,4 @@
 import { WeaponSubsystem } from './WeaponSubsystem.js';
-import { killEnemy } from '../utils/CombatUtils.js';
 
 export class PhotonDevastator extends WeaponSubsystem {
   constructor(scene, manager, id) {
@@ -23,6 +22,7 @@ export class PhotonDevastator extends WeaponSubsystem {
     const baseDamage = this.scene.playerDamage || 10;
     let damage = baseDamage * 3;
     if (this.level >= 2) damage *= 1.5;
+    const attackId = this.beginAttack();
 
     const aimAngle = this.scene.aimAngle ?? -Math.PI / 2;
     const aimCos = Math.cos(aimAngle);
@@ -39,16 +39,17 @@ export class PhotonDevastator extends WeaponSubsystem {
       if (dot < 0) continue; // Behind player relative to aim
       const perpDist = Math.abs(-dx * aimSin + dy * aimCos);
       if (perpDist <= beamHalfW) {
-        let hp = e.getData('hp') - damage;
-        e.setData('hp', hp);
-        if (hp <= 0) {
+        const result = this.resolveDamage(e, {
+          source: 'photon-devastator-beam', attackId, finalDamage: damage,
+          critEligible: false,
+        });
+        if (result.killed) {
           if (this.scene.floatingText) {
             const isElite = e.getData('isElite');
-            this.scene.floatingText.spawn(e.x, e.y, damage, isElite ? 'elite' : 'kill');
+            this.scene.floatingText.spawn(e.x, e.y, result.appliedDamage, isElite ? 'elite' : 'kill');
           }
-          killEnemy(this.scene, e);
         } else if (this.scene.floatingText) {
-          this.scene.floatingText.spawnHit(e.x, e.y - 20, damage);
+          this.scene.floatingText.spawnHit(e.x, e.y - 20, result.appliedDamage);
         }
       }
     }
@@ -63,8 +64,24 @@ export class PhotonDevastator extends WeaponSubsystem {
       if (dot > 0) {
         const perpDist = Math.abs(-dx * aimSin + dy * aimCos);
         if (perpDist <= beamHalfW + 60) {
-          boss.aaxBoss.takeDamage(damage);
+          this.resolveDamage(bs, {
+            source: 'photon-devastator-beam', attackId, finalDamage: damage,
+            critEligible: false,
+          });
         }
+      }
+    }
+    const areaBoss = boss?._activeAreaBoss;
+    if (areaBoss?.sprite?.active && !areaBoss._isDead) {
+      const bs = areaBoss.sprite;
+      const dx = bs.x - player.x, dy = bs.y - player.y;
+      const dot = dx * aimCos + dy * aimSin;
+      const perpDist = Math.abs(-dx * aimSin + dy * aimCos);
+      if (dot > 0 && perpDist <= beamHalfW + 60) {
+        this.resolveDamage(bs, {
+          source: 'photon-devastator-beam', attackId, finalDamage: damage,
+          critEligible: false,
+        });
       }
     }
   }

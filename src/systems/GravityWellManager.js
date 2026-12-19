@@ -21,6 +21,7 @@
 
 import { WORLD, GRAVITY_WELL } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
+import { getRunStream } from './RunRngService.js';
 
 // ── Collision damage cooldown — prevents instant-death from rapid re-entry ────
 const COLLISION_COOLDOWN_MS = 500;
@@ -36,6 +37,7 @@ export class GravityWellManager {
   constructor(scene, random) {
     this.scene = scene;
     this.random = random;
+    this.cosmeticRandom = getRunStream(scene, 'world/gravity/cosmetic');
 
     /** @type {Array<{ x: number, y: number, pulsePhase: number }>} */
     this.wells = [];
@@ -77,8 +79,6 @@ export class GravityWellManager {
     // Track whether gravity pull SFX is currently looping
     this._gravityPullPlaying = false;
 
-    // Clean up on scene shutdown
-    scene.events.on('shutdown', () => this.destroy());
   }
 
   // ── Initialization ──────────────────────────────────────────────────────────
@@ -145,7 +145,7 @@ export class GravityWellManager {
       // (19200x10800 world is large enough that overlap is unlikely)
       this.wells.push({
         x, y,
-        pulsePhase: this.random() * Math.PI * 2,
+        pulsePhase: this.cosmeticRandom() * Math.PI * 2,
       });
     }
 
@@ -180,7 +180,7 @@ export class GravityWellManager {
         this.scene.tweens.add({
           targets: sprite,
           angle: 360,
-          duration: 20000 + Math.random() * 15000, // 20-35s per rotation
+          duration: 20000 + this.cosmeticRandom() * 15000,
           repeat: -1,
           ease: 'Linear',
         });
@@ -196,7 +196,7 @@ export class GravityWellManager {
             outerStrength: { from: 3, to: 6 },
             yoyo: true,
             repeat: -1,
-            duration: 2000 + Math.random() * 1000,
+            duration: 2000 + this.cosmeticRandom() * 1000,
             ease: 'Sine.easeInOut',
           });
         }
@@ -306,9 +306,9 @@ export class GravityWellManager {
    * @returns {{ x: number, y: number, dist: number, angle: number }}
    */
   _spawnParticle(well) {
-    const angle = this.random() * Math.PI * 2;
+    const angle = this.cosmeticRandom() * Math.PI * 2;
     const dist = GRAVITY_WELL.GLOW_RADIUS +
-      this.random() * (GRAVITY_WELL.RING_MAX_RADIUS - GRAVITY_WELL.GLOW_RADIUS);
+      this.cosmeticRandom() * (GRAVITY_WELL.RING_MAX_RADIUS - GRAVITY_WELL.GLOW_RADIUS);
     return {
       x: well.x + Math.cos(angle) * dist,
       y: well.y + Math.sin(angle) * dist,
@@ -527,8 +527,8 @@ export class GravityWellManager {
 
       const pullT = 1 - (dist - GRAVITY_WELL.COLLISION_RADIUS) /
         (GRAVITY_WELL.DETECTION_RADIUS - GRAVITY_WELL.COLLISION_RADIUS);
-      const strength = GRAVITY_WELL.PULL_STRENGTH +
-        (GRAVITY_WELL.PULL_STRENGTH_MAX - GRAVITY_WELL.PULL_STRENGTH) * Math.max(0, pullT);
+      const strength = (GRAVITY_WELL.PULL_STRENGTH +
+        (GRAVITY_WELL.PULL_STRENGTH_MAX - GRAVITY_WELL.PULL_STRENGTH) * Math.max(0, pullT)) * 0.6;
 
       // Direction from player to well center (normalized)
       const toWellX = dx / dist;
@@ -544,7 +544,7 @@ export class GravityWellManager {
         const perpY = toWellX * sign;
 
         // Also add a small radial pull component (30%) to gradually draw player in
-        const radialFraction = 0.3;
+        const radialFraction = 0.2;
         const perpFraction = 1 - radialFraction;
 
         const forceX = (perpX * perpFraction + toWellX * radialFraction) * strength * dt;
@@ -554,7 +554,9 @@ export class GravityWellManager {
         player.body.velocity.y += forceY;
         // Cap velocity to prevent runaway acceleration — reduced from 600 to 400
         // to stop gravity pull from pushing player to world corners
-        const maxVel = 400;
+        const maxVel = this._slingshotState === 'SLINGSHOTTING' || this._slingshotState === 'EXITING'
+          ? Math.max(baseSpeed * 1.5, 340)
+          : Math.max(baseSpeed * 1.15, 280);
         const velMag = Math.hypot(player.body.velocity.x, player.body.velocity.y);
         if (velMag > maxVel) {
           player.body.velocity.x = (player.body.velocity.x / velMag) * maxVel;
@@ -631,6 +633,10 @@ export class GravityWellManager {
       }
 
       case 'SLINGSHOTTING': {
+        if (!this._slingshotWell) {
+          this._cancelSlingshot(time);
+          break;
+        }
         // Check if player has left sweet spot
         if (!inSweetSpot || sweetSpotWell !== this._slingshotWell) {
           const well = this._slingshotWell;
@@ -700,8 +706,10 @@ export class GravityWellManager {
 
     // Apply 2x speed boost in tangent direction
     const exitSpeed = baseSpeed * SLING.EXIT_SPEED_MULTIPLIER;
+    const exitVelX = tangentX * exitSpeed;
+    const exitVelY = tangentY * exitSpeed;
     if (player.body) {
-      player.body.setVelocity(tangentX * exitSpeed, tangentY * exitSpeed);
+      player.body.setVelocity(exitVelX, exitVelY);
     }
 
     // Transition to IDLE state immediately
@@ -717,8 +725,8 @@ export class GravityWellManager {
     // Log slingshot completion to DebugLogger
     const durationMs = time - this._slingshotStartTime;
     const exitSpeedMag = Math.sqrt(
-      this._exitVelocity.x * this._exitVelocity.x +
-      this._exitVelocity.y * this._exitVelocity.y
+      exitVelX * exitVelX +
+      exitVelY * exitVelY
     );
 
     DebugLogger.instance?.log('GAME', 'SLINGSHOT_COMPLETE', {

@@ -1,5 +1,7 @@
 import { GAME } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
+import { PauseReason } from './PauseManager.js';
+import { isReducedMotion } from './AccessibilitySettings.js';
 
 /**
  * Phase 24: Centralized camera postFX manager.
@@ -50,6 +52,7 @@ export class CameraFXManager {
   constructor(scene) {
     this.scene = scene;
     this.camera = scene.cameras.main;
+    this.reducedMotion = isReducedMotion(scene);
 
     // ── Always-on vignette (subtle darkened edges) ──────────────────────
     this.baseVignetteStrength = 0.3;
@@ -103,12 +106,16 @@ export class CameraFXManager {
       this._vignetteTween = null;
     }
 
-    this._vignetteTween = this.scene.tweens.add({
-      targets: this.vignette,
-      strength: targetStrength,
-      duration: 200,
-      ease: 'Power2',
-    });
+    if (this.reducedMotion) {
+      this.vignette.strength = targetStrength;
+    } else {
+      this._vignetteTween = this.scene.tweens.add({
+        targets: this.vignette,
+        strength: targetStrength,
+        duration: 200,
+        ease: 'Power2',
+      });
+    }
 
     // ── Red tint toggle ─────────────────────────────────────────────────
     // Phaser 3.90: ColorMatrix.matrix is undefined — use a screen-pinned red overlay instead
@@ -137,6 +144,7 @@ export class CameraFXManager {
    * Guards against stacking: only one bloom active at a time.
    */
   triggerBloom() {
+    if (this.reducedMotion) return;
     if (!this.camera.postFX || this._bloomActive) return;
 
     this._bloomActive = true;
@@ -193,6 +201,7 @@ export class CameraFXManager {
    * @param {number} worldY — world-space Y of the event
    */
   triggerShockwave(worldX, worldY) {
+    if (this.reducedMotion) return;
     const plugin = this.scene.plugins.get('rexShockwavePipeline');
     if (!plugin) {
       DebugLogger.instance?.log('FX', 'Shockwave skipped — rexShockwavePipeline not available');
@@ -245,7 +254,7 @@ export class CameraFXManager {
    * @param {number} intensity — fraction (0.003 = subtle, 0.035 = dramatic)
    */
   shake(duration, intensity) {
-    if (!this.camera) return;
+    if (!this.camera || this.reducedMotion) return;
     this.camera.shake(duration, intensity);
     DebugLogger.instance?.log('FX', `Shake: ${duration}ms @ ${intensity}`);
   }
@@ -265,7 +274,7 @@ export class CameraFXManager {
    * @param {number} b — blue channel 0-255
    */
   flash(duration, r = 255, g = 255, b = 255) {
-    if (!this.camera) return;
+    if (!this.camera || this.reducedMotion) return;
     this.camera.flash(duration, r, g, b);
     DebugLogger.instance?.log('FX', `Flash: ${duration}ms rgb(${r},${g},${b})`);
   }
@@ -282,18 +291,18 @@ export class CameraFXManager {
    * @param {number} durationMs — how long to freeze (typically 50-120ms)
    */
   hitStop(durationMs) {
-    if (this._hitStopping || !this.scene) return;
+    if (this.reducedMotion || this._hitStopping || !this.scene?.pauseManager) return;
     this._hitStopping = true;
-
-    this.scene.physics.pause();
-    this.scene.tweens.pauseAll();
-
-    this.scene.time.delayedCall(durationMs, () => {
-      if (!this.scene) return; // scene may have been destroyed during freeze
-      this.scene.physics.resume();
-      this.scene.tweens.resumeAll();
+    this._hitStopToken = this.scene.pauseManager.acquire(PauseReason.HIT_STOP);
+    const release = () => {
+      if (!this.scene) return;
+      this._hitStopToken?.release?.();
+      this._hitStopToken = null;
+      this._hitStopTimer = null;
       this._hitStopping = false;
-    });
+    };
+    this._hitStopTimer = this.scene.resources?.timeout?.(release, durationMs, 'ui') ?? null;
+    if (!this._hitStopTimer) release();
 
     DebugLogger.instance?.log('FX', `HitStop: ${durationMs}ms`);
   }
@@ -303,6 +312,10 @@ export class CameraFXManager {
   // ═══════════════════════════════════════════════════════════════════════
 
   destroy() {
+    this.scene?.resources?.cancel?.(this._hitStopTimer);
+    this._hitStopTimer = null;
+    this._hitStopToken?.release?.();
+    this._hitStopToken = null;
     if (this._vignetteTween) {
       this._vignetteTween.stop();
       this._vignetteTween = null;

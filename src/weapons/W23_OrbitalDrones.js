@@ -12,14 +12,6 @@
 
 import { WeaponSubsystem } from './WeaponSubsystem.js';
 import { flashEnemy } from '../utils/CombatUtils.js';
-import { killEnemy } from '../utils/CombatUtils.js';
-
-const ORB_COUNTS     = [2, 3, 4, 5];
-const ORBIT_RADII    = [130, 150, 170, 190];
-const ORBIT_SPEEDS   = [2.0, 2.5, 3.0, 3.5]; // rad/s
-const CONTACT_DMGS   = [18, 26, 36, 50];
-const HIT_RADIUS     = 32; // distance from orb center to register a hit
-const DAMAGE_TICK_MS = 300; // min time between hits on the same enemy
 
 export class W23_OrbitalDrones extends WeaponSubsystem {
   constructor(scene, manager, id) {
@@ -29,6 +21,7 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
     this._hitTimers  = new Map(); // enemy -> last hit timestamp
     this._trailGfx   = null; // L4 damage trail graphics
     this._trailPoints = []; // recent orb positions for trail
+    this._orbTimers = new Map();
   }
 
   getBaseInterval() {
@@ -45,7 +38,7 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
 
   _buildOrbs() {
     this._destroyOrbs();
-    const count = ORB_COUNTS[this.level - 1] ?? 2;
+    const count = this.getEffectiveMechanics().count;
     const hasSheet = this.scene.textures.exists('w23_orbital_drone');
     for (let i = 0; i < count; i++) {
       if (hasSheet) {
@@ -53,19 +46,20 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
           .setDepth(20).setScale(0.25).setBlendMode(Phaser.BlendModes.ADD);
         // Animate: cycle 36 frames, stagger start per orb
         let mf = Math.floor((i / count) * 36);
-        this.scene.time.addEvent({
+        const animationTimer = this._trackTimer(this.scene.time.addEvent({
           delay: 55, loop: true,
           callback: () => {
-            if (!spr.active) return;
+            if (!spr.active) { animationTimer.remove(false); return; }
             mf = (mf + 1) % 36;
             spr.setFrame(mf);
           },
-        });
-        this._orbs.push(spr);
+        }));
+        this._orbTimers.set(spr, animationTimer);
+        this._orbs.push(this._trackObject(spr));
       } else {
         const gfx = this.scene.add.graphics().setDepth(20);
         this._drawOrbFallback(gfx);
-        this._orbs.push(gfx);
+        this._orbs.push(this._trackObject(gfx));
       }
     }
   }
@@ -89,12 +83,13 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
     const dt         = delta / 1000;
     // Fire Rate stat increases orbit speed (same multiplier as weapon cooldown reduction)
     const cdMult     = this.manager.getCooldownMultiplier();
-    const baseOrbitSpeed = ORBIT_SPEEDS[this.level - 1] ?? 2.0;
+    const mechanics = this.getEffectiveMechanics();
+    const baseOrbitSpeed = mechanics.orbitSpeed;
     // Inverse: lower cooldown multiplier = faster orbits (e.g., 0.79 → 1.27x speed)
     const orbitSpeed = cdMult > 0 ? baseOrbitSpeed / cdMult : baseOrbitSpeed;
-    const radius     = ORBIT_RADII[this.level - 1] ?? 90;
+    const radius = mechanics.radius;
     const orbCount   = this._orbs.length;
-    const baseDmg    = CONTACT_DMGS[this.level - 1] ?? 15;
+    const baseDmg = mechanics.dmg;
     const dmg        = Math.round(baseDmg * this.getDamageMultiplier());
 
     this._orbitAngle += orbitSpeed * dt;
@@ -121,10 +116,10 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
         const lastTrail = this[trailKey] || 0;
         if (time - lastTrail >= 80) {
           this[trailKey] = time;
-          const trail = this.scene.add.sprite(ox, oy, 'vfx_energy_trail', 0)
-            .setScale(0.12).setDepth(19).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD);
+          const trail = this._trackObject(this.scene.add.sprite(ox, oy, 'vfx_energy_trail', 0)
+            .setScale(0.12).setDepth(19).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD));
           let tf = 0;
-          const tt = this.scene.time.addEvent({
+          const tt = this._trackTimer(this.scene.time.addEvent({
             delay: 45, loop: true,
             callback: () => {
               tf++;
@@ -133,7 +128,7 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
               trail.setAlpha(0.6 * (1 - tf / 9));
               trail.setScale(0.12 * (1 - tf * 0.06));
             },
-          });
+          }));
         }
       }
     }
@@ -147,6 +142,9 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
   }
 
   _checkContactDamage(ox, oy, dmg, time) {
+    const mechanics = this.getEffectiveMechanics();
+    const hitRadius = mechanics.hitRadius;
+    const damageTickMs = mechanics.intervalMs;
     const enemies = this.scene.enemies.getChildren();
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -154,33 +152,40 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
 
       const dx = e.x - ox;
       const dy = e.y - oy;
-      if (dx * dx + dy * dy > HIT_RADIUS * HIT_RADIUS) continue;
+      if (dx * dx + dy * dy > hitRadius * hitRadius) continue;
 
       // Rate-limit damage per enemy
       const lastHit = this._hitTimers.get(e) || 0;
-      if (time - lastHit < DAMAGE_TICK_MS) continue;
+      if (time - lastHit < damageTickMs) continue;
       this._hitTimers.set(e, time);
 
       // Deal damage
       const shield = e.getData('shield') || 0;
       if (shield > 0) {
-        e.setData('shield', shield - 1);
+        const attackId = this.beginAttack();
+        this.resolveDamage(e, {
+          weaponId: this.id, source: 'contact-shield', attackId,
+          finalDamage: dmg, shieldDamage: 1, allowLifeSteal: false,
+        });
         flashEnemy(this.scene, e, 0x44ffff, 80);
         continue;
       }
 
-      let hp = e.getData('hp') - dmg;
-      e.setData('hp', hp);
+      const attackId = this.beginAttack();
+      const result = this.resolveDamage(e, {
+        weaponId: this.id, source: 'contact', attackId,
+        hitId: `${attackId}:contact`, baseDamage: dmg, critEligible: true,
+        ignoreShield: true,
+      });
       flashEnemy(this.scene, e, 0xffaa00, 60);
 
-      if (hp <= 0) {
+      if (result.killed) {
         if (this.scene.floatingText) {
           const isElite = e.getData('isElite');
-          this.scene.floatingText.spawn(e.x, e.y, dmg, isElite ? 'elite' : 'kill');
+          this.scene.floatingText.spawn(e.x, e.y, result.appliedDamage, isElite ? 'elite' : 'kill');
         }
-        killEnemy(this.scene, e);
       } else if (this.scene.floatingText) {
-        this.scene.floatingText.spawnHit(e.x, e.y - 20, dmg);
+        this.scene.floatingText.spawnHit(e.x, e.y - 20, result.appliedDamage);
       }
     }
 
@@ -189,25 +194,33 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
     if (aaxBoss?.sprite?.active) {
       const bdx = aaxBoss.sprite.x - ox;
       const bdy = aaxBoss.sprite.y - oy;
-      if (bdx * bdx + bdy * bdy <= HIT_RADIUS * HIT_RADIUS * 4) {
+      if (bdx * bdx + bdy * bdy <= hitRadius * hitRadius * 4) {
         const lastBossHit = this._hitTimers.get(aaxBoss) || 0;
-        if (time - lastBossHit >= DAMAGE_TICK_MS) {
+        if (time - lastBossHit >= damageTickMs) {
           this._hitTimers.set(aaxBoss, time);
-          aaxBoss.takeDamage?.(dmg) ?? (aaxBoss.hp -= dmg);
-          if (aaxBoss.hp <= 0 && !aaxBoss.takeDamage) aaxBoss.defeat();
+          const attackId = this.beginAttack();
+          this.resolveDamage(aaxBoss.sprite, {
+            weaponId: this.id, source: 'contact', attackId,
+            hitId: `${attackId}:aax`, baseDamage: dmg, critEligible: true,
+          });
         }
       }
     }
     // Boss contact check — Area boss (boss_01/02/03)
     const areaBoss = this.scene.boss?._activeAreaBoss;
     if (areaBoss?.sprite?.active && !areaBoss._isDead && areaBoss.sprite.body?.enable) {
-      const bdx = areaBoss.sprite.x - ox;
-      const bdy = areaBoss.sprite.y - oy;
-      if (bdx * bdx + bdy * bdy <= HIT_RADIUS * HIT_RADIUS * 4) {
+      const hitsBoss = typeof areaBoss.isWithinHurtRadius === 'function'
+        ? areaBoss.isWithinHurtRadius(ox, oy, hitRadius * 2)
+        : ((areaBoss.sprite.x - ox) ** 2 + (areaBoss.sprite.y - oy) ** 2 <= hitRadius * hitRadius * 4);
+      if (hitsBoss) {
         const lastBossHit = this._hitTimers.get(areaBoss) || 0;
-        if (time - lastBossHit >= DAMAGE_TICK_MS) {
+        if (time - lastBossHit >= damageTickMs) {
           this._hitTimers.set(areaBoss, time);
-          areaBoss.takeDamage(dmg);
+          const attackId = this.beginAttack();
+          this.resolveDamage(areaBoss.sprite, {
+            weaponId: this.id, source: 'contact', attackId,
+            hitId: `${attackId}:area-boss`, baseDamage: dmg, critEligible: true,
+          });
         }
       }
     }
@@ -221,6 +234,8 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
 
   _destroyOrbs() {
     for (const orb of this._orbs) {
+      this._orbTimers.get(orb)?.remove?.(false);
+      this._orbTimers.delete(orb);
       if (orb?.scene) orb.destroy();
     }
     this._orbs = [];
@@ -229,5 +244,6 @@ export class W23_OrbitalDrones extends WeaponSubsystem {
 
   onDestroy() {
     this._destroyOrbs();
+    this._disposeOwnedResources();
   }
 }

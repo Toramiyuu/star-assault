@@ -37,7 +37,10 @@ export class WarpStrike extends WeaponSubsystem {
     const damage = this.damages[this.level] || 100;
     const enemies = this.manager.getEnemiesInRadius(target.x, target.y, radius);
 
-    this.manager.damageEnemiesInRadius(target.x, target.y, radius, damage);
+    const attackId = this.beginAttack();
+    this.manager.damageEnemiesInRadius(target.x, target.y, radius, damage, {
+      weaponId: this.id, source: 'warp-strike', attackId,
+    });
 
     // L3: stun surviving enemies (set speed to 0 for 1 second)
     if (this.level >= 3) {

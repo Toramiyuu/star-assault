@@ -17,6 +17,8 @@
 import { WORLD, GAME } from '../config/constants.js';
 import { DebugLogger } from './DebugLogger.js';
 import { createWarpVortex } from '../shaders/WarpVortexShader.js';
+import { resolvePlayerDamage } from './CombatResolver.js';
+import { activateTimedAmplifier } from './RunBuffService.js';
 
 // ── Pacing constants ────────────────────────────────────────────────────────
 const FIRST_RIFT_TIME = 150000;          // 2:30 into run
@@ -31,6 +33,7 @@ const SPAWN_CHANCE = 0.6;
 // ── Portal visual constants ─────────────────────────────────────────────────
 const PORTAL_SIZE = 64;
 const ENTRY_RADIUS = 80;
+const ENTRY_HOLD_MS = 900;
 const SPAWN_MIN_DIST = 1500;
 const SPAWN_MAX_DIST = 3000;
 const SHRINK_START = 5000;
@@ -45,6 +48,8 @@ const EDGE_ALPHA = 0.85;
 // ── Encounter constants ─────────────────────────────────────────────────────
 const ENCOUNTER_RADIUS = 350;           // red zone circle radius (px)
 const ENCOUNTER_BOUNDARY_WARN = 380;    // warn when player > this from centre
+const RETREAT_WINDOW_MS = 6000;
+const RETREAT_RADIUS = 90;
 const VOID_WALKER = {
   HP: 800,
   SPEED: 60,
@@ -54,9 +59,9 @@ const VOID_WALKER = {
   BULLET_SPREAD_DEG: 120,
   DAMAGE_CONTACT: 15,
   DAMAGE_BULLET: 8,
-  CREDIT_REWARD: 50,
-  XP_ORBS: 15,
-  XP_VALUE: 80,          // per orb (high value — equivalent to ~8 normal orbs)
+  CREDIT_REWARD: 40,
+  XP_ORBS: 10,
+  XP_VALUE: 50,
 };
 
 export class WarpRiftManager {
@@ -81,6 +86,7 @@ export class WarpRiftManager {
     // ── Encounter state ─────────────────────────────────────────────────────
     /** @type {Object|null} Active encounter: { x, y, voidWalker, border, overlay, ... } */
     this._encounter = null;
+    this._pendingEncounter = null;
 
     // Graphics for encounter visuals (world space for border, viewport for overlay)
     this._encounterBorderGfx = scene.add.graphics().setDepth(12);
@@ -95,8 +101,6 @@ export class WarpRiftManager {
     this._lastBoundaryWarnTime = 0;
 
     WarpRiftManager.createTextures(scene);
-    scene.events.on('shutdown', () => this.shutdown());
-
     DebugLogger.instance?.log('GAME', '[WarpRift] Manager initialized — first rift at 2:30');
   }
 
@@ -167,6 +171,7 @@ export class WarpRiftManager {
           this._rifts.splice(i, 1);
         }
       }
+      this._updatePendingEncounter(time);
       this._drawEdgeIndicators();
     }
 
@@ -175,15 +180,6 @@ export class WarpRiftManager {
       this._updateEncounter(time, delta);
     }
 
-    // Update Weapon Amplifier expiry
-    if (this.scene._amplifierActive && time >= this.scene._amplifierExpiry) {
-      this.scene._amplifierActive = false;
-      this.scene.hud?.hideAmplifierTimer?.();
-      DebugLogger.instance?.log('GAME', '[WarpRift] Weapon Amplifier expired');
-    } else if (this.scene._amplifierActive) {
-      const remaining = this.scene._amplifierExpiry - time;
-      this.scene.hud?.updateAmplifierTimer?.(remaining);
-    }
   }
 
   // ── Spawn eligibility ───────────────────────────────────────────────────────
@@ -319,11 +315,50 @@ export class WarpRiftManager {
       const dx = playerX - rift.x;
       const dy = playerY - rift.y;
       if (dx * dx + dy * dy < ENTRY_RADIUS * ENTRY_RADIUS) {
-        this._startRiftEncounter(rift);
-        return true;
+        if (!this._pendingEncounter || this._pendingEncounter.rift !== rift) {
+          this._pendingEncounter = {
+            rift,
+            startedAt: this.scene.time.now,
+          };
+          this.scene.hud?.showRiftMessage?.('VOID SIGNATURE DETECTED - HOLD POSITION TO ENTER');
+          this.scene.statLogger?.logRiftEvent('warning_start', {
+            x: Math.round(rift.x),
+            y: Math.round(rift.y),
+          });
+        }
+        return false;
       }
     }
     return false;
+  }
+
+  _updatePendingEncounter(time) {
+    const pending = this._pendingEncounter;
+    const player = this.scene.player;
+    if (!pending || !player?.active) return;
+
+    const rift = pending.rift;
+    if (!rift?.isActive) {
+      this._pendingEncounter = null;
+      return;
+    }
+
+    const dx = player.x - rift.x;
+    const dy = player.y - rift.y;
+    const inside = dx * dx + dy * dy < ENTRY_RADIUS * ENTRY_RADIUS;
+    if (!inside) {
+      this._pendingEncounter = null;
+      this.scene.hud?.hideRiftMessage?.();
+      this.scene.statLogger?.logRiftEvent('warning_cancel');
+      return;
+    }
+
+    const remaining = Math.max(0, ENTRY_HOLD_MS - (time - pending.startedAt));
+    this.scene.hud?.showRiftMessage?.(`VOID WALKER AHEAD - COMMIT IN ${(remaining / 1000).toFixed(1)}s`);
+    if (time - pending.startedAt >= ENTRY_HOLD_MS) {
+      this._pendingEncounter = null;
+      this._startRiftEncounter(rift);
+    }
   }
 
   // ── In-world Encounter ──────────────────────────────────────────────────────
@@ -336,6 +371,10 @@ export class WarpRiftManager {
     const scene = this.scene;
 
     scene.audio?.playWarpEnter?.();
+    scene.statLogger?.logRiftEvent('entered', {
+      x: Math.round(rift.x),
+      y: Math.round(rift.y),
+    });
 
     // Close all portal rifts
     for (let i = this._rifts.length - 1; i >= 0; i--) {
@@ -365,7 +404,7 @@ export class WarpRiftManager {
     scene.minimapManager?.setVisible(false);
 
     // Show HUD message
-    scene.hud?.showRiftMessage?.('VOID RIFT ACTIVE');
+    scene.hud?.showRiftMessage?.('VOID RIFT ACTIVE - RETREAT WINDOW OPEN');
 
     // Spawn Void Walker at rift centre
     const voidWalker = this._spawnVoidWalker(rift.x, rift.y);
@@ -376,6 +415,9 @@ export class WarpRiftManager {
       voidWalker,
       voidWalkerLastFire: 0,
       voidWalkerBaseY: rift.y,
+      retreatUntil: scene.time.now + RETREAT_WINDOW_MS,
+      retreatPortal: this._createRetreatPortal(rift.x, rift.y),
+      retreatArmed: false,
     };
 
     DebugLogger.instance?.log('GAME',
@@ -436,14 +478,52 @@ export class WarpRiftManager {
     return vw;
   }
 
+  _createRetreatPortal(x, y) {
+    const key = this.scene.textures.exists('warprift_portal') ? 'warprift_portal' : null;
+    if (!key) return null;
+
+    const spr = this.scene.add.sprite(x, y, key)
+      .setDepth(14)
+      .setScale(0.8)
+      .setAlpha(0.9)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    spr._retreatTween = this.scene.tweens.add({
+      targets: spr,
+      scaleX: { from: 0.7, to: 0.95 },
+      scaleY: { from: 0.7, to: 0.95 },
+      alpha: { from: 0.7, to: 1.0 },
+      yoyo: true,
+      repeat: -1,
+      duration: 450,
+      ease: 'Sine.easeInOut',
+    });
+    return spr;
+  }
+
+  _destroyRetreatPortal(enc = this._encounter) {
+    const portal = enc?.retreatPortal;
+    if (!portal) return;
+    this.scene?.tweens?.killTweensOf?.(portal);
+    portal._retreatTween?.stop?.();
+    portal._retreatTween?.remove?.();
+    portal._retreatTween = null;
+    portal.destroy?.();
+    enc.retreatPortal = null;
+  }
+
   _onBulletHitVoidWalker(bullet, walker) {
     if (!bullet.active || !walker.active) return;
     bullet.setActive(false).setVisible(false);
     if (bullet.body) bullet.body.enable = false;
 
-    const damage = this.scene.playerDamage || 10;
-    let hp = walker.getData('hp') - damage;
-    walker.setData('hp', hp);
+    const damage = bullet.getData?.('damage') || this.scene.playerDamage || 10;
+    const weaponId = bullet.getData?.('weaponId') || 'mainGun';
+    const attackId = bullet.getData?.('shotId');
+    const result = resolvePlayerDamage(this.scene, walker, {
+      weaponId, source: 'rift-void-walker-projectile', attackId,
+      finalDamage: damage, isCrit: !!bullet.getData?.('isCrit'),
+      killHandler: (target) => this._onVoidWalkerDeath(target),
+    });
 
     // Damage flash
     walker.setTint(0xff4444);
@@ -452,9 +532,7 @@ export class WarpRiftManager {
     });
 
     // Floating damage number
-    this.scene.showFloatingText?.(walker.x, walker.y - 20, `-${damage}`, '#ff4444');
-
-    if (hp <= 0) this._onVoidWalkerDeath(walker);
+    this.scene.showFloatingText?.(walker.x, walker.y - 20, `-${result.appliedDamage}`, '#ff4444');
   }
 
   _onVoidWalkerContact() {
@@ -501,14 +579,18 @@ export class WarpRiftManager {
     scene.credits = (scene.credits || 0) + VOID_WALKER.CREDIT_REWARD;
     scene.hud?.updateCredits?.(scene.credits);
 
-    // Weapon Amplifier (+40% damage, +20% fire rate for 60s)
-    const now = scene.time.now;
-    scene._amplifierActive = true;
-    scene._amplifierExpiry = now + 60000;
-    scene.hud?.showAmplifierTimer?.(60);
+    // Weapon Amplifier (+40% damage, +20% fire rate for 45s)
+    activateTimedAmplifier(scene, {
+      damageBonus: 0.4,
+      fireRateBonus: 0.2,
+      durationMs: 45000,
+      source: 'warp-rift',
+    });
+    scene.statLogger?.logCredits(VOID_WALKER.CREDIT_REWARD, 'voidWalker');
+    scene.statLogger?.logRiftEvent('defeated');
 
     scene.showFloatingText?.(x, y - 80, `+${VOID_WALKER.CREDIT_REWARD} CR`, '#FFD700');
-    scene.showFloatingText?.(x, y - 110, 'WEAPON AMPLIFIER — 60s!', '#44ccff');
+    scene.showFloatingText?.(x, y - 110, 'WEAPON AMPLIFIER — 45s!', '#44ccff');
 
     DebugLogger.instance?.log('GAME',
       `[WarpRift] Void Walker defeated — +${VOID_WALKER.CREDIT_REWARD}cr, amplifier active`);
@@ -519,6 +601,7 @@ export class WarpRiftManager {
 
   _closeEncounter() {
     const scene = this.scene;
+    this._destroyRetreatPortal(this._encounter);
 
     // Fade out overlay and border
     scene.tweens.add({
@@ -539,6 +622,30 @@ export class WarpRiftManager {
 
     this._encounter = null;
     DebugLogger.instance?.log('GAME', '[WarpRift] Encounter closed');
+  }
+
+  _escapeEncounter() {
+    const enc = this._encounter;
+    if (!enc || enc.defeated) return;
+
+    this._destroyRetreatPortal(enc);
+    if (enc.voidWalker?._hpLabel) {
+      enc.voidWalker._hpLabel.destroy();
+      enc.voidWalker._hpLabel = null;
+    }
+    if (enc.voidWalker?.active) {
+      this.scene.tweens.killTweensOf(enc.voidWalker);
+      enc.voidWalker.destroy();
+    }
+
+    for (const b of this._voidBullets) {
+      if (b.active) b.destroy();
+    }
+    this._voidBullets = [];
+
+    this.scene.showFloatingText?.(enc.x, enc.y - 70, 'RETREATED', '#ffaa44');
+    this.scene.statLogger?.logRiftEvent('escaped');
+    this._closeEncounter();
   }
 
   // ── Encounter update (per-frame) ────────────────────────────────────────────
@@ -585,6 +692,25 @@ export class WarpRiftManager {
       vw._hpLabel.setText(`VOID WALKER ${Math.round(hpRatio * 100)}%`);
     }
 
+    if (enc.retreatPortal?.active) {
+      const retreatDist = Phaser.Math.Distance.Between(player.x, player.y, enc.x, enc.y);
+      if (time <= enc.retreatUntil) {
+        if (!enc.retreatArmed && retreatDist > RETREAT_RADIUS) {
+          enc.retreatArmed = true;
+        }
+        scene.hud?.showRiftMessage?.(enc.retreatArmed
+          ? 'VOID RIFT ACTIVE - RETURN TO PORTAL TO RETREAT'
+          : 'VOID RIFT ACTIVE - CLEAR THE PORTAL TO ARM RETREAT');
+        if (enc.retreatArmed && retreatDist <= RETREAT_RADIUS) {
+          this._escapeEncounter();
+          return;
+        }
+      } else {
+        this._destroyRetreatPortal(enc);
+        scene.hud?.showRiftMessage?.('VOID RIFT ACTIVE');
+      }
+    }
+
     // Arc-burst fire
     if (time - enc.voidWalkerLastFire >= VOID_WALKER.FIRE_INTERVAL) {
       enc.voidWalkerLastFire = time;
@@ -602,12 +728,16 @@ export class WarpRiftManager {
       if (pDist > ENCOUNTER_BOUNDARY_WARN) {
         if (time - this._lastBoundaryWarnTime > 2000) {
           this._lastBoundaryWarnTime = time;
-          scene.hud?.showRiftMessage?.('⚠ RETURN TO RIFT ZONE ⚠');
+          scene.hud?.showRiftMessage?.('RETURN TO RIFT ZONE');
         }
       } else {
         // Restore normal message when back inside
         if (time - this._lastBoundaryWarnTime > 500) {
-          scene.hud?.showRiftMessage?.('VOID RIFT ACTIVE');
+          scene.hud?.showRiftMessage?.(enc.retreatPortal
+            ? (enc.retreatArmed
+              ? 'VOID RIFT ACTIVE - RETURN TO PORTAL TO RETREAT'
+              : 'VOID RIFT ACTIVE - CLEAR THE PORTAL TO ARM RETREAT')
+            : 'VOID RIFT ACTIVE');
         }
       }
     }
@@ -817,6 +947,7 @@ export class WarpRiftManager {
     for (const b of this._voidBullets) { if (b?.active) b.destroy(); }
     this._voidBullets = [];
 
+    this._destroyRetreatPortal(this._encounter);
     if (this._encounter?.voidWalker?.active) {
       this._encounter.voidWalker.destroy();
     }

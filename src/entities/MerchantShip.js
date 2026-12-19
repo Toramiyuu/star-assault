@@ -1,5 +1,6 @@
 import { GAME } from '../config/constants.js';
 import { DebugLogger } from '../systems/DebugLogger.js';
+import { getScrapyardTierKey } from '../ui/ScrapyardPanel.js';
 
 // ─── Tier-based Arden dialogue ────────────────────────────────────────────────
 const ABILITY_DIALOGUE = {
@@ -53,13 +54,7 @@ const FAREWELLS = [
   "Until next time!",
 ];
 
-function getTierKey(wave) {
-  if (wave <= 4)  return 'M1';
-  if (wave <= 8)  return 'M2';
-  if (wave <= 13) return 'M3';
-  if (wave <= 18) return 'M4';
-  return 'M5';
-}
+const getTierKey = getScrapyardTierKey;
 
 /**
  * MerchantShip — Arden the friendly trader.

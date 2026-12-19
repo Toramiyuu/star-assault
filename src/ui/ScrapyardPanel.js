@@ -1,5 +1,8 @@
 import { GAME } from '../config/constants.js';
 import { DebugLogger } from '../systems/DebugLogger.js';
+import { PauseReason } from '../systems/PauseManager.js';
+import { getRunStream } from '../systems/RunRngService.js';
+import { activateAmmoDump, activateTimedAmplifier } from '../systems/RunBuffService.js';
 
 const PANEL_W      = GAME.WIDTH;
 const PANEL_H      = 600;
@@ -20,21 +23,22 @@ const TIERS = {
 // ─── Items per tier ───────────────────────────────────────────────────────────
 // Costs are within each tier's bracket:
 //   M1: 400–600  M2: 700–1000  M3: 1100–1500  M4: 1600–2100  M5: 2200–4000
-const TIER_ITEMS = {
+export const SCRAPYARD_TIER_ITEMS = {
   M1: [
     { id: 'shield_recharge', name: 'Shield Recharge', cost: 400,
       desc: 'Restore all shields to full.',
       apply: (s) => { s.playerShieldCurrent = s.playerShield; } },
     { id: 'ammo_dump', name: 'Ammo Dump', cost: 450,
       desc: '+50% fire rate for next wave.',
-      apply: (s) => { s._ammoDumpActive = true; s.playerStats?.addPercent?.('playerFireRate', 0.5); } },
+      condition: (s) => !s._ammoDumpActive,
+      apply: (s) => { activateAmmoDump(s); } },
     { id: 'hp_patch', name: 'HP Patch', cost: 500,
       desc: 'Restore 25 HP.',
       condition: (s) => s.hp < s.playerMaxHP,
       apply: (s) => { s.hp = Math.min(s.hp + 25, s.playerMaxHP); } },
     { id: 'xp_surge', name: 'XP Surge', cost: 480,
       desc: '+150 XP immediately.',
-      apply: (s) => { s.xpManager?.addXP?.(150); } },
+      apply: (s) => { s.xpManager?.addXP?.(150, 'scrapyard'); } },
     { id: 'shield_boost', name: 'Shield Boost', cost: 550,
       desc: 'Permanently +10 Max Shield.',
       apply: (s) => { s.playerStats?.addFlat?.('playerShield', 10); s.playerShieldCurrent = s.playerShield; } },
@@ -50,24 +54,24 @@ const TIER_ITEMS = {
       desc: 'Permanently +0.3 Fire Rate.',
       apply: (s) => { s.playerStats?.addFlat?.('playerFireRate', 0.3); } },
     { id: 'unlock_bomb', name: 'Bomb Drop Unlock', cost: 600,
-      desc: 'Enemies now have a chance to drop bombs on defeat.',
+      desc: 'Enemies can drop bombs that destroy all standard enemies on screen.',
       condition: (s) => !s.dropUnlockManager?.unlockedDrops.has('bomb'),
       apply: (s) => { s.dropUnlockManager?.unlockDrop('bomb'); } },
     { id: 'unlock_magnet', name: 'Magnet Drop Unlock', cost: 700,
-      desc: 'Enemies now have a chance to drop magnets on defeat.',
+      desc: 'Enemies can drop magnets that collect every active XP orb.',
       condition: (s) => !s.dropUnlockManager?.unlockedDrops.has('magnet'),
       apply: (s) => { s.dropUnlockManager?.unlockDrop('magnet'); } },
     { id: 'unlock_boost', name: 'Boost Drop Unlock', cost: 800,
-      desc: 'Enemies now have a chance to drop temporary fire rate boosts on defeat.',
+      desc: 'Enemies can drop +30% fire rate boosts lasting 10 seconds.',
       condition: (s) => !s.dropUnlockManager?.unlockedDrops.has('boost'),
       apply: (s) => { s.dropUnlockManager?.unlockDrop('boost'); } },
     { id: 'unlock_elite_shard', name: 'Elite Shard Unlock', cost: 1000,
-      desc: 'Elite enemies now have a chance to drop valuable shards (+XP, +Credits).',
+      desc: 'Elite enemies can drop shards worth +100 XP and +100 Credits.',
       condition: (s) => !s.dropUnlockManager?.unlockedDrops.has('elite_shard'),
       apply: (s) => { s.dropUnlockManager?.unlockDrop('elite_shard'); } },
     { id: 'xp_matrix', name: 'XP Matrix', cost: 950,
       desc: '+300 XP immediately.',
-      apply: (s) => { s.xpManager?.addXP?.(300); } },
+      apply: (s) => { s.xpManager?.addXP?.(300, 'scrapyard'); } },
     { id: 'liquid_cooling', name: 'Liquid Cooling', cost: 800,
       desc: 'Permanently +50% Boost Recovery speed.',
       apply: (s) => { s.playerStats?.addFlat?.('playerBoostCooling', 0.2); } },
@@ -75,11 +79,11 @@ const TIER_ITEMS = {
   M3: [
     { id: 'weapon_amp', name: 'Weapon Amplifier', cost: 1100,
       desc: '+40% DMG and +20% fire rate for 60s.',
-      apply: (s) => { s._amplifierActive = true; s._amplifierExpiry = s.time.now + 60000; s.hud?.showAmplifierTimer?.(60); } },
+      apply: (s) => activateTimedAmplifier(s, { damageBonus: 0.4, fireRateBonus: 0.2, durationMs: 60000, source: 'weapon_amp' }) },
     // ...
     { id: 'xp_overload', name: 'XP Overload', cost: 1350,
       desc: '+600 XP immediately.',
-      apply: (s) => { s.xpManager?.addXP?.(600); } },
+      apply: (s) => { s.xpManager?.addXP?.(600, 'scrapyard'); } },
     { id: 'overclocked_thrusters', name: 'Nitro Overclock', cost: 1200,
       desc: 'Permanently +0.2x Boost Speed.',
       apply: (s) => { s.playerStats?.addFlat?.('playerBoostSpeed', 0.2); } },
@@ -87,7 +91,7 @@ const TIER_ITEMS = {
   M4: [
     { id: 'chrono_amp', name: 'Chrono Amplifier', cost: 1700,
       desc: '+60% DMG and +30% fire rate for 90s.',
-      apply: (s) => { s._amplifierActive = true; s._amplifierExpiry = s.time.now + 90000; s.hud?.showAmplifierTimer?.(90); } },
+      apply: (s) => activateTimedAmplifier(s, { damageBonus: 0.6, fireRateBonus: 0.3, durationMs: 90000, source: 'chrono_amp' }) },
     { id: 'overclock_l', name: 'Overclock Mk3', cost: 1800,
       desc: 'Permanently +1.0 Fire Rate.',
       apply: (s) => { s.playerStats?.addFlat?.('playerFireRate', 1.0); } },
@@ -99,15 +103,15 @@ const TIER_ITEMS = {
       apply: (s) => { s.playerStats?.addFlat?.('playerDamage', 20); } },
     { id: 'regen_core', name: 'Regen Core', cost: 1750,
       desc: '+2 HP regen/sec for the run.',
-      apply: (s) => { s._hpRegenRate = (s._hpRegenRate || 0) + 2; } },
+      apply: (s) => { s.playerStats?.addFlat?.('playerHPRegen', 120); } },
     { id: 'life_core', name: 'Life Core', cost: 2100,
       desc: 'Permanently +50 Max HP.',
-      apply: (s) => { s.playerMaxHP = (s.playerMaxHP || 100) + 50; } },
+      apply: (s) => { s.playerStats?.addFlat?.('playerMaxHP', 50); s.hp = Math.min(s.playerMaxHP, (s.hp || 0) + 50); } },
   ],
   M5: [
     { id: 'apex_amp', name: 'Apex Amplifier', cost: 2500,
       desc: '+80% DMG and +40% fire rate for 120s.',
-      apply: (s) => { s._amplifierActive = true; s._amplifierExpiry = s.time.now + 120000; s.hud?.showAmplifierTimer?.(120); } },
+      apply: (s) => activateTimedAmplifier(s, { damageBonus: 0.8, fireRateBonus: 0.4, durationMs: 120000, source: 'apex_amp' }) },
     { id: 'overclock_xl', name: 'Overclock Apex', cost: 2800,
       desc: 'Permanently +1.5 Fire Rate.',
       apply: (s) => { s.playerStats?.addFlat?.('playerFireRate', 1.5); } },
@@ -119,30 +123,39 @@ const TIER_ITEMS = {
       apply: (s) => { s.playerStats?.addFlat?.('playerDamage', 35); } },
     { id: 'titan_core', name: 'Titan Core', cost: 2800,
       desc: 'Permanently +100 Max HP and full restore.',
-      apply: (s) => { s.playerMaxHP = (s.playerMaxHP || 100) + 100; s.hp = s.playerMaxHP; } },
+      apply: (s) => { s.playerStats?.addFlat?.('playerMaxHP', 100); s.hp = s.playerMaxHP; } },
     { id: 'void_cannon', name: 'Void Cannon', cost: 3500,
       desc: '+100% DMG for 30s.',
-      apply: (s) => { s._amplifierActive = true; s._amplifierExpiry = s.time.now + 30000; s.playerStats?.addPercent?.('playerDamage', 1.0); s.hud?.showAmplifierTimer?.(30); } },
+      apply: (s) => activateTimedAmplifier(s, { damageBonus: 1.0, fireRateBonus: 0, durationMs: 30000, source: 'void_cannon' }) },
   ],
 };
 
 /** Map wave number → merchant tier key. */
-function getTierKey(wave) {
-  if (wave <= 4)  return 'M1';
-  if (wave <= 8)  return 'M2';
-  if (wave <= 13) return 'M3';
-  if (wave <= 18) return 'M4';
+export function getScrapyardTierKey(wave) {
+  if (wave <= 2)  return 'M1';
+  if (wave <= 4)  return 'M2';
+  if (wave <= 7) return 'M3';
+  if (wave <= 9) return 'M4';
   return 'M5';
+}
+
+/** Exact post-wave merchant stops that expose each tier once in progression. */
+export const SCRAPYARD_MERCHANT_WAVES = Object.freeze([2, 4, 7, 8, 10]);
+
+export function isScrapyardMerchantWave(wave) {
+  return SCRAPYARD_MERCHANT_WAVES.includes(Number(wave));
 }
 
 export class ScrapyardPanel {
   constructor(scene) {
     this.scene     = scene;
+    this.random    = getRunStream(scene, 'rewards/scrapyard');
     this.container = null;
     this.active    = false;
     this._timerEvent = null;
     this._onClose    = null;
     this._merchantStop = false;
+    this._keyHandler = null;
   }
 
   /**
@@ -164,12 +177,15 @@ export class ScrapyardPanel {
 
     const scene   = this.scene;
     const wave    = scene.waveManager?.currentWave ?? 1;
-    const tierKey = getTierKey(wave);
+    const tierKey = getScrapyardTierKey(wave);
     const tier    = TIERS[tierKey];
 
-    scene.upgradePaused = true;
-    scene.physics.pause();
-    scene.time.paused = true;
+    this._pauseToken = scene.pauseManager?.acquire(PauseReason.MODAL) ?? null;
+    if (!this._pauseToken) {
+      this.active = false;
+      DebugLogger.instance?.log('WARN', 'ScrapyardPanel requires PauseManager');
+      return;
+    }
 
     this.container = scene.add.container(0, GAME.HEIGHT).setDepth(350).setScrollFactor(0);
 
@@ -219,20 +235,14 @@ export class ScrapyardPanel {
     // Draw 3 item cards from this tier
     this._drawItems(scene, tierKey, credits);
 
-    // Slide up
-    scene.time.paused = false;
-    scene.tweens.add({
-      targets: this.container,
-      y: GAME.HEIGHT - PANEL_H,
-      duration: 400,
-      ease: 'Back.easeOut',
-    });
+    // Gameplay clock is authoritatively frozen; keep the modal static/clickable.
+    this.container.setY(GAME.HEIGHT - PANEL_H);
 
   }
 
   _drawItems(scene, tierKey, credits) {
     const tier  = TIERS[tierKey];
-    const pool  = (TIER_ITEMS[tierKey] || TIER_ITEMS.M1).filter(
+    const pool  = (SCRAPYARD_TIER_ITEMS[tierKey] || SCRAPYARD_TIER_ITEMS.M1).filter(
       item => !(item.condition && !item.condition(scene))
     );
 
@@ -240,9 +250,10 @@ export class ScrapyardPanel {
     const drawn = [];
     const available = [...pool];
     for (let i = 0; i < 3 && available.length > 0; i++) {
-      const idx = Math.floor(Math.random() * available.length);
+      const idx = Math.floor(this.random() * available.length);
       drawn.push(available.splice(idx, 1)[0]);
     }
+    this._lastOfferIds = drawn.map((item) => item.id);
 
     const totalW = drawn.length * ITEM_W + (drawn.length - 1) * ITEM_GAP;
     const startX = (PANEL_W - totalW) / 2;
@@ -286,11 +297,16 @@ export class ScrapyardPanel {
       }).setOrigin(0.5, 0);
       this.container.add(costText);
 
+      const cardRef = {
+        item, card, hitZone: null, nameText, descText, costText,
+        cx, cy: itemY, purchased: false,
+      };
       let hitZone = null;
       if (canAfford) {
         hitZone = scene.add.rectangle(
           cx + ITEM_W / 2, itemY + ITEM_H / 2, ITEM_W, ITEM_H, 0x000000, 0
-        ).setInteractive({ useHandCursor: true });
+        ).setInteractive({ useHandCursor: true }).setScrollFactor(0);
+        cardRef.hitZone = hitZone;
         this.container.add(hitZone);
 
         hitZone.on('pointerover', () => {
@@ -303,11 +319,11 @@ export class ScrapyardPanel {
         hitZone.on('pointerout', () => this._drawCard(card, cx, itemY, true, tier.accent));
         hitZone.on('pointerdown', () => {
           if (!this.active || this._purchaseCount >= MAX_PURCHASES) return;
-          this._purchaseItem(item, { card, hitZone, nameText, descText, costText, cx, cy: itemY });
+          this._purchaseItem(item, cardRef);
         });
       }
 
-      this._cards.push({ item, card, hitZone, nameText, descText, costText, cx, cy: itemY, purchased: false });
+      this._cards.push(cardRef);
     });
 
     // Hint when nothing affordable
@@ -318,6 +334,23 @@ export class ScrapyardPanel {
           align: 'center', wordWrap: { width: PANEL_W - 80 },
         }).setOrigin(0.5, 0);
       this.container.add(hint);
+    }
+
+    // Keyboard fallback so the panel is still usable if pointer hitzones misbehave.
+    if (!this._keyHandler && scene.input?.keyboard) {
+      this._keyHandler = (event) => {
+        if (event.key === 'Escape') {
+          if (this.active) this.close();
+          return;
+        }
+        const key = String(event.key || '');
+        const idx = parseInt(key, 10) - 1;
+        if (!this.active || Number.isNaN(idx) || idx < 0 || idx >= this._cards.length) return;
+        const card = this._cards[idx];
+        if (!card || card.purchased || !card.hitZone) return;
+        card.hitZone.emit('pointerdown');
+      };
+      scene.input.keyboard.on('keydown', this._keyHandler);
     }
   }
 
@@ -337,12 +370,13 @@ export class ScrapyardPanel {
     this._purchaseCount++;
     cardRef.purchased = true;
     scene.credits -= item.cost;
+    scene.hud?.updateCredits?.(scene.credits);
+    scene.statLogger?.logCreditsSpent(item.cost, `scrapyard:${item.id}`);
     scene.audio?.playScrapyardPurchase?.();
 
     this._creditsText?.setText(`${scene.credits} CR`);
     this._purchaseLabel?.setText(`${this._purchaseCount} / 2 purchased`);
 
-    if (item.id === 'ammo_dump') this._ammoDumpApplied = true;
     item.apply(scene);
     scene.showFloatingText?.(GAME.WIDTH / 2, GAME.HEIGHT / 2 - 60, `${item.name}!`, '#FFD700');
 
@@ -357,6 +391,12 @@ export class ScrapyardPanel {
     // After 2nd purchase: mark all remaining cards SOLD OUT
     if (this._purchaseCount >= MAX_PURCHASES) {
       this._markRemainingAsSoldOut();
+      // The game clock is paused by the modal, so use the UI-native resource
+      // clock. Closing reveals any level-up choices earned by shop XP.
+      this._timerEvent = scene.resources?.timeout?.(() => {
+        this._timerEvent = null;
+        this.close();
+      }, 350, 'ui') ?? scene.time?.delayedCall?.(350, () => this.close());
     }
   }
 
@@ -389,26 +429,35 @@ export class ScrapyardPanel {
 
     const scene = this.scene;
     if (this._timerEvent) { this._timerEvent.destroy(); this._timerEvent = null; }
-
-    // Remove ammo dump bonus only if purchased in this session
-    if (this._ammoDumpApplied) {
-      this._ammoDumpApplied = false;
-      scene._ammoDumpActive = false;
-      scene.playerStats?.removePercent?.('playerFireRate', 0.5);
+    if (this._keyHandler && scene.input?.keyboard) {
+      scene.input.keyboard.off('keydown', this._keyHandler);
+      this._keyHandler = null;
     }
 
-    scene.tweens.add({
-      targets: this.container,
-      y: GAME.HEIGHT,
-      duration: 300,
-      ease: 'Quad.easeIn',
-      onComplete: () => {
-        this.container.destroy();
-        this.container = null;
-        scene.upgradePaused = false;
-        scene.physics.resume();
-        if (this._onClose) this._onClose();
-      },
-    });
+    this.container.destroy();
+    this.container = null;
+    if (this._pauseToken) {
+      this._pauseToken.release();
+      this._pauseToken = null;
+    }
+    scene.upgradeManager?.flushQueuedSelections?.();
+    if (this._onClose) this._onClose();
+  }
+
+  destroy() {
+    const scene = this.scene;
+    this._timerEvent?.destroy?.();
+    this._timerEvent = null;
+    if (this._keyHandler && scene?.input?.keyboard) {
+      scene.input.keyboard.off('keydown', this._keyHandler);
+    }
+    this._keyHandler = null;
+    this._onClose = null;
+    this.container?.destroy?.();
+    this._pauseToken?.release?.();
+    this._pauseToken = null;
+    this.container = null;
+    this.active = false;
+    this.scene = null;
   }
 }

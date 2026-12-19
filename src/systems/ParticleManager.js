@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { isReducedMotion } from './AccessibilitySettings.js';
 
 /**
  * ParticleManager — centralized particle system with emitter pooling,
@@ -29,6 +30,7 @@ export class ParticleManager {
    */
   constructor(scene) {
     this.scene = scene;
+    this.reducedMotion = isReducedMotion(scene);
 
     /** @type {Phaser.GameObjects.Particles.ParticleEmitter[]} */
     this._emitters = [];
@@ -106,7 +108,7 @@ export class ParticleManager {
     const emitter = this.scene.add.particles(x, y, texture, emitterCfg);
 
     if (depth !== undefined) emitter.setDepth(depth);
-    emitter.explode(count);
+    emitter.explode(this.reducedMotion ? Math.min(count, 3) : count);
 
     // Track the emitter for particle counting
     this._emitters.push(emitter);
@@ -169,7 +171,7 @@ export class ParticleManager {
       alpha,
       lifespan,
       gravityY,
-      frequency: isCapped ? frequency * 3 : frequency, // reduce rate when budget strained
+      frequency: (isCapped || this.reducedMotion) ? frequency * 3 : frequency, // reduce rate when budget strained or motion is reduced
       emitting: true,
       blendMode,
     };

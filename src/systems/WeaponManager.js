@@ -11,6 +11,10 @@
 
 // GAME import removed — bullet cleanup now uses camera.worldView (Phase 18-02)
 import { WEAPON_CONFIGS } from '../config/weapons.js';
+import { getWeaponDefinition, normalizeWeaponId, validateWeaponCatalogue } from '../config/weaponCatalogue.js';
+import { resetPooledWeaponBullet } from '../utils/WeaponBulletPool.js';
+import { getRunStream } from './RunRngService.js';
+import { createCombatId, createTargetHitId, registerPlayerAttack, resolvePlayerDamage } from './CombatResolver.js';
 import { WeaponSubsystem } from '../weapons/WeaponSubsystem.js';
 import { W01_PulseRing } from '../weapons/W01_PulseRing.js';
 import { W06_TrackerBolts } from '../weapons/W06_TrackerBolts.js';
@@ -37,6 +41,13 @@ export const WEAPON_REGISTRY = new Map([
   ['W32', W32_FrostCross],     // Frost Cross
   ['W34', W34_InfernoTrail],   // Inferno Trail
 ]);
+
+export const WEAPON_CATALOGUE_VALIDATION = validateWeaponCatalogue({ runtimeIds: WEAPON_REGISTRY.keys() });
+if (!WEAPON_CATALOGUE_VALIDATION.valid) {
+  const message = `[WeaponCatalogue] ${WEAPON_CATALOGUE_VALIDATION.errors.join('; ')}`;
+  throw new Error(message);
+}
+for (const warning of WEAPON_CATALOGUE_VALIDATION.warnings) console.warn(`[WeaponCatalogue] ${warning}`);
 
 // Legacy weapon classes still in use (MainGun + original weapons)
 import { MainGun } from '../weapons/MainGun.js';
@@ -68,6 +79,13 @@ const LEGACY_WEAPON_CLASSES = {
   R02: PhotonDevastator,
   R04: BulletStorm,
 };
+
+export function resolveRuntimeWeaponId(value) {
+  if (typeof value !== 'string') return value;
+  const exactId = value.trim().toUpperCase();
+  if (WEAPON_REGISTRY.has(exactId) || LEGACY_WEAPON_CLASSES[exactId]) return exactId;
+  return normalizeWeaponId(exactId);
+}
 
 export class WeaponManager {
   constructor(scene) {
@@ -107,9 +125,20 @@ export class WeaponManager {
    * @param {number} level - Level to set (1-3 for W-series, 1-3 for legacy)
    */
   addWeapon(id, level) {
+    id = resolveRuntimeWeaponId(id);
+    const definition = getWeaponDefinition(id);
+    if (definition) level = Math.max(1, Math.min(Number(level) || 1, definition.maxLevel));
     if (this.weapons.has(id)) {
-      this.weapons.get(id).setLevel(level);
-      return;
+      const existing = this.weapons.get(id);
+      const previousLevel = existing.level;
+      try {
+        existing.setLevel(level);
+        return existing;
+      } catch (error) {
+        try { existing.setLevel(previousLevel); } catch { existing.level = previousLevel; }
+        console.error(`[WeaponManager] Failed to level ${id}:`, error);
+        return null;
+      }
     }
 
     // Dynamic cap: weapon slots determined by ship evolution level
@@ -117,19 +146,26 @@ export class WeaponManager {
     const wCount = [...this.weapons.keys()].filter(k => k.startsWith('W')).length;
     if (id.startsWith('W') && wCount >= maxSlots) {
       console.warn(`[WeaponManager] Max ${maxSlots} weapons reached (ship lv${this.scene.shipEvolution?.currentLevel || '?'}), cannot add ${id}`);
-      return;
+      return null;
     }
 
     // Prefer W-series registry, fall back to legacy classes
     const WeaponClass = WEAPON_REGISTRY.get(id) || LEGACY_WEAPON_CLASSES[id];
     if (!WeaponClass) {
       console.warn(`[WeaponManager] No weapon registered for id: ${id}`);
-      return;
+      return null;
     }
 
-    const weapon = new WeaponClass(this.scene, this, id);
-    weapon.setLevel(level);
-    weapon.onCreate();
+    let weapon;
+    try {
+      weapon = new WeaponClass(this.scene, this, id);
+      weapon.setLevel(level);
+      weapon.onCreate();
+    } catch (error) {
+      weapon?.onDestroy?.();
+      console.error(`[WeaponManager] Failed to create ${id}:`, error);
+      return null;
+    }
     this.weapons.set(id, weapon);
 
     // Legacy main-gun override handling
@@ -140,6 +176,7 @@ export class WeaponManager {
       const mainGun = this.weapons.get('MAIN');
       if (mainGun) mainGun.spreadCannonActive = true;
     }
+    return weapon;
   }
 
   /**
@@ -149,6 +186,7 @@ export class WeaponManager {
    * @param {string} id - Weapon ID
    */
   removeWeapon(id) {
+    id = resolveRuntimeWeaponId(id);
     const weapon = this.weapons.get(id);
     if (weapon) {
       weapon.onDestroy();
@@ -196,9 +234,21 @@ export class WeaponManager {
   getCooldownMultiplier() {
     const cd = this.scene.playerCooldown || 0;
     let mult = Math.max(0.1, 1 - cd);
-    // Weapon Amplifier buff: +20% fire rate (0.833x interval) for 60s after Void Walker kill
-    if (this.scene._amplifierActive) mult *= (1 / 1.2);
+    if (this.scene._amplifierActive) {
+      mult *= 1 / Math.max(1, this.scene._amplifierFireRateMultiplier || 1.2);
+    }
+    if (this.scene._dropFireRateBoostActive) {
+      mult *= 1 / Math.max(1, this.scene._dropFireRateMultiplier || 1.3);
+    }
     return mult;
+  }
+
+  beginAttack(weaponId = 'unknown', attackId = null) {
+    return registerPlayerAttack(this.scene, weaponId, attackId);
+  }
+
+  resolveDamage(target, context = {}) {
+    return resolvePlayerDamage(this.scene, target, context);
   }
 
   calculateDamage() {
@@ -209,7 +259,7 @@ export class WeaponManager {
     if (this.scene.upgradeManager) {
       return this.scene.upgradeManager.rollCrit();
     }
-    return this.scene.random() < (this.scene.playerCrit || 0.05);
+    return getRunStream(this.scene, 'combat/crit')() < (this.scene.playerCrit || 0.05);
   }
 
   getFinalDamage(isCrit) {
@@ -221,8 +271,6 @@ export class WeaponManager {
       const mult = this.scene.playerCritMult || 1.5;
       dmg = isCrit ? Math.round(base * mult) : base;
     }
-    // Weapon Amplifier buff: +40% damage for 60s after Void Walker kill
-    if (this.scene._amplifierActive) dmg = Math.round(dmg * 1.4);
     return dmg;
   }
 
@@ -242,7 +290,7 @@ export class WeaponManager {
     const b = pool.get(x, y);
     if (!b) return null;
 
-    b.setActive(true).setVisible(true);
+    resetPooledWeaponBullet(this.scene, b);
     // Use weapon-specific Nano Banana sprite if provided, else default bullet
     if (opts.textureKey) {
       b.setTexture(opts.textureKey, opts.frame ?? undefined);
@@ -295,7 +343,7 @@ export class WeaponManager {
       // Scale weapon-specific damage by playerDamage stat (base 10)
       const dmgMult = (this.scene.playerDamage || 10) / 10;
       damage = Math.round(opts.damage * dmgMult);
-      if (isCrit) damage = Math.round(damage * 2);
+      if (isCrit) damage = Math.round(damage * (this.scene.playerCritMult || 1.5));
     } else {
       damage = this.getFinalDamage(isCrit);
     }
@@ -308,6 +356,9 @@ export class WeaponManager {
     b.setData('_hitBoss', false);
     if (opts.hitElement) b.setData('hitElement', opts.hitElement);
     if (opts.weaponId) b.setData('weaponId', opts.weaponId);
+    const shotId = opts.shotId || createCombatId(this.scene, opts.weaponId || 'projectile');
+    b.setData('shotId', shotId);
+    if (opts.trackAttempt !== false) registerPlayerAttack(this.scene, opts.weaponId || 'unknown', shotId);
 
     // PART-05: Weapon-specific bullet trail — color-matched, maxParticles capped
     if (this.scene.particles && !opts.noTrail) {
@@ -380,9 +431,10 @@ export class WeaponManager {
     // Area bosses (boss_01, boss_02, boss_03)
     const areaBoss = boss?._activeAreaBoss;
     if (areaBoss && !areaBoss._isDead && areaBoss.sprite?.active) {
-      const dx = areaBoss.sprite.x - cx;
-      const dy = areaBoss.sprite.y - cy;
-      if (Math.sqrt(dx * dx + dy * dy) < radius) {
+      const inRange = typeof areaBoss.isWithinHurtRadius === 'function'
+        ? areaBoss.isWithinHurtRadius(cx, cy, radius)
+        : Math.sqrt((areaBoss.sprite.x - cx) ** 2 + (areaBoss.sprite.y - cy) ** 2) < radius;
+      if (inRange) {
         result.push(areaBoss.sprite);
       }
     }
@@ -392,34 +444,15 @@ export class WeaponManager {
   /**
    * Damage all enemies in radius, killing any that reach 0 HP.
    */
-  damageEnemiesInRadius(cx, cy, radius, damage) {
+  damageEnemiesInRadius(cx, cy, radius, damage, context = {}) {
     const enemies = this.getEnemiesInRadius(cx, cy, radius);
-    for (const e of enemies) {
-      // Check if it's a boss sprite — route through takeDamage for HP floor logic
-      if (this.scene.boss?.aaxBoss?.sprite === e) {
-        this.scene.boss.aaxBoss.takeDamage(damage);
-        continue;
-      }
-      const areaBoss = this.scene.boss?._activeAreaBoss;
-      if (areaBoss && areaBoss.sprite === e) {
-        areaBoss.takeDamage(damage);
-        continue;
-      }
-      let hp = e.getData('hp') - damage;
-      e.setData('hp', hp);
-      if (hp <= 0) {
-        const exh = e.getData?.('exhaustSprite');
-        if (exh) exh.destroy();
-        this.scene.explosions.play(e.x, e.y, 'cp_enem_expl', 8, 0.12);
-        this.scene.audio.playEnemyExplosion();
-        const enemyType = e.getData('enemyType') || 'grunt';
-        if (this.scene.xpManager) {
-          this.scene.xpManager.spawnOrb(e.x, e.y, this.scene.xpManager.getXPForEnemy(enemyType));
-        }
-        e.destroy();
-        this.scene.waveManager.onEnemyRemoved();
-      }
-    }
+    const weaponId = context.weaponId || context.source;
+    if (!weaponId) throw new Error('damageEnemiesInRadius requires context.weaponId or context.source');
+    const attackId = this.beginAttack(weaponId, context.attackId || null);
+    return enemies.map((enemy) => resolvePlayerDamage(this.scene, enemy, {
+      ...context, weaponId, attackId, finalDamage: damage,
+      hitId: createTargetHitId(context.tickId || attackId, enemy),
+    }));
   }
 
   /**
@@ -436,7 +469,7 @@ export class WeaponManager {
       if (d < minDist) { minDist = d; closest = e; }
     });
     const boss = this.scene.boss;
-    if (boss?.active && boss.aaxBoss?.sprite?.active) {
+    if (boss?.aaxBoss?.sprite?.active) {
       const d = Math.abs(boss.aaxBoss.sprite.x - player.x) + Math.abs(boss.aaxBoss.sprite.y - player.y);
       if (d < minDist) { minDist = d; closest = boss.aaxBoss.sprite; }
     }

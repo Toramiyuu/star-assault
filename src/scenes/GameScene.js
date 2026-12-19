@@ -8,7 +8,13 @@ import { PowerUpManager } from "../systems/PowerUpManager.js";
 import { ScoreManager } from "../systems/ScoreManager.js";
 import { AudioManager } from "../systems/AudioManager.js";
 import { BossManager } from "../systems/BossManager.js";
-import { createSeededRandom } from "../systems/SeededRandom.js";
+import { RunRngService } from "../systems/RunRngService.js";
+import { SceneResourceRegistry } from "../systems/SceneResourceRegistry.js";
+import { PauseManager, PauseReason } from "../systems/PauseManager.js";
+import { FeatureGateService } from "../systems/FeatureGateService.js";
+import { DeferredStartupOrchestrator } from "../systems/DeferredStartupOrchestrator.js";
+import { FEATURE_IDS } from "../config/featureCatalogue.js";
+import { configureGameSceneOptionalStartup } from "./GameSceneOptionalStartup.js";
 import {
   createPlayer,
   updateExhaust,
@@ -16,9 +22,11 @@ import {
   updatePlayerBars,
   updatePlayerDamageState,
   handleInput,
+  triggerBlink,
   playerDeath,
   getClosestEnemy,
 } from "./GameScenePlayer.js";
+import { announceGameStatus, getReducedMotion } from '../systems/AccessibilitySettings.js';
 import { setupCollisions } from "./GameSceneCollisions.js";
 import { handleDevKey } from "./GameSceneDevTools.js";
 import { PlayerStats } from "../systems/PlayerStats.js";
@@ -27,47 +35,33 @@ import { UpgradeManager } from "../systems/UpgradeManager.js";
 import { WeaponManager } from "../systems/WeaponManager.js";
 import { GroundDropManager } from "../systems/GroundDropManager.js";
 import { DropUnlockManager } from "../systems/DropUnlockManager.js";
-import { TotemManager } from "../systems/TotemManager.js";
 import { RadarManager } from "../systems/RadarManager.js";
 import { FloatingTextManager } from "../ui/FloatingTextManager.js";
 import { PauseMenu } from "../ui/PauseMenu.js";
 import { RunStatLogger } from "../systems/RunStatLogger.js";
 import { ScrapyardPanel } from "../ui/ScrapyardPanel.js";
 import { DialogueOverlay } from "../ui/DialogueOverlay.js";
-import { PassiveCCManager } from "../systems/PassiveCCManager.js";
 import { ShipEvolutionManager } from "../systems/ShipEvolutionManager.js";
-import { NarrativeManager } from "../narrative/NarrativeManager.js";
 import { SandboxPanel } from "../ui/SandboxPanel.js";
 import { UPGRADES } from "../config/upgrades.js";
 import { ENEMY_TYPES } from "../config/waves.js";
 import { applyEnemyBulletGlow } from "../utils/CombatUtils.js";
 import { CameraFXManager } from "../systems/CameraFXManager.js";
 import { SceneTransitionManager } from "../systems/SceneTransitionManager.js";
+import { updateTimedRunBuffs } from '../systems/RunBuffService.js';
 import { ParticleManager } from "../systems/ParticleManager.js";
 import { EdgeIndicatorManager } from "../systems/EdgeIndicatorManager.js";
 import { ComboCounter } from "../systems/ComboCounter.js";
 import { BossArenaManager } from "../systems/BossArenaManager.js";
-import { HazardManager } from "../systems/HazardManager.js";
-import { GravityWellManager } from "../systems/GravityWellManager.js";
-import { DebrisManager } from "../systems/DebrisManager.js";
-import { DroneManager } from "../systems/DroneManager.js";
-import { ShieldSurfManager } from "../systems/ShieldSurfManager.js";
-import { DistressManager } from "../systems/DistressManager.js";
-import { CompanionManager } from "../systems/CompanionManager.js";
-import { BeaconManager } from "../systems/BeaconManager.js";
-import { WarpRiftManager } from "../systems/WarpRiftManager.js";
-import { BlackboxManager } from "../systems/BlackboxManager.js";
-import { WeaponFusionManager } from "../systems/WeaponFusionManager.js";
-import { TimeDilationManager } from "../systems/TimeDilationManager.js";
-import { ShrineManager } from "../systems/ShrineManager.js";
 import { DebugLogger } from "../systems/DebugLogger.js";
-import { createGravityLensShader } from "../shaders/GravityLensShader.js";
-import { createShieldBubble } from "../shaders/ShieldBubbleShader.js";
 import { LightManager } from "../systems/LightManager.js";
 import { RaycastManager } from "../systems/RaycastManager.js";
 import { PerfMonitor } from "../systems/PerfMonitor.js";
-import { SpaceStructureManager } from "../systems/SpaceStructureManager.js";
-import { warmRuntimeAssets } from "../utils/runtimeAssetWarmup.js";
+import {
+  bindSceneLifecycle,
+  cleanupGameSceneResources,
+  resetGameSceneRunState,
+} from "./GameSceneLifecycle.js";
 
 const ENEMY_BULLET_SCALE = 0.15;
 
@@ -82,9 +76,51 @@ export class GameScene extends Scene {
   }
 
   create(data) {
-    const seed = data?.seed || "starassault-default";
-    this.random = createSeededRandom(seed);
+    // Phaser does not invoke a method named shutdown automatically. Register
+    // both lifecycle exits so stop/restart/remove all share one idempotent path.
+    resetGameSceneRunState(this);
+    bindSceneLifecycle(this, this.shutdown);
+
+    const seed = data?.seed ?? this.registry.get("seed") ?? "starassault-default";
+    this.runSeed = String(seed);
+    this.registry.set("seed", this.runSeed);
+    this.rng = new RunRngService(this.runSeed);
+    this.random = this.rng.stream('legacy');
+    this.resources = new SceneResourceRegistry(this);
+    this.pauseManager = new PauseManager(this, this.resources);
+    const featureProfile = data?.featureProfile ?? this.registry.get('featureProfile') ?? 'full';
+    const featureOverrides = { ...(data?.featureOverrides ?? this.registry.get('featureOverrides') ?? {}) };
+    // Canvas fallback is a supported delivery path, but WebGL post-processing
+    // providers do not exist there. Report them as intentionally disabled.
+    if (!this.game.renderer?.gl) {
+      featureOverrides[FEATURE_IDS.GRAVITY_LENS] = false;
+      featureOverrides[FEATURE_IDS.SHIELD_BUBBLE] = false;
+    }
+    this.features = new FeatureGateService({ profile: featureProfile, overrides: featureOverrides });
+    // Same-scene restarts and the legacy rift-return path inherit the exact
+    // validated run profile instead of silently widening back to `full`.
+    this.registry.set('featureProfile', this.features.profile);
+    this.registry.set('featureOverrides', featureOverrides);
+    this.startup = new DeferredStartupOrchestrator({
+      resources: this.resources,
+      features: this.features,
+      mode: data?.startupMode === 'manual' ? 'manual' : 'scheduled',
+    });
+    this._onVisibilityChange = () => {
+      if (document.hidden) this._visibilityPauseToken = this._visibilityPauseToken
+        || this.pauseManager?.acquire(PauseReason.SCENE_HIDDEN);
+      else { this._visibilityPauseToken?.release?.(); this._visibilityPauseToken = null; }
+    };
+    this._onSceneSleep = () => { this._sleepPauseToken = this._sleepPauseToken
+      || this.pauseManager?.acquire(PauseReason.SCENE_HIDDEN); };
+    this._onSceneWake = () => { this._sleepPauseToken?.release?.(); this._sleepPauseToken = null; };
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
+    this.events.on('sleep', this._onSceneSleep);
+    this.events.on('wake', this._onSceneWake);
     this.devMode = data?.dev || false;
+    this.rankedRun = data?.ranked !== false && !this.devMode;
+    this.rankedAttemptId = data?.rankedAttemptId || null;
+    this.reducedMotion = getReducedMotion();
     window.__SA_ACTIVE_GAME_SCENE = this;
     window.__setGameHudVisible?.(true);
     // Phase 13-03: starter weapon selected in StarterSelectScene from full 40-weapon pool
@@ -95,6 +131,12 @@ export class GameScene extends Scene {
     this.credits = 0; // Scrapyard currency
     this._amplifierActive = false;  // Weapon Amplifier buff (from rift Void Walker)
     this._amplifierExpiry = 0;      // Phaser time.now when buff expires
+    this._amplifierDamageMultiplier = 1;
+    this._amplifierFireRateMultiplier = 1;
+    this._amplifierSource = null;
+    this._dropFireRateBoostActive = false;
+    this._dropFireRateMultiplier = 1;
+    this._dropFireRateBoostExpiry = 0;
     this.isInvulnerable = false;
     this.slingshotDamageMultiplier = 1.0; // Phase 32: 3x during active slingshot
     this.isGameOver = false;
@@ -114,6 +156,8 @@ export class GameScene extends Scene {
     this.boostUnlocked = false;
     this.driftUnlocked = false;
     this.blinkUnlocked = false;
+    this.touchBoostHeld = false;
+    this.touchDriftHeld = false;
     this._debugMovementState = null;
     this._freezeEnemies = false;
     // Phase 31: EMP weapon disable flags — reset on scene restart to prevent stale state
@@ -127,8 +171,8 @@ export class GameScene extends Scene {
 
     // Upgrade system
     this.playerStats = new PlayerStats(this);
-    this.xpManager = new XPManager(this, this.random);
-    this.upgradeManager = new UpgradeManager(this, this.random);
+    this.xpManager = new XPManager(this, this.rng.stream('drops/xp'));
+    this.upgradeManager = new UpgradeManager(this, this.rng.stream('upgrades'));
     this.upgradeManager.scene = this; // ensure scene ref for _applyKillWeapon/_applyControlWeapon stubs
     this.weaponManager = new WeaponManager(this);
     this.shipEvolution = new ShipEvolutionManager(this);
@@ -156,10 +200,11 @@ export class GameScene extends Scene {
     // here ensures volumes are set before PauseMenu reads them for initial slider positions)
     PauseMenu.loadFromLocalStorage(this.audio);
     this.pauseMenu = new PauseMenu(this, this.audio);
-    window.__pauseGame = () => {
+    this._pauseGameHook = () => {
       if (this.pauseMenu?.isActive) this.pauseMenu.hide();
       else this.pauseMenu?.show();
     };
+    window.__pauseGame = this._pauseGameHook;
     this.bg = new ParallaxBackground(this);
     this.explosions = new Explosions(this);
     this.hud = new HUD(this);
@@ -172,20 +217,13 @@ export class GameScene extends Scene {
     // Phase 12: DialogueOverlay — reusable JRPG-style portrait+dialogue overlay
     // All boss classes access this via this.scene.dialogueOverlay.show({ ... })
     this.dialogueOverlay = new DialogueOverlay(this);
-    this.narrative = new NarrativeManager(this);
-    // Pre-warm wave-1 dialogue portrait atlases 400ms AFTER create() settles so
-    // the 30-60MB texImage2D uploads don't stack on the same frame as scene
-    // construction. Spreads across the countdown window (playtest 2026-04-23/24).
-    this.time.delayedCall(400, () => {
-      if (this.sys?.isDestroyed?.()) return;
-      this._prewarmDialoguePortraits();
-    });
-    this.boss = new BossManager(this, this.random);
+    this.narrative = null;
+    this.boss = new BossManager(this, this.rng.stream('boss'));
     // Phase 29: boss containment arena (ARENA-01 through ARENA-05)
     this.bossArena = new BossArenaManager(this);
 
     // Phase 31: Environmental hazard scheduler (asteroid storms, solar flares, etc.)
-    this.hazardManager = new HazardManager(this, this.random);
+    this.hazardManager = null;
 
     // Phase 22: reset camera zoom on scene restart — prevents stale zoom state leaking
     this.cameras.main.setZoom(1.0);
@@ -210,98 +248,74 @@ export class GameScene extends Scene {
     // No fallback: if no starterWeaponId, player gets their first weapon from the initial level-up
     this.enemies = this.physics.add.group({ runChildUpdate: false });
 
-    this.powerups = new PowerUpManager(this, this.random);
-    this.waveManager = new WaveManager(this, this.random);
-    this.groundDrops = new GroundDropManager(this, this.random);
+    this.powerups = new PowerUpManager(this, this.rng.stream('drops/powerups'));
+    this.waveManager = new WaveManager(this, this.rng.stream('waves'));
+    this.groundDrops = new GroundDropManager(this, this.rng.stream('drops/ground'));
     this.dropUnlockManager = new DropUnlockManager(this);
 
     // Phase 20: Totem system — risk/reward power-up stations scattered across world
     this._totemXPMultiplier = 1.0; // XPManager reads this for totem XP surge reward
-    this.totemManager = new TotemManager(this, this.random);
-    this.totemManager.init();
+    this.totemManager = null;
 
     // Shrine system — random encounter shrines with instant activation rewards
     // Created after totemManager so shrines can check totem positions for spacing
-    this.shrineManager = new ShrineManager(this, this.random);
-    this.shrineManager.init();
+    this.shrineManager = null;
 
     // Phase 32: Gravity well system — permanent world landmarks with gravitational pull
     // Created after totemManager.init() so wells can check totem positions for spacing
-    this.gravityWellManager = new GravityWellManager(this, this.random);
-    this.gravityWellManager.init();
+    this.gravityWellManager = null;
 
     // Phase 33-36: Defer texture generation to spread across frames during countdown.
     // Only managers whose first texture use happens AFTER the first gameplay frame
     // may live in this array.
-    this._deferredTextureInits = [
-      () => DebrisManager.createTextures(this),
-      () => DroneManager.createTextures(this),
-      () => DistressManager.createTextures(this),
-      () => CompanionManager.createTextures(this),
-      () => BeaconManager.createTextures(this),
-    ];
-
-    this.debrisManager = new DebrisManager(this);
+    this.debrisManager = null;
 
     // Phase 33 Plan 02: Drone companion system — assembly, orbit, firing, expiry
-    this.droneManager = new DroneManager(this);
+    this.droneManager = null;
 
     // Phase 34: Shield surf / ramming build — offensive shield upgrade path
-    this.shieldSurfManager = new ShieldSurfManager(this);
+    this.shieldSurfManager = null;
 
     // Phase 35: Distress signal / escort events — NPC rescue for companion reward
-    this.distressManager = new DistressManager(this, this.random);
+    this.distressManager = null;
 
     // Phase 35 Plan 02: Companion system — rescued NPCs follow in formation
-    this.companionManager = new CompanionManager(this);
+    this.companionManager = null;
 
     // Phase 36: Beacon network — level-gated placement with zone effects
-    this.beaconManager = new BeaconManager(this, this.random);
+    this.beaconManager = null;
     this.beaconDamageBoost = 0;    // read by collision pipeline for +15% damage in beacon zone
     this.beaconSpawnReduction = 0; // read by WaveManager for -30% spawn in beacon zone
     this.inTerritory = false;      // true when player is inside a beacon territory triangle
 
     // Phase 37: Warp rift system — constructor self-generates textures (WarpRiftManager:101).
-    this.warpRiftManager = new WarpRiftManager(this, this.random);
+    this.warpRiftManager = null;
 
     // Phase 38: Blackbox bounty system — boss/elite drops, carry penalties, scan stations, decode
-    this.blackboxManager = new BlackboxManager(this);
+    this.blackboxManager = null;
     this.blackboxesCarried = 0;
     this.blackboxSpawnBonus = 0;
     this.blackboxSpeedPenalty = 0;
     this.blackboxAggroMult = 1.0;
 
     // Phase 39: Weapon fusion system — detect max-level pairs, fusion UI, blended weapons
-    this.weaponFusionManager = new WeaponFusionManager(this);
+    this.weaponFusionManager = null;
 
     // Phase 40: Time dilation field — totem subtype creating slow-motion farming bubble
     this._timeDilationXPMultiplier = 1.0; // read by XPManager.addXP for 2x XP inside field
-    this.timeDilationManager = new TimeDilationManager(this);
+    this.timeDilationManager = null;
 
     // Phase 38 P02: Decode event triggers reward selection UI with stacking multiplier
-    this.events.on('blackboxDecoded', (data) => {
-      DebugLogger.instance?.log('BBOX',
-        `[Blackbox] Decoded event received: ${data.count} box(es) at station ${data.stationIndex}`);
-      const options = this.blackboxManager._generateRewardOptions(data.count);
-      this.blackboxManager._showRewardUI(options, data.count);
-    });
-
     // Space structure flyover layer — expensive init (_placeStations spawns
     // ~13 stations referencing textures). Placeholder null ref; full init is
-    // deferred to post-countdown via _queueNonCriticalStartupWork since
+    // registered in the background tier and released after the countdown since
     // stations are purely decorative and don't affect wave-1 gameplay.
     this.spaceStructureManager = null;
 
     // Start the deferred-texture RAF loop NOW — after the array is finalised.
     // Each task runs in its own RAF so textures generate one per frame during countdown.
-    let _dti = 0;
-    const runNextTexInit = () => {
-      if (_dti >= this._deferredTextureInits.length || this.sys?.isDestroyed?.()) return;
-      this._deferredTextureInits[_dti]();
-      _dti++;
-      requestAnimationFrame(runNextTexInit);
-    };
-    requestAnimationFrame(runNextTexInit);
+    this._configureOptionalStartup();
+    this.startup.start({ tiers: ['interactive'] });
 
     // Radar HUD — circular radar display replacing old rectangular minimap
     // Created after all managers so it can read their positions for landmarks
@@ -320,7 +334,7 @@ export class GameScene extends Scene {
     this.enemyHPBars = this.add.graphics().setDepth(50);
 
     // ── GPU shaders — gravitational lensing + shield bubble ──
-    // Deferred to _queueNonCriticalStartupWork (post-countdown, +150ms).
+    // Registered in the background startup tier (post-countdown, +150ms).
     // Saves ~31ms on the first gameplay frame — these effects aren't used
     // until the player is near a gravity well or has a shield active.
     this._gravityLensShader = null;
@@ -349,6 +363,16 @@ export class GameScene extends Scene {
     } else {
       this.joystick = null;
     }
+    this._touchGameActionHandler = (action, active) => {
+      if (!this.isMobile || this.isGameOver) return;
+      if (action === 'boost') this.touchBoostHeld = !!active;
+      else if (action === 'drift') this.touchDriftHeld = !!active;
+      else if (action === 'blink' && active) triggerBlink(this);
+      else if (action === 'beacon' && active && this.gameStarted && this.startup?.isReady('beacons')) {
+        this.beaconManager?.placeBeacon();
+      }
+    };
+    window.__touchGameAction = this._touchGameActionHandler;
 
     if (this.devMode) {
       this.godMode = true;
@@ -376,12 +400,20 @@ export class GameScene extends Scene {
         this.audio.resume();
         this.audio.startMusic();
         this.waveManager.startNextWave();
-        this._queueNonCriticalStartupWork();
+        this._releaseBackgroundStartup();
+        this.hud?.showControlsHint?.(this.isMobile);
+        announceGameStatus(this.isMobile
+          ? 'Run started. Weapons fire automatically. Move with the left joystick. Ability buttons appear on the right when unlocked.'
+          : 'Run started. Weapons fire automatically. Move with WASD or arrow keys. Pause with P or Escape.');
 
         // Ambient audio loops — subtle background atmosphere during gameplay
-        this._startAmbientLoops();
+        if (this.features?.isEnabled(FEATURE_IDS.AMBIENT_AUDIO)) this._startAmbientLoops();
       });
     }
+  }
+
+  _configureOptionalStartup() {
+    configureGameSceneOptionalStartup(this);
   }
 
   /**
@@ -451,62 +483,17 @@ export class GameScene extends Scene {
     this._countdownText = txt;
   }
 
-  _prewarmDialoguePortraits() {
-    const keys = ['figgykun_normal', 'figgykun_normal2', 'figgykun_blink'];
-    let i = 0;
-    const warmNext = () => {
-      if (this.sys?.isDestroyed?.() || i >= keys.length) return;
-      const key = keys[i++];
-      if (this.textures.exists(key)) {
-        const s = this.add.sprite(-9999, -9999, key, 0)
-          .setVisible(false)
-          .setActive(false)
-          .setDepth(-1000);
-        this.time.delayedCall(16, () => s.destroy());
-      }
-      requestAnimationFrame(warmNext);
-    };
-    requestAnimationFrame(warmNext);
+  _warmDialoguePortrait(key) {
+    if (!this.textures.exists(key)) return;
+    const sprite = this.add.sprite(-9999, -9999, key, 0)
+      .setVisible(false).setActive(false).setDepth(-1000);
+    this.resources.delayedCall(16, () => sprite.destroy(), [], 'gameplay');
   }
 
-  _queueNonCriticalStartupWork() {
-    if (this._nonCriticalStartupQueued) return;
-    this._nonCriticalStartupQueued = true;
-
-    // Shader compilation — gameplay effects don't use them on frame 0.
-    // Gravity lens only activates when player is near a well (none on spawn);
-    // shield bubble only when player has the shield upgrade.
-    this.time.delayedCall(150, () => {
-      if (this.sys?.isDestroyed?.()) return;
-      try { this._gravityLensShader = createGravityLensShader(this); }
-      catch (_e) { /* Canvas fallback — non-critical */ }
-      try { this._shieldBubbleShader = createShieldBubble(this); }
-      catch (_e) { /* Canvas fallback — non-critical */ }
-    });
-
-    // Decorative station field — expensive init (13 stations + physics + sprites).
-    // Deferred ~500ms past GO! so first frames of gameplay are smooth.
-    this.time.delayedCall(500, () => {
-      if (this.sys?.isDestroyed?.()) return;
-      if (!this.spaceStructureManager) {
-        SpaceStructureManager.createTextures(this);
-        this.spaceStructureManager = new SpaceStructureManager(this, this.random);
-        this.spaceStructureManager.init();
-      }
-    });
-
-    // Defer asset warming well after gameplay starts to avoid FPS hitch
-    // Warmup processes upgrade icons in small batches across multiple frames
-    this.time.delayedCall(6000, () => {
-      if (!this || this.sys?.isDestroyed?.()) return;
-      warmRuntimeAssets(this);
-    });
-
-    // Heavy spritesheet loads (boss sprites, portraits) — push even later
-    this.time.delayedCall(12000, () => {
-      if (!this || this.sys?.isDestroyed?.()) return;
-      this._startDeferredLoads();
-    });
+  _releaseBackgroundStartup() {
+    if (this._backgroundStartupReleased) return;
+    this._backgroundStartupReleased = true;
+    this.startup?.releaseTier('background');
   }
 
   createBulletGroups() {
@@ -557,16 +544,18 @@ export class GameScene extends Scene {
     });
 
     // Show joystick at touch position, hide on release
-    this.input.on('pointerdown', (pointer) => {
+    this._onJoystickPointerDown = (pointer) => {
       if (this.upgradePaused || this.cutscenePlaying) return;
       baseCircle.setPosition(pointer.x, pointer.y).setVisible(true);
       thumbCircle.setPosition(pointer.x, pointer.y).setVisible(true);
       this.joystick.setPosition(pointer.x, pointer.y);
-    });
-    this.input.on('pointerup', () => {
+    };
+    this._onJoystickPointerUp = () => {
       baseCircle.setVisible(false);
       thumbCircle.setVisible(false);
-    });
+    };
+    this.input.on('pointerdown', this._onJoystickPointerDown);
+    this.input.on('pointerup', this._onJoystickPointerUp);
   }
 
   setupInput() {
@@ -580,57 +569,70 @@ export class GameScene extends Scene {
     this.shiftKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
     this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
     // Phase 36: V key for beacon placement (B taken by dev tools skip-to-boss)
-    this.input.keyboard.on('keydown-V', () => {
-      if (!this.isGameOver && this.gameStarted) {
-        this.beaconManager?.placeBeacon();
-      }
-    });
+    if (this.features?.isEnabled(FEATURE_IDS.BEACONS)) {
+      this._onBeaconKey = () => {
+        if (!this.isGameOver && this.gameStarted && this.startup?.isReady('beacons')) {
+          this.beaconManager?.placeBeacon();
+        }
+      };
+      this.input.keyboard.on('keydown-V', this._onBeaconKey);
+    } else {
+      this._onBeaconKey = null;
+    }
 
     // Use worldX/worldY so touch targets are in world space — Phase 15 (Pitfall 2 fix)
     // On mobile with joystick: disable tap-to-move (joystick handles all movement)
     // On desktop: keep tap-to-move as fallback for mouse-driven movement
-    this.input.on("pointerdown", (p) => {
+    this._onGamePointerDown = (p) => {
       if (!this.isMobile) {
         this.touchTarget = { x: p.worldX, y: p.worldY };
       }
       this.audio.resume();
-    });
-    this.input.on("pointermove", (p) => {
+    };
+    this._onGamePointerMove = (p) => {
       if (!this.isMobile && p.isDown) {
         this.touchTarget = { x: p.worldX, y: p.worldY };
       }
-    });
-    this.input.on("pointerup", () => {
+    };
+    this._onGamePointerUp = () => {
       if (!this.isMobile) {
         this.touchTarget = null;
       }
-    });
+    };
+    this.input.on('pointerdown', this._onGamePointerDown);
+    this.input.on('pointermove', this._onGamePointerMove);
+    this.input.on('pointerup', this._onGamePointerUp);
 
-    this.events.on('ability_unlocked', (ability) => {
+    this._onAbilityUnlocked = (ability) => {
       if (ability === 'boost') {
         this.boostUnlocked = true;
-        this.showFloatingText(this.player.x, this.player.y - 80, 'BOOST UNLOCKED!', '#00ff00');
+        this.showFloatingText(this.player.x, this.player.y - 80,
+          this.isMobile ? 'BOOST UNLOCKED — hold BOOST!' : 'BOOST UNLOCKED — hold SPACE!', '#00ff00');
       } else if (ability === 'drift') {
         this.driftUnlocked = true;
-        this.showFloatingText(this.player.x, this.player.y - 80, 'DRIFT UNLOCKED!', '#00ff00');
+        this.showFloatingText(this.player.x, this.player.y - 80,
+          this.isMobile ? 'DRIFT UNLOCKED — hold DRIFT!' : 'DRIFT UNLOCKED — hold SHIFT!', '#00ff00');
       } else if (ability === 'blink') {
         this.blinkUnlocked = true;
-        this.showFloatingText(this.player.x, this.player.y - 80, 'BLINK UNLOCKED!', '#00ff00');
+        this.showFloatingText(this.player.x, this.player.y - 80,
+          this.isMobile ? 'BLINK UNLOCKED — tap BLINK!' : 'BLINK UNLOCKED — double-tap SHIFT!', '#00ff00');
       }
-    });
+      this._updateTouchActionState();
+    };
+    this.events.on('ability_unlocked', this._onAbilityUnlocked);
     this._devKeyState = {};
     this._onDevKeyDown = (e) => {
       const key = e.key.toUpperCase();
 
-      // ESC/P toggles pause menu (guard: not during card selection, cutscene, or game over)
+      // ESC/P owns only the user-pause token. Modal/narrative/finale tokens
+      // cannot be dismissed accidentally.
       if (key === 'ESCAPE' || key === 'P') {
-        if (this.isGameOver || this.cutscenePlaying) return;
+        if (this.isGameOver || this.pauseManager?.has(PauseReason.NARRATIVE)) return;
         if (this.pauseMenu?.isActive) {
           this.pauseMenu.hide();
           return;
         }
-        // Don't open pause during upgrade card selection
-        if (this.upgradePaused && !this.pauseMenu?.isActive) return;
+        if (this.pauseManager?.isPaused) return;
         this.pauseMenu?.show();
         return;
       }
@@ -648,8 +650,22 @@ export class GameScene extends Scene {
   }
 
   _startDeferredLoads() {
-    if (this._deferredLoadsStarted) return;
+    if (this._deferredLoadsStarted) return this._lateLoadPromise;
     this._deferredLoadsStarted = true;
+    let resolveLate;
+    let rejectLate;
+    let lateSettled = false;
+    this._lateLoadPromise = new Promise((resolve, reject) => {
+      resolveLate = resolve;
+      rejectLate = reject;
+    });
+    const settleLate = (error = null) => {
+      if (lateSettled) return;
+      lateSettled = true;
+      if (error) rejectLate(error); else resolveLate();
+    };
+    const delivery = this.registry.get('runtimeAssetDelivery');
+    delivery?.beginLate();
 
     const queued = [];
     const queueImage = (key, assetPath) => {
@@ -672,24 +688,24 @@ export class GameScene extends Scene {
     };
 
     // Heavy late-run / optional assets only
-    queueSheet('vw_idle', 'assets/bosses/void_walker_spritesheet.webp', 640, 640);
-    queueSheet('vw_attack1', 'assets/bosses/void_walker_attack1_spritesheet.webp', 640, 640);
-    queueSheet('vw_attack2', 'assets/bosses/void_walker_attack2_spritesheet.webp', 640, 640);
-    queueSheet('vw_attack3', 'assets/bosses/void_walker_attack3_spritesheet.webp', 640, 640);
-    queueSheet('vw_death', 'assets/bosses/void_walker_death_spritesheet.webp', 640, 640);
-    queueSheet('merchant_enter_ss', 'assets/ludo/merchant_enter_spritesheet.webp', 640, 640);
-    queueSheet('merchant_idle_ss', 'assets/ludo/merchant_idle_spritesheet.webp', 640, 640);
-    queueSheet('nanobot_swarm', 'assets/nanobots/nanobotswarmanimation.webp', 640, 640);
-    queueSheet('jose_talk1', 'assets/portraits/josetalk1.webp', 496, 864);
-    queueSheet('jose_talk2', 'assets/portraits/josetalk2.webp', 496, 864);
-    queueSheet('jose_blink', 'assets/portraits/joseblink.webp', 496, 864);
-    queueSheet('jose_helmeton', 'assets/portraits/josehelmeton.webp', 496, 864);
-    queueSheet('jose_helmetbroken', 'assets/portraits/josehelmetbroken.webp', 496, 864);
-    queueSheet('jose_brokentalk1', 'assets/portraits/josebrokenhelmettalk1.webp', 496, 864);
-    queueSheet('jose_brokentalk2', 'assets/portraits/josebrokenhelmettalke2.webp', 496, 864);
+    queueSheet('vw_idle', 'assets/runtime/bosses/void_walker_spritesheet.webp', 320, 320);
+    queueSheet('vw_attack1', 'assets/runtime/bosses/void_walker_attack1_spritesheet.webp', 320, 320);
+    queueSheet('vw_attack2', 'assets/runtime/bosses/void_walker_attack2_spritesheet.webp', 320, 320);
+    queueSheet('vw_attack3', 'assets/runtime/bosses/void_walker_attack3_spritesheet.webp', 320, 320);
+    queueSheet('vw_death', 'assets/runtime/bosses/void_walker_death_spritesheet.webp', 320, 320);
+    queueSheet('merchant_enter_ss', 'assets/runtime/ludo/merchant_enter_spritesheet.webp', 320, 320);
+    queueSheet('merchant_idle_ss', 'assets/runtime/ludo/merchant_idle_spritesheet.webp', 320, 320);
+    queueSheet('nanobot_swarm', 'assets/runtime/nanobots/nanobotswarmanimation.webp', 320, 320);
+    queueSheet('jose_talk1', 'assets/runtime/portraits/josetalk1.webp', 248, 432);
+    queueSheet('jose_talk2', 'assets/runtime/portraits/josetalk2.webp', 248, 432);
+    queueSheet('jose_blink', 'assets/runtime/portraits/joseblink.webp', 248, 432);
+    queueSheet('jose_helmeton', 'assets/runtime/portraits/josehelmeton.webp', 248, 432);
+    queueSheet('jose_helmetbroken', 'assets/runtime/portraits/josehelmetbroken.webp', 248, 432);
+    queueSheet('jose_brokentalk1', 'assets/runtime/portraits/josebrokenhelmettalk1.webp', 248, 432);
+    queueSheet('jose_brokentalk2', 'assets/runtime/portraits/josebrokenhelmettalke2.webp', 248, 432);
     queueImage('cp_player_lv6', 'assets/craftpix-981156-space-shooter-game-kit/Spaceship-2d-game-sprites/PNG/Ship_01/Ship_LVL_Final.png');
-    queueImage('ship_trans_4_5', 'assets/craftpix-981156-space-shooter-game-kit/Spaceship-2d-game-sprites/shiplv4-5.png');
-    queueImage('ship_trans_5_6', 'assets/craftpix-981156-space-shooter-game-kit/Spaceship-2d-game-sprites/shiplv5-6.png');
+    queueImage('ship_trans_4_5', 'assets/runtime/evolution/shiplv4-5.webp');
+    queueImage('ship_trans_5_6', 'assets/runtime/evolution/shiplv5-6.webp');
     queueImage('boss-aax-img', 'assets/boss-aax.png');
     queueImage('aax-horn-entry-img', 'assets/enteringhornmode.png');
     queueImage('aax-expressions-img', 'assets/expressions.png');
@@ -707,40 +723,47 @@ export class GameScene extends Scene {
       queueImage(`boss02_idle1_${i}`, bossBase + `Boss_02/Boss_Sprites/Idle_01_${n}.png`);
       queueImage(`boss02_idle2_${i}`, bossBase + `Boss_02/Boss_Sprites/Idle_02_${n}.png`);
       queueImage(`boss02_death_${i}`, bossBase + `Boss_02/Boss_Sprites/Death_${n}.png`);
-      queueImage(`boss03_flight_${i}`, bossBase + `Boss_03/Boss_Sprites/Flight_${n}.png`);
-      queueImage(`boss03_atk1_${i}`, bossBase + `Boss_03/Boss_Sprites/Attack_01_${n}.png`);
-      queueImage(`boss03_atk2_${i}`, bossBase + `Boss_03/Boss_Sprites/Attack_02_${n}.png`);
-      queueImage(`boss03_atk3_${i}`, bossBase + `Boss_03/Boss_Sprites/Attack_03_${n}.png`);
-      queueImage(`boss03_atk4_${i}`, bossBase + `Boss_03/Boss_Sprites/Attack_04_${n}.png`);
-      queueImage(`boss03_idle1_${i}`, bossBase + `Boss_03/Boss_Sprites/Idle_01_${n}.png`);
-      queueImage(`boss03_idle2_${i}`, bossBase + `Boss_03/Boss_Sprites/Idle_02_${n}.png`);
-      queueImage(`boss03_death_${i}`, bossBase + `Boss_03/Boss_Sprites/Death_${n}.png`);
     }
     for (let i = 1; i <= 8; i++) {
       const n = String(i).padStart(3, '0');
       queueImage(`boss02_expl_${i}`, bossBase + `Boss_02/Effects_Sprites/Explosion_${n}.png`);
       queueImage(`boss02_shot_${i}`, bossBase + `Boss_02/Effects_Sprites/Shot_${n}.png`);
-      queueImage(`boss03_expl_${i}`, bossBase + `Boss_03/Effects_Sprites/Explosion_${n}.png`);
-      queueImage(`boss03_shot_${i}`, bossBase + `Boss_03/Effects_Sprites/Shot_${n}.png`);
     }
     for (let i = 0; i <= 9; i++) {
       const n = String(i).padStart(3, '0');
       queueImage(`boss02_laser_${i}`, bossBase + `Boss_02/Effects_Sprites/Laser_${n}.png`);
       queueImage(`boss02_missile_${i}`, bossBase + `Boss_02/Effects_Sprites/Missile_${n}.png`);
-      queueImage(`boss03_laser_${i}`, bossBase + `Boss_03/Effects_Sprites/Laser_${n}.png`);
-      queueImage(`boss03_missile_${i}`, bossBase + `Boss_03/Effects_Sprites/Missile_${n}.png`);
     }
     queueImage('cp_boss_icon_2', bossBase + 'Boss_Icons/Icon_02.png');
-    queueImage('cp_boss_icon_3', bossBase + 'Boss_Icons/Icon_03.png');
     const bg2dBase = 'assets/craftpix-981156-space-shooter-game-kit/Space-shooter-2d-game-backgrounds/PNG/';
     for (let i = 1; i <= 4; i++) {
       const id = String(i).padStart(2, '0');
       queueImage(`cp_bg_planets_${i}`, bg2dBase + `Space_BG_${id}/Layers/Planets.png`);
     }
 
-    if (queued.length === 0) return;
+    delivery?.markLateQueued(queued.length);
+    if (queued.length === 0) {
+      delivery?.markLateLoaded();
+      settleLate();
+      return this._lateLoadPromise;
+    }
 
-    this.load.once('complete', () => {
+    const onLateProgress = (value) => delivery?.markLateProgress(value);
+    const onLateError = (file) => delivery?.markLateFailed(file);
+    const cleanupLateListeners = () => {
+      this.load.off('progress', onLateProgress);
+      this.load.off('loaderror', onLateError);
+      this.load.off('complete', onLateComplete);
+      this.events.off('shutdown', onLateShutdown);
+    };
+    const onLateShutdown = () => {
+      cleanupLateListeners();
+      delivery?.markLateCancelled();
+      settleLate(new Error('[assets] Late asset delivery cancelled by scene shutdown.'));
+    };
+    const onLateComplete = () => {
+      cleanupLateListeners();
+      try {
       // Deferred animation registration
       if (this.textures.exists('merchant_enter_ss') && !this.anims.exists('merchant_enter')) {
         this.anims.create({
@@ -892,8 +915,27 @@ export class GameScene extends Scene {
       if (this.bg?._spawnPlanetScenes && (!this.bg._planetScenes || this.bg._planetScenes.length === 0)) {
         this.bg._spawnPlanetScenes(this);
       }
-    });
+      const failures = delivery?.late?.failed || [];
+      delivery?.markLateLoaded();
+      settleLate(failures.length
+        ? new Error(`[assets] ${failures.length} late asset(s) failed to load or process.`)
+        : null);
+      } catch (error) {
+        delivery?.markLateFailed({
+          key: 'late-post-processing',
+          url: 'runtime://late-post-processing',
+          type: 'processing',
+        });
+        delivery?.markLateLoaded();
+        settleLate(error instanceof Error ? error : new Error(String(error)));
+      }
+    };
+    this.load.on('progress', onLateProgress);
+    this.load.on('loaderror', onLateError);
+    this.load.once('complete', onLateComplete);
+    this.events.once('shutdown', onLateShutdown);
     this.load.start();
+    return this._lateLoadPromise;
   }
 
   spawnBoss(bossKey, hp, instant, direction) {
@@ -1057,7 +1099,10 @@ export class GameScene extends Scene {
         if (this.upgradeManager?.pulsarBurstDamage > 0) {
           const burstDmg = this.upgradeManager.pulsarBurstDamage;
           const radius = 150 * (this.playerBlastArea || 1);
-          this.weaponManager?.damageEnemiesInRadius(this.player.x, this.player.y, radius, burstDmg);
+          this.weaponManager?.damageEnemiesInRadius(this.player.x, this.player.y, radius, burstDmg, {
+            weaponId: 'UPGRADE_PULSAR_SHIELD', source: 'shield-break-burst',
+            allowLifeSteal: false,
+          });
           this.explosions.play(this.player.x, this.player.y, 'cp_ufo_expl', 8, 0.15);
         }
       }
@@ -1140,7 +1185,7 @@ export class GameScene extends Scene {
     }
     // White-red flash blink — stays visible on dark backgrounds (no alpha dimming)
     let blinkOn = true;
-    const blinkTimer = this.time.addEvent({
+    const blinkTimer = this.reducedMotion ? { remove() {} } : this.time.addEvent({
       delay: 150,
       repeat: Math.floor(PLAYER.INVULNERABILITY_DURATION / 150),
       callback: () => {
@@ -1313,7 +1358,7 @@ export class GameScene extends Scene {
 
     // 6 golden star particles
     for (let i = 0; i < 6; i++) {
-      const angle = (Math.PI * 2 / 6) * i + Math.random() * 0.3;
+      const angle = (Math.PI * 2 / 6) * i + this.rng.stream('cosmetic/player-hit')() * 0.3;
       const star = this.add.text(bx, by, '★', {
         fontSize: '16px', color: '#FFD700',
       }).setOrigin(0.5).setDepth(200);
@@ -1403,6 +1448,8 @@ export class GameScene extends Scene {
   }
 
   shutdown() {
+    if (!cleanupGameSceneResources(this)) return;
+
     // Stop ambient audio loops to prevent leaking into other scenes
     if (this._engineHum?.isPlaying) { this._engineHum.stop(); this._engineHum.destroy(); }
     this._engineHum = null;
@@ -1415,6 +1462,7 @@ export class GameScene extends Scene {
     }
     if (this.floatingText) this.floatingText.reset();
     this.narrative?.destroy();
+    this.narrative = null;
     // Phase 16-03: clean up joystick on scene shutdown
     if (this.joystick) {
       this.joystick.destroy();
@@ -1532,12 +1580,7 @@ export class GameScene extends Scene {
     if (this.spaceStructureManager) { this.spaceStructureManager.destroy(); this.spaceStructureManager = null; }
 
     // Phase 22: reset camera zoom on shutdown so it never leaks to other scenes
-    this.cameras.main.setZoom(1.0);
-    if (window.__SA_ACTIVE_GAME_SCENE === this) window.__SA_ACTIVE_GAME_SCENE = null;
-    window.__setGameHudVisible?.(false);
-    window.__pauseGame = null;
-    this.pauseMenu = null;
-    if (this.sandboxPanel) { this.sandboxPanel.destroy(); this.sandboxPanel = null; }
+    this.cameras?.main?.setZoom?.(1.0);
     this.time.timeScale = 1.0;
     if (this.physics?.world) this.physics.world.timeScale = 1.0;
   }
@@ -1589,16 +1632,17 @@ export class GameScene extends Scene {
     const SCALES = { grunt:0.08, zigzagger:0.09, diver:0.10, formation_leader:0.12, bomber:0.11 };
     for (let i = 0; i < count; i++) {
       const def = ENEMY_TYPES[type]; if (!def) continue;
-      const x = 100 + Math.random() * (GAME.WIDTH - 200);
-      const y = 80 + Math.random() * (GAME.HEIGHT * 0.30);
-      const key = def.sprites[Math.floor(Math.random() * def.sprites.length)];
+      const devSpawnRng = this.rng.stream('dev/spawns');
+      const x = 100 + devSpawnRng() * (GAME.WIDTH - 200);
+      const y = 80 + devSpawnRng() * (GAME.HEIGHT * 0.30);
+      const key = def.sprites[Math.floor(devSpawnRng() * def.sprites.length)];
       const e = this.enemies.create(x, y, key);
       e.setScale(SCALES[type] || 0.08); e.body.setSize(e.width*0.6, e.height*0.6);
       e.setData('spriteKey', key); e.setData('faction', def.faction||'ufo'); e.setData('enemyType', type);
       e.setData('hp', def.hp); e.setData('maxHP', def.hp); e.setData('speed', def.speed);
       e.setData('damaged', false); e.setData('isElite', false); e.setData('hpMultiplier', 1);
       e.setData('shield', def.shield||0); e.setData('maxShield', def.shield||0);
-      e.setData('fireRate', def.fireRate + Math.random()*500); e.setData('lastFireTime', 0);
+      e.setData('fireRate', def.fireRate + devSpawnRng()*500); e.setData('lastFireTime', 0);
       e.setData('spawnTime', this.time.now);
       if (type === 'diver') e.setData('dived', false);
       if (type === 'bomber') { e.setData('bomberState','approach'); e.setData('telegraphStart',0); }
@@ -1662,10 +1706,10 @@ export class GameScene extends Scene {
     this.audio?.resume?.();
     this.audio?.startMusic?.();
     this.waveManager?.startNextWave();
-    this._queueNonCriticalStartupWork();
+    this._releaseBackgroundStartup();
 
     // Ambient audio loops on rift return (no countdown path)
-    this._startAmbientLoops();
+    if (this.features?.isEnabled(FEATURE_IDS.AMBIENT_AUDIO)) this._startAmbientLoops();
 
     // ── Apply rewards from pocket dimension (Plan 02 — full reward system) ─
     if (data.survived && data.rewards) {
@@ -1674,7 +1718,7 @@ export class GameScene extends Scene {
       // XP reward: spawn 8-10 premium XP gems in a circle around the player
       // Each gem is worth (kills * 5x multiplier) / gem count for satisfying magnet-in
       if (rewards.xpReward && this.xpManager) {
-        const gemCount = 8 + Math.floor(Math.random() * 3); // 8-10 gems
+        const gemCount = this.rng.stream('drops/boss-gems').int(8, 10);
         const perGem = Math.max(1, Math.round(rewards.xpReward / gemCount));
         const px = this.player?.x || WORLD.CENTER_X;
         const py = this.player?.y || WORLD.CENTER_Y;
@@ -1698,7 +1742,7 @@ export class GameScene extends Scene {
     // ── 10-second invulnerability with purple blink effect ─────────────────
     this.isInvulnerable = true;
     let blinkOn = true;
-    const blinkTimer = this.time.addEvent({
+    const blinkTimer = this.reducedMotion ? { remove() {} } : this.time.addEvent({
       delay: 200,
       repeat: 50, // 10s / 200ms = 50 blinks
       callback: () => {
@@ -1819,11 +1863,34 @@ export class GameScene extends Scene {
     // Ship stays upright — no rotation. Weapons aim via aimAngle independently.
   }
 
+  _updateTouchActionState() {
+    const state = {
+      visible: !!this.isMobile && !this.isGameOver,
+      boost: !!this.boostUnlocked,
+      drift: !!this.driftUnlocked,
+      blink: !!this.blinkUnlocked,
+      beacon: !!this.beaconManager && !!this.startup?.isReady?.('beacons'),
+    };
+    const key = JSON.stringify(state);
+    if (key === this._touchActionStateKey) return;
+    this._touchActionStateKey = key;
+    window.__setTouchActionState?.(state);
+  }
+
   update(time, delta) {
+    if (this.cutscenePlaying) {
+      this._narrativePauseToken = this._narrativePauseToken
+        || this.pauseManager?.acquire(PauseReason.NARRATIVE);
+    } else if (this._narrativePauseToken) {
+      this._narrativePauseToken.release();
+      this._narrativePauseToken = null;
+    }
+    this._updateTouchActionState();
+    updateTimedRunBuffs(this, time);
     if (this.isGameOver) return;
     // Check nanobot collection even when paused (nanobots float during wave clear)
     this.shipEvolution?.update();
-    if (this.upgradePaused) return;
+    if (this.pauseManager?.isPaused || this.upgradePaused) return;
     this.bg.update();
 
     // Narrative system — poll wave changes, trigger story events

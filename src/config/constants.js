@@ -4,6 +4,8 @@ export const GAME = {
     BACKGROUND_SCROLL_SPEED: 1,
 };
 
+export const APP_VERSION = '1.1.0-dev-figgygate';
+
 // Open world dimensions — Phase 15 WORLD-01
 // 10x viewport in each axis; player spawns at center
 export const WORLD = {
@@ -85,7 +87,7 @@ export const TOTEM = {
     RADIUS_CIRCLE_STROKE_ALPHA: 0.25,// stroke ring alpha at circle edge
     RADIUS_CIRCLE_STROKE_WIDTH: 2,   // stroke width in px
     // Sprite rendering (Phase 28-02)
-    SPRITE_SCALE: 1.5,       // 64px * 1.5 = 96px effective — larger than old 16px core
+    SPRITE_SCALE: 0.12,      // 768px * 0.12 ≈ 92px effective — reasonable world-space size
     SPRITE_DEPTH: 10,        // above radius circle (5), below progress bar (15)
     // Colors
     READY_COLOR: 0x00ffcc,

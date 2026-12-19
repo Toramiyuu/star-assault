@@ -6,6 +6,8 @@ import { VoidWalkerBoss } from "../entities/VoidWalkerBoss.js";
 import { triggerVictory } from "../scenes/GameScenePlayer.js";
 import { applyEnemyBulletGlow } from "../utils/CombatUtils.js";
 import { CameraFXManager } from "./CameraFXManager.js";
+import { awardBossKill, resolvePlayerDamage } from "./CombatResolver.js";
+import { getRunStream } from './RunRngService.js';
 
 const BOSS_SCALE = 0.5;
 const BOSS_02_SCALE = 0.65;
@@ -15,6 +17,7 @@ export class BossManager {
   constructor(scene, random) {
     this.scene = scene;
     this.random = random;
+    this.cosmeticRandom = getRunStream(scene, 'boss/manager/cosmetic');
     this.sprite = null;
     this.hp = 0;
     this.maxHP = 0;
@@ -35,7 +38,7 @@ export class BossManager {
   // Callable from: (a) FiGGY's _die resumeAfterDefeat path (normal defeat),
   //                (b) player-death handler when player dies inside the arena.
   // skipPlayerTeleport=true skips the teleport (player is dying, not returning).
-  _teardownFiggyArena({ skipPlayerTeleport = false } = {}) {
+  _teardownFiggyArena({ skipPlayerTeleport = false, animateCamera = true } = {}) {
     const scene = this.scene;
     // Clean up arena background, fill, border, and debris
     if (this._arenaFill) { this._arenaFill.destroy(); this._arenaFill = null; }
@@ -84,8 +87,13 @@ export class BossManager {
     scene.areaBoss = null;
 
     // Camera / HUD restore
-    this._zoomRestore?.();
-    this._restoreWorldCamera?.();
+    if (animateCamera) {
+      this._zoomRestore?.();
+      this._restoreWorldCamera?.();
+    } else {
+      scene.cameras?.main?.setZoom?.(1.0);
+      this._arenaCameraLocked = false;
+    }
     this._cleanupWarning?.();
 
     // LAST: release world suspension — shouldSuspendWorldSystems() reads _figgyArena.
@@ -113,10 +121,15 @@ export class BossManager {
       if (bossInstance._bossImmune) return;
       bullet.setData('_hitBoss', true);
       const dmg = bullet.getData('damage') || scene.playerDamage || 10;
-      bossInstance.takeDamage(dmg);
+      const weaponId = bullet.getData('weaponId') || 'mainGun';
+      const shotId = bullet.getData('shotId') || `${weaponId}:boss:${scene.time.now}`;
+      const result = resolvePlayerDamage(scene, bossSprite, {
+        weaponId, source: 'projectile', attackId: shotId, hitId: `${shotId}:boss`,
+        finalDamage: dmg, isCrit: !!bullet.getData('isCrit'),
+      });
       _playBossHitSpark(scene, bullet.x, bullet.y);
       if (scene.floatingText) {
-        scene.floatingText.spawnHit(bossSprite.x, bossSprite.y - 20, dmg);
+        scene.floatingText.spawnHit(bossSprite.x, bossSprite.y - 20, result.appliedDamage);
       }
       // Uniform rule: boss hits always consume bullet, never decrement pierce.
       bullet.setActive(false).setVisible(false);
@@ -586,21 +599,21 @@ export class BossManager {
     for (let i = 0; i < 6; i++) {
       const key = debrisKeys[i % 2];
       if (!scene.textures.exists(key)) continue;
-      const dx = (Math.random() - 0.5) * ARENA_HALF_W * 1.8;
-      const dy = (Math.random() - 0.5) * ARENA_HALF_H * 1.8;
+      const dx = (this.cosmeticRandom() - 0.5) * ARENA_HALF_W * 1.8;
+      const dy = (this.cosmeticRandom() - 0.5) * ARENA_HALF_H * 1.8;
       const debris = scene.add.image(ARENA_CENTER_X + dx, ARENA_CENTER_Y + dy, key)
-        .setScale(0.15 + Math.random() * 0.1)
-        .setAlpha(0.4 + Math.random() * 0.3)
-        .setAngle(Math.random() * 360)
+        .setScale(0.15 + this.cosmeticRandom() * 0.1)
+        .setAlpha(0.4 + this.cosmeticRandom() * 0.3)
+        .setAngle(this.cosmeticRandom() * 360)
         .setDepth(1);
       this._arenaDebris.push(debris);
       // Slow drift
       scene.tweens.add({
         targets: debris,
-        x: debris.x + (Math.random() - 0.5) * 100,
-        y: debris.y + (Math.random() - 0.5) * 60,
-        angle: debris.angle + (Math.random() - 0.5) * 30,
-        duration: 8000 + Math.random() * 4000,
+        x: debris.x + (this.cosmeticRandom() - 0.5) * 100,
+        y: debris.y + (this.cosmeticRandom() - 0.5) * 60,
+        angle: debris.angle + (this.cosmeticRandom() - 0.5) * 30,
+        duration: 8000 + this.cosmeticRandom() * 4000,
         yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
       });
     }
@@ -658,35 +671,14 @@ export class BossManager {
     this._voicedP2_25 = false;
 
     if (bossKey === "boss_aax") {
+      this._aaxDefeatHandled = false;
       this.aaxBoss = new AAXBoss(this.scene, this.random, this);
       this.aaxBoss.spawn(hp, instant);
       this.active = true;
 
-      // Wire weapon bullets → AAX boss sprite (tracker bolts, railgun, etc.)
-      if (this.scene.weaponManager?.weaponBullets && this.aaxBoss.sprite) {
-        this.scene.physics.add.overlap(
-          this.scene.weaponManager.weaponBullets,
-          this.aaxBoss.sprite,
-          (bullet, bossSprite) => {
-            if (!bullet.active) return;
-            if (!this.aaxBoss?.active) return;
-            const dmg = bullet.getData('damage') || this.scene.playerDamage || 10;
-            const pierce = bullet.getData('pierce') || 0;
-            const pierceCount = bullet.getData('pierceCount') || 0;
-            this.aaxBoss.takeDamage(dmg);
-            _playBossHitSpark(this.scene, bullet.x, bullet.y);
-            // Respect pierce: don't deactivate if bullet can still pierce
-            if (pierceCount < pierce) {
-              bullet.setData('pierceCount', pierceCount + 1);
-            } else {
-              bullet.setActive(false).setVisible(false);
-              if (bullet.body) bullet.body.enable = false;
-            }
-          },
-          null,
-          this,
-        );
-      }
+      // AAX uses its manual rectangular scan because its animated sprite is not
+      // an Arcade Physics object. AAXBoss.onBulletHit still uses CombatResolver,
+      // so this remains one collision owner with the same damage contract.
 
       return;
     }
@@ -704,6 +696,8 @@ export class BossManager {
     const wv = cam.worldView;
 
     this.sprite = scene.physics.add.image(spawnPos.x, spawnPos.y, bossKey);
+    this.sprite.setData('isBoss', true);
+    this.sprite.setData('bossRef', this);
     this.sprite.setScale(BOSS_SCALE).setDepth(12);
     this.sprite.body.setSize(this.sprite.width * 0.7, this.sprite.height * 0.7);
 
@@ -746,6 +740,14 @@ export class BossManager {
   }
 
   update(time, delta) {
+    if (this._pendingAAXDefeatFinalizer) {
+      this._pendingAAXDefeatFinalizer.remainingMs -= Math.max(0, delta || 0);
+      if (this._pendingAAXDefeatFinalizer.remainingMs <= 0) {
+        const { finalize } = this._pendingAAXDefeatFinalizer;
+        this._pendingAAXDefeatFinalizer = null;
+        finalize();
+      }
+    }
     // FiggyKun arena boundary — soft push-back at edges, hard stop at limit
     if (this._figgyArena && this.scene.player?.active) {
       const a = this._figgyArena;
@@ -784,6 +786,10 @@ export class BossManager {
   }
 
   onAAXBossDefeated() {
+    if (this._destroyed || !this.scene || this._aaxDefeatHandled) return;
+    this._aaxDefeatHandled = true;
+    this._pendingAAXDefeatFinalizer = null;
+    const scene = this.scene;
     this.active = false;
     this.aaxBoss = null;
     this.sprite = null;
@@ -800,13 +806,60 @@ export class BossManager {
     this.scene.scoreManager?.addWaveClear?.(this.scene.waveManager?.currentWave);
 
     // Narrative: AAX defeat dialogue + ending sequence, then victory
-    if (this.scene.narrative) {
-      this.scene.narrative.onAAXDefeat(() => {
-        triggerVictory(this.scene);
-      });
+    const completeNarrative = () => {
+      if (this._pendingAAXNarrativeCompletion !== completeNarrative) return;
+      this._pendingAAXNarrativeCompletion = null;
+      if (this._destroyed || this.scene !== scene || scene._shutdownHandled) return;
+      scene.waveManager?._enterVictory?.() ?? triggerVictory(scene);
+    };
+    this._pendingAAXNarrativeCompletion = completeNarrative;
+    if (scene.narrative) {
+      scene.narrative.onAAXDefeat(completeNarrative);
     } else {
-      triggerVictory(this.scene);
+      completeNarrative();
     }
+  }
+
+  destroy() {
+    if (this._destroyed) return;
+    this._destroyed = true;
+    this._pendingAAXNarrativeCompletion = null;
+    this._pendingAAXDefeatFinalizer = null;
+    const areaBoss = this._activeAreaBoss;
+    this.fireTimer?.remove?.(false);
+    this.fireTimer?.destroy?.();
+    this.fireTimer = null;
+    this._cleanupWarning?.();
+    this._clearFiggyGate?.();
+    if (this._figgyArena) {
+      try {
+        this._teardownFiggyArena({ skipPlayerTeleport: true, animateCamera: false });
+      } catch (_e) {}
+    }
+
+    const aax = this.aaxBoss;
+    if (aax) {
+      aax.destroy?.();
+    }
+    this.aaxBoss = null;
+
+    areaBoss?._looseTimers?.forEach((timer) => clearInterval(timer));
+    areaBoss?._looseGfx?.forEach((object) => object?.destroy?.());
+    if (areaBoss?.destroy) areaBoss.destroy();
+    else areaBoss?.sprite?.destroy?.();
+    this._activeAreaBoss = null;
+    this.sprite?.destroy?.();
+    this.sprite = null;
+    this.active = false;
+    this.scene = null;
+  }
+
+  queueAAXDefeatFinalizer(finalize, delayMs = 3500) {
+    if (this._destroyed || typeof finalize !== 'function') return;
+    this._pendingAAXDefeatFinalizer = {
+      finalize,
+      remainingMs: Math.max(0, delayMs),
+    };
   }
 
   startAttack() {
@@ -903,8 +956,13 @@ export class BossManager {
     const scene = this.scene;
     bullet.setActive(false).setVisible(false);
     bullet.body.enable = false;
-    scene.scoreManager.shotsHit++;
-    this.hp--;
+    const weaponId = bullet.getData?.('weaponId') || 'mainGun';
+    const attackId = bullet.getData?.('shotId') || `${weaponId}:legacy-boss:${scene.time.now}`;
+    resolvePlayerDamage(scene, this.sprite, {
+      weaponId, source: 'projectile', attackId,
+      finalDamage: bullet.getData?.('damage') || scene.playerDamage || 10,
+      isCrit: !!bullet.getData?.('isCrit'),
+    });
 
     const ratio = this.hp / this.maxHP;
 
@@ -942,6 +1000,11 @@ export class BossManager {
     if (this.hp <= 0) this.defeat();
   }
 
+  takeDamage(amount) {
+    if (!this.active || this.hp <= 0) return;
+    this.hp = Math.max(0, this.hp - Math.max(0, Number(amount) || 0));
+  }
+
   defeat() {
     const scene = this.scene;
     if (!this.sprite?.active) {
@@ -961,8 +1024,7 @@ export class BossManager {
     this._logBossDefeat('legacy');
     this._cleanupWarning();
 
-    const pts = scene.scoreManager.addBossKill(scene.waveManager.currentWave);
-    scene.score = scene.scoreManager.score;
+    const pts = awardBossKill(scene, this, 'legacy-boss');
     // Death chatter + victory music — fire before scene transitions
     scene.voice?.fireChatter('boss_death');
     scene.audio.playVictoryMusic();
